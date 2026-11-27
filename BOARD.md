@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:25 -->
+<!-- board v1 prefix:OP next:26 -->
 
 ## Roadmap
 
@@ -40,6 +40,9 @@
   Corriger d'abord le décodeur TravelTrip écrit à la main (M3), puis plan et code de la lecture du calendrier.
 - OP-16 P2 CI rouge sur main
   Les tests du core bloquent 4 à 6 h et l'émulateur Android adb est instable ; trouver et corriger.
+- OP-25 P0 Contrôle Nightboard de bout en bout
+  Précision : Test du workflow Nightboard. Étape 1 : ouvre la pièce jointe avec Read, puis passe cette carte en Blocked avec une ligne Bloqué : qui demande si l'onglet visible sur la capture s'appelle bien À toi (propose oui ou non), commite BOARD.md et arrête-toi. Étape 2, seulement si une ligne Réponse : existe : déplace la carte en Done. Ne modifie aucun autre fichier que BOARD.md.
+  Pièce jointe : ios-inbox.png
 
 ## Later
 - OP-17 P3 Coffre haute sécurité verrouillé par YubiKey
