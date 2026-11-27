@@ -1,0 +1,54 @@
+# Board
+<!-- board v1 prefix:OP next:25 -->
+
+## Roadmap
+
+## Doing
+- OP-1 P1 Remplir partout (helper Mac OnePass Fill) `since:2026-11-23`
+  Reste : branche feat/fill-anywhere (24 commits, non poussée) à rebaser sur main après le renommage Cleon, puis vérifs à la main (Accessibilité, tests UI Mac).
+- OP-2 P1 Refonte accueil et abonnement Soma One `since:2026-11-25`
+  Reste : feat/home-redesign (PR #16 mergée) mais spec Soma One non commitée, serveur d'abonnement (Sign in with Apple, App Store Server Notifications v2) pas commencé.
+- OP-3 P2 Configuration 2FA et passkeys par site (vague 2, pack de sites) `since:2026-11-15`
+  Reste : plan vague 2 écrit (10 tâches), code du site pack, parseur core et recettes non faits ; vagues 0 et 1 sur main locale non poussée.
+- OP-4 P2 OnePass Business E0 + E1 (organisations) `since:2026-11-13`
+  Reste : branche feat/business-e0-e1 non poussée, migrations non appliquées, pas de deno check, CI org_e2e en échec (wasm proto à recommiter), clé d'appareil à lier au roster (E2).
+- OP-5 P2 Guarded Kit : serveur de realms `since:2026-11-20`
+  Reste : client complet sur la PR #12 ; serveur HTTP des 3 realms (Azure, AWS, GCP) à construire, pinned_realms() vide ; Quentin doit valider le coût des 3 realms avant déploiement.
+
+## Blocked
+- OP-6 P1 Déclaration ANSSI et disponibilité en France
+  Bloqué : Quentin dépose le dossier (onepass-work/anssi) sur demarche.numerique.gouv.fr et fournit le récépissé ; ensuite ITSEncryptionExportComplianceCode et soumission de la mise à jour.
+- OP-7 P1 Nom Cleon : recherche de marque et domaine
+  Bloqué : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
+- OP-8 P2 Mac Fill : nouvel App ID et build installé
+  Bloqué : Quentin autorise l'installation d'un build avec le helper (enregistre me.quentincaron.onepass.fill sur la team M968YV4J8W), secret de release à créer.
+- OP-9 P2 Clé de signature du pack de sites et licence CC-BY-4.0
+  Bloqué : Quentin crée la clé de signature (secret GitHub Actions) et tranche la question juridique CC-BY-4.0 dans un build App Store.
+- OP-10 P2 Vérifs à la main extension 2FA
+  Bloqué : Quentin teste le clic barre d'outils Chrome (capture activeTab), la checklist Firefox du README et la sonde Safari.
+- OP-11 P2 CLA de la PR publique et pousser les branches locales
+  Bloqué : Quentin signe le CLA sur la PR #7 et dit oui au push de la main locale (key usage log, travel auto, 2FA) et de feat/business-e0-e1.
+
+## Todo
+- OP-12 P1 Message "verrouillé" quand le MCP ferme la connexion
+  Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
+- OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
+  visionOS 1.0.3 attend la publication ; créer ensuite la version 1.0.5 avec le build 202611261512 et soumettre.
+- OP-14 P2 Documents NFC : passeport (P1)
+  Spec réglée le 2026-11-21, plan écrit (nfc-documents-p1-passport), code pas commencé.
+- OP-15 P2 Mode voyage phase B (calendrier)
+  Corriger d'abord le décodeur TravelTrip écrit à la main (M3), puis plan et code de la lecture du calendrier.
+- OP-16 P2 CI rouge sur main
+  Les tests du core bloquent 4 à 6 h et l'émulateur Android adb est instable ; trouver et corriger.
+
+## Later
+- OP-17 P3 Coffre haute sécurité verrouillé par YubiKey
+- OP-18 P3 Transfert sans fil vers un appareil hors Apple
+- OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni)
+
+## Done
+- OP-20 P1 Renommage de l'app en Cleon (nom affiché uniquement) `done:2026-11-26` `7ce3f12e1`
+- OP-21 P1 Carte de connexion en un clic dans l'extension `done:2026-11-25` `02aaa5845`
+- OP-22 P1 Version 1.0.5 soumise sur iOS et Mac `done:2026-11-26`
+- OP-23 P2 Guarded Kit côté client (compte, FFI, CLI, app) `done:2026-11-21` `8581dcaa4`
+- OP-24 P2 Spec documents NFC d'identité `done:2026-11-21` `5366ebb28`
