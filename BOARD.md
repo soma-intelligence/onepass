@@ -20,8 +20,6 @@
   Bloqué : Quentin dépose le dossier (onepass-work/anssi) sur demarche.numerique.gouv.fr et fournit le récépissé ; ensuite ITSEncryptionExportComplianceCode et soumission de la mise à jour.
 - OP-7 P1 Nom Cleon : recherche de marque et domaine
   Bloqué : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
-- OP-8 P2 Mac Fill : nouvel App ID et build installé
-  Bloqué : Quentin autorise l'installation d'un build avec le helper (enregistre me.quentincaron.onepass.fill sur la team M968YV4J8W), secret de release à créer.
 - OP-9 P2 Clé de signature du pack de sites et licence CC-BY-4.0
   Bloqué : Quentin crée la clé de signature (secret GitHub Actions) et tranche la question juridique CC-BY-4.0 dans un build App Store.
 - OP-10 P2 Vérifs à la main extension 2FA
@@ -40,6 +38,9 @@
   Corriger d'abord le décodeur TravelTrip écrit à la main (M3), puis plan et code de la lecture du calendrier.
 - OP-16 P2 CI rouge sur main
   Les tests du core bloquent 4 à 6 h et l'émulateur Android adb est instable ; trouver et corriger.
+- OP-8 P0 Mac Fill : nouvel App ID et build installé
+  Question : Quentin autorise l'installation d'un build avec le helper (enregistre me.quentincaron.onepass.fill sur la team M968YV4J8W), secret de release à créer.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
 
 ## Later
 - OP-17 P3 Coffre haute sécurité verrouillé par YubiKey
