@@ -20,8 +20,6 @@
   Bloqué : Quentin dépose le dossier (onepass-work/anssi) sur demarche.numerique.gouv.fr et fournit le récépissé ; ensuite ITSEncryptionExportComplianceCode et soumission de la mise à jour.
 - OP-7 P1 Nom Cleon : recherche de marque et domaine
   Bloqué : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
-- OP-10 P2 Vérifs à la main extension 2FA
-  Bloqué : Quentin teste le clic barre d'outils Chrome (capture activeTab), la checklist Firefox du README et la sonde Safari.
 - OP-11 P2 CLA de la PR publique et pousser les branches locales
   Bloqué : Quentin signe le CLA sur la PR #7 et dit oui au push de la main locale (key usage log, travel auto, 2FA) et de feat/business-e0-e1.
 
@@ -41,6 +39,9 @@
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
 - OP-9 P0 Clé de signature du pack de sites et licence CC-BY-4.0
   Question : Quentin crée la clé de signature (secret GitHub Actions) et tranche la question juridique CC-BY-4.0 dans un build App Store.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+- OP-10 P0 Vérifs à la main extension 2FA
+  Question : Quentin teste le clic barre d'outils Chrome (capture activeTab), la checklist Firefox du README et la sonde Safari.
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
 
 ## Later
