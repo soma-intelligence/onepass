@@ -18,8 +18,6 @@
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
   Bloqué : Quentin dépose le dossier (onepass-work/anssi) sur demarche.numerique.gouv.fr et fournit le récépissé ; ensuite ITSEncryptionExportComplianceCode et soumission de la mise à jour.
-- OP-7 P1 Nom Cleon : recherche de marque et domaine
-  Bloqué : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
 
 ## Todo
 - OP-12 P1 Message "verrouillé" quand le MCP ferme la connexion
@@ -43,6 +41,9 @@
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
 - OP-11 P0 CLA de la PR publique et pousser les branches locales
   Question : Quentin signe le CLA sur la PR #7 et dit oui au push de la main locale (key usage log, travel auto, 2FA) et de feat/business-e0-e1.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+- OP-7 P0 Nom Cleon : recherche de marque et domaine
+  Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
 
 ## Later
