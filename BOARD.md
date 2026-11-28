@@ -5,7 +5,7 @@
 
 ## Doing
 - OP-1 P1 Remplir partout (helper Mac OnePass Fill) `since:2026-11-23`
-  Reste : branche feat/fill-anywhere (24 commits, non poussée) à rebaser sur main après le renommage Cleon, puis vérifs à la main (Accessibilité, tests UI Mac).
+  Reste : Fusionné dans main via la PR #16 le 2026-11-27 ; restent les vérifs à la main (Accessibilité, tests UI Mac).
 - OP-2 P1 Refonte accueil et abonnement Soma One `since:2026-11-25`
   Reste : feat/home-redesign (PR #16 mergée) mais spec Soma One non commitée, serveur d'abonnement (Sign in with Apple, App Store Server Notifications v2) pas commencé.
 - OP-3 P2 Configuration 2FA et passkeys par site (vague 2, pack de sites) `since:2026-11-15`
@@ -14,18 +14,17 @@
   Reste : branche feat/business-e0-e1 non poussée, migrations non appliquées, pas de deno check, CI org_e2e en échec (wasm proto à recommiter), clé d'appareil à lier au roster (E2).
 - OP-5 P2 Guarded Kit : serveur de realms `since:2026-11-20`
   Reste : client complet sur la PR #12 ; serveur HTTP des 3 realms (Azure, AWS, GCP) à construire, pinned_realms() vide ; Quentin doit valider le coût des 3 realms avant déploiement.
+- OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27`
+  Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
+  Reste : PR #19 (fix/mcp-relay-survives-lock) en CI ; après fusion, reconstruire l'app Mac (update-onepass.sh) pour livrer le nouvel onepass-mcp.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
   Bloqué : Quentin dépose le dossier (onepass-work/anssi) sur demarche.numerique.gouv.fr et fournit le récépissé ; ensuite ITSEncryptionExportComplianceCode et soumission de la mise à jour.
 
 ## Todo
-- OP-12 P1 Message "verrouillé" quand le MCP ferme la connexion
-  Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
   visionOS 1.0.3 attend la publication ; créer ensuite la version 1.0.5 avec le build 202611261512 et soumettre.
-- OP-14 P2 Documents NFC : passeport (P1)
-  Spec réglée le 2026-11-21, plan écrit (nfc-documents-p1-passport), code pas commencé.
 - OP-15 P2 Mode voyage phase B (calendrier)
   Corriger d'abord le décodeur TravelTrip écrit à la main (M3), puis plan et code de la lecture du calendrier.
 - OP-16 P2 CI rouge sur main
@@ -52,6 +51,8 @@
 - OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni)
 
 ## Done
+- OP-14 P2 Documents NFC : passeport (P1) `done:2026-11-27`
+  Spec réglée le 2026-11-21, plan écrit (nfc-documents-p1-passport), code pas commencé.
 - OP-20 P1 Renommage de l'app en Cleon (nom affiché uniquement) `done:2026-11-26` `7ce3f12e1`
 - OP-21 P1 Carte de connexion en un clic dans l'extension `done:2026-11-25` `02aaa5845`
 - OP-22 P1 Version 1.0.5 soumise sur iOS et Mac `done:2026-11-26`
