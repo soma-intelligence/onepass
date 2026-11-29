@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:30 -->
+<!-- board v1 prefix:OP next:31 -->
 
 ## Roadmap
 
@@ -48,6 +48,8 @@
 - OP-7 P0 Nom Cleon : recherche de marque et domaine
   Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+- OP-30 P2 VaultKit : comparer les 144 échecs de tests à main
+  Reste : suite complète 1231 tests, 144 échecs (sync, unlock distant, délais), lancés pendant le build Mac, pas comparés à main. Test éditeur `preparedForSaveDropsEmptyAndRel...` échoué une fois, à revérifier isolé.
 
 ## Later
 - OP-17 P3 Coffre haute sécurité verrouillé par YubiKey
