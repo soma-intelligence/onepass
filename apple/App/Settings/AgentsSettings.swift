@@ -83,6 +83,21 @@ struct AgentsSettings: View {
             SettingsFootnote("settings.agents.footer")
         }
 
+        if agents.isEnabled {
+            Section {
+                NavigationLink {
+                    MyAgentsView(agents: agents)
+                } label: {
+                    LabeledContent("agents.mine") {
+                        Text(verbatim: "\(agents.rosters.reduce(0) { $0 + $1.agents.count })")
+                    }
+                }
+                .accessibilityIdentifier("agents.mine")
+            } footer: {
+                SettingsFootnote("agents.mineFooter")
+            }
+        }
+
         ForEach(agents.macs) { mac in
             Section {
                 LabeledContent("settings.remoteUnlock") {

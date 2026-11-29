@@ -89,6 +89,8 @@ final class AppModel {
     /// The iPhone that approves the agents' requests and unlocks for them (agent-ready spec 5 to 7),
     /// with the remote unlock coordinator (CloudKit builds only).
     let phoneApprovals: PhoneApprovals
+    /// Réglages > Développeur > Agents: the paired programs as identities (agent identity spec 5).
+    let developerAgents: DeveloperAgents
     /// "Installer dans un agent": the bundled relay's `install` (spec 8).
     let agentInstaller: AgentInstaller
     #endif
@@ -447,6 +449,7 @@ final class AppModel {
         let vault = session
         let unlockCoordinator = macChannel.map { RemoteUnlockCoordinator(vault: vault, hosts: hosts, channel: $0) }
         phoneApprovals = PhoneApprovals(vault: vault, hosts: hosts, coordinator: unlockCoordinator)
+        developerAgents = DeveloperAgents(vault: vault, hosts: hosts, coordinator: unlockCoordinator)
         #if DEBUG
         // Demo data and UI tests never run the real relay against the real home.
         agentInstaller = demo != nil || isolated
@@ -719,6 +722,12 @@ final class AppModel {
     /// A background push (CloudKit or the mailbox's silent wake): one round through the router,
     /// cut at the push budget.
     func silentPush() async -> Bool {
+        #if os(macOS)
+        // A phone's agent order (revoke, suspend, stop) wakes the Mac too: read it now.
+        if let coordinator = phoneApprovals.coordinator {
+            Task { await coordinator.checkAgentOrders() }
+        }
+        #endif
         guard let router, let syncStore, let mailbox else {
             if let coordinator { await coordinator.syncNow() }
             return coordinator != nil

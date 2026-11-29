@@ -129,11 +129,12 @@ public actor RemoteApprover {
         waiters[id] = Waiter()
         await startListening(me)
         let body = Self.body(of: r)
+        let kind = Self.kind(of: r)
         var sentTo: [String] = []
         for phone in phones where waiters[id]?.result == nil && !Task.isCancelled {
             do {
                 let sealed = try await CoreThread.run {
-                    try session.sealRemoteRequest(keys: keys, to: phone.deviceId, kind: .approve, body: body)
+                    try session.sealRemoteRequest(keys: keys, to: phone.deviceId, kind: kind, body: body)
                 }
                 let message = RemoteMessage(
                     id: "request-" + Self.hex(sealed.requestId), to: sealed.to, blob: sealed.blob,
@@ -307,6 +308,13 @@ public actor RemoteApprover {
     }
 
     /// What the phone shows: the request as the panel shows it, targets as `vault / item / field`.
+    /// An action outside the vault goes as its own kind (agent action approval spec 3): an older
+    /// iPhone refuses it cleanly instead of showing it as a request for a secret, and a newer one
+    /// offers "Autoriser une fois" only.
+    static func kind(of r: FfiApprovalRequest) -> FfiRemoteKind {
+        r.action == "external_action" ? .externalAction : .approve
+    }
+
     static func body(of r: FfiApprovalRequest) -> FfiRequestBody {
         FfiRequestBody(
             client: r.client, clientVerified: r.clientVerified, action: r.action, details: r.details,
