@@ -18,8 +18,11 @@
   Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
   Reste : PR #19 (fix/mcp-relay-survives-lock) en CI ; après fusion, reconstruire l'app Mac (update-onepass.sh) pour livrer le nouvel onepass-mcp.
 - OP-26 P1 Rotation automatique des clés API (GitHub, Azure, Stripe, OpenAI...) et alertes d'expiration `since:2026-11-29`
+  Reste : dev lancé dans un clone séparé sur sa branche, statut inconnu ; moteur de rotation, fournisseurs et alertes à vérifier. Rien poussé sur GitHub sans accord de Quentin.
 - OP-27 P1 Gestionnaire d'identité des agents : droits limités dans le temps, vue Mes agents sur iPhone, coupure à distance `since:2026-11-29`
+  Reste : dev lancé dans un clone séparé sur sa branche, statut inconnu ; droits à durée limitée, vue Mes agents et coupure à distance à vérifier. Rien poussé sans accord.
 - OP-28 P1 Validation par iPhone des actions sensibles des agents hors coffre (push, déploiement, dépense) `since:2026-11-29`
+  Reste : dev lancé dans un clone séparé sur sa branche, statut inconnu ; validation iPhone des actions sensibles à vérifier. Rien poussé sans accord.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
