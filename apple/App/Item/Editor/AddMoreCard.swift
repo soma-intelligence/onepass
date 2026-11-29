@@ -47,7 +47,7 @@ struct AddMoreCard: View {
     /// The folded template fields, in template order.
     private var hiddenRows: [(key: UUID, label: String, field: FfiField)] {
         let item = editor.draft.item
-        return item.sections.filter { !editor.draft.isFreeSection($0.id) }.flatMap { section in
+        return editor.draft.editableTemplateSections.flatMap { section in
             let shown = Set(editor.shownRows(section).map(\.key))
             return zip(editor.keys(sectionID: section.id), section.fields).compactMap { key, field in
                 shown.contains(key) || field.kind == .passkey || field.kind == .file

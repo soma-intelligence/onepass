@@ -135,14 +135,24 @@ public struct ItemDraft: Equatable, Sendable {
 
     private var templateSectionIDs: Set<String> { Set(template(itemType: item.itemType).map(\.id)) }
 
-    /// A section the type's template does not have: renamable, movable and removable.
-    public func isFreeSection(_ sectionID: String) -> Bool { !templateSectionIDs.contains(sectionID) }
+    /// A section the type's template does not have: renamable, movable and removable. The rotation
+    /// sections are not free: the core writes them, the editor never shows them.
+    public func isFreeSection(_ sectionID: String) -> Bool {
+        !templateSectionIDs.contains(sectionID) && !Self.isRotationSection(sectionID)
+    }
+
+    /// A section of the secret rotation (OP-26): the policy (`secret_rotation`) and the replaced
+    /// versions kept for their grace period (`secret_rotation_prev_<n>`). Shown by the item's
+    /// Rotation card only; the draft keeps them as they are.
+    public static func isRotationSection(_ sectionID: String) -> Bool {
+        sectionID == "secret_rotation" || sectionID.hasPrefix("secret_rotation_prev_")
+    }
 
     /// A template section only a machine fills: the passport's `chip` section (`chip_status`,
     /// `chip_read_on`, `document_code`), set by a chip read. The editor never shows it, so the
     /// chip badge cannot be set by hand; the draft keeps its values as they are.
     public static func isMachineSection(_ sectionID: String, of type: FfiItemType) -> Bool {
-        type == .passport && sectionID == "chip"
+        (type == .passport && sectionID == "chip") || isRotationSection(sectionID)
     }
 
     /// The template sections the editor shows, in the item's order: machine sections left out.
@@ -156,12 +166,11 @@ public struct ItemDraft: Equatable, Sendable {
     /// Moves a free section among the free ones (indices into `freeSectionIDs`, the target
     /// clamped). Template sections stay first, in their order.
     public mutating func moveFreeSection(from: Int, to: Int) {
-        let templates = Set(templateSectionIDs)
-        var free = item.sections.filter { !templates.contains($0.id) }
+        var free = item.sections.filter { isFreeSection($0.id) }
         guard free.indices.contains(from) else { return }
         let moving = free.remove(at: from)
         free.insert(moving, at: min(max(to, 0), free.count))
-        item.sections = item.sections.filter { templates.contains($0.id) } + free
+        item.sections = item.sections.filter { !isFreeSection($0.id) } + free
     }
 
     /// Moves a field within a free section; a template section is left alone.

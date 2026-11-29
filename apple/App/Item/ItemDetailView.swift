@@ -262,6 +262,13 @@ struct ItemDetailView: View {
                             setWatchtowerExclusion(check, excluded: excluded, item)
                         }
                     }
+                    SecretRotationSection(
+                        item: item,
+                        editable: item.trashedAt == nil && !standalone,
+                        changed: { await reloadAfterRotation(item) },
+                        toast: { showToast($0) }
+                    )
+                    .id(item.id)
                     KeyUseSection(
                         uses: keyUses.itemID == item.id ? keyUses.uses : [],
                         editable: item.trashedAt == nil && !standalone,
@@ -426,7 +433,8 @@ struct ItemDetailView: View {
         // site accepts passkeys) live there.
         let loginCardID = item.itemType == .login ? item.sections.first?.id : nil
         let signIn = item.signInProvider
-        let sections = item.sections.filter {
+        // The rotation sections (OP-26) show as the Rotation card, never as fields.
+        let sections = item.sections.filter { !ItemDraft.isRotationSection($0.id) }.filter {
             $0.id == loginCardID
                 || $0.fields.contains { !$0.value.isBlank && !(item.itemType == .document && $0.kind == .file) }
         }
@@ -563,6 +571,14 @@ struct ItemDetailView: View {
                              external: session.externalChangeRevision)) {
             await loadKeyUses(item)
         }
+    }
+
+    /// A rotation rewrote the item's secret field and its rotation sections: show the new state.
+    private func reloadAfterRotation(_ item: FfiItem) async {
+        guard let fresh = try? await session.loadItem(vaultID: item.vaultId, itemID: item.id),
+            self.item?.id == fresh.id
+        else { return }
+        self.item = fresh
     }
 
     private func loadKeyUses(_ item: FfiItem) async {

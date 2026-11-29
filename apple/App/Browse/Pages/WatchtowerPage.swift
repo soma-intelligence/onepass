@@ -482,6 +482,16 @@ struct WatchtowerCard: Identifiable {
             message: String(localized: "browse.generatedPasswordNeverConfirmed"),
             symbol: "hourglass", color: .gray, source: .local),
         WatchtowerCard(
+            id: "rotation_failed", checks: ["rotation_failed"],
+            title: String(localized: "browse.rotationFailed"),
+            message: String(localized: "browse.rotationFailed.message"),
+            symbol: "exclamationmark.arrow.triangle.2.circlepath", color: .red, source: .local),
+        WatchtowerCard(
+            id: "rotation_due", checks: ["rotation_due"],
+            title: String(localized: "browse.rotationDue"),
+            message: String(localized: "browse.rotationDue.message"),
+            symbol: "arrow.triangle.2.circlepath.circle.fill", color: .orange, source: .local),
+        WatchtowerCard(
             id: "dormant", checks: ["dormant"],
             title: String(localized: "browse.dormantKeys"),
             message: String(localized: "browse.keysUnusedOver90"),
@@ -651,12 +661,34 @@ struct WatchtowerArtwork: View {
     var onWash = false
 
     var body: some View {
-        Image(card.artwork)
-            .resizable()
-            .interpolation(.high)
+        image
             .frame(width: size, height: size)
             .padding(onWash ? size * 0.14 : 0)
             .background { if onWash { Circle().fill(.white.opacity(0.92)) } }
             .accessibilityHidden(true)
+    }
+
+    /// The drawn icon, or the card's symbol in its colour while a card has no drawing yet.
+    @ViewBuilder private var image: some View {
+        if Self.hasArtwork(card.artwork) {
+            Image(card.artwork)
+                .resizable()
+                .interpolation(.high)
+        } else {
+            Image(systemName: card.symbol)
+                .resizable()
+                .scaledToFit()
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(card.color)
+                .padding(size * 0.08)
+        }
+    }
+
+    private static func hasArtwork(_ name: String) -> Bool {
+        #if os(macOS)
+        NSImage(named: name) != nil
+        #else
+        UIImage(named: name) != nil
+        #endif
     }
 }
