@@ -72,6 +72,9 @@ dev-fast-kdf = []
 # a chip read can be replayed byte for byte (tests/scan_session.rs). Never on
 # by default and never in a shipped build: a fixed random breaks BAC/PACE.
 scan-test-rng = []
+# Exposes `secret_rotation::testing::MockHttp` (scripted HTTP, no network)
+# to the FFI and CLI tests. Never in a shipped build.
+testing = []
 
 # Unlocks accounts made with fast KDF parameters: needs the dev floor.
 [[test]]
