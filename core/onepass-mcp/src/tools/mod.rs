@@ -15,6 +15,7 @@
 
 mod fill;
 mod meta;
+mod rotate;
 pub(crate) mod schema;
 mod secrets;
 
@@ -373,6 +374,8 @@ pub struct McpTools<P: VaultPort> {
     /// The browser `fill_in_browser` fills into; `None` answers
     /// `no_browser`.
     browser: Option<Box<dyn BrowserFill>>,
+    /// Carries the provider calls of `rotate_secret`; `None` refuses it.
+    rotation_http: Option<Box<dyn onepass_core::secret_rotation::Http + Send>>,
 }
 
 /// Reads the policy in force and its narrowing, verified. An error (a
@@ -417,6 +420,7 @@ impl<P: VaultPort> McpTools<P> {
             unpaired_audited: VecDeque::new(),
             policy_source: None,
             browser: None,
+            rotation_http: None,
         }
     }
 
@@ -450,6 +454,15 @@ impl<P: VaultPort> McpTools<P> {
     /// The same host filling pages for `fill_in_browser` through `browser`.
     pub fn with_browser(mut self, browser: Box<dyn BrowserFill>) -> Self {
         self.browser = Some(browser);
+        self
+    }
+
+    /// The same host rotating API keys for `rotate_secret` through `http`.
+    pub fn with_rotation_http(
+        mut self,
+        http: Box<dyn onepass_core::secret_rotation::Http + Send>,
+    ) -> Self {
+        self.rotation_http = Some(http);
         self
     }
 
@@ -676,6 +689,7 @@ impl<P: VaultPort> McpTools<P> {
             "totp_code" => self.totp_code(client, args, call),
             "reveal_secret" => self.reveal_secret(client, args, call),
             "fill_in_browser" => self.fill_in_browser(client, args, call),
+            "rotate_secret" => self.rotate_secret(client, args, call),
             _ => Err(Failure::Params("unknown tool".into())),
         }
     }
