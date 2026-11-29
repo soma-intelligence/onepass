@@ -17,8 +17,6 @@
 - OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27`
   Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
   Reste : PR #19 (fix/mcp-relay-survives-lock) en CI ; après fusion, reconstruire l'app Mac (update-onepass.sh) pour livrer le nouvel onepass-mcp.
-- OP-26 P1 Rotation automatique des clés API (GitHub, Azure, Stripe, OpenAI...) et alertes d'expiration `since:2026-11-29`
-  Reste : dev lancé dans un clone séparé sur sa branche, statut inconnu ; moteur de rotation, fournisseurs et alertes à vérifier. Rien poussé sur GitHub sans accord de Quentin.
 - OP-27 P1 Gestionnaire d'identité des agents : droits limités dans le temps, vue Mes agents sur iPhone, coupure à distance `since:2026-11-29`
   Reste : dev lancé dans un clone séparé sur sa branche, statut inconnu ; droits à durée limitée, vue Mes agents et coupure à distance à vérifier. Rien poussé sans accord.
 - OP-28 P1 Validation par iPhone des actions sensibles des agents hors coffre (push, déploiement, dépense) `since:2026-11-29`
@@ -59,6 +57,8 @@
 - OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni)
 
 ## Done
+- OP-26 P1 Rotation automatique des clés API (GitHub, Azure, Stripe, OpenAI...) et alertes d'expiration `since:2026-11-29` `done:2026-11-29`
+  Reste : test réel avec de vrais jetons fournisseurs, revue des traductions de, ko, zh-Hans, choix de Quentin sur Stripe et la portée MCP. Code sur feat/key-rotation (onepass-work/key-rotation, 31a69ce14, non poussé).
 - OP-14 P2 Documents NFC : passeport (P1) `done:2026-11-27`
   Spec réglée le 2026-11-21, plan écrit (nfc-documents-p1-passport), code pas commencé.
 - OP-20 P1 Renommage de l'app en Cleon (nom affiché uniquement) `done:2026-11-26` `7ce3f12e1`
