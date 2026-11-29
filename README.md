@@ -655,7 +655,7 @@ Check `SHA256SUMS`, then the SLSA provenance with `gh attestation verify`, and f
 |---|---|
 | Getting started | [Import from another password manager](docs/guides/import-from-other-password-managers.md) · [Add a new device](docs/guides/add-a-device.md) · [Export or back up a vault](docs/guides/export-and-backup.md) |
 | Everyday use | [Passkeys](docs/guides/passkeys.md) · [2FA codes and QR setup](docs/guides/two-factor-codes-totp.md) · [Browser extension](docs/guides/browser-extension.md) · [Watchtower and breached passwords](docs/guides/breached-password-check.md) · [Travel Mode](docs/guides/travel-mode.md) · [Apple Watch, Vision Pro, widgets](docs/guides/apple-watch-vision-pro-widgets.md) |
-| Developers | [MCP server for AI agents](docs/guides/mcp-server-ai-agents.md) · [SSH agent](docs/guides/ssh-agent.md) · [Command line](docs/guides/command-line-cli.md) |
+| Developers | [MCP server for AI agents](docs/guides/mcp-server-ai-agents.md) · [Approve an agent's actions](docs/guides/agent-action-approval.md) · [SSH agent](docs/guides/ssh-agent.md) · [Command line](docs/guides/command-line-cli.md) |
 | Security | [Threat model](docs/guides/threat-model.md) · [Post-quantum cryptography](docs/guides/post-quantum-encryption.md) · [Master password, Secret Key, Emergency Kit](docs/guides/master-password-secret-key-emergency-kit.md) · [Audit status](docs/guides/security-audit-status.md) · [Verify a download](docs/guides/verify-a-download.md) |
 | Sync and platforms | [iCloud sync](docs/guides/icloud-sync.md) · [Self-hosting](docs/guides/self-hosted-sync-server.md) · [Android, Windows, Linux](docs/guides/android-windows-linux.md) |
 

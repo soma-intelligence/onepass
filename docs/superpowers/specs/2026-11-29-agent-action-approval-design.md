@@ -20,7 +20,7 @@ Ruling: type de message dédié `RemoteKind::ExternalAction` - un ancien iPhone 
 
 ## 3. Protocole
 
-- `RemoteKind::ExternalAction` (index 9), Mac vers téléphone, même en-tête, même scellement, même réponse `RemoteResponse` que `Approve`. Corps : `action = "external_action"`, `details` = `("Action", texte)` puis les détails donnés (12 au plus), `targets` vide, `remember_allowed = false`, `strong_required = true`, `confirm_code` = les 4 lettres.
+- `RemoteKind::ExternalAction` (index 9), Mac vers téléphone, même en-tête, même scellement, même réponse `RemoteResponse` que `Approve`. Corps : `action = "external_action"`, `details` = `("action", texte)` puis les détails donnés (12 au plus), puis `("reason", raison)` si elle est donnée (clés fixes en anglais, traduites par les apps), `targets` vide, `remember_allowed = false`, `strong_required = true`, `confirm_code` = les 4 lettres.
 - Le téléphone refuse `Grant5m` pour ce type : `seal_remote_response` répond `Denied | Once` seulement. Le Mac ramène de toute façon une autorisation à `AllowOnce` (`remember_allowed = false`).
 - `strong_required` : Touch ID ou mot de passe de session sur le Mac, Face ID (`.biometryCurrentSet`) sur l'iPhone, comme `reveal_secret`.
 - Texte de la notification : inchangé, générique (« Demande d'un agent sur <Mac> »). L'action n'est que dans le corps scellé.
@@ -30,11 +30,11 @@ Ruling: type de message dédié `RemoteKind::ExternalAction` - un ancien iPhone 
 ```
 request_approval { action: string (1 à 200 caractères), details?: [{label, value}] (12 au plus, 64 et 200 caractères),
                    reason?: string (200 caractères) }
--> { approved: true, approved_on: "mac" | "phone:<id>", code }   ou   isError "denied by the user"
+-> { approved: true, approved_on: "mac" | "phone:<id>" }   ou   isError "denied by the user"
 ```
 
 - Ordre des gardes : schéma, canal de contrôle, appairage et bail (OP-27), limites de débit (une invite), blocage après refus, journal utilisable, puis la course d'approbation. Aucune portée de coffre requise : l'appairage suffit.
-- L'avis d'attente (`notifications/progress`) donne le code à l'agent, comme pour les secrets.
+- L'avis d'attente (`notifications/progress`) donne le code à l'agent, comme pour les secrets. Le résultat ne le répète pas : le code ne sert qu'avant la réponse.
 - Aucune autorisation : chaque appel demande.
 - Journal : `action = "external_action"`, `field` = le premier mot de l'action (programme, 32 caractères `[A-Za-z0-9._-]` au plus, sinon `?`), `destination = "sha256:<16 hex>"` de l'action complète, `decision`, `outcome`, `approved_on`. Le texte complet n'est pas écrit : il peut contenir un jeton. Ruling: empreinte et programme plutôt que le texte - le journal ne doit jamais porter un secret, et l'empreinte suffit à prouver quelle commande a été approuvée en la recalculant - coût si faux : relire la commande dans l'historique du shell.
 - Serveur MCP de la CLI (`onepass mcp`, approbateur du terminal) : même outil, approbation dans le terminal.
