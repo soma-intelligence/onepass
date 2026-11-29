@@ -214,6 +214,31 @@ pub(crate) fn all() -> Vec<ToolSpec> {
                 &["url", "kind", "target"],
             ),
         },
+        ToolSpec {
+            name: "request_approval",
+            description: "Ask the user to approve an action outside the vault before you run it (git push to a protected branch, a deployment, a migration, a payment). The user sees the exact text on their Mac or iPhone with a confirmation code and approves with Touch ID or Face ID. Every call asks; nothing is remembered. A refusal is an error: do not run the action. Never put a secret in the text.",
+            input_schema: object(
+                json!({
+                    "action": {"type": "string", "minLength": 1, "maxLength": super::approval::MAX_ACTION, "description": "The exact command or action, as it will run."},
+                    "details": {
+                        "type": "array",
+                        "maxItems": super::approval::MAX_DETAILS,
+                        "description": "Extra lines shown with the action (repository, branch, environment).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "label": {"type": "string", "minLength": 1, "maxLength": super::approval::MAX_LABEL},
+                                "value": {"type": "string", "maxLength": super::approval::MAX_VALUE},
+                            },
+                            "required": ["label", "value"],
+                            "additionalProperties": false,
+                        },
+                    },
+                    "reason": {"type": "string", "maxLength": super::approval::MAX_VALUE, "description": "Why the action is needed, in one sentence."},
+                }),
+                &["action"],
+            ),
+        },
     ]
 }
 

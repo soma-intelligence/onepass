@@ -316,6 +316,16 @@ impl DataDir {
         ));
         save_clients(&self.clients(), &signer(), &mut reg).unwrap();
     }
+    /// Sets the lease of `client_id`: from `granted_at`, ending at
+    /// `expires_at`.
+    pub fn set_lease(&self, client_id: &str, granted_at: i64, expires_at: i64) {
+        let mut reg = self.registry();
+        for r in reg.clients.iter_mut().filter(|r| r.id == client_id) {
+            r.lease_granted_at = Some(granted_at);
+            r.lease_expires_at = Some(expires_at);
+        }
+        save_clients(&self.clients(), &signer(), &mut reg).unwrap();
+    }
     /// Removes every record of `client_id`.
     pub fn unpair(&self, client_id: &str) {
         let mut reg = self.registry();

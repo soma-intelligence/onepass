@@ -46,9 +46,10 @@ use onepass_guard::{
     Admit, Answer, ApprovalRequest, Approver, AuditEntry, AuditSink, ClientRecord, ClientRegistry,
     ClientRegistryLoader, Clock, Decision, Gated, GrantCheck, GrantRequest, GrantStore, GuardError,
     Kind, Limits, LocalSigner, MAX_GRANT_TTL, OUTCOME_CLIENT_COOLING_DOWN, OUTCOME_GRANT_EXPIRED,
-    OUTCOME_GRANT_REVOKED, OUTCOME_HOST_NOT_BOUND, OUTCOME_NOT_PAIRED, OUTCOME_RATE_LIMITED,
-    OUTCOME_REGISTRY_UNUSABLE, OUTCOME_STRONG_AUTH_FAILED, PromptGate, StrongAuth, StrongOutcome,
-    Surface, SystemClock, Target, Throttle, challenge_code, decision_label, sanitize_for_display,
+    OUTCOME_GRANT_REVOKED, OUTCOME_HOST_NOT_BOUND, OUTCOME_LEASE_EXPIRED, OUTCOME_NOT_PAIRED,
+    OUTCOME_RATE_LIMITED, OUTCOME_REGISTRY_UNUSABLE, OUTCOME_STRONG_AUTH_FAILED, PromptGate,
+    StrongAuth, StrongOutcome, Surface, SystemClock, Target, Throttle, challenge_code,
+    decision_label, sanitize_for_display,
 };
 use onepass_peer::{ClientIdentity, CodeIdentity, effective_uid};
 use time::OffsetDateTime;
@@ -553,6 +554,8 @@ pub fn ssh_client_record(
         paired_at,
         mcp_scopes: None,
         ssh_keys,
+        lease_granted_at: None,
+        lease_expires_at: None,
     }
 }
 
@@ -818,7 +821,7 @@ impl<K: KeySource> Agent<K> {
     /// The paired client behind `peer`, or the refusal already audited
     /// (at most [`MAX_UNPAIRED_AUDIT_PER_MIN`] entries a minute).
     fn admit(&self, st: &mut Inner<K>, peer: &PeerInfo, action: &str) -> Result<Client, ()> {
-        st.admit(peer).map_err(|outcome| {
+        st.admit(peer, self.clock.now_unix()).map_err(|outcome| {
             st.refuse_unpaired(&*self.clock, &Who::of(peer), action, outcome);
         })
     }
@@ -1432,7 +1435,7 @@ impl<K: KeySource> Inner<K> {
     /// The paired client behind `peer`, or the audit outcome of the refusal
     /// (`not_paired`, `registry_unusable`). An open agent admits every peer
     /// (the uid was checked before), unverified, by its executable.
-    fn admit(&mut self, peer: &PeerInfo) -> Result<Client, &'static str> {
+    fn admit(&mut self, peer: &PeerInfo, now: i64) -> Result<Client, &'static str> {
         let Some(pairing) = &mut self.pairing else {
             return Ok(Client {
                 id: peer
@@ -1453,6 +1456,11 @@ impl<K: KeySource> Inner<K> {
         let id = identity.code.client_id();
         let reg = (pairing.registry)().map_err(|_| OUTCOME_REGISTRY_UNUSABLE)?;
         let rec = reg.find(Surface::Ssh, &id).ok_or(OUTCOME_NOT_PAIRED)?;
+        // An ended lease refuses before any key is shown or used (agent
+        // identity spec 3.1).
+        if !rec.lease_state(now).is_usable() {
+            return Err(OUTCOME_LEASE_EXPIRED);
+        }
         Ok(Client {
             label: rec.label.clone(),
             paired: true,

@@ -568,7 +568,8 @@ fn phone_notices_reach_the_mac() {
         notice,
         FfiNotice {
             kind: FfiNoticeKind::Lock,
-            from: phone.id.clone()
+            from: phone.id.clone(),
+            client_id: None,
         }
     );
     // Replayed, even by a new unlocker (the guard is in the local meta).
@@ -1319,4 +1320,186 @@ fn gate_hands_over_to_an_agent_only_session() {
     assert_eq!(init["result"]["serverInfo"]["name"], "onepass", "{init}");
     drop(r);
     host.stop();
+}
+
+// ---- agent identity (OP-27) and external actions (OP-28)
+
+#[test]
+fn agent_orders_go_from_the_phone_to_the_mac() {
+    let (mac, phone) = mac_and_phone();
+    mac.session.lock();
+    let unlocker = RemoteUnlocker::new(mac.path.clone(), mac.keys.clone()).unwrap();
+    let agent = "team:TEAMID0001:com.exemple.agent".to_owned();
+
+    // Revoke and suspend carry the agent; stop-all carries none.
+    for (kind, client) in [
+        (FfiNoticeKind::RevokeAgent, Some(agent.clone())),
+        (FfiNoticeKind::SuspendAgent, Some(agent.clone())),
+        (FfiNoticeKind::StopAllAgents, None),
+    ] {
+        let order = phone
+            .session
+            .seal_agent_order(phone.keys.clone(), mac.id.clone(), kind, client.clone())
+            .unwrap();
+        // The Lock reader leaves it alone (and unmarked).
+        assert!(
+            unlocker
+                .open_remote_notice(order.blob.clone(), None)
+                .is_err()
+        );
+        let notice = unlocker.open_agent_order(order.blob.clone()).unwrap();
+        assert_eq!(
+            notice,
+            FfiNotice {
+                kind,
+                from: phone.id.clone(),
+                client_id: client,
+            }
+        );
+        // Replays are refused like every notice.
+        assert!(unlocker.open_agent_order(order.blob).is_err());
+    }
+    // A malformed order is not sealed.
+    for (kind, client) in [
+        (FfiNoticeKind::RevokeAgent, None),
+        (FfiNoticeKind::StopAllAgents, Some(agent.clone())),
+        (FfiNoticeKind::Lock, None),
+        (FfiNoticeKind::SuspendAgent, Some(String::new())),
+    ] {
+        assert!(
+            phone
+                .session
+                .seal_agent_order(phone.keys.clone(), mac.id.clone(), kind, client)
+                .is_err()
+        );
+    }
+    // A Lock is not an order, and the order reader leaves it unmarked.
+    let lock = phone
+        .session
+        .seal_remote_notice(phone.keys.clone(), mac.id.clone(), FfiNoticeKind::Lock)
+        .unwrap();
+    assert!(unlocker.open_agent_order(lock.blob.clone()).is_err());
+    assert_eq!(
+        unlocker.open_remote_notice(lock.blob, None).unwrap().kind,
+        FfiNoticeKind::Lock
+    );
+    // Lock stays a plain notice, an agent order is not one.
+    assert!(
+        phone
+            .session
+            .seal_remote_notice(
+                phone.keys.clone(),
+                mac.id.clone(),
+                FfiNoticeKind::StopAllAgents
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn the_roster_reaches_the_phone_and_never_goes_back_in_time() {
+    let (mac, phone) = mac_and_phone();
+    let data = mac.dir.path().join("dev").display().to_string();
+    // Two signed rosters, the second newer (one second apart at least).
+    let first = mac
+        .session
+        .clone()
+        .seal_agent_roster(mac.keys.clone(), data.clone(), phone.id.clone())
+        .unwrap();
+    assert_eq!(first.to, phone.id);
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let second = mac
+        .session
+        .clone()
+        .seal_agent_roster(mac.keys.clone(), data, phone.id.clone())
+        .unwrap();
+    let roster = phone
+        .session
+        .open_agent_roster(phone.keys.clone(), second.blob.clone())
+        .unwrap();
+    assert_eq!(roster.mac, mac.id);
+    assert_eq!(roster.mac_name, "Mac de Camille");
+    assert!(roster.agents.is_empty());
+    // Read again: allowed (a roster is shown many times).
+    phone
+        .session
+        .open_agent_roster(phone.keys.clone(), second.blob)
+        .unwrap();
+    // Older than the kept one: refused.
+    assert_eq!(
+        phone
+            .session
+            .open_agent_roster(phone.keys.clone(), first.blob)
+            .unwrap_err(),
+        OnePassError::Integrity {
+            kind: "remote_replay".into()
+        }
+    );
+    assert_eq!(phone.session.agent_rosters().unwrap().len(), 1);
+    // A roster is not a request: the request path refuses it.
+    let third = mac
+        .session
+        .clone()
+        .seal_agent_roster(
+            mac.keys.clone(),
+            mac.dir.path().join("dev").display().to_string(),
+            phone.id.clone(),
+        )
+        .unwrap();
+    assert!(
+        phone
+            .session
+            .open_remote_request(phone.keys.clone(), third.blob)
+            .is_err()
+    );
+}
+
+#[test]
+fn an_external_action_is_approved_once_with_face_id() {
+    let (mac, phone) = mac_and_phone();
+    let mut b = body("external_action");
+    b.targets.clear();
+    let request = mac
+        .session
+        .seal_remote_request(
+            mac.keys.clone(),
+            phone.id.clone(),
+            FfiRemoteKind::ExternalAction,
+            b,
+        )
+        .unwrap();
+    let opened = phone
+        .session
+        .open_remote_request(phone.keys.clone(), request.blob.clone())
+        .unwrap();
+    assert_eq!(opened.kind, FfiRemoteKind::ExternalAction);
+    // Forced whatever the Mac asked: strong, never remembered.
+    assert!(opened.body.strong_required);
+    assert!(!opened.body.remember_allowed);
+    assert!(
+        phone
+            .session
+            .seal_remote_response(
+                phone.keys.clone(),
+                request.blob.clone(),
+                FfiRemoteDecision::Grant5m,
+                None
+            )
+            .is_err()
+    );
+    let answer = phone
+        .session
+        .seal_remote_response(
+            phone.keys.clone(),
+            request.blob,
+            FfiRemoteDecision::Once,
+            None,
+        )
+        .unwrap();
+    let r = mac
+        .session
+        .open_remote_response(mac.keys.clone(), answer)
+        .unwrap();
+    assert_eq!(r.decision, FfiRemoteDecision::Once);
+    assert_eq!(r.from, phone.id);
 }

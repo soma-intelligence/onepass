@@ -317,6 +317,57 @@ fn unpaired_client_is_refused_everywhere() {
     invalid(hcall(&mut h.tools, "get_item", json!({})));
 }
 
+const LEASE_EXPIRED: &str =
+    "lease expired: approve the renewal on your Mac or iPhone, then call again";
+
+#[test]
+fn an_ended_lease_refuses_before_anything_and_asks_for_renewal() {
+    let mut h = build(Setup {
+        policy: Box::new(open_policy),
+        answers: vec![Decision::AllowOnce; 4],
+        ..Setup::default()
+    });
+    // Usable lease: served.
+    h.data.set_lease(CLIENT_ID, T0 - 100, T0 + 60);
+    assert!(matches!(
+        hcall(&mut h.tools, "list_vaults", json!({})),
+        ToolOutcome::Ok(_)
+    ));
+    // The lease ends: refused, nothing read, nobody asked, the renewal hook told.
+    let told = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sink = told.clone();
+    let mut tools = h
+        .tools
+        .with_lease_expired(Box::new(move |id| sink.lock().unwrap().push(id.to_owned())));
+    h.clock.advance(Duration::from_secs(60));
+    for (tool, args) in [
+        ("list_vaults", json!({})),
+        (
+            "reveal_secret",
+            json!({"reference": "onepass://Dev/GitHub/password"}),
+        ),
+    ] {
+        assert_eq!(
+            refused(hcall(&mut tools, tool, args)),
+            LEASE_EXPIRED,
+            "{tool}"
+        );
+    }
+    assert!(h.approver.calls().is_empty());
+    assert_eq!(*h.port.resolved.borrow(), 0);
+    assert_eq!(told.lock().unwrap().as_slice(), [CLIENT_ID, CLIENT_ID]);
+    assert_eq!(
+        outcomes(&h.audit)[1..],
+        ["lease_expired".to_owned(), "lease_expired".to_owned()]
+    );
+    // Renewed: served again at the next call.
+    h.data.set_lease(CLIENT_ID, T0 + 61, T0 + 3_600);
+    assert!(matches!(
+        hcall(&mut tools, "list_vaults", json!({})),
+        ToolOutcome::Ok(_)
+    ));
+}
+
 #[test]
 // Unix only: runs a command or overwrites a file, both refused on Windows
 // until milestone X3 (see onepass-mcp runner and workspace).
@@ -993,4 +1044,162 @@ fn strong_auth_denials_count_toward_cooling_down() {
         );
     }
     assert_eq!(h.approver.calls().len(), 4);
+}
+
+// ---- request_approval (agent action approval spec 2026-11-29)
+
+fn approval_args(action: &str) -> Value {
+    json!({"action": action, "details": [{"label": "Dépôt", "value": "cleon"}],
+        "reason": "release"})
+}
+
+#[test]
+fn an_external_action_is_asked_every_time_strongly_and_logged_without_its_text() {
+    let mut h = build(Setup {
+        answers: vec![
+            Decision::AllowFor(Duration::from_secs(300)),
+            Decision::AllowOnce,
+            Decision::Deny,
+        ],
+        ..Setup::default()
+    });
+    let action = "git push origin main --token=tok-sekret-42";
+    // Approved: once only (no grant even if the approver offered one),
+    // with Touch ID on the Mac.
+    let v = ok(hcall(
+        &mut h.tools,
+        "request_approval",
+        approval_args(action),
+    ));
+    assert_eq!(v["approved"], true);
+    assert_eq!(v["approved_on"], "mac");
+    assert_eq!(h.strong.reasons().len(), 1);
+    // Asked again: nothing is remembered.
+    ok(hcall(
+        &mut h.tools,
+        "request_approval",
+        approval_args(action),
+    ));
+    assert_eq!(
+        refused(hcall(
+            &mut h.tools,
+            "request_approval",
+            approval_args(action)
+        )),
+        "denied by the user"
+    );
+    let asked = h.approver.calls();
+    assert_eq!(asked.len(), 3);
+    assert!(
+        asked
+            .iter()
+            .all(|r| r.strong_required && !r.remember_allowed)
+    );
+    assert_eq!(asked[0].action, "external_action");
+    assert_eq!(asked[0].details[0], ("action".into(), action.into()));
+    assert!(asked[0].targets.is_empty());
+    assert_eq!(
+        decisions(&h.audit),
+        ["once".to_owned(), "once".to_owned(), "denied".to_owned()]
+    );
+    for e in h.audit.entries() {
+        assert_eq!(e.action, "external_action");
+        assert_eq!(e.field.as_deref(), Some("git"));
+        let d = e.destination.clone().unwrap();
+        assert!(d.starts_with("sha256:"), "{d}");
+        assert!(e.vault_id.is_none() && e.item_id.is_none());
+        assert!(!format!("{e:?}").contains("tok-sekret-42"));
+    }
+}
+
+#[test]
+fn a_phone_approval_of_an_external_action_skips_touch_id() {
+    let mut h = build(Setup {
+        answers: vec![Decision::AllowOnce],
+        origins: vec![Some("phone:7f3a9c")],
+        ..Setup::default()
+    });
+    let v = ok(hcall(
+        &mut h.tools,
+        "request_approval",
+        approval_args("vercel --prod"),
+    ));
+    assert_eq!(v["approved_on"], "phone:7f3a9c");
+    assert!(h.strong.reasons().is_empty());
+    assert_eq!(
+        h.audit.entries()[0].approved_on.as_deref(),
+        Some("phone:7f3a9c")
+    );
+}
+
+#[test]
+fn a_failed_touch_id_refuses_the_external_action() {
+    let mut h = build(Setup {
+        answers: vec![Decision::AllowOnce],
+        strong: StrongOutcome::Denied,
+        ..Setup::default()
+    });
+    assert!(matches!(
+        hcall(
+            &mut h.tools,
+            "request_approval",
+            approval_args("az group delete")
+        ),
+        ToolOutcome::Refused(_)
+    ));
+}
+
+#[test]
+fn an_unpaired_or_ended_agent_cannot_even_ask() {
+    let mut h = build(Setup {
+        scopes: None,
+        answers: vec![Decision::AllowOnce],
+        ..Setup::default()
+    });
+    assert_eq!(
+        refused(hcall(
+            &mut h.tools,
+            "request_approval",
+            approval_args("git push")
+        )),
+        NOT_PAIRED
+    );
+    assert!(h.approver.calls().is_empty());
+
+    let mut h = build(Setup {
+        answers: vec![Decision::AllowOnce],
+        ..Setup::default()
+    });
+    h.data.set_lease(CLIENT_ID, T0 - 100, T0 - 1);
+    assert_eq!(
+        refused(hcall(
+            &mut h.tools,
+            "request_approval",
+            approval_args("git push")
+        )),
+        LEASE_EXPIRED
+    );
+    assert!(h.approver.calls().is_empty());
+}
+
+#[test]
+fn request_approval_arguments_are_checked_first() {
+    let mut h = build(Setup {
+        answers: vec![Decision::AllowOnce; 4],
+        ..Setup::default()
+    });
+    let many: Vec<Value> = (0..13)
+        .map(|i| json!({"label": format!("l{i}"), "value": "v"}))
+        .collect();
+    for args in [
+        json!({"action": ""}),
+        json!({"action": "x".repeat(201)}),
+        json!({"action": "git push", "details": many}),
+        json!({"action": "git push", "details": [{"label": "", "value": "v"}]}),
+        json!({"action": "git push", "extra": true}),
+        json!({}),
+    ] {
+        invalid(hcall(&mut h.tools, "request_approval", args));
+    }
+    assert!(h.approver.calls().is_empty());
 }

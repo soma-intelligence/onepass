@@ -35,6 +35,9 @@ pub const REQUEST_TTL_SECS: i64 = 60;
 pub const PHONE_CLOCK_SKEW_SECS: i64 = 120;
 /// How long the phone remembers the ids of the requests it has seen.
 pub const REPLAY_WINDOW_SECS: i64 = 86_400;
+/// An agent roster lives this long (agent identity spec 4.1): the phone
+/// reads it when its owner opens the agents screen, maybe days later.
+pub const ROSTER_TTL_SECS: i64 = 7 * 86_400;
 
 /// Messages larger than this are refused before they are parsed.
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;
@@ -61,16 +64,51 @@ pub enum RemoteKind {
     Pair,
     Lock,
     ForgetUnlock,
+    /// Mac to phone: the Mac's paired agents, for "Mes agents" (agent
+    /// identity spec 4.1). No answer.
+    AgentRoster,
+    /// Phone to Mac: suspend or revoke one agent, named by the only target
+    /// (agent identity spec 4.2).
+    RevokeAgent,
+    /// Phone to Mac: the kill switch, every agent suspended.
+    StopAllAgents,
+    /// Mac to phone: approve an action outside the vault (agent action
+    /// approval spec 3). Answered `Denied` or `Once`, never a grant.
+    ExternalAction,
 }
 
 impl RemoteKind {
-    /// Who sends this kind: `Lock` and `ForgetUnlock` are notices from the
-    /// phone to the Mac (spec 6.3, 6.4); every other kind goes from the Mac
-    /// to the phone.
+    /// Who sends this kind: `Lock`, `ForgetUnlock`, `RevokeAgent` and
+    /// `StopAllAgents` are notices from the phone to the Mac (spec 6.3, 6.4,
+    /// agent identity 4.2); every other kind goes from the Mac to the phone.
     pub fn sender_role(self) -> ApproverRole {
         match self {
-            RemoteKind::Lock | RemoteKind::ForgetUnlock => ApproverRole::Phone,
+            RemoteKind::Lock
+            | RemoteKind::ForgetUnlock
+            | RemoteKind::RevokeAgent
+            | RemoteKind::StopAllAgents => ApproverRole::Phone,
             _ => ApproverRole::Mac,
+        }
+    }
+
+    /// Whether the recipient answers this kind with a `RemoteResponse`.
+    /// Notices and rosters are never answered.
+    pub fn expects_answer(self) -> bool {
+        matches!(
+            self,
+            RemoteKind::Approve
+                | RemoteKind::Unlock
+                | RemoteKind::ApproveAndUnlock
+                | RemoteKind::Pair
+                | RemoteKind::ExternalAction
+        )
+    }
+
+    /// The longest lifetime a request of this kind may claim.
+    pub fn max_ttl(self) -> i64 {
+        match self {
+            RemoteKind::AgentRoster => ROSTER_TTL_SECS,
+            _ => REQUEST_TTL_SECS,
         }
     }
 
@@ -382,12 +420,22 @@ fn check_body_shape(kind: RemoteKind, body: &RequestBody) -> Result<()> {
     if (kind == RemoteKind::Pair) != body.transfer_key.is_some() {
         return Err(bad);
     }
+    match kind {
+        // The agent to act on, and nothing else.
+        RemoteKind::RevokeAgent if body.targets.len() != 1 => return Err(bad),
+        RemoteKind::StopAllAgents if !body.targets.is_empty() => return Err(bad),
+        // An external action is approved once, never remembered.
+        RemoteKind::ExternalAction if body.remember_allowed || !body.strong_required => {
+            return Err(bad);
+        }
+        _ => {}
+    }
     Ok(())
 }
 
 fn check_header_times(h: &RequestHeader) -> Result<()> {
     match h.expires_at.checked_sub(h.created_at) {
-        Some(ttl) if ttl > 0 && ttl <= REQUEST_TTL_SECS => Ok(()),
+        Some(ttl) if ttl > 0 && ttl <= h.kind.max_ttl() => Ok(()),
         _ => Err(Error::InvalidFormat("remote request lifetime")),
     }
 }
@@ -445,14 +493,51 @@ pub fn seal_request(
 }
 
 /// The receiving side: check recipient, sender (a Mac, or a phone for the
-/// notices `Lock` and `ForgetUnlock`), signature, expiry (with the phone's
-/// clock tolerance) and replay, then open the body.
+/// notices `Lock`, `ForgetUnlock`, `RevokeAgent` and `StopAllAgents`),
+/// signature, expiry (with the phone's clock tolerance) and replay, then open
+/// the body. An agent roster is refused here: it goes through `open_roster`.
 pub fn open_request(
     bytes: &[u8],
     me: &ApproverIdentity,
     approvers: &[ApproverEntry],
     now: i64,
     seen: &mut ReplayGuard,
+) -> Result<(RemoteRequest, RequestBody)> {
+    let (request, body) = open_any(bytes, me, approvers, now, Some(seen))?;
+    if request.kind == RemoteKind::AgentRoster {
+        return Err(Error::InvalidFormat("remote kind"));
+    }
+    Ok((request, body))
+}
+
+/// The phone side of an agent roster (agent identity spec 4.1): the same
+/// checks as `open_request` except the replay guard (the phone reads the
+/// same roster each time its owner opens the screen), and a roster not newer
+/// than `last_created_at` (the newest one kept for that Mac) is refused, so
+/// the transport cannot bring an older one back.
+pub fn open_roster(
+    bytes: &[u8],
+    me: &ApproverIdentity,
+    approvers: &[ApproverEntry],
+    now: i64,
+    last_created_at: Option<i64>,
+) -> Result<(RemoteRequest, RequestBody)> {
+    let (request, body) = open_any(bytes, me, approvers, now, None)?;
+    if request.kind != RemoteKind::AgentRoster {
+        return Err(Error::InvalidFormat("remote kind"));
+    }
+    if last_created_at.is_some_and(|last| request.created_at < last) {
+        return Err(integrity(IntegrityError::RemoteReplay));
+    }
+    Ok((request, body))
+}
+
+fn open_any(
+    bytes: &[u8],
+    me: &ApproverIdentity,
+    approvers: &[ApproverEntry],
+    now: i64,
+    mut seen: Option<&mut ReplayGuard>,
 ) -> Result<(RemoteRequest, RequestBody)> {
     let (env, skip) = parse_envelope(bytes, TYPE_REQUEST)?;
     let request: RemoteRequest = decode(&env.message[skip..], "remote request")?;
@@ -475,7 +560,10 @@ pub fn open_request(
     {
         return Err(integrity(IntegrityError::RemoteExpired));
     }
-    if seen.contains(&request.request_id) {
+    if seen
+        .as_ref()
+        .is_some_and(|g| g.contains(&request.request_id))
+    {
         return Err(integrity(IntegrityError::RemoteReplay));
     }
     check_header_times(&RequestHeader {
@@ -504,7 +592,9 @@ pub fn open_request(
     let body: RequestBody = decode(&plain, "remote request body")?;
     check_body_shape(request.kind, &body)?;
 
-    seen.record(request.request_id, now);
+    if let Some(g) = seen.as_mut() {
+        g.record(request.request_id, now);
+    }
     Ok((request, body))
 }
 
@@ -523,6 +613,13 @@ pub fn seal_response(
 ) -> Result<Vec<u8>> {
     if to.device_id != request.from {
         return Err(integrity(IntegrityError::RemoteWrongRecipient));
+    }
+    // Notices and rosters are never answered; an external action is
+    // approved once, never for a while (agent action approval spec 3).
+    if !request.kind.expects_answer()
+        || (request.kind == RemoteKind::ExternalAction && decision == RemoteDecision::Grant5m)
+    {
+        return Err(Error::InvalidFormat("remote decision"));
     }
     let response_ctx = kem_context(&request.request_id, request.to, request.from);
     let sealed_unlock = match (unlock_key, eph) {
@@ -1293,5 +1390,202 @@ mod tests {
         assert!(!s.contains("ab, ab"));
         let id = party(1, ApproverRole::Mac).id;
         assert!(!format!("{id:?}").contains("mlkem"));
+    }
+
+    fn agent_body(kind: RemoteKind) -> RequestBody {
+        let mut b = body();
+        b.remember_allowed = false;
+        b.details = Vec::new();
+        b.targets = match kind {
+            RemoteKind::RevokeAgent => vec!["team:ABC:com.example.agent".into()],
+            _ => Vec::new(),
+        };
+        if kind == RemoteKind::ExternalAction {
+            b.strong_required = true;
+            b.action = "external_action".into();
+            b.details = vec![("Action".into(), "git push origin main".into())];
+        }
+        b
+    }
+
+    #[test]
+    fn a_roster_lives_a_week_and_is_read_again() {
+        let (mac, phone) = (party(1, ApproverRole::Mac), party(2, ApproverRole::Phone));
+        let mut h = header(&mac, &phone, RemoteKind::AgentRoster);
+        h.expires_at = T + ROSTER_TTL_SECS;
+        let mut b = agent_body(RemoteKind::AgentRoster);
+        b.action = "agent_roster".into();
+        b.details = vec![("agent".into(), "{}".into())];
+        let blob = seal_request(&mac.id.signing, &phone.entry, h.clone(), &b).unwrap();
+        let approvers = list(&mac, &phone);
+        // Read twice: no replay guard.
+        for _ in 0..2 {
+            let (r, body) = open_roster(&blob, &phone.id, &approvers, T + 86_400, None).unwrap();
+            assert_eq!(r.kind, RemoteKind::AgentRoster);
+            assert_eq!(body.details.len(), 1);
+        }
+        // Never through the request path (which would answer it).
+        let mut seen = ReplayGuard::new();
+        assert!(open_request(&blob, &phone.id, &approvers, T, &mut seen).is_err());
+        // An older roster than the kept one is refused.
+        assert_eq!(
+            open_roster(&blob, &phone.id, &approvers, T, Some(T + 1)).unwrap_err(),
+            err(IntegrityError::RemoteReplay)
+        );
+        // A week is for rosters only.
+        let mut long = header(&mac, &phone, RemoteKind::Approve);
+        long.expires_at = T + ROSTER_TTL_SECS;
+        assert!(seal_request(&mac.id.signing, &phone.entry, long, &body()).is_err());
+        // A roster is never answered.
+        let (r, _) = open_roster(&blob, &phone.id, &approvers, T, None).unwrap();
+        assert!(
+            seal_response(
+                &phone.id.signing,
+                &mac.entry,
+                &r,
+                RemoteDecision::Once,
+                None,
+                None,
+                T
+            )
+            .is_err()
+        );
+        // A roster signed by a phone is refused (a roster comes from a Mac).
+        let other = party(3, ApproverRole::Phone);
+        let fake = RequestHeader {
+            from: other.id.device_id,
+            ..h
+        };
+        let approvers3 = vec![mac.entry.clone(), phone.entry.clone(), other.entry.clone()];
+        // seal_request refuses to address a roster to a phone from a phone...
+        let forged = seal_request(&other.id.signing, &phone.entry, fake, &b).unwrap();
+        // ...but even if forged, the phone refuses it: the sender is no Mac.
+        assert_eq!(
+            open_roster(&forged, &phone.id, &approvers3, T, None).unwrap_err(),
+            err(IntegrityError::RemoteUnknownDevice)
+        );
+    }
+
+    #[test]
+    fn agent_orders_go_from_the_phone_to_the_mac() {
+        let (mac, phone) = (party(1, ApproverRole::Mac), party(2, ApproverRole::Phone));
+        let approvers = list(&mac, &phone);
+        for kind in [RemoteKind::RevokeAgent, RemoteKind::StopAllAgents] {
+            let h = RequestHeader {
+                from: phone.id.device_id,
+                to: mac.id.device_id,
+                ..header(&mac, &phone, kind)
+            };
+            let blob =
+                seal_request(&phone.id.signing, &mac.entry, h.clone(), &agent_body(kind)).unwrap();
+            let mut seen = ReplayGuard::new();
+            let (r, b) = open_request(&blob, &mac.id, &approvers, T, &mut seen).unwrap();
+            assert_eq!(r.kind, kind);
+            assert_eq!(
+                b.targets.len(),
+                usize::from(kind == RemoteKind::RevokeAgent)
+            );
+            // Replayed: refused.
+            assert_eq!(
+                open_request(&blob, &mac.id, &approvers, T, &mut seen).unwrap_err(),
+                err(IntegrityError::RemoteReplay)
+            );
+            // A Mac cannot send an order: the phone is no recipient of it.
+            let from_mac = RequestHeader {
+                from: mac.id.device_id,
+                to: phone.id.device_id,
+                ..header(&mac, &phone, kind)
+            };
+            assert_eq!(
+                seal_request(&mac.id.signing, &phone.entry, from_mac, &agent_body(kind))
+                    .unwrap_err(),
+                err(IntegrityError::RemoteWrongRecipient)
+            );
+        }
+        // A revocation names exactly one agent.
+        let h = RequestHeader {
+            from: phone.id.device_id,
+            to: mac.id.device_id,
+            ..header(&mac, &phone, RemoteKind::RevokeAgent)
+        };
+        let mut b = agent_body(RemoteKind::RevokeAgent);
+        b.targets.clear();
+        assert!(seal_request(&phone.id.signing, &mac.entry, h, &b).is_err());
+    }
+
+    #[test]
+    fn an_external_action_is_approved_once_only() {
+        let (mac, phone) = (party(1, ApproverRole::Mac), party(2, ApproverRole::Phone));
+        let approvers = list(&mac, &phone);
+        let h = header(&mac, &phone, RemoteKind::ExternalAction);
+        let blob = seal_request(
+            &mac.id.signing,
+            &phone.entry,
+            h.clone(),
+            &agent_body(RemoteKind::ExternalAction),
+        )
+        .unwrap();
+        let mut seen = ReplayGuard::new();
+        let (r, b) = open_request(&blob, &phone.id, &approvers, T, &mut seen).unwrap();
+        assert_eq!(b.details[0].1, "git push origin main");
+        assert!(b.strong_required && !b.remember_allowed);
+        assert!(
+            seal_response(
+                &phone.id.signing,
+                &mac.entry,
+                &r,
+                RemoteDecision::Grant5m,
+                None,
+                None,
+                T
+            )
+            .is_err()
+        );
+        let answer = seal_response(
+            &phone.id.signing,
+            &mac.entry,
+            &r,
+            RemoteDecision::Once,
+            None,
+            None,
+            T,
+        )
+        .unwrap();
+        let mut pending = PendingRequests::new();
+        pending.insert_header(&h);
+        let got = open_response(&answer, &mac.id, &approvers, &mut pending, T).unwrap();
+        assert_eq!(got.decision, RemoteDecision::Once);
+        // A body that would allow a grant, or a weak gesture, is refused.
+        let mut lax = agent_body(RemoteKind::ExternalAction);
+        lax.remember_allowed = true;
+        assert!(seal_request(&mac.id.signing, &phone.entry, h.clone(), &lax).is_err());
+        let mut weak = agent_body(RemoteKind::ExternalAction);
+        weak.strong_required = false;
+        assert!(seal_request(&mac.id.signing, &phone.entry, h, &weak).is_err());
+    }
+
+    #[test]
+    fn an_unknown_kind_is_refused_cleanly() {
+        // An older build sees a kind it does not know as an index past its
+        // last variant: postcard refuses it, nothing panics. Simulate a
+        // future kind by patching the encoded index of a valid request.
+        let (mac, phone) = (party(1, ApproverRole::Mac), party(2, ApproverRole::Phone));
+        let blob = sealed(&mac, &phone);
+        let env: Envelope = decode(&blob, "env").unwrap();
+        let mut req: RemoteRequest = decode(&env.message[2..], "req").unwrap();
+        req.kind = RemoteKind::Approve;
+        let mut bytes = postcard::to_allocvec(&req).unwrap();
+        // The kind index sits right before the sealed body length prefix:
+        // find it by encoding with two kinds and diffing.
+        req.kind = RemoteKind::ExternalAction;
+        let other = postcard::to_allocvec(&req).unwrap();
+        let at = bytes.iter().zip(&other).position(|(a, b)| a != b).unwrap();
+        bytes[at] = 200;
+        assert!(decode::<RemoteRequest>(&bytes, "req").is_err());
+        let mut message = vec![VERSION, TYPE_REQUEST];
+        message.extend_from_slice(&bytes);
+        let wire = sign_message(&mac.id.signing, message).unwrap();
+        let mut seen = ReplayGuard::new();
+        assert!(open_request(&wire, &phone.id, &list(&mac, &phone), T, &mut seen).is_err());
     }
 }

@@ -477,6 +477,11 @@ impl<R: Read> LineReader<R> {
         }
     }
 
+    /// The reader underneath (to set its timeout).
+    pub fn get_ref(&self) -> &R {
+        &self.inner
+    }
+
     /// The next line, `None` at the end of the input.
     pub fn next_line(&mut self) -> io::Result<Option<Line>> {
         let mut line = Zeroizing::new(Vec::new());

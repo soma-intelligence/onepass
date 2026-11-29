@@ -500,3 +500,22 @@ guard.pv | not event(Restored(keyset_secret[])) | false
 guard_t_realms.pv | not attacker_p1(evalb(guard_oprf_key[],late[])) | false
 # guard_unpinned.pv : témoin négatif de G4, clés des realms lues dans le stockage : l'épinglage est nécessaire.
 guard_unpinned.pv | not event(DeviceOprf(oprf(evil[],x_2))) | false
+
+# agent_control.pv : ordres d'agents de l'iPhone, liste des agents du Mac,
+# approbation d'une action hors du coffre (specs OP-27 et OP-28, 2026-11-29).
+# Ordre appliqué comme venant du téléphone honnête : envoyé par lui, même type, même agent.
+agent_control.pv | event(MacApplied(mc,phone_id,k,cl_2,r)) ==> event(PhoneOrdered(mc,phone_id,k,cl_2,r)) | true
+# Liste montrée comme celle du Mac honnête : signée par lui, intacte.
+agent_control.pv | event(PhoneShowsRoster(mac_id,p,a_5)) ==> event(MacSentRoster(mac_id,p,a_5)) | true
+# Action externe lancée : le téléphone a approuvé cette demande, ce texte exact.
+agent_control.pv | event(MacRuns(mc,p,r,a_5)) ==> event(PhoneApproved(mc,p,r,a_5)) | true
+agent_control.pv | inj-event(MacRuns(mc,p,r,a_5)) ==> inj-event(PhoneApproved(mc,p,r,a_5)) | true
+agent_control.pv | event(PhoneApproved(mac_id,p,r,a_5)) ==> event(MacAsked(mac_id,p,r,a_5)) | true
+# Sanité : un ordre s'applique, une liste s'affiche, une action se lance.
+agent_control.pv | not event(MacApplied(mc,phone_id,k,cl_2,r)) | false
+agent_control.pv | not event(PhoneShowsRoster(mac_id,p,a_5)) | false
+agent_control.pv | not event(MacRuns(mc,p,r,a_5)) | false
+
+# agent_control_unsigned_broken.pv : le Mac applique un ordre sans vérifier la signature (variante cassée).
+agent_control_unsigned_broken.pv | event(MacApplied(mc,phone_id,k,cl_2,r)) ==> event(PhoneOrdered(mc,phone_id,k,cl_2,r)) | false
+agent_control_unsigned_broken.pv | event(MacRuns(mc,p,r,a_5)) ==> event(PhoneApproved(mc,p,r,a_5)) | true

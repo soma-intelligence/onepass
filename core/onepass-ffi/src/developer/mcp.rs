@@ -25,7 +25,8 @@ use onepass_core::Id;
 use onepass_core::model::{Item, KeyUseAction};
 use onepass_core::reference::SecretRef;
 use onepass_guard::{
-    AuditEntry, AuditLog, AuditSink, OUTCOME_NOT_PAIRED, SignedAuditSink, Surface, SystemClock,
+    ApprovalRequest, Approver, AuditEntry, AuditLog, AuditSink, Decision, OUTCOME_NOT_PAIRED,
+    RENEW_LEASE_ACTION, SignedAuditSink, Surface, SystemClock, challenge_code,
 };
 use onepass_mcp::runner::{RunOutput, RunRequest};
 use onepass_mcp::{
@@ -40,7 +41,10 @@ use onepass_peer::{CodeIdentity, effective_uid, identify_peer, identity_of_file,
 use onepass_ssh_agent::bind_socket;
 use zeroize::Zeroizing;
 
-use super::admin::{PairingState, app_policy, audit_admin, exposed_vaults, guard_state, pair};
+use super::admin::{
+    PairingState, app_policy, audit_admin, audit_admin_on, exposed_vaults, guard_state, pair,
+};
+use super::agents::{register_live, renew, unregister_live};
 use super::browser::{HubBrowser, agent_hub};
 use super::{
     AUDIT_FILE, CLIENTS_FILE, FfiDeveloperUi, FfiMcpClient, SERVER_STACK, SessionSigner,
@@ -521,6 +525,9 @@ fn serve_opened(opened: Opened, ctx: &Ctx) {
         proto,
         replay,
     } = opened;
+    // Seen by the agent manager while it lasts: suspending or revoking the
+    // agent ends it (agent identity spec 3.3).
+    let closer = stream.try_clone().ok();
     let writer = Arc::new(Mutex::new(stream));
     // Pairing waits for the user: it runs beside the session, so the
     // client's `initialize` is answered at once. The registry is read again
@@ -549,7 +556,21 @@ fn serve_opened(opened: Opened, ctx: &Ctx) {
         proto: proto.unwrap_or_default(),
         replay: replay.unwrap_or_default(),
     };
+    let state = guard_state(&ctx.dir, &ctx.account);
+    let live = closer.map(|c| {
+        register_live(
+            &state,
+            Surface::Mcp,
+            &context.client_id,
+            Box::new(move || {
+                let _ = c.shutdown(std::net::Shutdown::Both);
+            }),
+        )
+    });
     serve_session(ctx, context, mcp_rx, writer.clone(), pending, held);
+    if let Some(n) = live {
+        unregister_live(&state, n);
+    }
     if let Ok(w) = writer.lock() {
         let _ = w.shutdown(std::net::Shutdown::Both);
     }
@@ -558,22 +579,35 @@ fn serve_opened(opened: Opened, ctx: &Ctx) {
 /// Pairs a signed client the registry does not know, if the user agrees
 /// (the app checks presence too). Ad hoc and unsigned clients are only
 /// paired from the settings, by choosing their file.
+/// Whether `client_id` is paired, and then whether its lease is usable now.
+fn lease_usable(ctx: &Ctx, client_id: &str) -> Option<bool> {
+    let state = guard_state(&ctx.dir, &ctx.account);
+    let mut loader = state.loader.lock().unwrap_or_else(PoisonError::into_inner);
+    loader
+        .load(
+            &ctx.dir.join(CLIENTS_FILE),
+            &SessionSigner(ctx.session.clone()),
+            &ctx.account,
+        )
+        .ok()
+        .and_then(|reg| {
+            reg.find(Surface::Mcp, client_id)
+                .map(|r| r.lease_state(now_unix()).is_usable())
+        })
+}
+
 fn admit(ctx: &Ctx, hello: ClientHello) {
     let client = hello.context();
-    let known = {
-        let state = guard_state(&ctx.dir, &ctx.account);
-        let mut loader = state.loader.lock().unwrap_or_else(PoisonError::into_inner);
-        loader
-            .load(
-                &ctx.dir.join(CLIENTS_FILE),
-                &SessionSigner(ctx.session.clone()),
-                &ctx.account,
-            )
-            .map(|reg| reg.find(Surface::Mcp, &client.client_id).is_some())
-            .unwrap_or(false)
-    };
-    if known || !client.signed {
-        return;
+    let known = lease_usable(ctx, &client.client_id);
+    match known {
+        // Paired, lease ended: ask for a renewal (spec 3.2).
+        Some(false) => {
+            ask_renewal(ctx, &client.client_id, &client.label);
+            return;
+        }
+        Some(true) => return,
+        None if !client.signed => return,
+        None => {}
     }
     // One question at a time per client, and none for a while after a
     // refusal: relaunching the relay in a loop cannot wear the user down.
@@ -622,6 +656,96 @@ fn admit(ctx: &Ctx, hello: ClientHello) {
 
 /// How long a refused pairing stays refused without asking again.
 const PAIRING_COOLDOWN: Duration = Duration::from_secs(600);
+
+fn now_unix() -> i64 {
+    time::OffsetDateTime::now_utc().unix_timestamp()
+}
+
+/// Asks the owner to renew the lease of a paired client (agent identity
+/// spec 3.2): through the approval race (Mac panel or phone), a strong
+/// gesture, never remembered. One question at a time per client, none for
+/// `PAIRING_COOLDOWN` after a refusal.
+fn ask_renewal(ctx: &Ctx, client_id: &str, label: &str) {
+    let state = guard_state(&ctx.dir, &ctx.account);
+    {
+        let mut renewing = state
+            .renewing
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        match renewing.get(client_id) {
+            Some(PairingState::Asking) => return,
+            Some(PairingState::RefusedAt(at)) if at.elapsed() < PAIRING_COOLDOWN => return,
+            _ => {}
+        }
+        renewing.insert(client_id.to_owned(), PairingState::Asking);
+    }
+    // Renewed (or unpaired) since the refusal that called here: nothing to ask.
+    if lease_usable(ctx, client_id) != Some(false) {
+        state
+            .renewing
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(client_id);
+        return;
+    }
+    let Some(code) = challenge_code() else {
+        state
+            .renewing
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(client_id);
+        return;
+    };
+    let days = super::agents::lease_secs() / 86_400;
+    let request = ApprovalRequest {
+        surface: Surface::Mcp,
+        client: onepass_guard::sanitize_for_display(label),
+        client_verified: true,
+        action: RENEW_LEASE_ACTION.into(),
+        details: vec![("lease_days".into(), days.to_string())],
+        targets: Vec::new(),
+        remember_allowed: false,
+        strong_required: true,
+        confirm_code: code,
+    };
+    // Touch ID on the Mac whatever the window: a renewal is a new trust.
+    let answer = UiApprover {
+        ui: ctx.ui.clone(),
+        presence: true,
+    }
+    .approve(&request);
+    let mut renewing = state
+        .renewing
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if answer.decision == Decision::Deny {
+        renewing.insert(
+            client_id.to_owned(),
+            PairingState::RefusedAt(Instant::now()),
+        );
+        drop(renewing);
+        audit_admin_on(
+            &ctx.session,
+            &ctx.dir,
+            "client_lease_renewal_denied",
+            Some(client_id),
+            None,
+            answer.approved_on,
+            "denied",
+        );
+        return;
+    }
+    drop(renewing);
+    let origin = answer.approved_on.or_else(|| Some("mac".into()));
+    let dir_text = ctx.dir.to_string_lossy().into_owned();
+    let _ = renew(&ctx.session, &ctx.dir, &dir_text, client_id, origin);
+    // Released only once renewed: a refusal racing this one sees the new lease.
+    state
+        .renewing
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(client_id);
+}
 
 fn demux(mut lines: LineReader<UnixStream>, mcp: SyncSender<Zeroizing<Vec<u8>>>, pending: Pending) {
     while let Ok(Some(Line::Complete(line))) = lines.next_line() {
@@ -675,6 +799,7 @@ fn serve_session(
     let Ok(policy) = app_policy(&ctx.session, &ctx.dir) else {
         return;
     };
+    let label = client.label.clone();
     let narrowing = Narrowing {
         vaults: Some(exposed_vaults(&policy)),
         scopes: None,
@@ -736,6 +861,16 @@ fn serve_session(
     )
     .with_workspace(Box::new(workspace))
     .with_policy_source(policy_source)
+    .with_lease_expired({
+        let (ctx, label) = (ctx.clone(), label.clone());
+        Box::new(move |id: &str| {
+            let (ctx, id, label) = (ctx.clone(), id.to_owned(), label.clone());
+            let _ = thread::Builder::new()
+                .name("onepass-mcp-renew".into())
+                .stack_size(SERVER_STACK)
+                .spawn(move || ask_renewal(&ctx, &id, &label));
+        })
+    })
     // The bridge serves the same hub to the extension (`agent_wait`). A
     // session the phone opened for agents only fills no browser.
     .with_browser(Box::new(HubBrowser {

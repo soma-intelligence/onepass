@@ -51,6 +51,10 @@ pub const OUTCOME_HOST_NOT_BOUND: &str = "host_not_bound";
 /// replayed, unreadable): refused without a prompt.
 pub const OUTCOME_REGISTRY_UNUSABLE: &str = "registry_unusable";
 
+/// Outcome: the client's lease ended (agent identity spec 3.1): refused
+/// before any scope is read, until a renewal is approved.
+pub const OUTCOME_LEASE_EXPIRED: &str = "lease_expired";
+
 /// What happened, with opaque ids only: no secret values and no titles.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct AuditEntry {

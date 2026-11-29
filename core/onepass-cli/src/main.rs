@@ -18,6 +18,7 @@ mod secret_store;
 mod session;
 mod signer;
 
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -114,6 +115,16 @@ enum Command {
     /// Emergency Kit is not enough to guess the password offline.
     #[command(subcommand)]
     Guard(commands::guard::GuardCmd),
+    /// Ask the owner to approve an action outside the vault on their Mac or
+    /// iPhone (hooks: git pre-push, Claude Code). Runs Cleon's relay:
+    /// --action <text> [--detail L=V]... [--reason <text>] [--timeout <s>].
+    /// Exit 0 approved, 1 refused, 2 no answer, 3 refused by Cleon, 69 Cleon
+    /// unreachable.
+    #[command(disable_help_flag = true)]
+    Approve {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<OsString>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -149,6 +160,14 @@ fn run(cli: Cli) -> Result<(), CliError> {
     };
     let command = match cli.command {
         Command::Generate(args) => return commands::generate::run(&detached, args),
+        // No data directory, no banner: the relay asks the app.
+        Command::Approve { args } => {
+            let code = commands::approve::exec(&args);
+            return Err(CliError {
+                code: i32::from(code),
+                msg: "approval failed".into(),
+            });
+        }
         Command::Backup(BackupCmd::Inspect { file }) => {
             return commands::backup::inspect(&detached, &file);
         }
@@ -184,11 +203,16 @@ fn run(cli: Cli) -> Result<(), CliError> {
         Command::Travel(c) => commands::travel::run(&ctx, c),
         Command::Wifi(c) => commands::wifi::run(&ctx, c),
         Command::Guard(c) => commands::guard::run(&ctx, c),
-        Command::Generate(_) => unreachable!("handled above"),
+        Command::Generate(_) | Command::Approve { .. } => unreachable!("handled above"),
     }
 }
 
 fn main() -> ExitCode {
+    // `onepass approve`: straight to the relay, its exit code untouched.
+    let raw: Vec<OsString> = std::env::args_os().skip(1).collect();
+    if raw.first().is_some_and(|a| a == "approve") {
+        return ExitCode::from(commands::approve::exec(&raw[1..]));
+    }
     // clap exits with 2 on a bad command line; 2 means wrong password here.
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,

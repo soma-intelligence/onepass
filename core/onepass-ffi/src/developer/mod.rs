@@ -16,6 +16,7 @@
 #![cfg_attr(not(unix), allow(dead_code))]
 
 mod admin;
+pub(crate) mod agents;
 mod browser;
 // The MCP host and gate serve a Unix socket; Windows waits for the named
 // pipe of milestone X3 (spec 2026-10-30).
@@ -24,6 +25,7 @@ mod mcp;
 mod ssh;
 
 pub use admin::*;
+pub use agents::*;
 #[cfg(unix)]
 pub use mcp::*;
 pub use ssh::*;
