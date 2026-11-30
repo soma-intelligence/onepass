@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:31 -->
+<!-- board v1 prefix:OP next:32 -->
 
 ## Roadmap
 
@@ -16,9 +16,11 @@
   Reste : client complet sur la PR #12 ; serveur HTTP des 3 realms (Azure, AWS, GCP) à construire, pinned_realms() vide ; Quentin doit valider le coût des 3 realms avant déploiement.
 - OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27`
   Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
-  Reste : PR #19 (fix/mcp-relay-survives-lock) en CI ; après fusion, reconstruire l'app Mac (update-onepass.sh) pour livrer le nouvel onepass-mcp.
+  Reste : PR #19 fusionnée (d4a34be38) ; reconstruire l'app Mac (update-onepass.sh) pour livrer le nouvel onepass-mcp.
 - OP-28 P1 Validation par iPhone des actions sensibles des agents hors coffre (push, déploiement, dépense) `since:2026-11-29`
-  Reste : code fini sur feat/agent-identity (onepass-work/agents, 56fc6efe5), non poussé ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents ; puis merge
+  Reste : code fini sur feat/agent-identity (onepass-work/agents, 56fc6efe5), PR #20 ouverte (CI en cours) ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents ; puis merge
+- OP-31 P2 Ajout de carte bancaire depuis une capture d'écran (iPhone) `since:2026-11-29`
+  Reste : code écrit sur feat/card-screenshot (onepass-work/card-scan), non commité ; tests Rust et VaultKit et build iOS pas lancés ; installation sur iPhone 18 Pro Max bloquée (appareil « unavailable » : brancher en USB ou même Wi-Fi, déverrouiller) ; vérifier les 7 langues des chaînes contre docs/i18n.md (AGENTS.md en prévoit 4) ; PR après commit.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -59,7 +61,7 @@
 ## Done
 - OP-27 P1 Gestionnaire d'identité des agents : droits limités dans le temps, vue Mes agents sur iPhone, coupure à distance `since:2026-11-29` `done:2026-11-29`
 - OP-26 P1 Rotation automatique des clés API (GitHub, Azure, Stripe, OpenAI...) et alertes d'expiration `since:2026-11-29` `done:2026-11-29`
-  Reste : test réel avec de vrais jetons fournisseurs, revue des traductions de, ko, zh-Hans, choix de Quentin sur Stripe et la portée MCP. Code sur feat/key-rotation (onepass-work/key-rotation, 31a69ce14, non poussé).
+  Reste : test réel avec de vrais jetons fournisseurs, revue des traductions de, ko, zh-Hans, choix de Quentin sur Stripe et la portée MCP. Code sur feat/key-rotation (onepass-work/key-rotation, 31a69ce14), PR #21 ouverte.
 - OP-14 P2 Documents NFC : passeport (P1) `done:2026-11-27`
   Spec réglée le 2026-11-21, plan écrit (nfc-documents-p1-passport), code pas commencé.
 - OP-20 P1 Renommage de l'app en Cleon (nom affiché uniquement) `done:2026-11-26` `7ce3f12e1`
