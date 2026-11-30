@@ -38,6 +38,18 @@ struct ItemEditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: rxCards ? Theme.RX.Space.l : Theme.Space.l) {
                     EditorHeader(editor: editor, titleFocused: $titleFocused)
+                    #if os(iOS)
+                    // A new card: read it from a screenshot of the bank app instead of typing it.
+                    if editor.isNew, editor.draft.item.itemType == .creditCard {
+                        CardCaptureCard { card, virtual in
+                            editor.draft.apply(card, virtual: virtual)
+                            if editor.draft.item.title.trimmingCharacters(in: .whitespaces).isEmpty {
+                                editor.draft.item.title = card.suggestedTitle
+                            }
+                            titleFocused = false
+                        }
+                    }
+                    #endif
                     if let error = editor.generalError {
                         EditorCard {
                             Label(error, systemImage: "exclamationmark.triangle.fill")

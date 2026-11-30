@@ -119,6 +119,7 @@
 		5A3B3C0264919DA7784F2977 /* AccountsSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCFA55095EE1CC9CC844A31 /* AccountsSettings.swift */; };
 		5A77FCBD991A42F08BB234A7 /* OnePassFillApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20EF72EAB0026727380665A9 /* OnePassFillApp.swift */; };
 		5AD704952C61BCF3A67100E6 /* TravelSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAF97588217514C64DBA911D /* TravelSettings.swift */; };
+		5AE99A96A2D68D2222211FC7 /* CardCaptureImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8551738BF03698F941CCEAD /* CardCaptureImport.swift */; };
 		5DE41A7C5FE01F654EF03FC1 /* FillDefaults.swift in Sources */ = {isa = PBXBuildFile; fileRef = 546EE620AB471666B20A9F5B /* FillDefaults.swift */; };
 		5E518F39B88F872FDCDEA3E2 /* ItemHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D289240B5C3A4D53B9BEFA50 /* ItemHeader.swift */; };
 		5ED861184AA47805C66DBFDF /* RemoveMemberSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7456079C54A0A0E3B8DAA5B /* RemoveMemberSheet.swift */; };
@@ -754,6 +755,7 @@
 		E6608A2696A8CFEDC8DD3AD5 /* ChangePasswordSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChangePasswordSheet.swift; sourceTree = "<group>"; };
 		E7AEF89D2CEB58AAF425BA2C /* CodesWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodesWidget.swift; sourceTree = "<group>"; };
 		E82760DEA71118ECB0D50446 /* OpenItemIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenItemIntent.swift; sourceTree = "<group>"; };
+		E8551738BF03698F941CCEAD /* CardCaptureImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardCaptureImport.swift; sourceTree = "<group>"; };
 		E9BC40A3955486B6535DA4A9 /* TextFieldEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextFieldEditor.swift; sourceTree = "<group>"; };
 		E9E954337A597A29939BD2F6 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		EAF0D739CD7A2D45AC31B199 /* Picker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Picker.swift; sourceTree = "<group>"; };
@@ -875,6 +877,7 @@
 		00B0D0FFCF88F5064844C0BD /* Scan */ = {
 			isa = PBXGroup;
 			children = (
+				E8551738BF03698F941CCEAD /* CardCaptureImport.swift */,
 				56C35CF0DAA63E62C26EB4CA /* PassportScanFlow.swift */,
 				DDA85AFA08E05EC86B1C9684 /* PassportScanModel.swift */,
 				B224FF3D830187D4C045F92B /* ScanEntrySheet.swift */,
@@ -2432,6 +2435,7 @@
 				3B5912DB886A1E8510C4F27E /* BrowseRoot.swift in Sources */,
 				914EB56D92941137E477FBE9 /* BrowserBridgeViews.swift in Sources */,
 				9A952DB689DEB0906908E2DF /* CSCAMasterList.swift in Sources */,
+				5AE99A96A2D68D2222211FC7 /* CardCaptureImport.swift in Sources */,
 				C4550C8291E1A38748E6FC67 /* CategoryListView.swift in Sources */,
 				9A242C6769B71380072A5909 /* ChangePasswordSheet.swift in Sources */,
 				F44F6C0E0EFB3EA752AB6B93 /* CoinIcon.swift in Sources */,
