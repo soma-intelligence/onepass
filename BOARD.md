@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:32 -->
+<!-- board v1 prefix:OP next:33 -->
 
 ## Roadmap
 
@@ -21,6 +21,7 @@
   Reste : code fini sur feat/agent-identity (onepass-work/agents, 56fc6efe5), PR #20 ouverte (CI en cours) ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents ; puis merge
 - OP-31 P2 Ajout de carte bancaire depuis une capture d'écran (iPhone) `since:2026-11-29`
   Reste : code écrit sur feat/card-screenshot (onepass-work/card-scan), non commité ; tests Rust et VaultKit et build iOS pas lancés ; installation sur iPhone 18 Pro Max bloquée (appareil « unavailable » : brancher en USB ou même Wi-Fi, déverrouiller) ; vérifier les 7 langues des chaînes contre docs/i18n.md (AGENTS.md en prévoit 4) ; PR après commit.
+- OP-32 P1 Carte bancaire depuis une capture d'écran (iOS) `since:2026-11-29`
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
