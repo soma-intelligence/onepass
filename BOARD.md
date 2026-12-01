@@ -20,7 +20,7 @@
 - OP-28 P1 Validation par iPhone des actions sensibles des agents hors coffre (push, déploiement, dépense) `since:2026-11-29`
   Reste : code fini sur feat/agent-identity (onepass-work/agents, 56fc6efe5), non poussé ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents ; puis merge
 - OP-32 P1 Missions et provenance pour le remplissage agent, cible navigateur intégré de Claude `since:2026-12-01`
-  Reste : spec écrite sur la branche docs/agent-fill-missions (non poussée), à relire par Quentin ; puis essai AXURL dans le navigateur intégré de Claude, puis plan
+  Reste : spec validée 2026-12-01 (branche docs/agent-fill-missions, non poussée) ; essai AXURL bloqué : la fenêtre Claude de la session doit être ouverte sur l'espace courant avec le navigateur intégré visible ; puis plan
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
