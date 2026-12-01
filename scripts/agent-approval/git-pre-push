@@ -1,0 +1,68 @@
+#!/bin/sh
+# Cleon: approve pushes to protected branches on your Mac or iPhone.
+#
+# Install in one repository:   cp git-pre-push .git/hooks/pre-push
+# or for every repository:     git config --global core.hooksPath <folder holding pre-push>
+#
+# Protected branches: git config cleon.approve.branches "main master" (default).
+# Tags too:           git config cleon.approve.tags true
+# The approval command: ONEPASS_APPROVE_BIN (default: onepass).
+#
+# Fails closed: a refusal, no answer, or Cleon unreachable stops the push.
+# Git's own option to skip hooks still works by hand (see the guide).
+
+remote="$1"
+bin="${ONEPASS_APPROVE_BIN:-onepass}"
+branches="$(git config --get cleon.approve.branches 2>/dev/null)"
+[ -n "$branches" ] || branches="main master"
+tags="$(git config --bool --get cleon.approve.tags 2>/dev/null)"
+zero="0000000000000000000000000000000000000000"
+top="$(git rev-parse --show-toplevel 2>/dev/null)"
+repo="$(basename "${top:-?}")"
+
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -n "$remote_ref" ] || continue
+    protected=""
+    case "$remote_ref" in
+        refs/heads/*)
+            name="${remote_ref#refs/heads/}"
+            for b in $branches; do
+                [ "$name" = "$b" ] && protected=1
+            done
+            ;;
+        refs/tags/*)
+            name="${remote_ref#refs/tags/}"
+            [ "$tags" = "true" ] && protected=1
+            ;;
+        *) name="$remote_ref" ;;
+    esac
+    [ -n "$protected" ] || continue
+    if [ "$local_sha" = "$zero" ]; then
+        action="git push $remote :$name"
+        count="delete"
+    else
+        action="git push $remote $name"
+        if [ "$remote_sha" = "$zero" ]; then
+            count="$(git rev-list --count "$local_sha" 2>/dev/null)"
+        else
+            count="$(git rev-list --count "$remote_sha..$local_sha" 2>/dev/null)"
+            # A push that is not a fast-forward rewrites the branch: say so.
+            if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+                action="$action --force"
+            fi
+        fi
+    fi
+    "$bin" approve --action "$action" \
+        --detail "Dépôt=${repo}" \
+        --detail "Commits=${count:-?}" \
+        --wait
+    code=$?
+    case "$code" in
+        0) ;;
+        1) echo "cleon: push of $name refused on your Mac or iPhone." >&2; status=1 ;;
+        2) echo "cleon: no answer in time, push of $name stopped." >&2; status=1 ;;
+        *) echo "cleon: approval unavailable (exit $code), push of $name stopped." >&2; status=1 ;;
+    esac
+done
+exit $status

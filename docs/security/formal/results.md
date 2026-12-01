@@ -31,6 +31,16 @@
 | account_kem_x25519_broken.pv | `not event(VaultAccepted(acct_main,s,v_6,k_2))` | false | false |
 | account_kem_x25519_broken.pv | `not event(ItemRead(acct_main,v_6,i,m_2))` | false | false |
 | account_kem_x25519_broken.pv | `not event(ItemWritten(acct_main,v_6,m_2))` | false | false |
+| agent_control.pv | `event(MacApplied(mc,phone_id,k,cl_2,r)) ==> event(PhoneOrdered(mc,phone_id,k,cl_2,r))` | true | true |
+| agent_control.pv | `event(PhoneShowsRoster(mac_id,p,a_5)) ==> event(MacSentRoster(mac_id,p,a_5))` | true | true |
+| agent_control.pv | `event(MacRuns(mc,p,r,a_5)) ==> event(PhoneApproved(mc,p,r,a_5))` | true | true |
+| agent_control.pv | `inj-event(MacRuns(mc,p,r,a_5)) ==> inj-event(PhoneApproved(mc,p,r,a_5))` | true | true |
+| agent_control.pv | `event(PhoneApproved(mac_id,p,r,a_5)) ==> event(MacAsked(mac_id,p,r,a_5))` | true | true |
+| agent_control.pv | `not event(MacApplied(mc,phone_id,k,cl_2,r))` | false | false |
+| agent_control.pv | `not event(PhoneShowsRoster(mac_id,p,a_5))` | false | false |
+| agent_control.pv | `not event(MacRuns(mc,p,r,a_5))` | false | false |
+| agent_control_unsigned_broken.pv | `event(MacApplied(mc,phone_id,k,cl_2,r)) ==> event(PhoneOrdered(mc,phone_id,k,cl_2,r))` | false | false |
+| agent_control_unsigned_broken.pv | `event(MacRuns(mc,p,r,a_5)) ==> event(PhoneApproved(mc,p,r,a_5))` | true | true |
 | bridge.pv | `not (event(HostPaired(p_2,t_4,k_2)) && attacker(k_2))` | true | true |
 | bridge.pv | `not (event(ExtConfirm(p_2,t_4,k_2)) && attacker(k_2))` | true | true |
 | bridge.pv | `not (event(SessionKey(hon,r,s,k_2)) && attacker(k_2))` | true | true |

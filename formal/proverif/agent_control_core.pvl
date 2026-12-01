@@ -1,0 +1,197 @@
+(* OnePass formal model: agent orders from the iPhone, the agent roster
+   from the Mac, and the phone's approval of an action outside the vault
+   (agent identity spec 2026-11-29 section 4, agent action approval spec
+   2026-11-29 section 3). Shared by agent_control.pv and its broken
+   variant agent_control_unsigned_broken.pv (loaded after common.pvl with
+   the "formal-lib: agent_control_core.pvl" directive).
+
+   Sources: core/onepass-core/src/remote.rs (RemoteKind AgentRoster,
+   RevokeAgent, StopAllAgents, ExternalAction; sender_role,
+   expects_answer, check_body_shape, open_request, open_roster,
+   seal_response, open_response), core/onepass-ffi/src/remote.rs
+   (seal_agent_order, RemoteUnlocker::open_remote_notice,
+   seal_remote_request, open_agent_roster), core/onepass-ffi/src/developer
+   (apply_agent_order, seal_agent_roster).
+
+   Protocol:
+   - Orders (RevokeAgent, StopAllAgents): the phone signs a request whose
+     sender role is Phone and whose recipient is the Mac; the Mac checks
+     the signature of the device the message names, that this device is a
+     phone of the approver list, that the kind is an order, and applies
+     it (suspend, revoke, stop every agent).
+   - Roster (AgentRoster): the Mac signs the list of its agents for one
+     phone; the phone checks the signature of the Mac the message names
+     and shows the list for that Mac.
+   - External action (ExternalAction): the Mac signs a request carrying
+     the action text the agent sent (any text: the attacker chooses it),
+     with a fresh request id, and waits for one answer. The phone shows
+     the text and answers Once or Denied with a signed response. The Mac
+     lets the action run only on a Once from the phone the request went
+     to, for the pending request id.
+
+   Attacker: CloudKit is the public channel c (read, drop, replay,
+   reorder, forge). A second phone (phone2) and a second Mac (mac2) are in
+   the approver list with their signing keys public.
+
+   Abstractions (each one only removes refusals, or gives the attacker
+   more, unless said otherwise):
+   - bodies are sent in clear: the sealing to the recipient's KEM key
+     (seal_request) only hides them, and the properties here are
+     authenticity, so a clear body gives the attacker more.
+   - clocks and expiry (created_at, expires_at, the roster's 7 days, the
+     monotonic created_at of the roster on the phone) are not modeled:
+     they only refuse. Roster freshness is therefore not claimed.
+   - the replay guard of notices on the Mac is not modeled: an order is
+     idempotent (suspending, revoking or stopping twice changes nothing),
+     so only non-injective authenticity is claimed for orders.
+   - the external action's one-use pending request (open_response takes
+     the request id) is the shape of the Mac process: one instance, one
+     request, at most one accepted answer, as in remote_unlock_core.pvl.
+   - Face ID on the phone and Touch ID on the Mac are out of the model
+     (the honest phone approves whenever the user would). *)
+
+(* remote.rs: SIGN_DOMAIN, TYPE_REQUEST, TYPE_RESPONSE. *)
+const dom_remote_msg: bitstring.
+const t_req: bitstring.
+const t_resp: bitstring.
+
+(* remote.rs: RemoteKind. *)
+const kind_revoke_agent: bitstring.
+const kind_stop_all: bitstring.
+const kind_roster: bitstring.
+const kind_external: bitstring.
+const kind_approve: bitstring.
+
+(* remote.rs: RemoteDecision (Grant5m is refused for ExternalAction by
+   seal_response; the honest phone never sends it, the attacker may). *)
+const dec_denied: bitstring.
+const dec_once: bitstring.
+const dec_grant5m: bitstring.
+
+(* Device ids, public. mac2_id and phone2_id are the compromised ones. *)
+const mac_id: bitstring.
+const phone_id: bitstring.
+const mac2_id: bitstring.
+const phone2_id: bitstring.
+
+(* Variants: the Mac checks the order's signature (sig_checked) or not
+   (sig_skipped, the broken variant). *)
+const sig_checked: bitstring.
+const sig_skipped: bitstring.
+
+(* No target (StopAllAgents). *)
+const no_target: bitstring.
+
+(* remote.rs: sign_message, the wire envelope. *)
+letfun signed(sk: skey, m: bitstring) = (m, sign_dom(sk, dom_remote_msg, m)).
+
+(* The phone sent order kind for client cl to mac, request id r:
+   (mac, phone, kind, client, r). *)
+event PhoneOrdered(bitstring, bitstring, bitstring, bitstring, bitstring).
+(* The Mac applied it. *)
+event MacApplied(bitstring, bitstring, bitstring, bitstring, bitstring).
+(* The Mac sent its roster a to phone p: (mac, phone, a). *)
+event MacSentRoster(bitstring, bitstring, bitstring).
+(* The phone showed roster a as the one of mac. *)
+event PhoneShowsRoster(bitstring, bitstring, bitstring).
+(* The Mac asked the phone about action a, request r: (mac, phone, r, a). *)
+event MacAsked(bitstring, bitstring, bitstring, bitstring).
+(* The phone approved request r of mac, having shown action a. *)
+event PhoneApproved(bitstring, bitstring, bitstring, bitstring).
+(* The Mac let action a run for request r. *)
+event MacRuns(bitstring, bitstring, bitstring, bitstring).
+
+(* ---- orders, phone to Mac ---- *)
+
+(* seal_agent_order: RevokeAgent with one target, StopAllAgents with
+   none. The client id is the user's choice (the attacker's, here). *)
+let PhoneOrder(sk_ph: skey) =
+  in(c, (kind: bitstring, cl: bitstring));
+  if kind = kind_revoke_agent || kind = kind_stop_all then
+  new rid: bitstring;
+  event PhoneOrdered(mac_id, phone_id, kind, cl, rid);
+  out(c, signed(sk_ph, (t_req, rid, phone_id, mac_id, kind, cl))).
+
+(* open_remote_notice then apply_agent_order. verify_sender takes the key
+   of the device the message names; the sender role of an order is
+   Phone, so only phone_id and phone2_id (the phones of the list) pass. *)
+let MacOrders(mode: bitstring, vk_ph: pkey, vk_ph2: pkey, vk_mac2: pkey) =
+  in(c, (m: bitstring, sig: bitstring));
+  let (=t_req, rid: bitstring, from: bitstring, =mac_id, kind: bitstring,
+       cl: bitstring) = m in
+  if kind = kind_revoke_agent || kind = kind_stop_all then
+  if mode = sig_skipped then
+    event MacApplied(mac_id, from, kind, cl, rid)
+  else if from = phone_id then (
+    if verify_dom(vk_ph, dom_remote_msg, m, sig) = true then
+    event MacApplied(mac_id, from, kind, cl, rid))
+  else if from = phone2_id then (
+    if verify_dom(vk_ph2, dom_remote_msg, m, sig) = true then
+    event MacApplied(mac_id, from, kind, cl, rid)).
+
+(* ---- roster, Mac to phone ---- *)
+
+let MacRoster(sk_mac: skey) =
+  in(c, a: bitstring);
+  new rid: bitstring;
+  event MacSentRoster(mac_id, phone_id, a);
+  out(c, signed(sk_mac, (t_req, rid, mac_id, phone_id, kind_roster, a))).
+
+(* open_agent_roster: the sender role of a roster is Mac. *)
+let PhoneRoster(vk_mac: pkey, vk_mac2: pkey) =
+  in(c, (m: bitstring, sig: bitstring));
+  let (=t_req, rid: bitstring, from: bitstring, =phone_id, =kind_roster,
+       a: bitstring) = m in
+  if from = mac_id then (
+    if verify_dom(vk_mac, dom_remote_msg, m, sig) = true then
+    event PhoneShowsRoster(mac_id, phone_id, a))
+  else if from = mac2_id then (
+    if verify_dom(vk_mac2, dom_remote_msg, m, sig) = true then
+    event PhoneShowsRoster(mac2_id, phone_id, a)).
+
+(* ---- external action, Mac asks, phone answers ---- *)
+
+(* seal_remote_request(ExternalAction) for the action a the agent sent,
+   then open_response: the listed phone, the pending request id, Once
+   only (an approval is never remembered). *)
+let MacExternal(sk_mac: skey, vk_ph: pkey) =
+  in(c, a: bitstring);
+  new rid: bitstring;
+  event MacAsked(mac_id, phone_id, rid, a);
+  out(c, signed(sk_mac, (t_req, rid, mac_id, phone_id, kind_external, a)));
+  in(c, (resp: bitstring, sig: bitstring));
+  let (=t_resp, =rid, =phone_id, =mac_id, dec: bitstring) = resp in
+  if verify_dom(vk_ph, dom_remote_msg, resp, sig) = true then
+  if dec = dec_once then
+  event MacRuns(mac_id, phone_id, rid, a).
+
+(* open_remote_request of an ExternalAction from mac, the user's choice,
+   seal_remote_response (Once or Denied). *)
+let PhoneExternal(mac: bitstring, vk_mac: pkey, sk_ph: skey) =
+  in(c, (m: bitstring, sig: bitstring));
+  if verify_dom(vk_mac, dom_remote_msg, m, sig) = true then
+  let (=t_req, rid: bitstring, =mac, =phone_id, =kind_external,
+       a: bitstring) = m in
+  in(c, dec: bitstring);
+  if dec = dec_once then (
+    event PhoneApproved(mac, phone_id, rid, a);
+    out(c, signed(sk_ph, (t_resp, rid, phone_id, mac, dec_once))))
+  else
+    out(c, signed(sk_ph, (t_resp, rid, phone_id, mac, dec_denied))).
+
+let AgentControl(mode: bitstring) =
+  new sk_mac: skey; new sk_ph: skey;
+  new sk_mac2: skey; new sk_ph2: skey;
+  out(c, (sk_mac2, sk_ph2));
+  let vk_mac = pk(sk_mac) in
+  let vk_ph = pk(sk_ph) in
+  let vk_mac2 = pk(sk_mac2) in
+  let vk_ph2 = pk(sk_ph2) in
+  out(c, (vk_mac, vk_ph, vk_mac2, vk_ph2));
+  ((! PhoneOrder(sk_ph)) |
+   (! MacOrders(mode, vk_ph, vk_ph2, vk_mac2)) |
+   (! MacRoster(sk_mac)) |
+   (! PhoneRoster(vk_mac, vk_mac2)) |
+   (! MacExternal(sk_mac, vk_ph)) |
+   (! PhoneExternal(mac_id, vk_mac, sk_ph)) |
+   (! PhoneExternal(mac2_id, vk_mac2, sk_ph))).

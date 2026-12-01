@@ -33,6 +33,7 @@
 		0E0EEAC7A7E29FDA64422D57 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = DE732F4D473E8768C899CD4A /* Localizable.xcstrings */; };
 		0E4B2B376FF74E3BA0C40101 /* Pill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DF00A918490262C6DD72678 /* Pill.swift */; };
 		0E9D6B125A12F9AEA3FC361B /* AppModel+Accounts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0678ACD447C474D9C9FA95CA /* AppModel+Accounts.swift */; };
+		0FAB6FA8B27B816C916C385F /* MyAgentsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3E2C2B1CA759674027290F6 /* MyAgentsView.swift */; };
 		0FEE4F27F2083359D12163E0 /* IdentityChangeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40A16278188C339AA5210876 /* IdentityChangeView.swift */; };
 		105CA920482F1F48B964BE6A /* Filler.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF792B77F277D3C0B97B16A9 /* Filler.swift */; };
 		116889BCA47AF3D26B09A0BB /* EditorAccessibilityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35781A6DB2B93CD30228A712 /* EditorAccessibilityUITests.swift */; };
@@ -109,6 +110,7 @@
 		5156E543C4981476E3C13656 /* DebugItems.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20B8451FA00D38A8278D9655 /* DebugItems.swift */; };
 		51CFFB68BE02A31F4AB753F5 /* OnePassAutoFill.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8EB6BA4A2EAD63E4BE27D5CE /* OnePassAutoFill.appex */; platformFilters = (ios, macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5280793E24377FB837D7C938 /* WatchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 330D495CC522DCE23D31E82D /* WatchRootView.swift */; };
+		52C192C812404DCFD1D8B09B /* AgentsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F15EE998130A8D929F72A3C3 /* AgentsSection.swift */; };
 		53AB744F8ECC8196673DB950 /* OnePassWatchWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A344652AA716F92A12D10F /* OnePassWatchWidgets.swift */; };
 		5488DA9BE99F72271C2E8276 /* AutoFillRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5F71DF9FCDFF66C5C246AEE /* AutoFillRootView.swift */; };
 		559B413B9707467C1A1011F5 /* FillAnywhereSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 502E94BCC9BDC989173E6A5B /* FillAnywhereSettings.swift */; };
@@ -691,6 +693,7 @@
 		B0C4A8E1F604636FF7658971 /* ShareVaultSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareVaultSheet.swift; sourceTree = "<group>"; };
 		B19AE94E6DFF90D6CABA8FD0 /* OnePassAutoFillUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OnePassAutoFillUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B224FF3D830187D4C045F92B /* ScanEntrySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanEntrySheet.swift; sourceTree = "<group>"; };
+		B3E2C2B1CA759674027290F6 /* MyAgentsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyAgentsView.swift; sourceTree = "<group>"; };
 		B6B6A1BAE0385A425AE55355 /* ItemZoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemZoom.swift; sourceTree = "<group>"; };
 		B6C0F7A8465CB2F22FBD375B /* site-pack-manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "site-pack-manifest.json"; sourceTree = "<group>"; };
 		B6DE8B11ED2A34859A81ADE0 /* FillKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FillKit; path = FillKit; sourceTree = SOURCE_ROOT; };
@@ -770,6 +773,7 @@
 		EF5958FEC0BD04209B6E6583 /* TravelTripUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TravelTripUITests.swift; sourceTree = "<group>"; };
 		F0B70DA81485FABCED6D9346 /* Sidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sidebar.swift; sourceTree = "<group>"; };
 		F0DD3EFE43A5A24EBBA6F716 /* Commands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Commands.swift; sourceTree = "<group>"; };
+		F15EE998130A8D929F72A3C3 /* AgentsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentsSection.swift; sourceTree = "<group>"; };
 		F1CFFAEB23B34F56116FCABF /* SafetyNumberView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafetyNumberView.swift; sourceTree = "<group>"; };
 		F3B2F5C85FF2EA36E6C4863A /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
 		F4424E39F848DCBA4C2959EB /* AutoFillUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoFillUITests.swift; sourceTree = "<group>"; };
@@ -1436,6 +1440,7 @@
 			isa = PBXGroup;
 			children = (
 				6C79712E88469993C8B12D6D /* AgentRequestView.swift */,
+				F15EE998130A8D929F72A3C3 /* AgentsSection.swift */,
 				35BC01A25495F3371464D130 /* ApprovalPanel.swift */,
 				B8903B2CB9AEB2C38323B4CE /* AuditLogView.swift */,
 				C12E0E8286297CA68D0517E2 /* DeveloperSettingsPage.swift */,
@@ -1508,6 +1513,7 @@
 				6578DD1A294793BBA2E5AB8A /* IconCheckSettings.swift */,
 				2F45C46BA4FEB08CD8A7C5FE /* ImportSheet.swift */,
 				0D982919CC9E366DCF914D57 /* MigrationSheet.swift */,
+				B3E2C2B1CA759674027290F6 /* MyAgentsView.swift */,
 				1ECD33A35C0C4AE83116C22C /* RXMacSettings.swift */,
 				D5C3BD94740BA327E299532A /* RXSettingsView.swift */,
 				063D005E39A84279670853E7 /* RXWallpaperSettings.swift */,
@@ -2414,6 +2420,7 @@
 				7465E409D50F89C2A535D645 /* AddPasskeyRow.swift in Sources */,
 				9D7B0465F8F84A1BC0F77CAA /* AddressEditor.swift in Sources */,
 				AC97612BBB4918DE3AF1B3FE /* AgentRequestView.swift in Sources */,
+				52C192C812404DCFD1D8B09B /* AgentsSection.swift in Sources */,
 				88855E27AFF53DF2C4EA1589 /* AgentsSettings.swift in Sources */,
 				E1F9ECC90A514F5FE2FE9875 /* AllAccountsSearch.swift in Sources */,
 				D1E20AAFA715394200DE33E0 /* AppIconSettings.swift in Sources */,
@@ -2505,6 +2512,7 @@
 				2370DDB10983D8E556FD40DB /* MigrationSheet.swift in Sources */,
 				9DE84FC2711722167F45A359 /* MoneyNumberEditor.swift in Sources */,
 				EBFCF37147E4D615A6282172 /* MoveToVaultMenu.swift in Sources */,
+				0FAB6FA8B27B816C916C385F /* MyAgentsView.swift in Sources */,
 				C90860D5CEE2203B6ADB77C2 /* Nearby.swift in Sources */,
 				B6F74C3A30CD7A8C8205842C /* NewItemMenu.swift in Sources */,
 				C0BBE79D412D429E2E0A5C77 /* OnboardingFlow.swift in Sources */,

@@ -13,6 +13,11 @@ public protocol RemoteResponderSession: Sendable {
     ) throws -> Data
     func acceptEnrollment(keys: FfiApproverKeys, requestBlob: Data) throws -> Data
     func sealRemoteNotice(keys: FfiApproverKeys, mac: String, kind: FfiNoticeKind) throws -> FfiSealedRequest
+    func sealAgentOrder(
+        keys: FfiApproverKeys, mac: String, kind: FfiNoticeKind, clientId: String?
+    ) throws -> FfiSealedRequest
+    func openAgentRoster(keys: FfiApproverKeys, blob: Data) throws -> FfiAgentRoster
+    func agentRosters() throws -> [FfiAgentRoster]
 }
 
 extension Session: RemoteResponderSession {}
@@ -38,8 +43,10 @@ public struct OpenedRequest: Sendable, Identifiable {
     public var isUnlock: Bool { kind == .unlock || kind == .approveAndUnlock }
     /// The Mac sends `K_r` (spec 6.1).
     public var isPairing: Bool { kind == .pair }
+    /// An action outside the vault (agent action approval spec 3): approved once, never for minutes.
+    public var isExternalAction: Bool { kind == .externalAction }
     /// "Autoriser 5 min" is offered.
-    public var mayGrantMinutes: Bool { body.rememberAllowed && !isPairing }
+    public var mayGrantMinutes: Bool { body.rememberAllowed && !isPairing && !isExternalAction }
 }
 
 /// Why an answer did not leave the phone.
@@ -127,6 +134,7 @@ public actor RemoteResponder {
     private let now: @Sendable () -> Date
     private var mailbox: RemoteMailbox?
     private var subscription: UUID?
+    private var rosterSubscription: UUID?
     private var requests: [String: OpenedRequest] = [:]
     private var onChange: (@Sendable () -> Void)?
     private static let log = Logger(subsystem: "me.somalabs.onepass", category: "remote")
@@ -150,6 +158,9 @@ public actor RemoteResponder {
         if let mailbox, let subscription {
             Task { await mailbox.unregister(subscription) }
         }
+        if let mailbox, let rosterSubscription {
+            Task { await mailbox.unregister(rosterSubscription) }
+        }
     }
 
     /// Told after each change of `pending()` or `clockLooksWrong` (off the main actor).
@@ -172,12 +183,59 @@ public actor RemoteResponder {
         subscription = await box.register(.approval) { [weak self] message in
             await self?.receive(message) ?? false
         }
+        // The Macs' agent rosters (agent identity spec 4.1): kept by the core, the record goes.
+        rosterSubscription = await box.register(.notice) { [weak self] message in
+            await self?.receiveRoster(message) ?? false
+        }
+    }
+
+    private func receiveRoster(_ message: RemoteMessage) async -> Bool {
+        let session = self.session
+        let keys = self.keys
+        let blob = message.blob
+        do {
+            _ = try await CoreThread.run { try session.openAgentRoster(keys: keys, blob: blob) }
+        } catch OnePassError.Integrity(let kind) where kind == "remote_replay" {
+            // Older than the roster kept: claimed, so the stale record goes.
+            return true
+        } catch {
+            return false
+        }
+        changed()
+        return true
+    }
+
+    /// The last roster of each Mac approver, most recent first.
+    public func rosters() async -> [FfiAgentRoster] {
+        let session = self.session
+        return (try? await CoreThread.run { try session.agentRosters() }) ?? []
+    }
+
+    /// "Suspendre", "Révoquer" (one agent) or "Couper tous les agents" (`clientId` nil) on `mac`.
+    ///
+    /// Ruling: like `Lock`, an order goes without Face ID. It only takes rights away and needs the
+    /// vault open on this phone already.
+    public func order(_ kind: FfiNoticeKind, clientId: String?, mac: String) async throws {
+        let session = self.session
+        let keys = self.keys
+        let sealed: FfiSealedRequest
+        do {
+            sealed = try await CoreThread.run {
+                try session.sealAgentOrder(keys: keys, mac: mac, kind: kind, clientId: clientId)
+            }
+        } catch {
+            Self.log.error("agent order not sealed")
+            throw RemoteResponderError.unavailable
+        }
+        try await post(sealed, prefix: "order-")
     }
 
     /// Stops reading and forgets the requests (the vault locked).
     public func stop() async {
         if let mailbox, let subscription { await mailbox.unregister(subscription) }
+        if let mailbox, let rosterSubscription { await mailbox.unregister(rosterSubscription) }
         subscription = nil
+        rosterSubscription = nil
         requests = [:]
         changed()
     }
@@ -232,7 +290,9 @@ public actor RemoteResponder {
             Self.log.notice("remote request refused")
             return false
         }
-        guard [.approve, .unlock, .approveAndUnlock, .pair].contains(opened.kind) else { return true }
+        guard [.approve, .unlock, .approveAndUnlock, .pair, .externalAction].contains(opened.kind) else {
+            return true
+        }
         if opened.kind == .unlock || opened.kind == .approveAndUnlock,
             let enrolled = try? keyring.macs(), !enrolled.contains(opened.from)
         {
@@ -498,9 +558,13 @@ public actor RemoteResponder {
             Self.log.error("remote notice not sealed")
             throw RemoteResponderError.unavailable
         }
+        try await post(sealed, prefix: "notice-")
+    }
+
+    private func post(_ sealed: FfiSealedRequest, prefix: String) async throws {
         do {
             try await channel.post(RemoteMessage(
-                id: "notice-" + RemoteApprover.hex(sealed.requestId), to: sealed.to, blob: sealed.blob,
+                id: prefix + RemoteApprover.hex(sealed.requestId), to: sealed.to, blob: sealed.blob,
                 expiresAt: Date(timeIntervalSince1970: TimeInterval(sealed.expiresAt))))
         } catch {
             throw RemoteResponderError.unavailable

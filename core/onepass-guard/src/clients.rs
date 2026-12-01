@@ -39,6 +39,68 @@ pub struct ClientRecord {
     /// SSH only: allowed key fingerprints, `None` = all keys.
     #[serde(default)]
     pub ssh_keys: Option<BTreeSet<String>>,
+    /// Start of the lease in force (pairing or last renewal), seconds since
+    /// the Unix epoch. Absent for records paired before leases existed:
+    /// omitted when absent, so those records keep their exact bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lease_granted_at: Option<i64>,
+    /// End of the lease (agent identity spec 3.1). `None`: a record paired
+    /// before leases existed, which never expires until a lease is set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lease_expires_at: Option<i64>,
+}
+
+/// Where the lease of a paired client stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LeaseState {
+    /// Paired before leases existed: no end.
+    Unbounded,
+    /// Valid until `expires_at`.
+    Active {
+        /// End of the lease.
+        expires_at: i64,
+    },
+    /// Ended at `expired_at`: every call is refused until a renewal.
+    Expired {
+        /// When it ended.
+        expired_at: i64,
+    },
+}
+
+impl LeaseState {
+    /// True unless the lease has ended.
+    pub fn is_usable(self) -> bool {
+        !matches!(self, LeaseState::Expired { .. })
+    }
+}
+
+impl ClientRecord {
+    /// The lease at `now`. A lease ends at `expires_at` itself.
+    pub fn lease_state(&self, now: i64) -> LeaseState {
+        match self.lease_expires_at {
+            None => LeaseState::Unbounded,
+            Some(end) if now >= end => LeaseState::Expired { expired_at: end },
+            Some(end) => LeaseState::Active { expires_at: end },
+        }
+    }
+
+    /// When the lease in force started: the renewal, else the pairing.
+    pub fn lease_start(&self) -> i64 {
+        self.lease_granted_at.unwrap_or(self.paired_at)
+    }
+
+    /// A new lease of `secs` seconds from `now` (pairing or renewal).
+    pub fn grant_lease(&mut self, now: i64, secs: i64) {
+        self.lease_granted_at = Some(now);
+        self.lease_expires_at = Some(now.saturating_add(secs.max(1)));
+    }
+
+    /// Ends the lease at `now` (suspension, kill switch). An already
+    /// expired lease keeps its earlier end.
+    pub fn expire_lease(&mut self, now: i64) {
+        let end = self.lease_expires_at.map_or(now, |e| e.min(now));
+        self.lease_expires_at = Some(end);
+    }
 }
 
 /// An unpairing pushed to running servers: records of `client_id` paired at
@@ -188,6 +250,16 @@ pub struct ClientRegistryLoader {
     /// Unpairings pushed by control notifications: client id to the latest
     /// unpairing time.
     unpaired: HashMap<String, i64>,
+    /// Suspensions of one client, remembered in memory: client id to the
+    /// latest suspension time.
+    suspended: HashMap<String, i64>,
+    /// The latest suspension of every client (the kill switch).
+    suspended_all: Option<i64>,
+    /// Renewals made by this process after the latest suspension: client
+    /// id to the renewal's lease start. A record whose lease starts there
+    /// (or later) is the renewed one, even within the second of the
+    /// suspension; an older record (a restored file) stays suspended.
+    renewed: HashMap<String, i64>,
 }
 
 impl ClientRegistryLoader {
@@ -215,7 +287,52 @@ impl ClientRegistryLoader {
             Some(at) => c.paired_at > *at,
             None => true,
         });
+        for c in &mut reg.clients {
+            let renewed = self
+                .renewed
+                .get(&c.id)
+                .is_some_and(|r| c.lease_start() >= *r);
+            if !renewed
+                && let Some(at) = self.suspension_of(&c.id)
+                && c.lease_start() <= at
+            {
+                c.expire_lease(at);
+            }
+        }
         Ok(reg)
+    }
+
+    /// The latest suspension that covers `id`, if any.
+    fn suspension_of(&self, id: &str) -> Option<i64> {
+        match (self.suspended.get(id).copied(), self.suspended_all) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        }
+    }
+
+    /// Remembers a suspension made at `at`, of `client` or of every client
+    /// (`None`, the kill switch): a record whose lease started at or before
+    /// `at` loads expired, even from a registry restored on disk while the
+    /// process runs. Only a renewal after `at` brings the client back.
+    pub fn apply_suspensions(&mut self, at: i64, client: Option<&str>) {
+        match client {
+            Some(id) => {
+                let e = self.suspended.entry(id.to_owned()).or_insert(at);
+                *e = (*e).max(at);
+                self.renewed.remove(id);
+            }
+            None => {
+                self.suspended_all = Some(self.suspended_all.map_or(at, |a| a.max(at)));
+                self.renewed.clear();
+            }
+        }
+    }
+
+    /// Remembers that this process renewed `client` with a lease starting
+    /// at `lease_start`, after every suspension it knows: that record loads
+    /// with its lease (see `renewed`).
+    pub fn note_renewal(&mut self, client: &str, lease_start: i64) {
+        self.renewed.insert(client.to_owned(), lease_start);
     }
 
     /// Like [`save_clients`], also above the highest generation this loader
@@ -269,7 +386,109 @@ mod tests {
                 BTreeSet::from(["metadata".to_owned(), "use".to_owned()]),
             )])),
             ssh_keys: None,
+            lease_granted_at: None,
+            lease_expires_at: None,
         }
+    }
+
+    #[test]
+    fn a_record_without_lease_keeps_its_bytes() {
+        let r = record("platform:a", Surface::Mcp);
+        let text = serde_json::to_string(&r).unwrap();
+        assert!(!text.contains("lease"));
+        let back: ClientRecord = serde_json::from_str(&text).unwrap();
+        assert_eq!(back, r);
+        assert_eq!(r.lease_state(i64::MAX), LeaseState::Unbounded);
+    }
+
+    #[test]
+    fn a_lease_ends_at_its_end() {
+        let mut r = record("platform:a", Surface::Mcp);
+        r.grant_lease(100, 50);
+        assert_eq!(r.lease_state(149), LeaseState::Active { expires_at: 150 });
+        assert_eq!(r.lease_state(150), LeaseState::Expired { expired_at: 150 });
+        assert!(!r.lease_state(150).is_usable());
+        let text = serde_json::to_string(&r).unwrap();
+        let back: ClientRecord = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.lease_expires_at, Some(150));
+        assert_eq!(back.lease_start(), 100);
+        // Expiring keeps an earlier end.
+        r.expire_lease(120);
+        assert_eq!(r.lease_expires_at, Some(120));
+        r.expire_lease(130);
+        assert_eq!(r.lease_expires_at, Some(120));
+    }
+
+    #[test]
+    fn a_suspension_survives_a_restored_registry() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("clients.json");
+        let s = TestSigner::new();
+        let mut reg = ClientRegistry::empty("acc");
+        let mut a = record("platform:a", Surface::Mcp);
+        a.grant_lease(1_000, 10_000);
+        // Paired before the suspensions below (no lease: it starts at pairing).
+        let mut b = record("platform:b", Surface::Mcp);
+        b.paired_at = 500;
+        reg.clients.push(a);
+        reg.clients.push(b);
+        let mut loader = ClientRegistryLoader::new();
+        loader.save(&path, &s, &mut reg).unwrap();
+        // The old file stays on disk (restored): the memory still wins.
+        loader.apply_suspensions(2_000, Some("platform:a"));
+        let seen = loader.load(&path, &s, "acc").unwrap();
+        let a = seen.find(Surface::Mcp, "platform:a").unwrap();
+        assert_eq!(
+            a.lease_state(2_000),
+            LeaseState::Expired { expired_at: 2_000 }
+        );
+        let b = seen.find(Surface::Mcp, "platform:b").unwrap();
+        assert_eq!(b.lease_state(2_000), LeaseState::Unbounded);
+        // The kill switch covers every client, unbounded ones included.
+        loader.apply_suspensions(3_000, None);
+        let seen = loader.load(&path, &s, "acc").unwrap();
+        let b = seen.find(Surface::Mcp, "platform:b").unwrap();
+        assert!(!b.lease_state(3_000).is_usable());
+        // A renewal after the suspension brings a client back.
+        let mut reg = seen.clone();
+        reg.clients
+            .iter_mut()
+            .find(|c| c.id == "platform:a")
+            .unwrap()
+            .grant_lease(3_500, 10_000);
+        loader.save(&path, &s, &mut reg).unwrap();
+        let seen = loader.load(&path, &s, "acc").unwrap();
+        let a = seen.find(Surface::Mcp, "platform:a").unwrap();
+        assert!(a.lease_state(3_600).is_usable());
+        // Suspended and renewed in the same second: the renewal wins, but
+        // only for the renewed record.
+        loader.apply_suspensions(4_000, None);
+        let mut reg = loader.load(&path, &s, "acc").unwrap();
+        let old = reg.clone();
+        reg.clients
+            .iter_mut()
+            .find(|c| c.id == "platform:a")
+            .unwrap()
+            .grant_lease(4_000, 10_000);
+        loader.save(&path, &s, &mut reg).unwrap();
+        loader.note_renewal("platform:a", 4_000);
+        let seen = loader.load(&path, &s, "acc").unwrap();
+        assert!(
+            seen.find(Surface::Mcp, "platform:a")
+                .unwrap()
+                .lease_state(4_000)
+                .is_usable()
+        );
+        assert!(
+            !seen
+                .find(Surface::Mcp, "platform:b")
+                .unwrap()
+                .lease_state(4_000)
+                .is_usable()
+        );
+        // The record from before the renewal stays suspended.
+        let a = old.find(Surface::Mcp, "platform:a").unwrap();
+        assert!(a.lease_start() < 4_000);
     }
 
     #[test]

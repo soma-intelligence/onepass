@@ -35,6 +35,22 @@ pub(crate) struct GuardState {
     /// Pairing questions by client id: one at a time, and a pause after a
     /// refusal.
     pub pairing: Mutex<HashMap<String, PairingState>>,
+    /// Lease renewal questions by client id, same rules as `pairing`
+    /// (agent identity spec 3.2).
+    pub renewing: Mutex<HashMap<String, PairingState>>,
+    /// The open sessions of this process's servers, to count them and end
+    /// them when an agent is suspended, revoked or stopped (spec 3.4).
+    pub live: Mutex<HashMap<u64, LiveConnection>>,
+    /// Number of the last session registered in `live`.
+    pub live_next: std::sync::atomic::AtomicU64,
+}
+
+/// One open session of a server: who it serves and how to end it.
+pub(crate) struct LiveConnection {
+    pub surface: Surface,
+    pub client_id: String,
+    /// Shuts the connection down (both ways); called at most once.
+    pub close: Box<dyn Fn() + Send>,
 }
 
 /// Where the pairing of one client stands.
@@ -65,12 +81,15 @@ pub(crate) fn guard_state(dir: &Path, account_id: &str) -> Arc<GuardState> {
                 ))),
                 loader: Arc::new(Mutex::new(ClientRegistryLoader::new())),
                 pairing: Mutex::new(HashMap::new()),
+                renewing: Mutex::new(HashMap::new()),
+                live: Mutex::new(HashMap::new()),
+                live_next: std::sync::atomic::AtomicU64::new(0),
             })
         })
         .clone()
 }
 
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -202,7 +221,7 @@ pub struct FfiAuditReport {
     pub problem: Option<String>,
 }
 
-fn surface_name(s: Surface) -> String {
+pub(crate) fn surface_name(s: Surface) -> String {
     match s {
         Surface::Mcp => "mcp",
         Surface::Ssh => "ssh",
@@ -212,7 +231,7 @@ fn surface_name(s: Surface) -> String {
 
 /// Lowercase hex without hyphens: ids as the app and the CLI write them
 /// compare equal.
-fn norm(id: &str) -> String {
+pub(crate) fn norm(id: &str) -> String {
     id.chars()
         .filter(|c| *c != '-')
         .flat_map(char::to_lowercase)
@@ -221,7 +240,7 @@ fn norm(id: &str) -> String {
 
 /// Whether a client id names code the system vouches for (platform or
 /// team identity).
-fn signed_id(id: &str) -> bool {
+pub(crate) fn signed_id(id: &str) -> bool {
     id.starts_with("platform:") || id.starts_with("team:")
 }
 
@@ -587,6 +606,21 @@ pub(crate) fn audit_admin(
     client: Option<&str>,
     vault: Option<String>,
 ) {
+    audit_admin_on(session, dir, action, client, vault, None, "allowed");
+}
+
+/// [`audit_admin`] for a change asked from somewhere (`approved_on`: `mac`
+/// or `phone:<device_id>`, checked by `origin_of`) and with its decision
+/// label (`allowed`, `denied`).
+pub(crate) fn audit_admin_on(
+    session: &Arc<Session>,
+    dir: &Path,
+    action: &str,
+    client: Option<&str>,
+    vault: Option<String>,
+    approved_on: Option<String>,
+    decision: &str,
+) {
     let Ok(log) = AuditLog::open(&dir.join(AUDIT_FILE)) else {
         return;
     };
@@ -603,15 +637,15 @@ pub(crate) fn audit_admin(
         vault_id: vault,
         item_id: None,
         field: None,
-        decision: "allowed".into(),
+        decision: decision.into(),
         outcome: "ok".into(),
-        approved_on: None,
+        approved_on: super::origin_of(approved_on),
         destination: None,
         namespace: None,
     });
 }
 
-fn edit_registry(
+pub(crate) fn edit_registry(
     session: &Arc<Session>,
     data_dir_path: &str,
     f: impl FnOnce(&mut ClientRegistry) -> Result<(), OnePassError>,
@@ -627,7 +661,7 @@ fn edit_registry(
     loader.save(&path, &signer, &mut reg).map_err(guard_error)
 }
 
-fn revoke(
+pub(crate) fn revoke(
     session: &Arc<Session>,
     dir: &Path,
     account: &str,
@@ -669,7 +703,8 @@ pub(crate) fn pair(
     }
     let scopes = onepass_mcp::default_client_scopes(exposed_vaults(policy));
     let now = time::OffsetDateTime::now_utc().unix_timestamp();
-    reg.clients
-        .push(onepass_mcp::mcp_client_record(client, code, &scopes, now));
+    let mut record = onepass_mcp::mcp_client_record(client, code, &scopes, now);
+    record.grant_lease(now, super::agents::lease_secs());
+    reg.clients.push(record);
     loader.save(&path, &signer, &mut reg).map_err(guard_error)
 }

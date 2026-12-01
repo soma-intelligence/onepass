@@ -48,6 +48,12 @@ struct DeveloperSettingsPage: View {
             if hosts.settings.mcpEnabled {
                 exposedSection
                 agentFillSection
+            }
+            if hosts.settings.mcpEnabled || hosts.settings.sshEnabled {
+                // Above the paired clients: the agents as identities (agent identity spec 5).
+                AgentsSection(agents: model.developerAgents, revision: hosts.revision)
+            }
+            if hosts.settings.mcpEnabled {
                 clientsSection
                 grantsSection
             }

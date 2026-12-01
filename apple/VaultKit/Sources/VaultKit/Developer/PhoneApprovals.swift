@@ -89,6 +89,7 @@ public final class PhoneApprovals {
     /// After an unlock: the phones are read again and the panel races them.
     public func sessionUnlocked() async {
         await refreshAndWire()
+        await coordinator?.agentsUnlocked()
     }
 
     /// Reads the phones and sets (or clears) the iPhone approver of the next approvals.

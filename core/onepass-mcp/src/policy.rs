@@ -371,6 +371,8 @@ mod tests {
             paired_at: 1,
             mcp_scopes: scopes,
             ssh_keys: None,
+            lease_granted_at: None,
+            lease_expires_at: None,
         }
     }
 

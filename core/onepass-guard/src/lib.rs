@@ -23,6 +23,14 @@ mod strong;
 #[cfg(target_os = "macos")]
 mod strong_macos;
 
+/// Action name of an approval for an action outside the vault (agent action
+/// approval spec 3): the MCP tool `request_approval` asks with it, and the
+/// app sends it to the phone as `RemoteKind::ExternalAction`.
+pub const EXTERNAL_ACTION: &str = "external_action";
+
+/// Action name of a lease renewal question (agent identity spec 3.2).
+pub const RENEW_LEASE_ACTION: &str = "renew_lease";
+
 pub use approval::{
     Answer, ApprovalRequest, Approver, CHALLENGE_ALPHABET, Decision, DevAutoApprover,
     GRANT_CHOICES, Surface, Target, TtyApprover, challenge_code, decision_label,
@@ -30,12 +38,12 @@ pub use approval::{
 };
 pub use audit::{
     AuditEntry, AuditLog, AuditRecord, AuditSink, AuditVerification, OUTCOME_CLIENT_COOLING_DOWN,
-    OUTCOME_GRANT_EXPIRED, OUTCOME_GRANT_REVOKED, OUTCOME_HOST_NOT_BOUND, OUTCOME_NOT_PAIRED,
-    OUTCOME_RATE_LIMITED, OUTCOME_REGISTRY_UNUSABLE, OUTCOME_STRONG_AUTH_FAILED, SignedAuditSink,
-    head_path, verify_log,
+    OUTCOME_GRANT_EXPIRED, OUTCOME_GRANT_REVOKED, OUTCOME_HOST_NOT_BOUND, OUTCOME_LEASE_EXPIRED,
+    OUTCOME_NOT_PAIRED, OUTCOME_RATE_LIMITED, OUTCOME_REGISTRY_UNUSABLE,
+    OUTCOME_STRONG_AUTH_FAILED, SignedAuditSink, head_path, verify_log,
 };
 pub use clients::{
-    CLIENTS_DOMAIN, ClientRecord, ClientRegistry, ClientRegistryLoader, Unpaired,
+    CLIENTS_DOMAIN, ClientRecord, ClientRegistry, ClientRegistryLoader, LeaseState, Unpaired,
     listed_unverified, load_clients, save_clients,
 };
 pub use clock::{Clock, SystemClock};

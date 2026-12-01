@@ -62,6 +62,15 @@ public struct DeveloperSettings: Sendable, Equatable {
         didSet { agentWindowMinutes = Self.clampWindow(agentWindowMinutes) }
     }
 
+    /// Length of an agent's lease (agent identity spec 3.1): 30 days by default, among
+    /// `agentLeaseDayChoices()`. Renewing needs the owner's approval.
+    public var agentLeaseDays = DeveloperSettings.defaultAgentLeaseDays {
+        didSet { if !Self.leaseChoices.contains(agentLeaseDays) { agentLeaseDays = Self.defaultAgentLeaseDays } }
+    }
+
+    public static let defaultAgentLeaseDays = 30
+    public static let leaseChoices: [Int] = agentLeaseDayChoices().map(Int.init)
+
     public static let defaultAgentWindowMinutes = 60
     public static let agentWindowRange = 15...480
 
@@ -79,6 +88,7 @@ public struct DeveloperSettings: Sendable, Equatable {
         static let knownHosts = "onepass.dev.knownHostsBookmark"
         static let agentWindow = "onepass.dev.agentWindowMinutes"
         static let approveOnPhone = "onepass.dev.approveOnPhone"
+        static let leaseDays = "onepass.dev.agentLeaseDays"
     }
 
     public static func load(from defaults: UserDefaults) -> DeveloperSettings {
@@ -90,6 +100,7 @@ public struct DeveloperSettings: Sendable, Equatable {
         s.knownHostsBookmark = defaults.data(forKey: Key.knownHosts)
         s.agentWindowMinutes = defaults.object(forKey: Key.agentWindow) as? Int ?? defaultAgentWindowMinutes
         s.approveOnPhone = defaults.object(forKey: Key.approveOnPhone) as? Bool ?? true
+        s.agentLeaseDays = defaults.object(forKey: Key.leaseDays) as? Int ?? defaultAgentLeaseDays
         return s
     }
 
@@ -100,6 +111,7 @@ public struct DeveloperSettings: Sendable, Equatable {
         defaults.set(mcpEnabled, forKey: Key.mcp)
         defaults.set(agentWindowMinutes, forKey: Key.agentWindow)
         defaults.set(approveOnPhone, forKey: Key.approveOnPhone)
+        defaults.set(agentLeaseDays, forKey: Key.leaseDays)
         if let knownHostsBookmark {
             defaults.set(knownHostsBookmark, forKey: Key.knownHosts)
         } else {
@@ -214,9 +226,13 @@ public final class DeveloperHosts {
         self.defaults = defaults
         self.presence = presence
         settings = DeveloperSettings.load(from: defaults)
+        // The core grants and renews leases of this length (one process-wide value).
+        setAgentLeaseDays(days: UInt32(settings.agentLeaseDays))
     }
 
     public var dataDirectory: String { paths.dataDirectory.path }
+    /// Where the settings live (the agent orders kept while locked live there too).
+    var settingsDefaults: UserDefaults { defaults }
 
     // MARK: - Lifecycle
 
@@ -341,6 +357,9 @@ public final class DeveloperHosts {
         let before = settings
         change(&settings)
         settings.save(to: defaults)
+        if before.agentLeaseDays != settings.agentLeaseDays {
+            setAgentLeaseDays(days: UInt32(settings.agentLeaseDays))
+        }
         let sshChanged = before.sshEnabled != settings.sshEnabled
             || before.sshRequirePresence != settings.sshRequirePresence
             || before.sshAllowForwarded != settings.sshAllowForwarded
