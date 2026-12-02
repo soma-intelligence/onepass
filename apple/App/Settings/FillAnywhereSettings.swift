@@ -147,10 +147,15 @@ final class FillAnywhereSettingsModel {
             throw AgentAppError(String(localized: "fillAnywhere.agentApps.error.noSignature \(name)"))
         } catch AllowedAppList.AddError.noBundleID {
             throw AgentAppError(String(localized: "fillAnywhere.agentApps.error.noBundleID"))
-        } catch {
+        } catch AllowedAppList.AddError.alreadyListed {
             throw AgentAppError(String(localized: "fillAnywhere.agentApps.error.alreadyListed \(name)"))
         }
         guard await confirm(String(localized: "fillAnywhere.agentApps.confirm \(name)")) else { return nil }
+        // The app may have been swapped while the Touch ID sheet was up: save only what the user
+        // approved, read again.
+        guard AppSignature.read(at: url) == signature else {
+            throw AgentAppError(String(localized: "fillAnywhere.agentApps.error.noSignature \(name)"))
+        }
         write(next.encoded(), Key.agentAllowedApps)
         reload()
         return KnownBrowsers.contains(signature.bundleID)

@@ -22,8 +22,13 @@ enum AppSignature {
     static func read(at url: URL) -> Info {
         let bundleID = Bundle(url: url)?.bundleIdentifier
         var code: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code,
-            SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSCheckAllArchitectures), nil) == errSecSuccess
+        var requirement: SecRequirement?
+        // The team only counts when it comes from an Apple-issued chain (not a self-made one).
+        guard SecRequirementCreateWithString("anchor apple generic" as CFString, [], &requirement) == errSecSuccess,
+            let requirement,
+            SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code,
+            SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSCheckAllArchitectures), requirement)
+                == errSecSuccess
         else { return Info(bundleID: bundleID, teamID: nil) }
         var info: CFDictionary?
         guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
