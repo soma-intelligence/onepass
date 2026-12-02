@@ -11,6 +11,8 @@ public struct FieldSnapshot: Codable, Sendable, Equatable {
     public var label: String?
     public var domIdentifier: String?
     public var domClasses: [String]
+    /// The DOM `type` of a web input (`password`, `text`...), when the page exposes it.
+    public var domInputType: String?
     public var frame: CGRect
     public var pid: Int32
     public var bundleID: String
@@ -20,7 +22,7 @@ public struct FieldSnapshot: Codable, Sendable, Equatable {
     public init(
         role: String? = nil, subrole: String? = nil, title: String? = nil,
         placeholder: String? = nil, label: String? = nil, domIdentifier: String? = nil,
-        domClasses: [String] = [], frame: CGRect = .zero, pid: Int32 = 0,
+        domClasses: [String] = [], domInputType: String? = nil, frame: CGRect = .zero, pid: Int32 = 0,
         bundleID: String, windowTitle: String? = nil, url: URL? = nil
     ) {
         self.role = role
@@ -30,6 +32,7 @@ public struct FieldSnapshot: Codable, Sendable, Equatable {
         self.label = label
         self.domIdentifier = domIdentifier
         self.domClasses = domClasses
+        self.domInputType = domInputType
         self.frame = frame
         self.pid = pid
         self.bundleID = bundleID
@@ -38,7 +41,7 @@ public struct FieldSnapshot: Codable, Sendable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case role, subrole, title, placeholder, label, domIdentifier, domClasses
+        case role, subrole, title, placeholder, label, domIdentifier, domClasses, domInputType
         case frame, pid, bundleID, windowTitle, url
     }
 
@@ -51,6 +54,7 @@ public struct FieldSnapshot: Codable, Sendable, Equatable {
         label = try c.decodeIfPresent(String.self, forKey: .label)
         domIdentifier = try c.decodeIfPresent(String.self, forKey: .domIdentifier)
         domClasses = try c.decodeIfPresent([String].self, forKey: .domClasses) ?? []
+        domInputType = try c.decodeIfPresent(String.self, forKey: .domInputType)
         frame = try c.decodeIfPresent(CGRect.self, forKey: .frame) ?? .zero
         pid = try c.decodeIfPresent(Int32.self, forKey: .pid) ?? 0
         bundleID = try c.decode(String.self, forKey: .bundleID)
