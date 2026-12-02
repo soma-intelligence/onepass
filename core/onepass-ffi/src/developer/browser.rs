@@ -500,6 +500,9 @@ mod tests {
             BrowserError::NoBrowser
         );
         let app = hub.register(ListenerKind::App);
+        // Poll once on this thread so the app listener is live before the
+        // probe starts, whatever the helper thread's scheduling.
+        assert!(hub.wait_job(app, Duration::ZERO).is_none());
         let helper_hub = Arc::clone(&hub);
         let helper = thread::spawn(move || {
             let Some(AgentJob::Probe { request_id, .. }) =
