@@ -7,7 +7,8 @@
 //! extension (`onepass-bridge`), the app checking the helper's code
 //! signature and the helper checking the app's. The socket admits the
 //! helper as the fill client, vouched by its signature: it pairs without a
-//! code, and its session speaks the `desktop` context only (plus `status`).
+//! code, and its session speaks the `desktop` context (plus `status` and
+//! `unlock`) and the agent loop below, nothing else.
 //!
 //! The helper keeps no secret and no vault cache. The only persistent
 //! value is its pairing record, opaque bytes the helper keeps in its own
@@ -22,6 +23,17 @@
 //! stored pairing the app no longer knows (forgotten in Settings) makes the
 //! next connection pair again and save the new record.
 //!
+//! The helper also serves agent fills on the frontmost app's web page
+//! (spec `docs/superpowers/specs/2026-12-01-agent-fill-missions-design.md`
+//! 5.1), as the extension serves them in a browser: `agent_wait` long-polls
+//! for a job, `agent_probe_ok` or `agent_fail` answers a probe,
+//! `agent_values` takes the values of the approved item once, and
+//! `agent_fill_done` or `agent_fail` ends the fill. Every call of one
+//! request goes through the same client: the app binds the request, its
+//! fill job and its values to the session that answered the probe. The
+//! client remembers, per request, the origin it answered the probe with
+//! (never a value), for the values it asks next.
+//!
 //! Errors (`OnePassError`):
 //! - `Locked`: the vault is locked (`status` says `Locked`).
 //! - `NotFound`: no such login, or the login has no value for the field.
@@ -30,8 +42,12 @@
 //!   `reason` is `untrusted_app` (the socket is not held by the OnePass app of
 //!   this team), `protocol` (an answer the protocol does not allow), or
 //!   the app's own error code (`not_allowed`, `invalid`, `reprompt_required`
-//!   and so on, see `onepass_bridge::AppErrorCode`).
+//!   and so on, see `onepass_bridge::AppErrorCode`), or `unknown_request`
+//!   (an agent request this client holds no job for: nothing was sent).
+//! - `Validation { field: "code", reason: "unknown" }`: `agent_fail` with a
+//!   code outside its list (nothing was sent).
 
+use std::collections::BTreeMap;
 use std::io::{self, ErrorKind};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -39,7 +55,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use onepass_bridge::BridgeError;
-use onepass_bridge::api::{Ctx, FillField, Request, SecretString, Summary};
+use onepass_bridge::api::{Ctx, FillField, FillWire, ProbeWire, Request, SecretString, Summary};
 use onepass_bridge::channel::Channel;
 use onepass_bridge::framing::{read_frame, write_frame};
 use onepass_bridge::origin::MatchQuality;
@@ -64,6 +80,17 @@ const READ_TIMEOUT: Duration = Duration::from_secs(130);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
 /// Version byte of the stored pairing record.
 const RECORD_V1: u8 = 1;
+/// The codes `agent_fail` sends (`onepass_bridge::api::agent_error`).
+const AGENT_FAIL_CODES: [&str; 5] = [
+    "tab_mismatch",
+    "no_page_url",
+    "app_not_allowed",
+    "no_fields",
+    "timeout",
+];
+/// The agent requests the client keeps in mind at most (one at a time in
+/// practice: the app sends a fill job only after its probe).
+const AGENT_REQUESTS_KEPT: usize = 8;
 
 /// Where the helper keeps its pairing record (its own keychain item).
 /// The bytes are opaque: store them as given, return them unchanged.
@@ -167,6 +194,48 @@ impl FfiSecretValue {
     pub fn value(&self) -> String {
         self.value.as_str().to_owned()
     }
+}
+
+/// A job of the agent loop, from `agent_wait`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiAgentJob {
+    /// Find the frontmost app's web page at `url` and answer with
+    /// `agent_probe_ok`, or `agent_fail`.
+    Probe { request_id: u64, url: String },
+    /// The holder approved: fill the probed page (`page_handle`, as given
+    /// to `agent_probe_ok`) with `item_id`, a card when `is_card`, and press
+    /// its submit button when `submit`. Values by `agent_values`, then
+    /// `agent_fill_done`, or `agent_fail`.
+    Fill {
+        request_id: u64,
+        item_id: String,
+        is_card: bool,
+        submit: bool,
+        page_handle: String,
+    },
+}
+
+/// One value of an agent fill: the field it goes to (`username`,
+/// `password`, `totp` for a login; `cardholder`, `number`, `exp_month`,
+/// `exp_year`, `cvv` for a card) and the value, in the same wiped wrapper
+/// as `fill`.
+#[derive(Debug, uniffi::Record)]
+pub struct FfiFillValue {
+    pub field: String,
+    pub value: Arc<FfiSecretValue>,
+}
+
+/// Where an agent request stands for this client. Holds the probed
+/// origin only, never a value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum AgentStep {
+    /// A probe job, not answered yet.
+    Probing,
+    /// Probe answered for `origin`; no fill job yet.
+    Probed { origin: String },
+    /// A fill job; `origin`: the probed one (`None` when this client did
+    /// not answer the probe, after a restart: no values then).
+    Filling { origin: Option<String> },
 }
 
 /// A failure inside the client, before it becomes an `OnePassError`.
@@ -422,6 +491,48 @@ struct StatusOk {
 }
 
 #[derive(Deserialize)]
+struct AckOk {}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum AgentKindIn {
+    Login,
+    Card,
+}
+
+/// `onepass_bridge::api::AgentJobWire`, read.
+#[derive(Deserialize)]
+#[serde(tag = "job", rename_all = "snake_case")]
+enum AgentJobIn {
+    Probe {
+        request_id: u64,
+        url: String,
+    },
+    Fill {
+        request_id: u64,
+        item_id: String,
+        kind: AgentKindIn,
+        submit: bool,
+        document_id: String,
+    },
+}
+
+#[derive(Deserialize)]
+struct AgentWaitOk {
+    job: Option<AgentJobIn>,
+}
+
+#[derive(Deserialize)]
+struct CardOk {
+    cardholder: SecretString,
+    number: SecretString,
+    exp_month: SecretString,
+    exp_year: SecretString,
+    #[serde(default)]
+    cvv: Option<SecretString>,
+}
+
+#[derive(Deserialize)]
 struct ItemsOk {
     items: Vec<Summary>,
 }
@@ -455,12 +566,28 @@ fn candidate(s: Summary) -> FfiFillCandidate {
     }
 }
 
+/// The non-empty values of `named`, in order, each in its wiped wrapper.
+fn fill_values(named: Vec<(&str, Option<SecretString>)>) -> Vec<FfiFillValue> {
+    named
+        .into_iter()
+        .filter_map(|(field, v)| {
+            let v = v.filter(|v| !v.expose().is_empty())?;
+            Some(FfiFillValue {
+                field: field.to_owned(),
+                value: Arc::new(FfiSecretValue { value: v.0 }),
+            })
+        })
+        .collect()
+}
+
 /// The helper's client of the app's bridge.
 #[derive(uniffi::Object)]
 pub struct DesktopFillClient {
     dial: Dial,
     store: Arc<dyn FillPairingStore>,
     live: Mutex<Option<Live>>,
+    /// The agent requests this client holds a job for, by id.
+    agent: Mutex<BTreeMap<u64, AgentStep>>,
 }
 
 impl std::fmt::Debug for DesktopFillClient {
@@ -640,6 +767,185 @@ impl DesktopFillClient {
             .ok_or(OnePassError::NotFound)?;
         Ok(Arc::new(FfiSecretValue { value: value.0 }))
     }
+
+    /// The next agent job for the frontmost app's page, waiting up to the
+    /// app's long poll (25 s): `None` when none came. Holds this client's
+    /// connection while it waits.
+    pub fn agent_wait(&self) -> Result<Option<FfiAgentJob>, OnePassError> {
+        let ok = self.call::<AgentWaitOk>(Retry::Once, |id| Request::AgentWait { id })?;
+        let Some(job) = ok.job else {
+            return Ok(None);
+        };
+        let mut agent = lock(&self.agent);
+        let job = match job {
+            AgentJobIn::Probe { request_id, url } => {
+                keep(&mut agent, request_id, AgentStep::Probing);
+                FfiAgentJob::Probe { request_id, url }
+            }
+            AgentJobIn::Fill {
+                request_id,
+                item_id,
+                kind,
+                submit,
+                document_id,
+            } => {
+                let origin = match agent.get(&request_id) {
+                    Some(AgentStep::Probed { origin }) => Some(origin.clone()),
+                    _ => None,
+                };
+                keep(&mut agent, request_id, AgentStep::Filling { origin });
+                FfiAgentJob::Fill {
+                    request_id,
+                    item_id,
+                    is_card: matches!(kind, AgentKindIn::Card),
+                    submit,
+                    page_handle: document_id,
+                }
+            }
+        };
+        Ok(Some(job))
+    }
+
+    /// The probe's answer: the page found, by its title, its origin, the
+    /// helper's handle to find it again (sent as the wire's document id),
+    /// and the frontmost app's name (shown to the holder).
+    pub fn agent_probe_ok(
+        &self,
+        request_id: u64,
+        page_title: String,
+        origin: String,
+        page_handle: String,
+        app_name: String,
+    ) -> Result<(), OnePassError> {
+        if lock(&self.agent).get(&request_id) != Some(&AgentStep::Probing) {
+            return Err(bridge("unknown_request"));
+        }
+        let probe = ProbeWire {
+            tab_title: page_title,
+            origin: origin.clone(),
+            document_id: page_handle,
+            app_name: Some(app_name),
+        };
+        self.call::<AckOk>(Retry::Never, |id| Request::AgentProbeResult {
+            id,
+            request_id,
+            result: Ok(probe.clone()),
+        })?;
+        keep(&mut lock(&self.agent), request_id, AgentStep::Probed { origin });
+        Ok(())
+    }
+
+    /// The probe or the fill of `request_id` failed, for `code`:
+    /// `tab_mismatch`, `no_page_url`, `app_not_allowed`, `no_fields` or
+    /// `timeout`. Any other code is refused and nothing is sent. Ends the
+    /// request for this client.
+    pub fn agent_fail(&self, request_id: u64, code: String) -> Result<(), OnePassError> {
+        if !AGENT_FAIL_CODES.contains(&code.as_str()) {
+            return Err(OnePassError::Validation {
+                field: "code".into(),
+                reason: "unknown".into(),
+            });
+        }
+        let step = lock(&self.agent).remove(&request_id);
+        match step {
+            Some(AgentStep::Probing) => {
+                self.call::<AckOk>(Retry::Never, |id| Request::AgentProbeResult {
+                    id,
+                    request_id,
+                    result: Err(code.clone()),
+                })?;
+            }
+            Some(AgentStep::Filling { .. }) => {
+                self.call::<AckOk>(Retry::Never, |id| Request::AgentFillResult {
+                    id,
+                    request_id,
+                    result: Err(code.clone()),
+                })?;
+            }
+            Some(AgentStep::Probed { .. }) | None => return Err(bridge("unknown_request")),
+        }
+        Ok(())
+    }
+
+    /// The values of the approved item for the fill job `request_id`, by
+    /// the app's login or card fill in the agent context: given once, for
+    /// that item and kind, within the ticket's lifetime (`not_allowed`
+    /// otherwise). Empty values are left out. Never sent twice.
+    pub fn agent_values(
+        &self,
+        request_id: u64,
+        item_id: String,
+        is_card: bool,
+    ) -> Result<Vec<FfiFillValue>, OnePassError> {
+        let origin = match lock(&self.agent).get(&request_id) {
+            Some(AgentStep::Filling {
+                origin: Some(origin),
+            }) => origin.clone(),
+            _ => return Err(bridge("unknown_request")),
+        };
+        if is_card {
+            let ok = self.call::<CardOk>(Retry::Never, |id| Request::FillCard {
+                id,
+                ctx: Ctx::Agent,
+                agent_request: Some(request_id),
+                item_id: item_id.clone(),
+                origin: origin.clone(),
+            })?;
+            return Ok(fill_values(vec![
+                ("cardholder", Some(ok.cardholder)),
+                ("number", Some(ok.number)),
+                ("exp_month", Some(ok.exp_month)),
+                ("exp_year", Some(ok.exp_year)),
+                ("cvv", ok.cvv),
+            ]));
+        }
+        // The app leaves the code out unless the ticket allows it.
+        let ok = self.call::<LoginOk>(Retry::Never, |id| Request::FillLogin {
+            id,
+            ctx: Ctx::Agent,
+            agent_request: Some(request_id),
+            item_id: item_id.clone(),
+            origin: origin.clone(),
+            fields: vec![FillField::Username, FillField::Password, FillField::Totp],
+            app_name: None,
+        })?;
+        Ok(fill_values(vec![
+            ("username", ok.username),
+            ("password", ok.password),
+            ("totp", ok.totp),
+        ]))
+    }
+
+    /// The fill job `request_id` is done: the names of the fields filled
+    /// (never values), and whether the form was submitted. Ends the
+    /// request for this client.
+    pub fn agent_fill_done(
+        &self,
+        request_id: u64,
+        filled: Vec<String>,
+        submitted: bool,
+    ) -> Result<(), OnePassError> {
+        match lock(&self.agent).remove(&request_id) {
+            Some(AgentStep::Filling { .. }) => {}
+            _ => return Err(bridge("unknown_request")),
+        }
+        let fill = FillWire { filled, submitted };
+        self.call::<AckOk>(Retry::Never, |id| Request::AgentFillResult {
+            id,
+            request_id,
+            result: Ok(fill.clone()),
+        })?;
+        Ok(())
+    }
+}
+
+/// Records `step` for `request_id`, forgetting the oldest requests beyond
+/// `AGENT_REQUESTS_KEPT` (ids grow: the smallest is the oldest).
+fn keep(agent: &mut BTreeMap<u64, AgentStep>, request_id: u64, step: AgentStep) {
+    agent.insert(request_id, step);
+    while agent.len() > AGENT_REQUESTS_KEPT {
+        agent.pop_first();
+    }
 }
 
 impl DesktopFillClient {
@@ -672,6 +978,7 @@ impl DesktopFillClient {
             dial,
             store,
             live: Mutex::new(None),
+            agent: Mutex::new(BTreeMap::new()),
         };
         {
             let mut live = lock(&client.live);

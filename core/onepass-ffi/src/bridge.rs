@@ -1302,8 +1302,9 @@ impl BridgeServer {
 /// checked): whether it may use the bridge at all, whether it may pair
 /// without a code (spec 2026-11-02-browser-auto-pairing 3), and which
 /// contexts its session speaks. `client` comes from the signature alone:
-/// only a `Client::Fill` connection is the fill helper (the desktop context,
-/// nothing else, and a pairing without a code unless revoked); every other
+/// only a `Client::Fill` connection is the fill helper (the desktop context
+/// and the agent loop, nothing else, and a pairing without a code unless
+/// revoked); every other
 /// one is a browser, which never speaks the desktop context.
 #[cfg(target_os = "macos")]
 fn serve_admitted(
