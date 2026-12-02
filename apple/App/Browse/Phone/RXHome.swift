@@ -30,13 +30,15 @@ struct RXHomePage<Extras: View>: View {
         RXHeroPage(photo: wallpaper.image, lightPhoto: lightHero, livePhoto: liveWallpaper,
             flowPhoto: wallpaper.flows,
             initialOffset: Self.demoScroll) {
+            // One block under the search (layout 2, owner pick 2026-12-02): air above the
+            // greeting, then the status, the score and the actions at one rhythm.
             VStack(spacing: RX.Space.xl) {
-                // The bar above already holds the title and the search: the score follows at once.
                 RXHomeScore(itemCount: itemCount)
-                    .padding(.top, RX.Space.s)
+                    .padding(.top, RX.Space.xxl)
                 quickActions
-                    .padding(.top, RX.Space.xl)
+                    .padding(.top, RX.Space.s)
             }
+            .padding(.bottom, RX.Space.l)
             .environment(\.colorScheme, lightHero ? .light : .dark)
         } sheet: {
             VStack(spacing: RX.Space.l) {
@@ -314,13 +316,14 @@ struct RXHomeScore: View {
         }
     }
 
-    /// The words-first headline (Clarity): the Display small typography (Penpot), so two words fit
-    /// a line. It scales with Large Title under Dynamic Type; the tracking keeps the token's ratio.
-    private static let headlineBase: CGFloat = Theme.RX.Typography.displaySmall.spec.size
+    /// The words-first headline (Clarity): the Display typography (Penpot), the largest words of
+    /// the page (layout 2). It scales with Large Title under Dynamic Type and shrinks to fit two
+    /// lines; the tracking keeps the token's ratio.
+    private static let headlineBase: CGFloat = Theme.RX.Typography.display.spec.size
     @ScaledMetric(relativeTo: .largeTitle) private var headlineSize: CGFloat = RXHomeScore.headlineBase
 
     private var headlineTracking: CGFloat {
-        let token = RX.Typography.displaySmall.spec
+        let token = RX.Typography.display.spec
         return token.tracking * headlineSize / token.size
     }
 
@@ -337,7 +340,7 @@ struct RXHomeScore: View {
                         .foregroundStyle(.primary)
                         .dbText(maxLines: 2)
                     Text(Self.status(status))
-                        .font(RX.Typography.displaySmall.font(size: headlineSize))
+                        .font(RX.Typography.display.font(size: headlineSize))
                         .tracking(headlineTracking)
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.center)
