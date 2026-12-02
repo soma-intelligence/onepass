@@ -1335,6 +1335,7 @@ fn agent_orders_go_from_the_phone_to_the_mac() {
     for (kind, client) in [
         (FfiNoticeKind::RevokeAgent, Some(agent.clone())),
         (FfiNoticeKind::SuspendAgent, Some(agent.clone())),
+        (FfiNoticeKind::CloseMission, Some(agent.clone())),
         (FfiNoticeKind::StopAllAgents, None),
     ] {
         let order = phone
@@ -1365,6 +1366,7 @@ fn agent_orders_go_from_the_phone_to_the_mac() {
         (FfiNoticeKind::StopAllAgents, Some(agent.clone())),
         (FfiNoticeKind::Lock, None),
         (FfiNoticeKind::SuspendAgent, Some(String::new())),
+        (FfiNoticeKind::CloseMission, None),
     ] {
         assert!(
             phone
@@ -1394,6 +1396,46 @@ fn agent_orders_go_from_the_phone_to_the_mac() {
             )
             .is_err()
     );
+}
+
+#[test]
+fn close_mission_order_replayed_is_refused() {
+    let (mac, phone) = mac_and_phone();
+    let unlocker = RemoteUnlocker::new(mac.path.clone(), mac.keys.clone()).unwrap();
+    let agent = "team:TEAMID0001:com.exemple.agent".to_owned();
+    let order = phone
+        .session
+        .seal_agent_order(
+            phone.keys.clone(),
+            mac.id.clone(),
+            FfiNoticeKind::CloseMission,
+            Some(agent.clone()),
+        )
+        .unwrap();
+    // Signed like the other orders, valid one minute at most.
+    assert!(
+        order.expires_at - now() <= 60,
+        "{}",
+        order.expires_at - now()
+    );
+    let notice = unlocker.open_agent_order(order.blob.clone()).unwrap();
+    assert_eq!(
+        notice,
+        FfiNotice {
+            kind: FfiNoticeKind::CloseMission,
+            from: phone.id.clone(),
+            client_id: Some(agent),
+        }
+    );
+    // The same order again: refused, from this unlocker or a new one.
+    assert_eq!(
+        unlocker.open_agent_order(order.blob.clone()).unwrap_err(),
+        OnePassError::Integrity {
+            kind: "remote_replay".into()
+        }
+    );
+    let again = RemoteUnlocker::new(mac.path.clone(), mac.keys.clone()).unwrap();
+    assert!(again.open_agent_order(order.blob).is_err());
 }
 
 #[test]

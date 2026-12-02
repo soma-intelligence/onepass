@@ -278,6 +278,11 @@ public final class PhoneAgents {
         try await order(.revokeAgent, clientId: agent, mac: mac)
     }
 
+    /// "Fermer la mission": the agent's mission ends on `mac`; the agent keeps its lease.
+    public func closeMission(agent: String, on mac: String) async throws {
+        try await order(.closeMission, clientId: agent, mac: mac)
+    }
+
     /// "Couper tous les agents" of `mac`.
     public func stopAll(on mac: String) async throws {
         try await order(.stopAllAgents, clientId: nil, mac: mac)

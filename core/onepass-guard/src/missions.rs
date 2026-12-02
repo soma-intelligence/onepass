@@ -13,6 +13,9 @@
 //!   missions are pruned at every write.
 //! - Read-modify-write runs under an exclusive lock on `<path>.lock`, reads
 //!   under a shared lock.
+//! - The request text of a mission this store opened stays in this process's
+//!   memory (for the agents view and the phone), never on disk, and goes when
+//!   the mission ends here; after a restart there is none.
 
 use crate::grants::GRANTS_DOMAIN;
 use crate::signed::{lock_sibling, write_private_atomic};
@@ -20,6 +23,7 @@ use crate::{GuardError, LocalSigner, open_config, seal_config};
 use data_encoding::HEXLOWER;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::ErrorKind;
 use std::path::PathBuf;
@@ -120,11 +124,25 @@ fn is_live(m: &Mission, now: i64) -> bool {
 }
 
 /// The missions file of one account, with the replay memory of this process.
-#[derive(Debug)]
 pub struct MissionStore {
     path: PathBuf,
     account_id: String,
     generation_seen: u64,
+    /// Request text by mission id, for the missions opened by this store.
+    /// Memory only.
+    requests: HashMap<String, String>,
+}
+
+// By hand: the request texts never reach a debug print.
+impl std::fmt::Debug for MissionStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MissionStore")
+            .field("path", &self.path)
+            .field("account_id", &self.account_id)
+            .field("generation_seen", &self.generation_seen)
+            .field("requests", &self.requests.len())
+            .finish()
+    }
 }
 
 impl MissionStore {
@@ -135,7 +153,20 @@ impl MissionStore {
             path: path.into(),
             account_id: account_id.to_owned(),
             generation_seen: 0,
+            requests: HashMap::new(),
         }
+    }
+
+    /// The request text of mission `mission_id`, if this store opened it and
+    /// it has not ended here since. Memory only: `None` after a restart.
+    pub fn request_text(&self, mission_id: &str) -> Option<&str> {
+        self.requests.get(mission_id).map(String::as_str)
+    }
+
+    /// Keeps the texts of the missions still in `file` only.
+    fn keep_requests_of(&mut self, file: &MissionsFile) {
+        self.requests
+            .retain(|id, _| file.missions.iter().any(|m| &m.id == id));
     }
 
     /// Opens a mission of `client_id` on `sites` (each already a site, see
@@ -200,7 +231,10 @@ impl MissionStore {
         });
         file.missions.retain(|m| now < m.expires_at);
         file.missions.push(mission.clone());
-        self.write(signer, file)?;
+        self.write(signer, &mut file)?;
+        self.requests
+            .insert(mission.id.clone(), user_request.to_owned());
+        self.keep_requests_of(&file);
         Ok((mission, replaced))
     }
 
@@ -266,8 +300,12 @@ impl MissionStore {
             .partition(|m| client_id.is_none_or(|c| m.client_id == c));
         file.missions = kept;
         if !gone.is_empty() || healed {
-            self.write(signer, file)?;
+            self.write(signer, &mut file)?;
         }
+        for m in &gone {
+            self.requests.remove(&m.id);
+        }
+        self.keep_requests_of(&file);
         Ok(gone)
     }
 
@@ -312,7 +350,7 @@ impl MissionStore {
     fn write(
         &mut self,
         signer: &dyn LocalSigner,
-        mut file: MissionsFile,
+        file: &mut MissionsFile,
     ) -> Result<(), GuardError> {
         file.generation = file
             .generation
@@ -320,7 +358,7 @@ impl MissionStore {
             .checked_add(1)
             .ok_or(GuardError::Format("missions generation"))?;
         let payload =
-            serde_json::to_string(&file).map_err(|_| GuardError::Format("missions file"))?;
+            serde_json::to_string(&*file).map_err(|_| GuardError::Format("missions file"))?;
         let sealed = seal_config(signer, GRANTS_DOMAIN, &payload)?;
         write_private_atomic(&self.path, sealed.as_bytes())?;
         self.generation_seen = file.generation;
@@ -510,6 +548,28 @@ mod tests {
         let payload = open_config(&s, GRANTS_DOMAIN, &raw).unwrap();
         assert!(!payload.contains("GitHub"));
         assert!(payload.contains(&HEXLOWER.encode(&Sha256::digest(REQUEST.as_bytes()))));
+    }
+
+    #[test]
+    fn request_text_stays_in_memory_until_the_mission_ends() {
+        let (_d, path, s) = setup();
+        let mut st = MissionStore::open(&path, "acc");
+        let (a, _) = open(&mut st, &s, "platform:a", "github.com");
+        assert_eq!(st.request_text(&a.id), Some(REQUEST));
+        assert!(!format!("{st:?}").contains("GitHub"));
+        // Replaced: the old text goes, the new one is there.
+        let (a2, _) = open(&mut st, &s, "platform:a", "gitlab.com");
+        assert_eq!(st.request_text(&a.id), None);
+        assert_eq!(st.request_text(&a2.id), Some(REQUEST));
+        // Another process (or this one after a restart) has none.
+        assert_eq!(MissionStore::open(&path, "acc").request_text(&a2.id), None);
+        // Closed: gone.
+        st.close(&s, "platform:a", MissionEnd::ClosedByUser)
+            .unwrap();
+        assert_eq!(st.request_text(&a2.id), None);
+        let (b, _) = open(&mut st, &s, "platform:b", "github.com");
+        st.close_all(&s, MissionEnd::StopAll).unwrap();
+        assert_eq!(st.request_text(&b.id), None);
     }
 
     #[test]

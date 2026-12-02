@@ -254,6 +254,8 @@ pub enum FfiNoticeKind {
     SuspendAgent,
     /// "Couper tous les agents".
     StopAllAgents,
+    /// "Fermer la mission" of one agent (agent fill missions spec 3.2).
+    CloseMission,
 }
 
 impl From<FfiNoticeKind> for RemoteKind {
@@ -261,7 +263,10 @@ impl From<FfiNoticeKind> for RemoteKind {
         match k {
             FfiNoticeKind::Lock => RemoteKind::Lock,
             FfiNoticeKind::ForgetUnlock => RemoteKind::ForgetUnlock,
-            FfiNoticeKind::RevokeAgent | FfiNoticeKind::SuspendAgent => RemoteKind::RevokeAgent,
+            // One wire kind for the orders on one agent, told apart by `mode`.
+            FfiNoticeKind::RevokeAgent
+            | FfiNoticeKind::SuspendAgent
+            | FfiNoticeKind::CloseMission => RemoteKind::RevokeAgent,
             FfiNoticeKind::StopAllAgents => RemoteKind::StopAllAgents,
         }
     }
@@ -273,13 +278,14 @@ pub struct FfiNotice {
     pub kind: FfiNoticeKind,
     /// The phone's device id.
     pub from: String,
-    /// The agent a `RevokeAgent` or `SuspendAgent` names.
+    /// The agent a `RevokeAgent`, `SuspendAgent` or `CloseMission` names.
     pub client_id: Option<String>,
 }
 
 /// The `mode` detail of a `RevokeAgent` order.
 const MODE_REVOKE: &str = "revoke";
 const MODE_SUSPEND: &str = "suspend";
+const MODE_CLOSE_MISSION: &str = "close_mission";
 /// Longest client id an order may name.
 const MAX_CLIENT_ID: usize = 512;
 
@@ -924,8 +930,8 @@ impl Session {
     }
 
     /// Phone side: an agent order to the Mac `mac` (agent identity spec
-    /// 4.2): `RevokeAgent` or `SuspendAgent` with the agent's `client_id`,
-    /// or `StopAllAgents` without one.
+    /// 4.2): `RevokeAgent`, `SuspendAgent` or `CloseMission` with the
+    /// agent's `client_id`, or `StopAllAgents` without one.
     pub fn seal_agent_order(
         &self,
         keys: FfiApproverKeys,
@@ -934,8 +940,12 @@ impl Session {
         client_id: Option<String>,
     ) -> Result<FfiSealedRequest, OnePassError> {
         match (kind, client_id.as_deref()) {
-            (FfiNoticeKind::RevokeAgent | FfiNoticeKind::SuspendAgent, Some(id))
-                if !id.is_empty() && id.len() <= MAX_CLIENT_ID => {}
+            (
+                FfiNoticeKind::RevokeAgent
+                | FfiNoticeKind::SuspendAgent
+                | FfiNoticeKind::CloseMission,
+                Some(id),
+            ) if !id.is_empty() && id.len() <= MAX_CLIENT_ID => {}
             (FfiNoticeKind::StopAllAgents, None) => {}
             _ => return Err(invalid("agent order")),
         }
@@ -962,6 +972,10 @@ impl Session {
             FfiNoticeKind::SuspendAgent => (
                 "revoke_agent",
                 vec![("mode".to_owned(), MODE_SUSPEND.to_owned())],
+            ),
+            FfiNoticeKind::CloseMission => (
+                "revoke_agent",
+                vec![("mode".to_owned(), MODE_CLOSE_MISSION.to_owned())],
             ),
             FfiNoticeKind::StopAllAgents => ("stop_all_agents", Vec::new()),
         };
@@ -1232,7 +1246,7 @@ impl RemoteUnlocker {
     }
 
     /// Mac side, locked or not: check and open an agent order
-    /// (`RevokeAgent`, `SuspendAgent`, `StopAllAgents`) from any active
+    /// (`RevokeAgent`, `SuspendAgent`, `CloseMission`, `StopAllAgents`) from any active
     /// phone of the list, remembered against replay. Any other notice is
     /// refused, unopened.
     pub fn open_agent_order(&self, blob: Vec<u8>) -> Result<FfiNotice, OnePassError> {
@@ -1300,6 +1314,7 @@ impl RemoteUnlocker {
                 match mode {
                     Some(MODE_REVOKE) => FfiNoticeKind::RevokeAgent,
                     Some(MODE_SUSPEND) => FfiNoticeKind::SuspendAgent,
+                    Some(MODE_CLOSE_MISSION) => FfiNoticeKind::CloseMission,
                     _ => return Err(invalid("agent order")),
                 }
             }

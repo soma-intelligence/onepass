@@ -16,6 +16,7 @@
 #![cfg_attr(not(unix), allow(dead_code))]
 
 mod admin;
+mod agent_missions;
 pub(crate) mod agents;
 mod browser;
 // The MCP host and gate serve a Unix socket; Windows waits for the named
@@ -25,6 +26,7 @@ mod mcp;
 mod ssh;
 
 pub use admin::*;
+pub use agent_missions::*;
 pub use agents::*;
 #[cfg(unix)]
 pub use mcp::*;

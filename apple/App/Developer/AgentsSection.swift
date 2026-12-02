@@ -24,6 +24,7 @@ struct AgentsSection: View {
                     case .renew: Task { await agents.renew(agent) }
                     case .limit: Task { await agents.limit(agent) }
                     case .suspend: Task { await agents.suspend(agent) }
+                    case .closeMission: Task { await agents.closeMission(agent) }
                     case .revoke: revoking = agent
                     }
                 }
@@ -76,7 +77,7 @@ struct AgentsSection: View {
 
 /// One agent: name, code identity, lease, last action, and its menu.
 private struct AgentRow: View {
-    enum Action { case renew, limit, suspend, revoke }
+    enum Action { case renew, limit, suspend, closeMission, revoke }
 
     let agent: FfiAgent
     let busy: Bool
@@ -103,6 +104,9 @@ private struct AgentRow: View {
                 activity.font(.caption).foregroundStyle(.secondary)
                 if !scopes.isEmpty {
                     Text(scopes).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                if let mission = agent.mission {
+                    MissionLine(mission: mission, busy: busy) { act(.closeMission) }
                 }
             }
             Spacer(minLength: 0)
@@ -155,6 +159,42 @@ private struct AgentRow: View {
 }
 
 #endif
+
+/// The live mission of an agent (Mac settings and the iPhone's "Mes agents", agent fill missions
+/// spec 3.2): its sites and end, the request the agent quoted while the Mac still holds it, and
+/// "Fermer la mission".
+struct MissionLine: View {
+    let mission: FfiMissionView
+    let busy: Bool
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            Label {
+                Text("agents.mission \(mission.sites.joined(separator: ", ")) \(until)")
+            } icon: {
+                Image(systemName: "scope")
+            }
+            .font(.caption.weight(.medium))
+            if let request = mission.userRequest {
+                Text("agents.missionRequest \(request)")
+                    .font(.caption)
+                    .italic()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
+            Button("agents.closeMission", role: .destructive, action: close)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(busy)
+                .accessibilityIdentifier("agents.closeMission")
+        }
+    }
+
+    private var until: String {
+        Date(timeIntervalSince1970: TimeInterval(mission.expiresAt)).formatted(date: .omitted, time: .shortened)
+    }
+}
 
 /// The lease state in one short badge (Mac settings and the iPhone's "Mes agents").
 struct LeaseBadge: View {

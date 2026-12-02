@@ -67,6 +67,22 @@ struct AgentControlTests {
         #expect(f.coordinator.agentBlocked("team:OTHER:com.example.other"))
     }
 
+    @Test func aMissionCloseWhileLockedIsKeptAndBlocksNoAgent() async throws {
+        let f = try await make()
+        defer { f.cleanUp() }
+        await f.lockMac()
+        try await phoneOrders(f, .closeMission, client: f.client.id)
+        await f.coordinator.checkAgentOrders()
+        #expect(f.coordinator.agentControl.pending.count == 1)
+        #expect(f.coordinator.agentControl.pending.first?.notice?.kind == .closeMission)
+        // Only the mission goes: the agent itself is not refused.
+        #expect(!f.coordinator.agentBlocked(f.client.id))
+        // The next unlock applies it (no mission here: nothing to close, nothing kept).
+        try await f.vault.unlock(password: testPassword)
+        await f.coordinator.agentsUnlocked()
+        #expect(f.coordinator.agentControl.pending.isEmpty)
+    }
+
     @Test func aLockNoticeIsNotTakenAsAnOrder() async throws {
         let f = try await make()
         defer { f.cleanUp() }
