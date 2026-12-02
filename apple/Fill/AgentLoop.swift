@@ -13,7 +13,8 @@ import os
 ///
 /// Started by the app once the bridge answers and Accessibility is granted; `stop` ends it. A
 /// lost bridge ends the loop (`onDisconnect`, the app starts it again when the bridge answers);
-/// any other error waits 1, 2, 4... up to 30 s before the next `agent_wait`.
+/// any other error waits 1, 2, 4... up to 30 s (5 s for a locked vault) before the next
+/// `agent_wait`.
 @MainActor
 final class AgentLoop {
     /// Called when the loop ended on its own because the bridge is gone.
@@ -29,6 +30,8 @@ final class AgentLoop {
     /// Answered probes kept at most (one at a time in practice), the oldest dropped first.
     private static let probesKept = 8
     private static let backoffCap: Duration = .seconds(30)
+    /// A locked vault unlocks at the user's hand: the loop asks again soon.
+    private static let lockedBackoffCap: Duration = .seconds(5)
     /// How long a fill waits for the probed app to come back to the front (the approval panel
     /// of the Mac app may still hold it for a moment).
     private static let frontWait: Duration = .seconds(2)
@@ -36,7 +39,7 @@ final class AgentLoop {
         subsystem: Bundle.main.bundleIdentifier ?? "me.somalabs.onepass.fill", category: "agent")
 
     /// The page a probe answered for: never a value.
-    private struct Probed {
+    private struct Probed: Sendable {
         let origin: String
         let handle: String
         /// Process, window and web area at the probe (`FocusGuard` over the area and its window).
@@ -74,7 +77,12 @@ final class AgentLoop {
             do {
                 let job = try await link.agentWait()
                 failures = 0
-                guard let job, !Task.isCancelled else { continue }
+                guard let job else { continue }
+                guard !Task.isCancelled else {
+                    // Stopped while the job was on its way: the app hears it, nothing is served.
+                    await fail(Self.requestID(of: job), "timeout")
+                    break
+                }
                 await serve(job)
             } catch {
                 if Task.isCancelled { break }
@@ -85,7 +93,8 @@ final class AgentLoop {
                     onDisconnect?()
                     return
                 }
-                let delay = Self.backoff(failures)
+                var delay = Self.backoff(failures)
+                if case .Locked = error as? OnePassError { delay = min(delay, Self.lockedBackoffCap) }
                 failures += 1
                 Self.log.error("agent_wait failed: \(String(describing: error), privacy: .public)")
                 try? await Task.sleep(for: delay)
@@ -107,6 +116,13 @@ final class AgentLoop {
         }
     }
 
+    static func requestID(of job: FfiAgentJob) -> UInt64 {
+        switch job {
+        case .probe(let requestID, _): requestID
+        case .fill(let requestID, _, _, _, _): requestID
+        }
+    }
+
     private func serve(_ job: FfiAgentJob) async {
         switch job {
         case .probe(let requestID, let url):
@@ -120,20 +136,25 @@ final class AgentLoop {
 
     private func probe(_ requestID: UInt64, url: String) async {
         let page = self.page
-        let (input, area) = await AX.offMain { page.snapshot(requestedURL: url) }.value
+        // Every Accessibility read off main: the snapshot, then the area's pid, handle and guard.
+        let (input, found) = await AX.offMain { () -> (AgentProbeInput, (pid_t, String, FocusGuard)?) in
+            let (input, area) = page.snapshot(requestedURL: url)
+            guard let area, let pid = AXPage.pid(of: area), let handle = AXPage.handle(of: area) else {
+                return (input, nil)
+            }
+            return (input, (pid, handle, FocusGuard(pid: pid, elementID: Self.pageID(area))))
+        }.value
         let verdict = agentProbe(input, allow: allow, isExtensionBrowser: KnownBrowsers.contains)
         guard case .ok(let origin, let title) = verdict else {
             if case .fail(let code) = verdict { await fail(requestID, code) }
             return
         }
-        guard let area, let pid = AXPage.pid(of: area), let handle = AXPage.handle(of: area) else {
+        guard let (pid, handle, focusGuard) = found else {
             await fail(requestID, "no_page_url")
             return
         }
         probeCount &+= 1
-        probed[requestID] = Probed(
-            origin: origin, handle: handle, focusGuard: FocusGuard(pid: pid, elementID: Self.pageID(area)), pid: pid,
-            order: probeCount)
+        probed[requestID] = Probed(origin: origin, handle: handle, focusGuard: focusGuard, pid: pid, order: probeCount)
         if probed.count > Self.probesKept, let oldest = probed.min(by: { $0.value.order < $1.value.order }) {
             probed.removeValue(forKey: oldest.key)
         }
@@ -144,29 +165,40 @@ final class AgentLoop {
         } catch {
             probed.removeValue(forKey: requestID)
             Self.log.error("probe answer not sent: \(String(describing: error), privacy: .public)")
+            // The answer did not go: the request ends as a failed probe, not as silence.
+            await fail(requestID, "tab_mismatch")
         }
     }
 
     /// What `FocusGuard` compares for a page: its web area and that area's window.
-    private static func pageID(_ area: AXUIElement) -> ElementID {
+    nonisolated private static func pageID(_ area: AXUIElement) -> ElementID {
         ElementID.of(element: area, window: AXPage.window(of: area))
     }
 
     // MARK: Fill
 
-    /// The page right now, when it is still the probed one: the frontmost app's focus inside the
-    /// same web area of the same window (`FocusGuard`), the same handle, and the same HTTPS origin
-    /// (`pageStillSame`). Nil on any change.
-    private func samePage(_ p: Probed, handle: String) async -> AXUIElement? {
-        let page = self.page
-        let (input, area) = await AX.offMain { page.snapshot(requestedURL: p.origin) }.value
-        guard let area, let pid = AXPage.pid(of: area), FocusWatcher.frontmostPID() == pid,
-            p.focusGuard.holds(pid: pid, elementID: Self.pageID(area)),
-            AXPage.handle(of: area) == handle,
-            pageStillSame(original: p.origin, now: input.webArea?.url)
+    /// The page right now, when it is still the probed one: the probed app frontmost, its focus
+    /// inside the same web area of the same window (`FocusGuard`), the same handle, and the same
+    /// HTTPS origin (`pageStillSame`). Nil on any change. Blocking reads: call off main, and in
+    /// the same closure as the write it guards.
+    nonisolated private static func samePage(_ p: Probed, page: AXPage) -> AXUIElement? {
+        guard let (area, url) = page.focusedArea(pid: p.pid), AXPage.pid(of: area) == p.pid,
+            p.focusGuard.holds(pid: p.pid, elementID: pageID(area)),
+            AXPage.handle(of: area) == p.handle,
+            pageStillSame(original: p.origin, now: url)
         else { return nil }
         return area
     }
+
+    /// `samePage`, off main.
+    private func samePage(_ p: Probed) async -> AXUIElement? {
+        let page = self.page
+        return await AX.offMain { Self.samePage(p, page: page) }.value
+    }
+
+    /// One field write: nothing written unless the page is still the probed one, checked in the
+    /// same pass as the setter.
+    private enum WriteResult { case written, refused, pageChanged }
 
     private func fill(_ requestID: UInt64, itemID: String, isCard: Bool, submit: Bool, pageHandle: String) async {
         guard let p = probed.removeValue(forKey: requestID), p.handle == pageHandle else {
@@ -174,11 +206,11 @@ final class AgentLoop {
             return
         }
         // The approval panel may still be in front for a moment: the probed app gets it back.
-        var area = await samePage(p, handle: pageHandle)
+        var area = await samePage(p)
         let deadline = ContinuousClock.now + Self.frontWait
         while area == nil, ContinuousClock.now < deadline, FocusWatcher.frontmostPID() != p.pid {
             try? await Task.sleep(for: .milliseconds(150))
-            area = await samePage(p, handle: pageHandle)
+            area = await samePage(p)
         }
         guard let area else {
             await fail(requestID, "tab_mismatch")
@@ -207,18 +239,23 @@ final class AgentLoop {
         var lastFilled: AXFieldRef?
         for ref in targets {
             guard let name = ref.field, let secret = values.removeValue(forKey: name) else { continue }
-            guard await samePage(p, handle: pageHandle) != nil else {
+            let element = Unchecked(value: ref)
+            let result = await AX.offMain { () -> WriteResult in
+                guard Self.samePage(p, page: page) != nil else { return .pageChanged }
+                return page.set(element.value, secret) ? .written : .refused
+            }.value
+            // `secret` is not used again: its buffer is wiped once this iteration releases it.
+            switch result {
+            case .written:
+                filled.append(name)
+                lastFilled = ref
+            case .refused:
+                break
+            case .pageChanged:
                 // Nothing more is written; the values left are released (and wiped) on return.
                 values.removeAll()
                 await fail(requestID, "tab_mismatch")
                 return
-            }
-            let element = Unchecked(value: ref)
-            let written = await AX.offMain { page.set(element.value, secret) }.value
-            // `secret` is not used again: its buffer is wiped once this iteration releases it.
-            if written {
-                filled.append(name)
-                lastFilled = ref
             }
         }
         // Values with no field on the page (a code the page does not ask for) go now.
@@ -228,12 +265,15 @@ final class AgentLoop {
             return
         }
         var submitted = false
-        // A card is never submitted (spec 5.1, step 11).
-        if submit, !isCard, let now = await samePage(p, handle: pageHandle) {
-            let input = Unchecked(value: (now, lastFilled))
+        // A card is never submitted (spec 5.1, step 11). A login only once its password is in, or
+        // on a page that asks for none yet (identifier-first).
+        let pageHasPassword = targets.contains { $0.field == "password" }
+        if submit, !isCard, filled.contains("password") || !pageHasPassword {
+            let field = Unchecked(value: lastFilled)
             submitted = await AX.offMain { () -> Bool in
-                let (area, field) = input.value
-                guard let button = page.submitButton(in: area, below: field) else { return false }
+                guard let area = Self.samePage(p, page: page),
+                    let button = page.submitButton(in: area, below: field.value)
+                else { return false }
                 return page.press(button)
             }.value
         }

@@ -54,6 +54,19 @@ struct AXPage: Sendable {
         )
     }
 
+    /// The re-check of a fill: the web area holding the focus of `pid`, with its raw `AXURL`,
+    /// only while `pid` is still the frontmost app. No signature check and no `AXManualAccessibility`
+    /// set: the probe did both, and the pid is pinned since. Nil when `pid` left the front or its
+    /// focus is in no web area.
+    func focusedArea(pid: pid_t) -> (area: AXUIElement, url: String?)? {
+        guard Self.frontmostPID() == pid else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        AX.limitTimeout(app)
+        guard let focused = AX.element(app, kAXFocusedUIElementAttribute), let area = Self.webArea(holding: focused)
+        else { return nil }
+        return (area, Self.rawURL(area))
+    }
+
     /// The frontmost app's pid, never the helper's (as `FocusWatcher.frontmostPID`, readable off
     /// the main thread).
     static func frontmostPID() -> pid_t? {
