@@ -47,7 +47,7 @@
 //! - `Validation { field: "code", reason: "unknown" }`: `agent_fail` with a
 //!   code outside its list (nothing was sent).
 
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::io::{self, ErrorKind};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -88,8 +88,9 @@ const AGENT_FAIL_CODES: [&str; 5] = [
     "no_fields",
     "timeout",
 ];
-/// The agent requests the client keeps in mind at most (one at a time in
-/// practice: the app sends a fill job only after its probe).
+/// The agent requests the client keeps in mind at most, the oldest
+/// recorded forgotten first (one at a time in practice: the app sends a
+/// fill job only after its probe).
 const AGENT_REQUESTS_KEPT: usize = 8;
 
 /// Where the helper keeps its pairing record (its own keychain item).
@@ -236,6 +237,93 @@ enum AgentStep {
     /// A fill job; `origin`: the probed one (`None` when this client did
     /// not answer the probe, after a restart: no values then).
     Filling { origin: Option<String> },
+}
+
+/// The agent requests this client holds a job for, by request id. Ids are
+/// the app's and restart at 1 with it: the map is emptied with every new
+/// session (a ticket is bound to the session that answered the probe), and
+/// the oldest entry goes by order of recording, never by id.
+#[derive(Debug, Default)]
+struct AgentRequests {
+    /// By request id: the order it was recorded in, and its step.
+    by_id: HashMap<u64, (u64, AgentStep)>,
+    next_order: u64,
+}
+
+impl AgentRequests {
+    fn get(&self, request_id: u64) -> Option<&AgentStep> {
+        self.by_id.get(&request_id).map(|(_, step)| step)
+    }
+
+    fn remove(&mut self, request_id: u64) -> Option<AgentStep> {
+        self.by_id.remove(&request_id).map(|(_, step)| step)
+    }
+
+    /// A new session: the requests of the old one are gone with it.
+    fn clear(&mut self) {
+        self.by_id.clear();
+    }
+
+    /// Records `step` for `request_id` as the newest entry, forgetting the
+    /// oldest beyond `AGENT_REQUESTS_KEPT`.
+    fn put(&mut self, request_id: u64, step: AgentStep) {
+        let order = self.next_order;
+        self.next_order += 1;
+        self.by_id.insert(request_id, (order, step));
+        while self.by_id.len() > AGENT_REQUESTS_KEPT {
+            let oldest = self
+                .by_id
+                .iter()
+                .min_by_key(|(_, (order, _))| *order)
+                .map(|(&id, _)| id);
+            match oldest {
+                Some(id) => self.by_id.remove(&id),
+                None => break,
+            };
+        }
+    }
+
+    /// A probe job: the probes not filled (denied, cancelled, timed out:
+    /// the app says nothing of them) are dropped, then it is recorded.
+    fn probe_job(&mut self, request_id: u64) {
+        self.by_id
+            .retain(|_, (_, step)| matches!(step, AgentStep::Filling { .. }));
+        self.put(request_id, AgentStep::Probing);
+    }
+
+    /// A fill job: it carries the origin the probe was answered with.
+    fn fill_job(&mut self, request_id: u64) {
+        let origin = match self.get(request_id) {
+            Some(AgentStep::Probed { origin }) => Some(origin.clone()),
+            _ => None,
+        };
+        self.put(request_id, AgentStep::Filling { origin });
+    }
+
+    /// The probe is being answered for `origin`: `false` when no probe of
+    /// that id waits for an answer. Set before the answer goes out, so a
+    /// fill job that follows at once finds the origin.
+    fn probe_answered(&mut self, request_id: u64, origin: &str) -> bool {
+        match self.by_id.get_mut(&request_id) {
+            Some((_, step)) if *step == AgentStep::Probing => {
+                *step = AgentStep::Probed {
+                    origin: origin.to_owned(),
+                };
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The answer did not go out: back to waiting, unless a fill job came
+    /// meanwhile (never downgraded).
+    fn probe_unanswered(&mut self, request_id: u64) {
+        if let Some((_, step)) = self.by_id.get_mut(&request_id)
+            && matches!(step, AgentStep::Probed { .. })
+        {
+            *step = AgentStep::Probing;
+        }
+    }
 }
 
 /// A failure inside the client, before it becomes an `OnePassError`.
@@ -587,7 +675,7 @@ pub struct DesktopFillClient {
     store: Arc<dyn FillPairingStore>,
     live: Mutex<Option<Live>>,
     /// The agent requests this client holds a job for, by id.
-    agent: Mutex<BTreeMap<u64, AgentStep>>,
+    agent: Mutex<AgentRequests>,
 }
 
 impl std::fmt::Debug for DesktopFillClient {
@@ -779,7 +867,7 @@ impl DesktopFillClient {
         let mut agent = lock(&self.agent);
         let job = match job {
             AgentJobIn::Probe { request_id, url } => {
-                keep(&mut agent, request_id, AgentStep::Probing);
+                agent.probe_job(request_id);
                 FfiAgentJob::Probe { request_id, url }
             }
             AgentJobIn::Fill {
@@ -789,11 +877,7 @@ impl DesktopFillClient {
                 submit,
                 document_id,
             } => {
-                let origin = match agent.get(&request_id) {
-                    Some(AgentStep::Probed { origin }) => Some(origin.clone()),
-                    _ => None,
-                };
-                keep(&mut agent, request_id, AgentStep::Filling { origin });
+                agent.fill_job(request_id);
                 FfiAgentJob::Fill {
                     request_id,
                     item_id,
@@ -817,7 +901,7 @@ impl DesktopFillClient {
         page_handle: String,
         app_name: String,
     ) -> Result<(), OnePassError> {
-        if lock(&self.agent).get(&request_id) != Some(&AgentStep::Probing) {
+        if !lock(&self.agent).probe_answered(request_id, &origin) {
             return Err(bridge("unknown_request"));
         }
         let probe = ProbeWire {
@@ -826,12 +910,15 @@ impl DesktopFillClient {
             document_id: page_handle,
             app_name: Some(app_name),
         };
-        self.call::<AckOk>(Retry::Never, |id| Request::AgentProbeResult {
+        let sent = self.call::<AckOk>(Retry::Never, |id| Request::AgentProbeResult {
             id,
             request_id,
             result: Ok(probe.clone()),
-        })?;
-        keep(&mut lock(&self.agent), request_id, AgentStep::Probed { origin });
+        });
+        if let Err(e) = sent {
+            lock(&self.agent).probe_unanswered(request_id);
+            return Err(e.into());
+        }
         Ok(())
     }
 
@@ -846,7 +933,7 @@ impl DesktopFillClient {
                 reason: "unknown".into(),
             });
         }
-        let step = lock(&self.agent).remove(&request_id);
+        let step = lock(&self.agent).remove(request_id);
         match step {
             Some(AgentStep::Probing) => {
                 self.call::<AckOk>(Retry::Never, |id| Request::AgentProbeResult {
@@ -877,7 +964,7 @@ impl DesktopFillClient {
         item_id: String,
         is_card: bool,
     ) -> Result<Vec<FfiFillValue>, OnePassError> {
-        let origin = match lock(&self.agent).get(&request_id) {
+        let origin = match lock(&self.agent).get(request_id) {
             Some(AgentStep::Filling {
                 origin: Some(origin),
             }) => origin.clone(),
@@ -925,7 +1012,7 @@ impl DesktopFillClient {
         filled: Vec<String>,
         submitted: bool,
     ) -> Result<(), OnePassError> {
-        match lock(&self.agent).remove(&request_id) {
+        match lock(&self.agent).remove(request_id) {
             Some(AgentStep::Filling { .. }) => {}
             _ => return Err(bridge("unknown_request")),
         }
@@ -936,15 +1023,6 @@ impl DesktopFillClient {
             result: Ok(fill.clone()),
         })?;
         Ok(())
-    }
-}
-
-/// Records `step` for `request_id`, forgetting the oldest requests beyond
-/// `AGENT_REQUESTS_KEPT` (ids grow: the smallest is the oldest).
-fn keep(agent: &mut BTreeMap<u64, AgentStep>, request_id: u64, step: AgentStep) {
-    agent.insert(request_id, step);
-    while agent.len() > AGENT_REQUESTS_KEPT {
-        agent.pop_first();
     }
 }
 
@@ -978,7 +1056,7 @@ impl DesktopFillClient {
             dial,
             store,
             live: Mutex::new(None),
-            agent: Mutex::new(BTreeMap::new()),
+            agent: Mutex::new(AgentRequests::default()),
         };
         {
             let mut live = lock(&client.live);
@@ -992,8 +1070,11 @@ impl DesktopFillClient {
     }
 
     /// A new session: with the stored record, else (none, unreadable, or
-    /// unknown to the app) after pairing again on a new connection.
+    /// unknown to the app) after pairing again on a new connection. The
+    /// agent requests of the old session go with it: the app bound them to
+    /// that session's listener, and may have restarted its ids.
     fn open(&self) -> Result<Live, Fail> {
+        lock(&self.agent).clear();
         let stored = self
             .store
             .load()
@@ -1126,6 +1207,87 @@ mod tests {
             transport(&BridgeError::Io(ErrorKind::ConnectionReset)),
             Fail::Closed
         ));
+    }
+
+    fn probe_answered_for(r: &mut AgentRequests, id: u64) {
+        r.probe_job(id);
+        assert!(r.probe_answered(id, "https://atlas-cloud.test"));
+    }
+
+    #[test]
+    fn abandoned_requests_never_shadow_a_lower_id() {
+        let mut r = AgentRequests::default();
+        // Probes the holder denied, the tool cancelled, or that timed out:
+        // the app says nothing of them.
+        for id in 100..110 {
+            probe_answered_for(&mut r, id);
+        }
+        r.probe_job(120);
+        // An app restart: ids start at 1 again.
+        r.clear();
+        probe_answered_for(&mut r, 1);
+        r.fill_job(1);
+        assert_eq!(
+            r.get(1),
+            Some(&AgentStep::Filling {
+                origin: Some("https://atlas-cloud.test".into())
+            })
+        );
+        assert_eq!(r.remove(1).map(|_| ()), Some(()));
+        // Without the restart too: a new probe drops the probes left over,
+        // and a lower id is never the one evicted.
+        for id in 200..220 {
+            probe_answered_for(&mut r, id);
+        }
+        assert_eq!(r.by_id.len(), 1);
+        probe_answered_for(&mut r, 2);
+        assert_eq!(r.by_id.len(), 1);
+        r.fill_job(2);
+        assert!(matches!(
+            r.get(2),
+            Some(AgentStep::Filling { origin: Some(_) })
+        ));
+    }
+
+    #[test]
+    fn fills_left_open_are_evicted_oldest_recorded_first() {
+        let mut r = AgentRequests::default();
+        for id in (10..20).rev() {
+            r.fill_job(id);
+        }
+        assert_eq!(r.by_id.len(), AGENT_REQUESTS_KEPT);
+        // 19 and 18 were recorded first: they went, not 10 and 11.
+        assert!(r.get(19).is_none() && r.get(18).is_none());
+        assert!(r.get(10).is_some() && r.get(17).is_some());
+        r.probe_job(1);
+        assert_eq!(r.get(1), Some(&AgentStep::Probing));
+    }
+
+    #[test]
+    fn a_fill_job_is_never_downgraded_by_a_late_probe_answer() {
+        let mut r = AgentRequests::default();
+        r.probe_job(7);
+        // Answered: the origin is there before the answer goes out, so the
+        // fill job that follows at once (on another thread) carries it.
+        assert!(r.probe_answered(7, "https://atlas-cloud.test"));
+        r.fill_job(7);
+        // The answer's send then fails: the fill job stays.
+        r.probe_unanswered(7);
+        assert_eq!(
+            r.get(7),
+            Some(&AgentStep::Filling {
+                origin: Some("https://atlas-cloud.test".into())
+            })
+        );
+        // Without a fill job, a failed send puts the probe back.
+        r.probe_job(8);
+        assert!(r.probe_answered(8, "https://atlas-cloud.test"));
+        r.probe_unanswered(8);
+        assert_eq!(r.get(8), Some(&AgentStep::Probing));
+        // A probe answered twice, or never asked: refused.
+        assert!(r.probe_answered(8, "https://atlas-cloud.test"));
+        assert!(!r.probe_answered(8, "https://atlas-cloud.test"));
+        assert!(!r.probe_answered(9, "https://atlas-cloud.test"));
     }
 
     #[test]

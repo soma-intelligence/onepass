@@ -976,3 +976,23 @@ fn agent_fail_maps_codes() {
     c.agent_fail(rid, "no_fields".into()).unwrap();
     assert_eq!(filler.join().unwrap().unwrap_err(), AgentError::NoFields);
 }
+
+#[test]
+fn abandoned_requests_never_block_the_next_one() {
+    let _turn = one_at_a_time();
+    let (rig, item) = rig();
+    let hub = rig.server.agent_hub();
+    let c = client(&rig, &Arc::new(MemStore::default()));
+    // More than the client keeps: probes the holder refused (the tool
+    // cancels), the app saying nothing of them to the helper.
+    for _ in 0..10 {
+        let rid = probed(&c, &hub, "abandoned");
+        hub.cancel(rid);
+    }
+    let rid = probed(&c, &hub, "abandoned");
+    let filler = approved(&c, &hub, "abandoned", rid, &item, AgentKind::Login);
+    assert_eq!(c.agent_values(rid, item.clone(), false).unwrap().len(), 2);
+    c.agent_fill_done(rid, vec!["username".into(), "password".into()], true)
+        .unwrap();
+    assert!(filler.join().unwrap().unwrap().submitted);
+}
