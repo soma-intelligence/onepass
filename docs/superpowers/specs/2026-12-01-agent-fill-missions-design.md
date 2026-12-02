@@ -139,3 +139,17 @@ Comme pour Chrome et CDP (écart 9 de la spec du 2026-11-07) : une session `Agen
 - Cartes dans la cible `app` : couvertes par le même flux, accord à chaque fois, mais pas testées sur un vrai paiement en phase 1.
 - Remplissage quand le Mac est verrouillé.
 - Dépendances : `feat/agent-identity` et `feat/fill-anywhere` doivent être fusionnées avant le plan.
+
+## 10. Écarts
+
+Où la version construite diffère de cette spec.
+
+1. **Texte de la demande.** Il vit en mémoire seulement, dans `MissionStore` (table `requests`), jamais sur le disque. Sur l'iPhone, il est gardé dans la `Session` en mémoire et retiré avant l'écriture des métadonnées. Après un redémarrage, la ligne de la demande est vide.
+2. **`CloseMission` porte `mission_id`.** Le Mac ferme seulement si l'identifiant correspond à la mission ouverte : le titulaire ferme ce qu'il a vu. L'ordre passe par le même chemin vérifié que `SuspendAgent`.
+3. **Garde de page.** Elle épingle la zone web et la fenêtre, pas l'élément qui a le focus. Le focus doit rester dans la zone web, mais un setter peut le déplacer vers un autre champ de la même page.
+4. **Réglage sur le Mac.** La liste des apps autorisées se règle sur la page « Remplir partout » du Mac (le fichier `AgentsSettings.swift` n'existe que sur iOS), pas dans Réglages > Développeur > Agents. Retirer une app n'a pas besoin de Touch ID, car cela réduit l'accès. Ajouter une app refuse celles sans équipe de signature lisible.
+5. **Signature.** La vérification de l'app exige `anchor apple generic` en plus du bundle et de l'équipe, relue après le Touch ID.
+6. **Fin de mission paresseuse.** À la fin du bail, la mission est fermée à l'appel MCP suivant ou à la lecture de « Mes agents », pas à l'instant. Un bail expiré refuse déjà tous les appels ; seul l'horodatage de `mission_closed` arrive plus tard.
+7. **Liste des agents raccourcie pour l'iPhone.** Le résumé de « Mes agents » envoyé au téléphone a un budget de texte. Quand il le dépasse, on retire d'abord les textes des demandes, puis on garde moins de sites par mission, et le reste est compté dans `more_sites` (affiché « +N sites »).
+8. **Cibles du helper.** Le helper prend le PID au premier plan et lit la zone web par la chaîne `AXParent` de l'élément qui a le focus. Si le focus est hors de la zone web (par exemple dans la zone de saisie du chat), la sonde rend `no_page_url`. Le repli prévu, « zone web dans la fenêtre principale et visible à l'écran », est décidé après l'essai réel.
+9. **Contrôles non faits ici.** L'essai de bout en bout à la main n'est pas fait, voir `docs/superpowers/reviews/2026-12-01-agent-fill-missions-e2e.md`.

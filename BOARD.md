@@ -20,7 +20,7 @@
 - OP-28 P1 Validation par iPhone des actions sensibles des agents hors coffre (push, déploiement, dépense) `since:2026-11-29`
   Reste : fusionné dans le main local le 2026-12-01 (889d6fed8), non poussé ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents
 - OP-32 P1 Missions et provenance pour le remplissage agent, cible navigateur intégré de Claude `since:2026-12-01`
-  Reste : spec (d10a77aec) et plan écrits (docs/superpowers/plans/2026-12-01-agent-fill-missions.md) ; tâches 1 à 5 du plan faites et commitées (3a1a7e34a, a6e0b45bc, 54a983af5, 5de21ff64, bdb0c9bc8), correctif bdb0c9bc8 relu une fois, résultat non confirmé ; tâches du plan après la 5 à faire (lire le plan) ; branche feat/agent-fill-missions non poussée ; pont Swift pour l'ouverture des demandes agent non confirmé ; `make -C core check` et tests Apple non lancés sur l'état final.
+  Reste : e2e manuel avec Quentin (panneaux Mac et iPhone, remplissage dans le navigateur intégré de Claude, Chrome avec mission) ; contrôles live AXDOMInputType, focus, CFHash, coût SecCode, libellés App/Cible, Fermer la mission, +N sites ; TravelModeTests:72 à confirmer sur la base
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
