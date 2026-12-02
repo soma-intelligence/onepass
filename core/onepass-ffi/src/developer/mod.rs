@@ -51,6 +51,7 @@ use crate::session::Session;
 pub(crate) const AUDIT_FILE: &str = "audit.log";
 pub(crate) const CLIENTS_FILE: &str = "clients.json";
 pub(crate) const GRANTS_FILE: &str = "grants.json";
+pub(crate) const MISSIONS_FILE: &str = "missions.json";
 pub(crate) const POLICY_FILE: &str = "mcp-policy.json";
 
 /// Stack of the server threads: the core's signature checks keep big

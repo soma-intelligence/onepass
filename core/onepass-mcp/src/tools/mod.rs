@@ -16,6 +16,7 @@
 mod approval;
 mod fill;
 mod meta;
+mod mission;
 pub(crate) mod schema;
 mod secrets;
 
@@ -28,6 +29,7 @@ use crate::workspace::{LocalWorkspace, Workspace, WorkspaceRefusal};
 use onepass_core::Id;
 use onepass_core::model::{Item, KeyUseAction};
 use onepass_core::reference::{SecretRef, parse_ref};
+use onepass_guard::missions::MissionStore;
 use onepass_guard::{
     Answer, ApprovalRequest, Approver, AuditEntry, AuditSink, Clock, GrantStore, LocalSigner,
     OUTCOME_CLIENT_COOLING_DOWN, OUTCOME_LEASE_EXPIRED, OUTCOME_NOT_PAIRED, OUTCOME_RATE_LIMITED,
@@ -361,6 +363,10 @@ pub struct McpTools<P: VaultPort> {
     registry: RegistryFn,
     grants: Arc<Mutex<GrantStore>>,
     grants_signer: Box<dyn LocalSigner>,
+    /// The missions file, signed like the grants.
+    missions: Arc<Mutex<MissionStore>>,
+    /// After a refused mission, no new request until then.
+    mission_paused_until: Option<Instant>,
     throttle: Throttle,
     strong: Arc<dyn StrongAuth>,
     clock: Arc<dyn Clock>,
@@ -421,6 +427,8 @@ impl<P: VaultPort> McpTools<P> {
             registry: guards.registry,
             grants: guards.grants,
             grants_signer: guards.grants_signer,
+            missions: guards.missions,
+            mission_paused_until: None,
             throttle: guards.throttle,
             strong: guards.strong,
             clock: guards.clock,
@@ -707,6 +715,7 @@ impl<P: VaultPort> McpTools<P> {
             "reveal_secret" => self.reveal_secret(client, args, call),
             "fill_in_browser" => self.fill_in_browser(client, args, call),
             "request_approval" => self.request_approval(client, args, call),
+            "open_mission" => self.open_mission(client, args, call),
             _ => Err(Failure::Params("unknown tool".into())),
         }
     }
@@ -864,6 +873,10 @@ mod tests {
                 dir.join("grants.json"),
                 "acct",
             ))),
+            Arc::new(Mutex::new(MissionStore::open(
+                dir.join("missions.json"),
+                "acct",
+            ))),
             Box::new(TestSigner),
             Arc::new(dev_strong(true)),
             Arc::new(FakeClock::new(1_000_000)),
@@ -978,6 +991,48 @@ mod tests {
             api,
             _dir: dir,
         }
+    }
+
+    #[test]
+    fn mission_for_takes_only_the_live_mission_of_the_client() {
+        let mut f = fixture();
+        let me = f.tools.client.client_id.clone();
+        let open = |t: &mut McpTools<FakePort>, client: &str, now: i64| {
+            t.missions
+                .lock()
+                .unwrap()
+                .open_mission(
+                    &*t.grants_signer,
+                    client,
+                    vec!["github.com".into()],
+                    "request",
+                    std::time::Duration::from_secs(600),
+                    "mac",
+                    now,
+                )
+                .unwrap()
+                .0
+        };
+        let theirs = open(&mut f.tools, "team:T:other", 1_000_000);
+        let mine = open(&mut f.tools, &me, 1_000_000);
+        assert_eq!(f.tools.mission_for(&me, &mine.id).unwrap(), mine);
+        for (client, id) in [
+            (me.as_str(), "ffffffffffffffff"),
+            (me.as_str(), theirs.id.as_str()),
+            ("team:T:other", mine.id.as_str()),
+            ("team:T:nobody", mine.id.as_str()),
+        ] {
+            let Err(Refusal::Named { code, .. }) = f.tools.mission_for(client, id) else {
+                panic!("{client} {id}");
+            };
+            assert_eq!(code, "mission_required");
+        }
+        // Expired (the test clock is at 1_000_000), then replaced.
+        let old = open(&mut f.tools, &me, 0);
+        assert!(f.tools.mission_for(&me, &old.id).is_err());
+        let newer = open(&mut f.tools, &me, 1_000_000);
+        assert!(f.tools.mission_for(&me, &mine.id).is_err());
+        assert!(f.tools.mission_for(&me, &newer.id).is_ok());
     }
 
     #[test]

@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use onepass_guard::missions::MissionStore;
 use onepass_guard::{
     AuditEntry, AuditLog, AuditRecord, AuditSink, ClientRegistry, ClientRegistryLoader, GrantStore,
     Revoke, SignedAuditSink, Surface, SystemClock, head_path, verify_log,
@@ -21,8 +22,8 @@ use onepass_mcp::{Policy, PolicyError, Scope, load_policy, save_policy};
 use onepass_peer::{CodeIdentity, identity_of_file};
 
 use super::{
-    AUDIT_FILE, CLIENTS_FILE, GRANTS_FILE, POLICY_FILE, SessionSigner, data_dir, guard_account_id,
-    guard_error,
+    AUDIT_FILE, CLIENTS_FILE, GRANTS_FILE, MISSIONS_FILE, POLICY_FILE, SessionSigner, data_dir,
+    guard_account_id, guard_error,
 };
 use crate::error::{OnePassError, invalid};
 use crate::session::Session;
@@ -31,6 +32,8 @@ use crate::session::Session;
 /// running servers of this process.
 pub(crate) struct GuardState {
     pub grants: Arc<Mutex<GrantStore>>,
+    /// The missions file, next to the grants.
+    pub missions: Arc<Mutex<MissionStore>>,
     pub loader: Arc<Mutex<ClientRegistryLoader>>,
     /// Pairing questions by client id: one at a time, and a pause after a
     /// refusal.
@@ -77,6 +80,10 @@ pub(crate) fn guard_state(dir: &Path, account_id: &str) -> Arc<GuardState> {
             Arc::new(GuardState {
                 grants: Arc::new(Mutex::new(GrantStore::open(
                     dir.join(GRANTS_FILE),
+                    account_id,
+                ))),
+                missions: Arc::new(Mutex::new(MissionStore::open(
+                    dir.join(MISSIONS_FILE),
                     account_id,
                 ))),
                 loader: Arc::new(Mutex::new(ClientRegistryLoader::new())),

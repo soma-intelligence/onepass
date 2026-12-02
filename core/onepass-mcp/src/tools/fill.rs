@@ -724,6 +724,10 @@ mod tests {
                 dir.path().join("grants.json"),
                 "acct",
             ))),
+            Arc::new(Mutex::new(onepass_guard::missions::MissionStore::open(
+                dir.path().join("missions.json"),
+                "acct",
+            ))),
             Box::new(TestSigner),
             Arc::new(dev_strong(true)),
             clock.clone(),

@@ -821,6 +821,7 @@ fn serve_session(
             state.loader.clone(),
         ),
         state.grants.clone(),
+        state.missions.clone(),
         Box::new(SessionSigner(ctx.session.clone())),
         Arc::new(UiStrong(ctx.ui.clone())),
         Arc::new(SystemClock),
