@@ -261,10 +261,11 @@ fn mcp_stdio_end_to_end() {
         "reveal_secret",
         "fill_in_browser",
         "request_approval",
+        "open_mission",
     ] {
         assert!(names.contains(&tool), "{tool} missing from {names:?}");
     }
-    assert_eq!(names.len(), 12);
+    assert_eq!(names.len(), 13);
 
     let items = s.call("list_items", json!({}));
     assert_eq!(items["isError"], false, "{items}");
