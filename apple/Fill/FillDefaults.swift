@@ -24,6 +24,9 @@ enum FillDefaults {
         static let typingDelayMs = "fill.typingDelayMs"
         /// Bool, written by the helper only: its `AXIsProcessTrusted()`, at launch and on change.
         static let trusted = "fill.trusted"
+        /// JSON of FillKit's `[AllowedApp]`, written by the app only: the apps besides Claude
+        /// allowed to drive agent fills (by bundle id and signing team).
+        static let agentAllowedApps = "agentAllowedApps"
     }
 
     static let enabled = false

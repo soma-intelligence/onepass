@@ -19,6 +19,17 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
     private let picker = Picker()
     private let clipboard = Clipboard()
     private var hotKey: HotKey?
+    /// Serves agent fills on the frontmost app's web page; runs while the bridge answers and
+    /// Accessibility is granted.
+    private lazy var agentLoop: AgentLoop = {
+        let loop = AgentLoop(link: link, page: AXPage(), allow: Self.agentAllowList())
+        loop.onDisconnect = { [weak self] in self?.bridgeReachable = false }
+        return loop
+    }()
+    /// The bridge answered the last status check (and the agent loop has not lost it since).
+    private var bridgeReachable = false
+    /// When the bridge was last asked for its status while unreachable (one ask per 30 s).
+    private var lastBridgeCheck: ContinuousClock.Instant?
     /// The key code and Carbon modifiers `hotKey` was registered with.
     private var hotKeyCombo: (keyCode: Int, modifiers: Int)?
     private var settings = FillSettings.current()
@@ -99,16 +110,20 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
         housekeeping = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
+        lastBridgeCheck = .now
         Task {
             let status = await link.status()
             log.notice("bridge status: \(String(describing: status), privacy: .public)")
 #if DEBUG
             FillTestLog.append("bridge=\(String(describing: status))")
 #endif
+            bridgeReachable = status != .appClosed
+            updateAgentLoop()
         }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        agentLoop.stop()
         clipboard.clearNow()
     }
 
@@ -156,6 +171,42 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
             hotKeyCombo = combo
         }
         if let pillContext, !pillAllowed(for: pillContext) { focusChanged(nil) }
+        updateAgentLoop()
+    }
+
+    // MARK: Agent loop
+
+    /// Runs the agent loop while the bridge answers and Accessibility is granted, stops it
+    /// otherwise. An unreachable bridge is asked again every 30 s, not on every tick.
+    private func updateAgentLoop() {
+        agentLoop.allow = Self.agentAllowList()
+        guard trusted else {
+            if agentLoop.isRunning { agentLoop.stop() }
+            return
+        }
+        if bridgeReachable {
+            agentLoop.start()
+            return
+        }
+        if agentLoop.isRunning { agentLoop.stop() }
+        if let last = lastBridgeCheck, ContinuousClock.now - last < .seconds(30) { return }
+        lastBridgeCheck = .now
+        Task {
+            let status = await link.status()
+            guard status != .appClosed, !bridgeReachable else { return }
+            bridgeReachable = true
+            updateAgentLoop()
+        }
+    }
+
+    /// Claude, plus the apps the user allowed in the Mac app (`agentAllowedApps`, JSON of
+    /// `[AllowedApp]` in the App Group defaults). A missing or malformed list adds nothing.
+    static func agentAllowList() -> AgentAllowList {
+        let defaults = FillSettings.sharedDefaults(bundle: .main)
+        let raw = defaults?.data(forKey: FillDefaults.Key.agentAllowedApps)
+            ?? defaults?.string(forKey: FillDefaults.Key.agentAllowedApps).map { Data($0.utf8) }
+        let extra = raw.flatMap { try? JSONDecoder().decode([AllowedApp].self, from: $0) } ?? []
+        return AgentAllowList(extra: extra)
     }
 
     /// Writes `fill.trusted` when it differs from the grant (cheap: once per change).

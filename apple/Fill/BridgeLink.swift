@@ -9,9 +9,10 @@ import os
 /// `DesktopFillClient` over `bridge.sock` in the App Group container. The Rust client checks both
 /// code signatures, sends the opening frame `{"onepass_relay":1}`, pairs once without a code and
 /// keeps one connection. Every FFI call blocks, so none runs on the main actor; the answer comes
-/// back here. Two lanes, each a serial queue with its own client and connection: `fill` on one (it
+/// back here. Three lanes, each a serial queue with its own client and connection: `fill` on one (it
 /// may wait up to 130 s for Touch ID in the app), the reads (`status`, `unlock`, the lists and
-/// the search) on the other, so the picker's status never queues behind a fill. The Rust client holds its connection
+/// the search) on another, so the picker's status never queues behind a fill, and the agent loop's
+/// calls on the third (`agent_wait` holds its connection for 25 s). The Rust client holds its connection
 /// under a lock for the whole request, hence a second client rather than a second queue alone.
 @MainActor
 final class BridgeLink {
@@ -24,6 +25,10 @@ final class BridgeLink {
     private let reads: Worker
     /// `fill`, the only call that may wait for the user.
     private let fills: Worker
+    /// The agent loop's calls (`agentWait` and the answers), its own client and connection:
+    /// `agent_wait` holds the connection for up to 25 s, and the app takes the values of an
+    /// agent fill only from the session that answered its probe.
+    private let agent: Worker
     /// The last error of a call, for the log and the next tasks' UI. Never holds a value.
     private(set) var lastError: (any Error)?
 
@@ -34,6 +39,51 @@ final class BridgeLink {
         let store = KeychainFillPairingStore(bundle: bundle)
         reads = Worker(label: "me.somalabs.onepass.fill.bridge.reads", socketPath: path, store: store)
         fills = Worker(label: "me.somalabs.onepass.fill.bridge.fills", socketPath: path, store: store)
+        agent = Worker(label: "me.somalabs.onepass.fill.bridge.agent", socketPath: path, store: store)
+    }
+
+    // MARK: Agent lane
+
+    /// One value of an agent fill: the item field it goes to and the value.
+    struct AgentValue: Sendable {
+        let field: String
+        let value: SecretBuffer
+    }
+
+    /// The next agent job, waiting up to the app's long poll (25 s); nil when none came.
+    func agentWait() async throws -> FfiAgentJob? {
+        try await agentCall { try $0.agentWait() }
+    }
+
+    /// The probe of `requestID` found the page.
+    func agentProbeOK(
+        requestID: UInt64, pageTitle: String, origin: String, pageHandle: String, appName: String
+    ) async throws {
+        try await agentCall {
+            try $0.agentProbeOk(
+                requestId: requestID, pageTitle: pageTitle, origin: origin, pageHandle: pageHandle, appName: appName)
+        }
+    }
+
+    /// The probe or the fill of `requestID` failed for `code` (`tab_mismatch`, `no_page_url`,
+    /// `app_not_allowed`, `no_fields`, `timeout`).
+    func agentFail(requestID: UInt64, code: String) async throws {
+        try await agentCall { try $0.agentFail(requestId: requestID, code: code) }
+    }
+
+    /// The values of the approved item, once. Each is copied into a `SecretBuffer` right away;
+    /// the FFI objects die at the end of the closure.
+    func agentValues(requestID: UInt64, itemID: String, isCard: Bool) async throws -> [AgentValue] {
+        try await agentCall { client in
+            try client.agentValues(requestId: requestID, itemId: itemID, isCard: isCard).map {
+                AgentValue(field: $0.field, value: SecretBuffer($0.value))
+            }
+        }
+    }
+
+    /// The fill of `requestID` is done: the names of the fields written, and whether it was submitted.
+    func agentFillDone(requestID: UInt64, filled: [String], submitted: Bool) async throws {
+        try await agentCall { try $0.agentFillDone(requestId: requestID, filled: filled, submitted: submitted) }
     }
 
     /// Whether the app runs and its vault is unlocked. A failure to reach the app (unsigned build,
@@ -124,6 +174,14 @@ final class BridgeLink {
         } catch {
             return .appClosed
         }
+    }
+
+    /// A call on the agent lane. Its failures are the loop's (it backs off and logs), never
+    /// `lastError`, which speaks for the picker's calls.
+    private func agentCall<T: Sendable>(
+        _ body: @escaping @Sendable (DesktopFillClient) throws -> T
+    ) async throws -> T {
+        try await agent.run(body)
     }
 
     private func call<T: Sendable>(
