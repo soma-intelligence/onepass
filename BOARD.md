@@ -18,9 +18,9 @@
   Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
   Reste : PR #19 (fix/mcp-relay-survives-lock) en CI ; après fusion, reconstruire l'app Mac (update-onepass.sh) pour livrer le nouvel onepass-mcp.
 - OP-28 P1 Validation par iPhone des actions sensibles des agents hors coffre (push, déploiement, dépense) `since:2026-11-29`
-  Reste : code fini sur feat/agent-identity (onepass-work/agents, 56fc6efe5), non poussé ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents ; puis merge
+  Reste : fusionné dans le main local le 2026-12-01 (889d6fed8), non poussé ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents
 - OP-32 P1 Missions et provenance pour le remplissage agent, cible navigateur intégré de Claude `since:2026-12-01`
-  Reste : spec validée + essai AXURL réussi (branche docs/agent-fill-missions, non poussée) ; plan à écrire après fusion de feat/agent-identity et feat/fill-anywhere
+  Reste : spec + essai sur docs/agent-fill-missions (non poussée) ; dépendances sur main local (agent-identity fusionnée 889d6fed8, fill-anywhere déjà là) ; plan à écrire
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
