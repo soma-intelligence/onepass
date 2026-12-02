@@ -107,7 +107,9 @@ struct MyAgentsView: View {
                 lastAction(agent).font(.caption).foregroundStyle(.secondary)
                 if let mission = agent.mission {
                     MissionLine(mission: mission, busy: busy) {
-                        run { try await agents.closeMission(agent: agent.id, on: mac) }
+                        run {
+                            try await agents.closeMission(agent: agent.id, mission: mission.missionId, on: mac)
+                        }
                     }
                 }
                 if agents.orderSent(agent: agent.id, on: mac) {

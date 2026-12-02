@@ -6,7 +6,8 @@
 //! The settings and the phone see the live mission of each agent: its
 //! sites, its end, and the request text while this process holds it (the
 //! [`MissionStore`] keeps it in memory only, from `open_mission` to the
-//! mission's end; after a restart there is none).
+//! mission's end; after a restart there is none). The phone keeps the texts
+//! of its last roster in memory only too (`Session::roster_texts`).
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -21,23 +22,49 @@ use crate::error::OnePassError;
 use crate::session::Session;
 
 /// The live mission of an agent, as the settings and the phone show it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct FfiMissionView {
-    /// The sites (eTLD+1) the agent may get logins filled on.
+    /// The mission's id (what "Fermer la mission" names).
+    #[serde(default)]
+    pub mission_id: String,
+    /// The sites (eTLD+1) the agent may get logins filled on (on the phone,
+    /// a long list may be cut: see `more_sites`).
     pub sites: Vec<String>,
+    /// Sites left out of `sites` to keep the roster within its size.
+    #[serde(default)]
+    pub more_sites: u32,
     /// End of the mission, seconds since the Unix epoch.
     pub expires_at: i64,
-    /// The user's request as the agent quoted it, while this Mac's process
-    /// still holds it (never on disk): `None` after a restart.
+    /// The user's request as the agent quoted it, while the Mac's process
+    /// (and on the phone, the phone's process) still holds it; never on
+    /// disk: `None` after a restart.
     #[serde(default)]
     pub user_request: Option<String>,
+}
+
+// By hand: the request text never reaches a debug print.
+impl std::fmt::Debug for FfiMissionView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FfiMissionView")
+            .field("mission_id", &self.mission_id)
+            .field("sites", &self.sites)
+            .field("more_sites", &self.more_sites)
+            .field("expires_at", &self.expires_at)
+            .field(
+                "user_request",
+                &self.user_request.as_ref().map(|_| "<redacted>"),
+            )
+            .finish()
+    }
 }
 
 impl FfiMissionView {
     /// A mission read on the phone, cleaned for display.
     pub(crate) fn sanitized(self) -> Self {
         FfiMissionView {
+            mission_id: sanitize_for_display(&self.mission_id),
             sites: self.sites.iter().map(|s| sanitize_for_display(s)).collect(),
+            more_sites: self.more_sites,
             expires_at: self.expires_at,
             user_request: self.user_request.as_deref().map(sanitize_for_display),
         }
@@ -46,10 +73,6 @@ impl FfiMissionView {
 
 fn now_unix() -> i64 {
     time::OffsetDateTime::now_utc().unix_timestamp()
-}
-
-fn is_live(m: &Mission, now: i64) -> bool {
-    m.created_at <= now && now < m.expires_at
 }
 
 /// The live mission of `client_id`, with its request text when this process
@@ -64,7 +87,9 @@ pub(crate) fn mission_view(
     let m = store.current(signer, client_id, now).ok().flatten()?;
     Some(FfiMissionView {
         user_request: store.request_text(&m.id).map(str::to_owned),
+        mission_id: m.id,
         sites: m.sites,
+        more_sites: 0,
         expires_at: m.expires_at,
     })
 }
@@ -86,7 +111,7 @@ pub(crate) fn end_mission(
         .close(&signer, client_id, end)
         .ok()
         .flatten()?;
-    if !is_live(&closed, now_unix()) {
+    if !closed.is_live(now_unix()) {
         return None;
     }
     audit_mission_closed(session, dir, client_id, &closed.id, end, origin);
@@ -106,7 +131,7 @@ pub(crate) fn end_all_missions(
         return;
     };
     let now = now_unix();
-    for m in closed.iter().filter(|m| is_live(m, now)) {
+    for m in closed.iter().filter(|m| m.is_live(now)) {
         audit_mission_closed(session, dir, &m.client_id, &m.id, end, origin.clone());
     }
 }
@@ -160,35 +185,46 @@ pub(crate) fn end_lapsed_missions(
 #[uniffi::export]
 impl Session {
     /// "Fermer la mission" (Mac settings, or the phone's signed order): the
-    /// agent's live mission ends now; the agent keeps its lease and must ask
-    /// again for a new one. `origin`: `mac` or `phone:<device_id>`.
-    /// `NotFound` when the agent has no live mission.
+    /// agent's live mission `mission_id` ends now; the agent keeps its lease
+    /// and must ask again for a new one. `origin`: `mac` or
+    /// `phone:<device_id>`. `NotFound`, with nothing closed nor audited,
+    /// when the agent's live mission is another one (replaced since) or
+    /// there is none.
     pub fn close_agent_mission(
         self: Arc<Self>,
         data_dir_path: String,
         client_id: String,
+        mission_id: String,
         origin: Option<String>,
     ) -> Result<(), OnePassError> {
         let dir = data_dir(&data_dir_path)?;
         let account = guard_account_id(&self)?;
         let state = guard_state(&dir, &account);
         let signer = SessionSigner(self.clone());
-        let live = lock(&state.missions)
-            .current(&signer, &client_id, now_unix())
-            .map_err(guard_error)?;
-        if live.is_none() {
-            return Err(OnePassError::NotFound);
-        }
-        end_mission(
+        let now = now_unix();
+        // Checked and closed under one hold of the store.
+        let closed = {
+            let mut store = lock(&state.missions);
+            let live = store
+                .current(&signer, &client_id, now)
+                .map_err(guard_error)?;
+            if live.is_none_or(|m| m.id != mission_id) {
+                return Err(OnePassError::NotFound);
+            }
+            store
+                .close(&signer, &client_id, MissionEnd::ClosedByUser)
+                .map_err(guard_error)?
+                .ok_or(OnePassError::NotFound)?
+        };
+        audit_mission_closed(
             &self,
             &dir,
-            &state,
             &client_id,
+            &closed.id,
             MissionEnd::ClosedByUser,
             origin,
-        )
-        .map(|_| ())
-        .ok_or(OnePassError::NotFound)
+        );
+        Ok(())
     }
 }
 
@@ -288,6 +324,73 @@ mod tests {
     }
 
     #[test]
+    fn lease_end_through_the_agents_view_is_audited_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("onepass.db").display().to_string();
+        let session = crate::create_account_with_kdf(
+            db,
+            "Café-étoile".into(),
+            crate::FfiKdfParams {
+                m_kib: 8192,
+                t: 1,
+                p: 1,
+            },
+        )
+        .unwrap()
+        .session;
+        let data = dir.path().join("dev").display().to_string();
+        let now = now_unix();
+        // A paired agent whose lease ended a minute ago, with a live mission.
+        super::super::admin::edit_registry(&session, &data, |reg| {
+            reg.clients.push(record("platform:lapsed", Some(now - 60)));
+            Ok(())
+        })
+        .unwrap();
+        let ddir = data_dir(&data).unwrap();
+        let state = guard_state(&ddir, &guard_account_id(&session).unwrap());
+        lock(&state.missions)
+            .open_mission(
+                &SessionSigner(session.clone()),
+                "platform:lapsed",
+                vec!["github.com".into()],
+                "connecte-toi à GitHub",
+                Duration::from_secs(3600),
+                "mac",
+                now,
+            )
+            .unwrap();
+        for _ in 0..2 {
+            let agents = session.clone().agents(data.clone()).unwrap();
+            assert_eq!(agents[0].mission, None);
+        }
+        let lines: Vec<_> = session
+            .clone()
+            .audit_report(data)
+            .unwrap()
+            .entries
+            .into_iter()
+            .filter(|e| e.action == "mission_closed")
+            .collect();
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert_eq!(lines[0].outcome, "lease_ended");
+        assert_eq!(lines[0].approved_on, None);
+    }
+
+    #[test]
+    fn mission_view_debug_hides_the_request() {
+        let view = FfiMissionView {
+            mission_id: "0123456789abcdef".into(),
+            sites: vec!["github.com".into()],
+            more_sites: 0,
+            expires_at: T0,
+            user_request: Some("connecte-toi à GitHub".into()),
+        };
+        let shown = format!("{view:?}");
+        assert!(!shown.contains("GitHub"), "{shown}");
+        assert!(shown.contains("redacted") && shown.contains("github.com"));
+    }
+
+    #[test]
     fn mission_view_carries_the_request_while_in_memory() {
         let dir = tempfile::tempdir().unwrap();
         let s = FakeSigner;
@@ -306,6 +409,7 @@ mod tests {
             .unwrap();
         let view = mission_view(&store, &s, "platform:a", T0 + 1).unwrap();
         assert_eq!(view.sites, vec!["github.com"]);
+        assert_eq!(view.mission_id.len(), 16);
         assert_eq!(view.expires_at, T0 + 3600);
         assert_eq!(view.user_request.as_deref(), Some("connecte-toi à GitHub"));
         // A new process (a restart): the mission, without its text.

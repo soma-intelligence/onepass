@@ -32,6 +32,9 @@ pub struct Session {
     agent_only: Option<i64>,
     /// The remote requests this session sent and still waits on.
     pub(crate) pending: Mutex<onepass_core::remote::PendingRequests>,
+    /// Phone side: the request texts of the missions in the last roster of
+    /// each Mac, kept in memory only (the stored roster has none).
+    pub(crate) roster_texts: crate::remote::RosterTexts,
 }
 
 /// The account id of the session. After a rotation the store holds one
@@ -92,6 +95,7 @@ impl Session {
             inner: Mutex::new(Some(repo)),
             agent_only,
             pending: Mutex::new(onepass_core::remote::PendingRequests::new()),
+            roster_texts: Mutex::new(Default::default()),
         }))
     }
 
@@ -618,6 +622,10 @@ impl Session {
     /// Drop the keys. Every later call is `Locked`.
     pub fn lock(&self) {
         self.guard().take();
+        self.roster_texts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 }
 

@@ -21,6 +21,8 @@ final class AgentControl {
         var kind: String
         var from: String
         var clientId: String?
+        /// The mission a kept "close_mission" names.
+        var missionId: String?
 
         init?(_ notice: FfiNotice) {
             switch notice.kind {
@@ -32,6 +34,7 @@ final class AgentControl {
             }
             from = notice.from
             clientId = notice.clientId
+            missionId = notice.missionId
         }
 
         var notice: FfiNotice? {
@@ -43,7 +46,7 @@ final class AgentControl {
             case "stop_all": kind = .stopAllAgents
             default: return nil
             }
-            return FfiNotice(kind: kind, from: from, clientId: clientId)
+            return FfiNotice(kind: kind, from: from, clientId: clientId, missionId: missionId)
         }
     }
 

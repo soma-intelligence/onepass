@@ -171,7 +171,7 @@ struct MissionLine: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xxs) {
             Label {
-                Text("agents.mission \(mission.sites.joined(separator: ", ")) \(until)")
+                Text("agents.mission \(sites) \(until)")
             } icon: {
                 Image(systemName: "scope")
             }
@@ -189,6 +189,14 @@ struct MissionLine: View {
                 .disabled(busy)
                 .accessibilityIdentifier("agents.closeMission")
         }
+    }
+
+    /// The sites, and how many more the roster left out.
+    private var sites: String {
+        let shown = mission.sites.joined(separator: ", ")
+        guard mission.moreSites > 0 else { return shown }
+        let more = String(localized: "agents.moreSites \(Int(mission.moreSites))")
+        return shown.isEmpty ? more : "\(shown), \(more)"
     }
 
     private var until: String {

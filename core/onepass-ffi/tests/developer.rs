@@ -1504,7 +1504,7 @@ mod mcp {
         let id = "team:TEAMID0001:com.exemple.agent".to_owned();
         fx.session
             .clone()
-            .close_agent_mission(fx.data(), id.clone(), Some("mac".into()))
+            .close_agent_mission(fx.data(), id.clone(), mission.clone(), Some("mac".into()))
             .unwrap();
         let agents = fx.session.clone().agents(fx.data()).unwrap();
         let a = agent(&agents, &id);
@@ -1521,7 +1521,7 @@ mod mcp {
         assert_eq!(
             fx.session
                 .clone()
-                .close_agent_mission(fx.data(), id, None)
+                .close_agent_mission(fx.data(), id, mission.clone(), None)
                 .unwrap_err(),
             OnePassError::NotFound
         );
@@ -1537,6 +1537,47 @@ mod mcp {
     }
 
     #[test]
+    fn close_mission_order_for_a_replaced_mission_does_nothing() {
+        let fx = fixture();
+        exposed(&fx);
+        let host = start(&fx, ScriptedUi::new(FfiDecision::AllowOnce, true));
+        let (mut r, first) = agent_in_mission(&fx, signed_client());
+        // The agent opens a new mission: the first one is replaced.
+        let reply = r.call(
+            9,
+            "tools/call",
+            serde_json::json!({"name": "open_mission", "arguments": {
+                "sites": ["gitlab.com"], "user_request": "connecte-toi à GitLab"}}),
+            &no_exec,
+        );
+        assert_eq!(reply["result"]["isError"], false, "{reply}");
+        let id = "team:TEAMID0001:com.exemple.agent".to_owned();
+        let before = closes(&fx);
+        // The phone still showed the first one.
+        let order = FfiNotice {
+            kind: FfiNoticeKind::CloseMission,
+            from: "7f3a9c".into(),
+            client_id: Some(id.clone()),
+            mission_id: Some(first),
+        };
+        assert_eq!(
+            fx.session
+                .clone()
+                .apply_agent_order(fx.data(), order)
+                .unwrap(),
+            FfiAgentOrderOutcome::UnknownAgent
+        );
+        // The new mission stays, and nothing more is audited.
+        let agents = fx.session.clone().agents(fx.data()).unwrap();
+        assert_eq!(
+            agent(&agents, &id).mission.as_ref().unwrap().sites,
+            vec!["gitlab.com"]
+        );
+        assert_eq!(closes(&fx), before);
+        host.stop();
+    }
+
+    #[test]
     fn phone_close_mission_order_applies() {
         let fx = fixture();
         exposed(&fx);
@@ -1548,6 +1589,7 @@ mod mcp {
             kind: FfiNoticeKind::CloseMission,
             from: "7f3a9c".into(),
             client_id: Some(id.clone()),
+            mission_id: Some(mission.clone()),
         };
         assert_eq!(
             fx.session

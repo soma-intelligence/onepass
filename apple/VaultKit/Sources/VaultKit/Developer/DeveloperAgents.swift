@@ -67,7 +67,10 @@ public final class DeveloperAgents {
 
     /// "Fermer la mission": the agent's mission ends now; the agent keeps its lease and asks again.
     public func closeMission(_ agent: FfiAgent) async {
-        await run { core, dir in try core.closeAgentMission(dataDirPath: dir, clientId: agent.id, origin: "mac") }
+        guard let mission = agent.mission?.missionId else { return }
+        await run { core, dir in
+            try core.closeAgentMission(dataDirPath: dir, clientId: agent.id, missionId: mission, origin: "mac")
+        }
     }
 
     /// "Mettre un bail" on an agent paired before leases existed.

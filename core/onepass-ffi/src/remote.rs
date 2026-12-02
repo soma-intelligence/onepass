@@ -17,6 +17,7 @@
 //!   a request whose answer never came counts as a refusal, settled by the
 //!   next `begin` (or `throttle_state`, read only) once it has expired.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -280,12 +281,19 @@ pub struct FfiNotice {
     pub from: String,
     /// The agent a `RevokeAgent`, `SuspendAgent` or `CloseMission` names.
     pub client_id: Option<String>,
+    /// The mission a `CloseMission` names (the Mac closes it only if it is
+    /// still that agent's live mission).
+    pub mission_id: Option<String>,
 }
 
 /// The `mode` detail of a `RevokeAgent` order.
 const MODE_REVOKE: &str = "revoke";
 const MODE_SUSPEND: &str = "suspend";
 const MODE_CLOSE_MISSION: &str = "close_mission";
+/// The detail of a `CloseMission` order naming the mission.
+const DETAIL_MISSION: &str = "mission";
+/// Longest mission id an order may name (ids are 16 hex characters).
+const MAX_MISSION_ID: usize = 64;
 /// Longest client id an order may name.
 const MAX_CLIENT_ID: usize = 512;
 
@@ -926,30 +934,31 @@ impl Session {
         if !matches!(kind, FfiNoticeKind::Lock | FfiNoticeKind::ForgetUnlock) {
             return Err(invalid("remote kind"));
         }
-        self.seal_notice(keys, mac, kind, None)
+        self.seal_notice(keys, mac, kind, None, None)
     }
 
     /// Phone side: an agent order to the Mac `mac` (agent identity spec
-    /// 4.2): `RevokeAgent`, `SuspendAgent` or `CloseMission` with the
-    /// agent's `client_id`, or `StopAllAgents` without one.
+    /// 4.2): `RevokeAgent` or `SuspendAgent` with the agent's `client_id`,
+    /// `CloseMission` with the agent's `client_id` and the `mission_id` the
+    /// phone shows, or `StopAllAgents` without either.
     pub fn seal_agent_order(
         &self,
         keys: FfiApproverKeys,
         mac: String,
         kind: FfiNoticeKind,
         client_id: Option<String>,
+        mission_id: Option<String>,
     ) -> Result<FfiSealedRequest, OnePassError> {
-        match (kind, client_id.as_deref()) {
-            (
-                FfiNoticeKind::RevokeAgent
-                | FfiNoticeKind::SuspendAgent
-                | FfiNoticeKind::CloseMission,
-                Some(id),
-            ) if !id.is_empty() && id.len() <= MAX_CLIENT_ID => {}
-            (FfiNoticeKind::StopAllAgents, None) => {}
+        let client_ok = |id: &str| !id.is_empty() && id.len() <= MAX_CLIENT_ID;
+        let mission_ok = |id: &str| !id.is_empty() && id.len() <= MAX_MISSION_ID;
+        match (kind, client_id.as_deref(), mission_id.as_deref()) {
+            (FfiNoticeKind::RevokeAgent | FfiNoticeKind::SuspendAgent, Some(id), None)
+                if client_ok(id) => {}
+            (FfiNoticeKind::CloseMission, Some(id), Some(m)) if client_ok(id) && mission_ok(m) => {}
+            (FfiNoticeKind::StopAllAgents, None, None) => {}
             _ => return Err(invalid("agent order")),
         }
-        self.seal_notice(keys, mac, kind, client_id)
+        self.seal_notice(keys, mac, kind, client_id, mission_id)
     }
 }
 
@@ -960,6 +969,7 @@ impl Session {
         mac: String,
         kind: FfiNoticeKind,
         client_id: Option<String>,
+        mission_id: Option<String>,
     ) -> Result<FfiSealedRequest, OnePassError> {
         let mac = parse_id(&mac)?;
         let (action, details) = match kind {
@@ -975,7 +985,10 @@ impl Session {
             ),
             FfiNoticeKind::CloseMission => (
                 "revoke_agent",
-                vec![("mode".to_owned(), MODE_CLOSE_MISSION.to_owned())],
+                vec![("mode".to_owned(), MODE_CLOSE_MISSION.to_owned())]
+                    .into_iter()
+                    .chain(mission_id.map(|m| (DETAIL_MISSION.to_owned(), m)))
+                    .collect(),
             ),
             FfiNoticeKind::StopAllAgents => ("stop_all_agents", Vec::new()),
         };
@@ -1085,11 +1098,14 @@ impl Session {
             if last.is_some_and(|l| request.created_at < l.created_at) {
                 return Err(integrity(IntegrityError::RemoteReplay));
             }
+            // The request texts stay in this process's memory: the stored
+            // lines lose them.
+            let mut texts = HashMap::new();
             let agents: Vec<String> = body
                 .details
                 .into_iter()
                 .filter(|(k, _)| k == "agent")
-                .map(|(_, v)| v)
+                .map(|(_, v)| strip_request(v, &mut texts))
                 .collect();
             let stored = StoredRoster {
                 created_at: request.created_at,
@@ -1097,7 +1113,8 @@ impl Session {
             };
             let bytes = serde_json::to_vec(&stored).map_err(|_| invalid("agent roster"))?;
             repo.store_mut().set_meta(&key, &bytes)?;
-            roster_of(repo, request.from, stored)
+            lock(&self.roster_texts).insert(id_hex(request.from), texts);
+            roster_of(repo, request.from, stored, &self.roster_texts)
         })
     }
 
@@ -1118,7 +1135,7 @@ impl Session {
                 let Ok(stored) = serde_json::from_slice::<StoredRoster>(&bytes) else {
                     continue;
                 };
-                out.push(roster_of(repo, mac, stored)?);
+                out.push(roster_of(repo, mac, stored, &self.roster_texts)?);
             }
             out.sort_by_key(|r| std::cmp::Reverse(r.created_at));
             Ok(out)
@@ -1126,11 +1143,41 @@ impl Session {
     }
 }
 
+/// The request texts of each Mac's last roster opened by this session, by
+/// mission id; memory only.
+pub(crate) type RosterTexts = Mutex<HashMap<String, HashMap<String, String>>>;
+
+/// `line` without its mission's request text, which goes into `texts`
+/// (by mission id). A line that does not parse is kept as it is: it is
+/// dropped when read.
+fn strip_request(line: String, texts: &mut HashMap<String, String>) -> String {
+    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&line) else {
+        return line;
+    };
+    let Some(mission) = v.get_mut("mission").and_then(|m| m.as_object_mut()) else {
+        return line;
+    };
+    let text = mission.remove("user_request");
+    let id = mission
+        .get("mission_id")
+        .and_then(|i| i.as_str())
+        .unwrap_or_default()
+        .to_owned();
+    if let Some(serde_json::Value::String(t)) = text
+        && !id.is_empty()
+    {
+        texts.insert(id, t);
+    }
+    serde_json::to_string(&v).unwrap_or_default()
+}
+
 fn roster_of(
     repo: &mut Repo,
     mac: Id,
     stored: StoredRoster,
+    texts: &RosterTexts,
 ) -> Result<FfiAgentRoster, OnePassError> {
+    let texts = lock(texts).get(&id_hex(mac)).cloned().unwrap_or_default();
     Ok(FfiAgentRoster {
         mac: id_hex(mac),
         mac_name: device_name(repo, mac)?,
@@ -1139,6 +1186,14 @@ fn roster_of(
             .agents
             .iter()
             .filter_map(|j| crate::developer::FfiRosterAgent::parse(j))
+            .map(|mut a| {
+                if let Some(m) = a.mission.as_mut() {
+                    m.user_request = texts
+                        .get(&m.mission_id)
+                        .map(|t| onepass_guard::sanitize_for_display(t));
+                }
+                a
+            })
             .collect(),
     })
 }
@@ -1284,6 +1339,7 @@ impl RemoteUnlocker {
         let (request, body) =
             core_remote::open_request(&blob, &self.me, &approvers.entries, unix_now(), &mut guard)?;
         let mut client_id = None;
+        let mut mission_id = None;
         let kind = match request.kind {
             RemoteKind::Lock | RemoteKind::ForgetUnlock if orders => {
                 return Err(invalid("remote kind"));
@@ -1314,7 +1370,19 @@ impl RemoteUnlocker {
                 match mode {
                     Some(MODE_REVOKE) => FfiNoticeKind::RevokeAgent,
                     Some(MODE_SUSPEND) => FfiNoticeKind::SuspendAgent,
-                    Some(MODE_CLOSE_MISSION) => FfiNoticeKind::CloseMission,
+                    Some(MODE_CLOSE_MISSION) => {
+                        let m = body
+                            .details
+                            .iter()
+                            .find(|(k, _)| k == DETAIL_MISSION)
+                            .map(|(_, v)| v.clone())
+                            .unwrap_or_default();
+                        if m.is_empty() || m.len() > MAX_MISSION_ID {
+                            return Err(invalid("agent order"));
+                        }
+                        mission_id = Some(m);
+                        FfiNoticeKind::CloseMission
+                    }
                     _ => return Err(invalid("agent order")),
                 }
             }
@@ -1326,6 +1394,7 @@ impl RemoteUnlocker {
             kind,
             from: id_hex(request.from),
             client_id,
+            mission_id,
         })
     }
 }

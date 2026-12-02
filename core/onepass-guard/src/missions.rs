@@ -50,6 +50,14 @@ pub struct Mission {
     pub approved_on: String,
 }
 
+impl Mission {
+    /// True while the mission can be used at wall time `now`
+    /// (`created_at <= now < expires_at`).
+    pub fn is_live(&self, now: i64) -> bool {
+        self.created_at <= now && now < self.expires_at
+    }
+}
+
 /// Why a mission ended, for the audit log.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MissionEnd {
@@ -116,11 +124,6 @@ impl MissionsFile {
             missions: Vec::new(),
         }
     }
-}
-
-/// True while `m` can be used at wall time `now`.
-fn is_live(m: &Mission, now: i64) -> bool {
-    m.created_at <= now && now < m.expires_at
 }
 
 /// The missions file of one account, with the replay memory of this process.
@@ -221,7 +224,7 @@ impl MissionStore {
         let mut replaced = None;
         file.missions.retain(|m| {
             if m.client_id == client_id {
-                if replaced.is_none() && is_live(m, now) {
+                if replaced.is_none() && m.is_live(now) {
                     replaced = Some(m.clone());
                 }
                 false
@@ -258,7 +261,7 @@ impl MissionStore {
         Ok(file
             .missions
             .into_iter()
-            .find(|m| m.client_id == client_id && is_live(m, now)))
+            .find(|m| m.client_id == client_id && m.is_live(now)))
     }
 
     /// Ends the mission of `client_id` and returns it. `end` is the cause,

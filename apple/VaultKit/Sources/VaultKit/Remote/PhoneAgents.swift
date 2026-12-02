@@ -278,9 +278,10 @@ public final class PhoneAgents {
         try await order(.revokeAgent, clientId: agent, mac: mac)
     }
 
-    /// "Fermer la mission": the agent's mission ends on `mac`; the agent keeps its lease.
-    public func closeMission(agent: String, on mac: String) async throws {
-        try await order(.closeMission, clientId: agent, mac: mac)
+    /// "Fermer la mission": the mission `mission` of the agent ends on `mac` (nothing happens if
+    /// the agent has another one by then); the agent keeps its lease.
+    public func closeMission(agent: String, mission: String, on mac: String) async throws {
+        try await order(.closeMission, clientId: agent, missionId: mission, mac: mac)
     }
 
     /// "Couper tous les agents" of `mac`.
@@ -288,9 +289,11 @@ public final class PhoneAgents {
         try await order(.stopAllAgents, clientId: nil, mac: mac)
     }
 
-    private func order(_ kind: FfiNoticeKind, clientId: String?, mac: String) async throws {
+    private func order(
+        _ kind: FfiNoticeKind, clientId: String?, missionId: String? = nil, mac: String
+    ) async throws {
         guard vault.state == .unlocked, let responder else { throw RemoteResponderError.unavailable }
-        try await responder.order(kind, clientId: clientId, mac: mac)
+        try await responder.order(kind, clientId: clientId, missionId: missionId, mac: mac)
         sentOrders[mac, default: []].insert(clientId ?? "*")
     }
 
