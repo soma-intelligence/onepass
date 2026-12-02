@@ -148,7 +148,6 @@ impl<P: VaultPort> McpTools<P> {
     /// The live mission `mission_id` of `client_id`, for `fill_in_browser`:
     /// `mission_required` when the client has none, it expired, it is
     /// another one (replaced) or the file cannot be trusted.
-    #[allow(dead_code)] // Used by `fill_in_browser` in the next task.
     pub(super) fn mission_for(
         &mut self,
         client_id: &str,

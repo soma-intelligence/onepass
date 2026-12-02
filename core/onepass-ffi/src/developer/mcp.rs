@@ -425,6 +425,8 @@ fn refused(ctx: &Ctx, client: &str, action: &str) {
             approved_on: None,
             destination: None,
             namespace: None,
+            origin: None,
+            mission_id: None,
         });
     }
 }

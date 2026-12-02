@@ -315,6 +315,10 @@ impl<P: VaultPort> McpTools<P> {
         if self.require(&vault, Scope::Fill).is_err() {
             return Err(named("scope_denied", "scope 'fill' not granted for this vault").into());
         }
+        // Provenance, before the item's own site, any probe or any prompt:
+        // a mission of this agent, an idea that did not come from a page,
+        // a site the owner approved.
+        self.fill_provenance(args, &page, call)?;
         if kind == FillKind::Login {
             let matched = item_match(&item, &page)
                 .ok_or_else(|| named("origin_mismatch", "the item is not for this site"))?;
@@ -380,6 +384,46 @@ impl<P: VaultPort> McpTools<P> {
             }
         }
         Ok(json!({"filled": filled, "submitted": out.submitted}))
+    }
+
+    /// The mission checks of `fill_in_browser` (spec 2026-12-01 section 4),
+    /// in this order: `origin` or `mission_id` absent (`mission_required`),
+    /// `origin: "page"` (`page_origin`), a mission that is unknown, expired,
+    /// another agent's or replaced (`mission_required`), a site outside the
+    /// mission (`out_of_mission`). None of them asks the user.
+    fn fill_provenance(
+        &mut self,
+        args: &Map<String, Value>,
+        page: &Host,
+        call: &mut Call<'_>,
+    ) -> Result<(), Refusal> {
+        call.origin = match str_arg(args, "origin") {
+            Some("user") => Some("user"),
+            Some("page") => Some("page"),
+            _ => None,
+        };
+        call.mission_id = str_arg(args, "mission_id").map(str::to_owned);
+        let (Some(origin), Some(mission_id)) = (call.origin, call.mission_id.clone()) else {
+            return Err(named(
+                "mission_required",
+                "call open_mission first, then pass origin and the mission_id it returns",
+            ));
+        };
+        if origin == "page" {
+            return Err(named(
+                "page_origin",
+                "a sign-in that a web page, an email or a document suggested is never filled",
+            ));
+        }
+        let client_id = self.client.client_id.clone();
+        let mission = self.mission_for(&client_id, &mission_id)?;
+        if !mission.sites.iter().any(|s| *s == page.site()) {
+            return Err(named(
+                "out_of_mission",
+                "this site is not part of the mission the user approved",
+            ));
+        }
+        Ok(())
     }
 
     /// Everything between the probe and the fill: the tab's site, the
@@ -653,6 +697,8 @@ mod tests {
         audit: Sink,
         log: Arc<Mutex<BrowserLog>>,
         clock: Arc<FakeClock>,
+        /// A mission of the test agent that covers every site the tests use.
+        mission_id: String,
         _dir: tempfile::TempDir,
     }
 
@@ -768,6 +814,7 @@ mod tests {
             filled: None,
             locked: false,
         }));
+        let mission_id = open_mission_for(&tools, "team:T:agent", MISSION_SITES);
         Fx {
             tools,
             agents,
@@ -778,12 +825,57 @@ mod tests {
             audit,
             log,
             clock,
+            mission_id,
             _dir: dir,
         }
     }
 
+    /// Every site the tests below fill.
+    const MISSION_SITES: &[&str] = &[
+        "github.com",
+        "example.com",
+        "evil.test",
+        "shop.test",
+        "hosting.com",
+        "a2hosting.com",
+        "dpgmedia.nl",
+        "ad.nl",
+    ];
+
+    /// Opens a day-long mission for `client_id`, as an approved
+    /// `open_mission` would, and gives its id.
+    fn open_mission_for(tools: &McpTools<FakePort>, client_id: &str, sites: &[&str]) -> String {
+        tools
+            .missions
+            .lock()
+            .unwrap()
+            .open_mission(
+                &*tools.grants_signer,
+                client_id,
+                sites.iter().map(|s| (*s).to_owned()).collect(),
+                "request",
+                Duration::from_secs(86_400),
+                "mac",
+                1_000_000,
+            )
+            .unwrap()
+            .0
+            .id
+    }
+
     impl Fx {
+        /// A `fill_in_browser` call: unless `args` bring their own, the
+        /// provenance of a user's request under the fixture's mission.
         fn call(&mut self, args: Value) -> ToolOutcome {
+            let mut args = args;
+            let map = args.as_object_mut().unwrap();
+            map.entry("origin").or_insert(json!("user"));
+            map.entry("mission_id").or_insert(json!(self.mission_id));
+            self.call_raw(args)
+        }
+
+        /// A `fill_in_browser` call exactly as given.
+        fn call_raw(&mut self, args: Value) -> ToolOutcome {
             self.tools
                 .call(&client(), "fill_in_browser", args.as_object().unwrap())
         }
@@ -1134,6 +1226,113 @@ mod tests {
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[1].outcome, "origin_mismatch");
         assert_eq!(entries[1].destination.as_deref(), Some("https://evil.test"));
+    }
+
+    /// No prompt, no probe, one audit entry with this outcome.
+    fn assert_refused_cold(f: &Fx, outcome: &str) {
+        assert!(f.approver.calls().is_empty(), "a panel was shown");
+        assert!(
+            f.log.lock().unwrap().probes.is_empty(),
+            "the browser was probed"
+        );
+        let entries = f.entries();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].outcome, outcome);
+        assert_eq!(entries[0].action, "fill_login");
+    }
+
+    #[test]
+    fn fill_without_mission_is_mission_required() {
+        let mut f = fx(vec![Decision::AllowOnce]);
+        let mut args = login_args(&f.github.clone());
+        // Neither field, then each alone.
+        let m = refused(f.call_raw(args.clone()));
+        assert!(m.starts_with("mission_required: "), "{m}");
+        assert!(m.contains("open_mission"), "{m}");
+        assert_refused_cold(&f, onepass_guard::OUTCOME_MISSION_REQUIRED);
+        args["origin"] = json!("user");
+        assert_eq!(code(f.call_raw(args.clone())), "mission_required");
+        args["mission_id"] = json!(f.mission_id);
+        args["origin"] = Value::Null;
+        args.as_object_mut().unwrap().remove("origin");
+        assert_eq!(code(f.call_raw(args)), "mission_required");
+        assert!(f.approver.calls().is_empty());
+        assert!(f.log.lock().unwrap().probes.is_empty());
+    }
+
+    #[test]
+    fn page_origin_refused_without_prompt() {
+        let mut f = fx(vec![Decision::AllowOnce]);
+        let mut args = login_args(&f.github.clone());
+        args["origin"] = json!("page");
+        let m = refused(f.call(args));
+        assert!(m.starts_with("page_origin: "), "{m}");
+        assert_refused_cold(&f, onepass_guard::OUTCOME_PAGE_ORIGIN);
+        assert_eq!(f.entries()[0].origin.as_deref(), Some("page"));
+    }
+
+    #[test]
+    fn out_of_mission_refused_without_prompt() {
+        let mut f = fx(vec![Decision::AllowOnce]);
+        let id = open_mission_for(&f.tools, "team:T:agent", &["github.com"]);
+        let mut args = login_args(&f.github.clone());
+        args["url"] = json!("https://evil.example/login");
+        args["mission_id"] = json!(id);
+        let m = refused(f.call(args));
+        assert!(m.starts_with("out_of_mission: "), "{m}");
+        assert_refused_cold(&f, onepass_guard::OUTCOME_OUT_OF_MISSION);
+        // A sibling subdomain of a mission site is the same registrable
+        // domain: the mission check lets it through.
+        let mut args = login_args(&f.github.clone());
+        args["url"] = json!("https://gist.github.com/login");
+        args["mission_id"] = json!(id);
+        if let ToolOutcome::Refused(m) = f.call(args) {
+            assert!(!m.starts_with("out_of_mission"), "{m}");
+        }
+    }
+
+    #[test]
+    fn replaced_mission_id_is_mission_required() {
+        let mut f = fx(vec![Decision::AllowOnce]);
+        let old = f.mission_id.clone();
+        let newer = open_mission_for(&f.tools, "team:T:agent", &["github.com"]);
+        let mut args = login_args(&f.github.clone());
+        args["mission_id"] = json!(old);
+        assert_eq!(code(f.call(args)), "mission_required");
+        assert_refused_cold(&f, onepass_guard::OUTCOME_MISSION_REQUIRED);
+        let mut args = login_args(&f.github.clone());
+        args["mission_id"] = json!(newer);
+        ok(f.call(args));
+    }
+
+    #[test]
+    fn other_clients_mission_is_mission_required() {
+        let mut f = fx(vec![Decision::AllowOnce]);
+        let theirs = open_mission_for(&f.tools, "team:T:other", &["github.com"]);
+        let mut args = login_args(&f.github.clone());
+        args["mission_id"] = json!(theirs);
+        assert_eq!(code(f.call(args)), "mission_required");
+        assert_refused_cold(&f, onepass_guard::OUTCOME_MISSION_REQUIRED);
+        // Nor an invented id.
+        let mut args = login_args(&f.github.clone());
+        args["mission_id"] = json!("ffffffffffffffff");
+        assert_eq!(code(f.call(args)), "mission_required");
+    }
+
+    #[test]
+    fn in_mission_fill_logs_origin_and_mission() {
+        let mut f = fx(vec![Decision::AllowOnce, Decision::AllowOnce]);
+        ok(f.call(login_args(&f.github.clone())));
+        f.set_browser("https://shop.test", None);
+        ok(f.call(card_args(&f.card.clone(), "https://shop.test/pay")));
+        let entries = f.entries();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].action, "fill_login");
+        assert_eq!(entries[1].action, "fill_card");
+        for e in &entries {
+            assert_eq!(e.origin.as_deref(), Some("user"));
+            assert_eq!(e.mission_id.as_deref(), Some(f.mission_id.as_str()));
+        }
     }
 
     #[test]

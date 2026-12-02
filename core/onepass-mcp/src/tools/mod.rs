@@ -272,6 +272,10 @@ pub(crate) struct Call<'n> {
     /// The audit action when it is not the tool's name (`fill_in_browser`
     /// logs `fill_login` or `fill_card`).
     pub(crate) action: Option<&'static str>,
+    /// Browser fill: who the agent said had the idea (`user` or `page`).
+    pub(crate) origin: Option<&'static str>,
+    /// Browser fill: the mission id the agent presented.
+    pub(crate) mission_id: Option<String>,
     /// Where to announce a pending approval, if the client can be told.
     pub(crate) notice: Option<Notice<'n>>,
 }
@@ -287,6 +291,8 @@ impl Default for Call<'_> {
             approved_on: None,
             destination: None,
             action: None,
+            origin: None,
+            mission_id: None,
             notice: None,
         }
     }
@@ -742,6 +748,8 @@ impl<P: VaultPort> McpTools<P> {
                 approved_on: call.approved_on.clone(),
                 destination: call.destination.clone(),
                 namespace: None,
+                origin: call.origin.map(str::to_owned),
+                mission_id: call.mission_id.clone(),
             });
             if let Err(err) = written {
                 eprintln!("onepass: audit log write failed: {err}");

@@ -103,6 +103,12 @@ pub struct AuditEntry {
     /// SSH: the SSHSIG namespace of a signature request, if it is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub namespace: Option<String>,
+    /// Browser fill: who the agent said had the idea (`user` or `page`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
+    /// Browser fill: the mission the fill ran under.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mission_id: Option<String>,
 }
 
 /// An entry as stored, with its position and time.
@@ -155,6 +161,10 @@ struct Line {
     destination: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     namespace: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    origin: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mission_id: Option<String>,
     prev: String,
 }
 
@@ -314,6 +324,8 @@ impl AuditLog {
             approved_on: e.approved_on.clone(),
             destination: e.destination.clone(),
             namespace: e.namespace.clone(),
+            origin: e.origin.clone(),
+            mission_id: e.mission_id.clone(),
             prev: state.hash.clone(),
         };
         let json = serde_json::to_string(&line).map_err(|_| GuardError::Format("audit line"))?;
@@ -456,6 +468,8 @@ pub fn verify_log(path: &Path, signer: &dyn LocalSigner) -> Result<AuditVerifica
                 approved_on: l.approved_on.clone(),
                 destination: l.destination.clone(),
                 namespace: l.namespace.clone(),
+                origin: l.origin.clone(),
+                mission_id: l.mission_id.clone(),
             },
         });
         last = Some(l);
@@ -539,6 +553,8 @@ mod tests {
             approved_on: None,
             destination: None,
             namespace: None,
+            origin: None,
+            mission_id: None,
         }
     }
 
