@@ -2347,8 +2347,10 @@ dependencies = [
  "objc2",
  "objc2-foundation",
  "objc2-local-authentication",
+ "psl",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "tempfile",
  "time",
 ]

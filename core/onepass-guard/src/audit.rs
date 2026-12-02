@@ -55,6 +55,16 @@ pub const OUTCOME_REGISTRY_UNUSABLE: &str = "registry_unusable";
 /// before any scope is read, until a renewal is approved.
 pub const OUTCOME_LEASE_EXPIRED: &str = "lease_expired";
 
+/// Outcome: a login fill asked for by a web page rather than by the user,
+/// refused without a prompt.
+pub const OUTCOME_PAGE_ORIGIN: &str = "page_origin";
+/// Outcome: a fill for a site outside the agent's mission, refused without a
+/// prompt.
+pub const OUTCOME_OUT_OF_MISSION: &str = "out_of_mission";
+/// Outcome: a fill without a live mission of the calling agent, refused
+/// without a prompt.
+pub const OUTCOME_MISSION_REQUIRED: &str = "mission_required";
+
 /// What happened, with opaque ids only: no secret values and no titles.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct AuditEntry {
