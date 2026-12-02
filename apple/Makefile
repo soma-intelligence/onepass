@@ -28,6 +28,7 @@ test: core-test
 		ONEPASS_FFI_XCFRAMEWORK="$(TEST_XCFRAMEWORK)" swift test --package-path "$(APPLE_DIR)/DesignKit"; \
 	fi
 	ONEPASS_FFI_XCFRAMEWORK="$(TEST_XCFRAMEWORK)" swift test --package-path "$(APPLE_DIR)/CompanionKit"
+	swift test --package-path "$(APPLE_DIR)/FillKit"
 
 ## Localization check: every language, placeholders, plurals, glossary (docs/i18n.md).
 i18n-check:

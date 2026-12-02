@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import FillKit
@@ -84,5 +85,51 @@ import Testing
         #expect(FieldClassifier.kind(f, above: nil) == .password)
         let t = FieldSnapshot(role: "AXTextField", domInputType: "text", bundleID: "x")
         #expect(FieldClassifier.kind(t, above: nil) == .other)
+    }
+}
+
+@Suite struct AllowedAppListTests {
+    @Test func allowListModelKeepsClaudeAndNeedsSignature() throws {
+        var list = AllowedAppList()
+        #expect(list.all.map(\.bundleID) == ["com.anthropic.claudefordesktop"])
+
+        // No readable signing team: refused, nothing added.
+        #expect(throws: AllowedAppList.AddError.noSignature) { try list.add(bundleID: "com.example.Notes", teamID: nil) }
+        #expect(throws: AllowedAppList.AddError.noSignature) { try list.add(bundleID: "com.example.Notes", teamID: "  ") }
+        #expect(throws: AllowedAppList.AddError.noBundleID) { try list.add(bundleID: "", teamID: "ABCDE12345") }
+        #expect(list.extra.isEmpty)
+
+        // Claude is first, listed once, and cannot be removed.
+        #expect(throws: AllowedAppList.AddError.alreadyListed) {
+            try list.add(bundleID: "COM.Anthropic.ClaudeForDesktop", teamID: "ABCDE12345")
+        }
+        let removedClaude = list.remove(bundleID: "com.anthropic.claudefordesktop")
+        #expect(!removedClaude)
+        #expect(list.all.first == AllowedAppList.claude)
+
+        try list.add(bundleID: "com.example.Notes", teamID: "ABCDE12345")
+        #expect(throws: AllowedAppList.AddError.alreadyListed) {
+            try list.add(bundleID: "com.example.notes", teamID: "ABCDE12345")
+        }
+        #expect(list.all.map(\.bundleID) == ["com.anthropic.claudefordesktop", "com.example.Notes"])
+
+        // The JSON the helper reads: the added apps only, and the helper's allow list accepts them.
+        let json = list.encoded()
+        #expect(String(decoding: json, as: UTF8.self) == #"[{"bundleID":"com.example.Notes","teamID":"ABCDE12345"}]"#)
+        #expect(AllowedAppList.decoding(json) == list)
+        let extra = try JSONDecoder().decode([AllowedApp].self, from: json)
+        let allow = AgentAllowList(extra: extra)
+        #expect(allow.allows(bundleID: "com.example.Notes", teamID: "ABCDE12345"))
+        #expect(!allow.allows(bundleID: "com.example.Notes", teamID: "OTHER12345"))
+        #expect(allow.allows(bundleID: AgentAllowList.claudeBundleID, teamID: AgentAllowList.claudeTeamID))
+
+        // Removing an added app works; garbage or a missing value adds nothing.
+        let removedNotes = list.remove(bundleID: "com.example.Notes")
+        #expect(removedNotes)
+        #expect(list.extra.isEmpty)
+        let garbage = AllowedAppList.decoding(Data("nope".utf8))
+        let missing = AllowedAppList.decoding(nil)
+        #expect(garbage.extra.isEmpty)
+        #expect(missing.extra.isEmpty)
     }
 }

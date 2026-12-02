@@ -4,8 +4,14 @@ import VaultKit
 /// French names of what an agent asks (fixed English keys from the servers), shared by the Mac
 /// approval panel and the iPhone request screen.
 enum AgentRequestText {
-    static func detailLabel(_ label: String) -> String {
-        switch label {
+    /// `appTarget`: the fill goes to the frontmost app, not to a browser tab (the `browser` detail
+    /// is "app"): the `tab` row then carries the app's name and says so.
+    static func detailLabel(_ label: String, appTarget: Bool = false) -> String {
+        if appTarget {
+            if label == "browser" { return String(localized: "developer.targetLabel") }
+            if label == "tab" { return String(localized: "developer.appLabel") }
+        }
+        return switch label {
         case "key": String(localized: "app.key")
         case "fingerprint": String(localized: "app.fingerprint")
         case "process": String(localized: "developer.program")
@@ -33,10 +39,17 @@ enum AgentRequestText {
         }
     }
 
+    /// Whether the details name the frontmost app as the target (`fill_in_browser` with
+    /// `{"app":"frontmost"}`): only that target sends `browser` = "app".
+    static func isAppTarget(_ details: [FfiDetail]) -> Bool {
+        details.contains { $0.label == "browser" && $0.value == "app" }
+    }
+
     static func detailValue(_ value: String, label: String = "") -> String {
         // Only the browser row names a browser kind: "cdp" elsewhere (a tab
         // title, a site) is shown as it is.
         if label == "browser" && value == "cdp" { return String(localized: "developer.cdpBrowser") }
+        if label == "browser" && value == "app" { return String(localized: "developer.targetApp") }
         if label == "lease_days", let days = Int(value) { return String(localized: "agents.days \(days)") }
         switch value {
         case "yes": return String(localized: "oui")
@@ -201,7 +214,7 @@ struct AgentRequestView: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(body_.details.enumerated()), id: \.offset) { _, d in
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(AgentRequestText.detailLabel(d.label)).font(.caption).foregroundStyle(.secondary)
+                        Text(AgentRequestText.detailLabel(d.label, appTarget: AgentRequestText.isAppTarget(body_.details))).font(.caption).foregroundStyle(.secondary)
                         Text(AgentRequestText.detailValue(d.value, label: d.label))
                             .font(.system(.callout, design: .monospaced))
                             .lineLimit(4)

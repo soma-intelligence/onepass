@@ -117,6 +117,12 @@ targets:
       # The Mac browsers, one list for the helper (FillKit) and this page's default excluded list.
       - path: FillKit/Sources/FillKit/KnownBrowsers.swift
         destinationFilters: [macOS]
+      # The agent allow list: the stored entry type and Claude's identity, and the list rules the
+      # "Apps où les agents peuvent faire remplir" section runs (FillKit tests cover them).
+      - path: FillKit/Sources/FillKit/AgentPage.swift
+        destinationFilters: [macOS]
+      - path: FillKit/Sources/FillKit/AllowedAppList.swift
+        destinationFilters: [macOS]
     dependencies:
       - package: VaultKit
         product: VaultKit

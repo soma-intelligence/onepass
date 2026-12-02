@@ -77,6 +77,8 @@ final class FillAnywhereSettingsModel {
     private(set) var modifiers = FillDefaults.hotkeyModifiers
     private(set) var excluded: [String] = []
     private(set) var typingDelayMs = FillDefaults.typingDelayMs
+    /// Claude, then the apps the user allowed to drive agent fills (`agentAllowedApps`).
+    private(set) var agentApps = AllowedAppList()
     private(set) var busy = false
     var errorMessage: String?
 
@@ -121,11 +123,46 @@ final class FillAnywhereSettingsModel {
         excluded =
             defaults.array(forKey: Key.excluded) as? [String]
             ?? FillDefaults.excluded(appBundleID: appBundleID, browsers: KnownBrowsers.bundleIDs)
+        agentApps = AllowedAppList.decoding(
+            defaults.data(forKey: Key.agentAllowedApps)
+                ?? defaults.string(forKey: Key.agentAllowedApps).map { Data($0.utf8) })
         if let ms = defaults.object(forKey: Key.typingDelayMs) as? Int {
             typingDelayMs = min(max(ms, FillDefaults.typingDelayRange.lowerBound), FillDefaults.typingDelayRange.upperBound)
         } else {
             typingDelayMs = FillDefaults.typingDelayMs
         }
+    }
+
+    // MARK: Apps where agents may have logins filled
+
+    /// Adds the app at `url` once its signature is read and the user confirmed with Touch ID.
+    /// Returns a short note to show (a browser), or throws what the page shows as an error.
+    func addAgentApp(at url: URL, confirm: (String) async -> Bool) async throws -> String? {
+        let name = FillAnywhereAppNames.displayName(at: url)
+        let signature = AppSignature.read(at: url)
+        var next = agentApps
+        do {
+            try next.add(bundleID: signature.bundleID ?? "", teamID: signature.teamID)
+        } catch AllowedAppList.AddError.noSignature {
+            throw AgentAppError(String(localized: "fillAnywhere.agentApps.error.noSignature \(name)"))
+        } catch AllowedAppList.AddError.noBundleID {
+            throw AgentAppError(String(localized: "fillAnywhere.agentApps.error.noBundleID"))
+        } catch {
+            throw AgentAppError(String(localized: "fillAnywhere.agentApps.error.alreadyListed \(name)"))
+        }
+        guard await confirm(String(localized: "fillAnywhere.agentApps.confirm \(name)")) else { return nil }
+        write(next.encoded(), Key.agentAllowedApps)
+        reload()
+        return KnownBrowsers.contains(signature.bundleID)
+            ? String(localized: "fillAnywhere.agentApps.note.browser \(name)") : nil
+    }
+
+    /// Removing narrows what agents may do: no Touch ID. Claude stays.
+    func removeAgentApp(_ bundleID: String) {
+        var next = agentApps
+        guard next.remove(bundleID: bundleID) else { return }
+        write(next.encoded(), Key.agentAllowedApps)
+        reload()
     }
 
     // MARK: The login item
@@ -283,6 +320,7 @@ private struct FillAnywhereForm: View {
                 }
                 shortcutSection
                 excludedSection
+                AgentAppsSection(state: state)
                 Section {
                     Stepper(
                         value: Binding(get: { state.typingDelayMs }, set: { state.setTypingDelay($0) }),
