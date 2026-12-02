@@ -205,10 +205,11 @@ pub(crate) fn all() -> Vec<ToolSpec> {
                     "mission_id": {"type": "string", "minLength": 1, "maxLength": MAX_NAME, "description": "The mission_id returned by open_mission. Required."},
                     "target": {
                         "type": "object",
-                        "description": "The browser: {\"browser\": \"chrome\"} or {\"cdp\": \"ws://127.0.0.1:<port>/devtools/page/<id>\"}.",
+                        "description": "The browser: {\"browser\": \"chrome\"}, {\"cdp\": \"ws://127.0.0.1:<port>/devtools/page/<id>\"} or {\"app\": \"frontmost\"} (the web page of the frontmost app, such as the built-in browser of the Claude desktop app).",
                         "properties": {
                             "browser": {"type": "string", "enum": ["chrome"]},
                             "cdp": {"type": "string", "minLength": 1, "maxLength": MAX_PATH},
+                            "app": {"type": "string", "enum": ["frontmost"]},
                         },
                         "additionalProperties": false,
                     },
@@ -325,7 +326,7 @@ fn check_rules(tool: &str, args: &Map<String, Value>) -> Result<(), String> {
                 .ok_or("missing argument 'target'")?;
             if target.len() != 1 {
                 return Err(
-                    "argument 'target' must have exactly one of 'browser' and 'cdp'".into(),
+                    "argument 'target' must have exactly one of 'browser', 'cdp' and 'app'".into(),
                 );
             }
             // A `cdp` address that is not `ws://` is the tool's named
@@ -597,6 +598,18 @@ mod tests {
                 .is_err()
         );
         assert!(fill(json!({"item_id": "x", "url": url, "kind": "login"})).is_err());
+        // The web page of the frontmost app.
+        assert!(
+            fill(
+                json!({"item_id": "x", "url": url, "kind": "login", "target": {"app": "frontmost"}})
+            )
+            .is_ok()
+        );
+        assert!(
+            fill(json!({"item_id": "x", "url": url, "kind": "login", "target": {"app": "Safari"}}))
+                .is_err()
+        );
+        assert!(fill(json!({"item_id": "x", "url": url, "kind": "login", "target": {"app": "frontmost", "browser": "chrome"}})).is_err());
     }
 
     #[test]

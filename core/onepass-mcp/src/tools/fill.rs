@@ -287,6 +287,7 @@ impl<P: VaultPort> McpTools<P> {
             Some(t) if t.get("cdp").is_some() => {
                 BrowserTarget::Cdp(t["cdp"].as_str().unwrap_or_default().to_owned())
             }
+            Some(t) if t.get("app").is_some() => BrowserTarget::App,
             _ => BrowserTarget::Chrome,
         };
         // Only a DevTools socket can be local: any other scheme (http, a
@@ -296,8 +297,9 @@ impl<P: VaultPort> McpTools<P> {
         {
             return Err(browser_refusal(BrowserError::CdpNotLocal).into());
         }
-        // A locked Mac (agents-only session) fills nothing, in Chrome or
-        // over CDP: refused before the item is looked up or anyone asked.
+        // A locked Mac (agents-only session) fills nothing, in Chrome, over
+        // CDP or in the frontmost app: refused before the item is looked up
+        // or anyone asked.
         if let Some(b) = self.browser.as_ref() {
             b.ready().map_err(browser_refusal)?;
         }
@@ -345,9 +347,13 @@ impl<P: VaultPort> McpTools<P> {
         let probe = browser
             .probe(&client_id, &target, url)
             .map_err(browser_refusal)?;
-        let cdp = matches!(target, BrowserTarget::Cdp(_));
+        let shown = match target {
+            BrowserTarget::Chrome => "chrome",
+            BrowserTarget::Cdp(_) => "cdp",
+            BrowserTarget::App => "app",
+        };
         if let Err(r) = self.fill_gate(
-            client, kind, cdp, submit, &page, &vault, &item, &probe, call,
+            client, kind, shown, submit, &page, &vault, &item, &probe, call,
         ) {
             if let Some(b) = self.browser.as_ref() {
                 b.cancel(&probe);
@@ -427,13 +433,14 @@ impl<P: VaultPort> McpTools<P> {
     }
 
     /// Everything between the probe and the fill: the tab's site, the
-    /// approval and strong authentication.
+    /// approval and strong authentication. `browser`: the target's name
+    /// (`chrome`, `cdp` or `app`).
     #[allow(clippy::too_many_arguments)]
     fn fill_gate(
         &mut self,
         client: &ClientInfo,
         kind: FillKind,
-        cdp: bool,
+        browser: &'static str,
         submit: bool,
         page: &Host,
         vault: &VaultInfo,
@@ -466,9 +473,10 @@ impl<P: VaultPort> McpTools<P> {
         let action = kind.action();
         let mut details = Vec::new();
         push_detail(&mut details, "site", site);
-        // Spec 6.4: a page reached over CDP says so first, its title second.
-        if cdp {
-            push_detail(&mut details, "browser", "cdp");
+        // Spec 6.4: a page reached over CDP, or the frontmost app's page,
+        // says so first, its title (the app's name) second.
+        if browser != "chrome" {
+            push_detail(&mut details, "browser", browser);
         }
         match kind {
             FillKind::Login => {
@@ -495,8 +503,8 @@ impl<P: VaultPort> McpTools<P> {
         }
         let remember = kind == FillKind::Login && !item.reprompt && !first_use;
         // The grant also names the browser: a window opened for the
-        // extension never covers a page driven over CDP, nor the reverse.
-        let browser = if cdp { "cdp" } else { "chrome" };
+        // extension never covers a page driven over CDP or the frontmost
+        // app's page, nor the reverse.
         let key = json!([item.id.to_string(), matched, browser]).to_string();
         self.approve_admitted(
             client,
@@ -599,6 +607,8 @@ mod tests {
     #[derive(Default)]
     struct BrowserLog {
         probes: Vec<String>,
+        /// The target of each probe, in order.
+        targets: Vec<BrowserTarget>,
         fills: Vec<(Id, FillKind, bool, String)>,
         /// `with_totp` of each fill, in order.
         totp: Vec<bool>,
@@ -628,10 +638,13 @@ mod tests {
         fn probe(
             &self,
             _client_id: &str,
-            _target: &BrowserTarget,
+            target: &BrowserTarget,
             url: &str,
         ) -> Result<PageProbe, BrowserError> {
-            self.log.lock().unwrap().probes.push(url.to_owned());
+            let mut log = self.log.lock().unwrap();
+            log.probes.push(url.to_owned());
+            log.targets.push(target.clone());
+            drop(log);
             if let Some(e) = self.probe_error {
                 return Err(e);
             }
@@ -1735,11 +1748,82 @@ mod tests {
         );
     }
 
+    fn app() -> Value {
+        json!({"app": "frontmost"})
+    }
+
+    #[test]
+    fn app_target_reaches_the_browser_and_says_so_in_the_panel() {
+        let mut f = fx(vec![Decision::AllowOnce]);
+        let mut args = login_args(&f.github.clone());
+        args["target"] = app();
+        ok(f.call(args));
+        assert_eq!(f.log.lock().unwrap().targets, vec![BrowserTarget::App]);
+        assert_eq!(
+            f.approver.calls()[0].details,
+            vec![
+                ("site".to_owned(), "github.com".to_owned()),
+                ("browser".to_owned(), "app".to_owned()),
+                ("tab".to_owned(), "Sign in to GitHub".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn app_errors_keep_their_names() {
+        for (e, name) in [
+            (BrowserError::AppNotAllowed, "app_not_allowed"),
+            (BrowserError::NoPageUrl, "no_page_url"),
+        ] {
+            let mut f = fx(vec![Decision::AllowOnce]);
+            f.set_browser("https://github.com", Some(e));
+            let mut args = login_args(&f.github.clone());
+            args["target"] = app();
+            assert_eq!(code(f.call(args)), name);
+            assert!(f.approver.calls().is_empty());
+        }
+    }
+
+    #[test]
+    fn login_grant_window_never_crosses_into_the_app_target() {
+        let window = Decision::AllowFor(Duration::from_secs(900));
+        for (first, second) in [(chrome(), app()), (app(), chrome())] {
+            let mut f = fx(vec![window, Decision::AllowOnce]);
+            let mut args = login_args(&f.github.clone());
+            args["target"] = first.clone();
+            ok(f.call(args.clone()));
+            args["target"] = second.clone();
+            ok(f.call(args));
+            assert_eq!(f.approver.calls().len(), 2, "{first} then {second}");
+        }
+    }
+
+    #[test]
+    fn mac_locked_refuses_app_target() {
+        let mut f = fx(vec![Decision::AllowOnce]);
+        f.tools.browser = Some(Box::new(FakeBrowser {
+            origin: "https://github.com".into(),
+            title: "Sign in to GitHub".into(),
+            probe_error: None,
+            fill_error: None,
+            log: f.log.clone(),
+            filled: None,
+            locked: true,
+        }));
+        let mut args = login_args(&f.github.clone());
+        args["target"] = app();
+        let m = refused(f.call(args));
+        assert!(m.starts_with("no_browser"), "{m}");
+        assert!(f.approver.calls().is_empty());
+        assert!(f.log.lock().unwrap().probes.is_empty());
+    }
+
     #[test]
     fn locked_mac_is_no_browser_before_item_lookup_and_prompt() {
         for target in [
             chrome(),
             json!({"cdp": "ws://127.0.0.1:9222/devtools/page/x"}),
+            app(),
         ] {
             let mut f = fx(vec![Decision::AllowOnce]);
             f.tools.browser = Some(Box::new(FakeBrowser {

@@ -849,6 +849,9 @@ pub struct ProbeWire {
     pub tab_title: String,
     pub origin: String,
     pub document_id: String,
+    /// The frontmost app's name, sent by the fill helper only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_name: Option<String>,
 }
 
 impl From<ProbeWire> for ProbeResult {
@@ -857,6 +860,7 @@ impl From<ProbeWire> for ProbeResult {
             tab_title: p.tab_title,
             origin: p.origin,
             document_id: p.document_id,
+            app_name: p.app_name,
         }
     }
 }
@@ -888,6 +892,8 @@ pub fn agent_error(code: &str) -> AgentError {
         "origin_mismatch" => AgentError::OriginMismatch,
         "cross_site_frame" => AgentError::CrossSiteFrame,
         "no_fields" => AgentError::NoFields,
+        "app_not_allowed" => AgentError::AppNotAllowed,
+        "no_page_url" => AgentError::NoPageUrl,
         _ => AgentError::Denied,
     }
 }
@@ -2133,7 +2139,22 @@ mod tests {
             panic!()
         };
         assert_eq!(request_id, 7);
-        assert_eq!(result.unwrap().document_id, "d1");
+        let page = result.unwrap();
+        assert_eq!(page.document_id, "d1");
+        assert_eq!(page.app_name, None);
+        // The fill helper names the frontmost app.
+        let r = round_trip(
+            r#"{"id":2,"op":"agent_probe_result","request_id":7,"result":{"ok":{"tab_title":"Atlas","origin":"https://atlas-cloud.test","document_id":"d1","app_name":"Claude"}}}"#,
+            2,
+            "agent_probe_result",
+        );
+        let Request::AgentProbeResult { result, .. } = r else {
+            panic!()
+        };
+        assert_eq!(
+            ProbeResult::from(result.unwrap()).app_name.as_deref(),
+            Some("Claude")
+        );
         let r = round_trip(
             r#"{"id":3,"op":"agent_probe_result","request_id":7,"result":{"err":"tab_mismatch"}}"#,
             3,
@@ -2219,6 +2240,8 @@ mod tests {
             ("no_fields", AgentError::NoFields),
             ("denied", AgentError::Denied),
             ("timeout", AgentError::Timeout),
+            ("app_not_allowed", AgentError::AppNotAllowed),
+            ("no_page_url", AgentError::NoPageUrl),
             ("no_browser", AgentError::Denied),
             ("anything", AgentError::Denied),
         ] {

@@ -20,7 +20,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use onepass_bridge::agent::{
-    AgentError, AgentHub, AgentKind, FILL_TIMEOUT, PROBE_TIMEOUT, ProbeResult,
+    AgentError, AgentHub, AgentKind, FILL_TIMEOUT, ListenerKind, PROBE_TIMEOUT, ProbeResult,
 };
 use onepass_bridge::api::{FillField, Response};
 use onepass_bridge::origin::Origin;
@@ -63,6 +63,8 @@ fn browser_error(e: AgentError) -> BrowserError {
         AgentError::OriginMismatch => BrowserError::OriginMismatch,
         AgentError::CrossSiteFrame => BrowserError::CrossSiteFrame,
         AgentError::NoFields => BrowserError::NoFields,
+        AgentError::AppNotAllowed => BrowserError::AppNotAllowed,
+        AgentError::NoPageUrl => BrowserError::NoPageUrl,
     }
 }
 
@@ -317,8 +319,8 @@ fn click(page: &mut CdpPage, button: i64) -> bool {
 /// Whether the session serves agents only (the Mac is locked).
 pub(crate) type AgentOnly = Box<dyn Fn() -> bool + Send>;
 
-/// [`BrowserFill`] over the agent hub (`Chrome`, to the extension) or over
-/// a local DevTools socket (`Cdp`).
+/// [`BrowserFill`] over the agent hub (`Chrome`, to the extension; `App`,
+/// to the Mac fill helper) or over a local DevTools socket (`Cdp`).
 pub(crate) struct HubBrowser {
     pub(crate) hub: Arc<AgentHub>,
     /// True while the session was opened from the phone for agents only:
@@ -340,28 +342,35 @@ impl BrowserFill for HubBrowser {
         target: &BrowserTarget,
         url: &str,
     ) -> Result<PageProbe, BrowserError> {
-        match target {
-            BrowserTarget::Chrome => {
-                let (
-                    request_id,
-                    ProbeResult {
-                        tab_title,
-                        origin,
-                        document_id,
-                    },
-                ) = self
-                    .hub
-                    .probe(client_id, url, PROBE_TIMEOUT)
-                    .map_err(browser_error)?;
-                Ok(PageProbe {
-                    tab_title,
-                    origin,
-                    handle: document_id,
-                    request_id,
-                })
-            }
-            BrowserTarget::Cdp(ws_url) => cdp_probe(ws_url),
-        }
+        let kind = match target {
+            BrowserTarget::Chrome => ListenerKind::Browser,
+            BrowserTarget::App => ListenerKind::App,
+            BrowserTarget::Cdp(ws_url) => return cdp_probe(ws_url),
+        };
+        let (
+            request_id,
+            ProbeResult {
+                tab_title,
+                origin,
+                document_id,
+                app_name,
+            },
+        ) = self
+            .hub
+            .probe(client_id, kind, url, PROBE_TIMEOUT)
+            .map_err(browser_error)?;
+        // The panel shows the frontmost app's name for the app target, the
+        // tab's title for Chrome.
+        let tab_title = match (target, app_name) {
+            (BrowserTarget::App, Some(name)) => name,
+            _ => tab_title,
+        };
+        Ok(PageProbe {
+            tab_title,
+            origin,
+            handle: document_id,
+            request_id,
+        })
     }
 
     fn fill(
@@ -376,7 +385,9 @@ impl BrowserFill for HubBrowser {
         with_totp: bool,
     ) -> Result<FillOutcome, BrowserError> {
         match target {
-            BrowserTarget::Chrome => {
+            // The fill job goes to the listener that answered the probe,
+            // whatever its kind.
+            BrowserTarget::Chrome | BrowserTarget::App => {
                 // The ticket's origin is the probed one, byte for byte: the
                 // host redeems it against the origin the extension reports.
                 let done = self
@@ -423,6 +434,8 @@ mod tests {
             (AgentError::OriginMismatch, "origin_mismatch"),
             (AgentError::CrossSiteFrame, "cross_site_frame"),
             (AgentError::NoFields, "no_fields"),
+            (AgentError::AppNotAllowed, "app_not_allowed"),
+            (AgentError::NoPageUrl, "no_page_url"),
         ];
         for (e, code) in pairs {
             assert_eq!(browser_error(e).code(), code);
@@ -461,6 +474,82 @@ mod tests {
             b.probe("c", &cdp, "https://example.com").unwrap_err(),
             BrowserError::CdpNotLocal
         );
+    }
+
+    fn own_hub() -> Arc<AgentHub> {
+        AgentHub::new(Arc::new(now_secs))
+    }
+
+    #[test]
+    fn app_target_goes_to_the_helper_and_shows_the_app_name() {
+        use onepass_bridge::agent::{AgentJob, ListenerKind};
+        use std::thread;
+        use std::time::Duration;
+
+        let hub = own_hub();
+        let b = HubBrowser {
+            hub: Arc::clone(&hub),
+            agent_only: Box::new(|| false),
+        };
+        let browser = hub.register(ListenerKind::Browser);
+        assert!(hub.wait_job(browser, Duration::ZERO).is_none());
+        // The browser alone never serves the app target.
+        assert_eq!(
+            b.probe("c", &BrowserTarget::App, "https://github.com/login")
+                .unwrap_err(),
+            BrowserError::NoBrowser
+        );
+        let app = hub.register(ListenerKind::App);
+        let helper_hub = Arc::clone(&hub);
+        let helper = thread::spawn(move || {
+            let Some(AgentJob::Probe { request_id, .. }) =
+                helper_hub.wait_job(app, Duration::from_secs(5))
+            else {
+                panic!("expected the app probe");
+            };
+            helper_hub.probe_done(
+                app,
+                request_id,
+                Ok(ProbeResult {
+                    tab_title: "Sign in to GitHub".into(),
+                    origin: "https://github.com".into(),
+                    document_id: "ax-1".into(),
+                    app_name: Some("Claude".into()),
+                }),
+            );
+        });
+        let browser_hub = Arc::clone(&hub);
+        let browser_poll =
+            thread::spawn(move || browser_hub.wait_job(browser, Duration::from_millis(500)));
+        let probe = b
+            .probe("c", &BrowserTarget::App, "https://github.com/login")
+            .unwrap();
+        helper.join().unwrap();
+        assert_eq!(browser_poll.join().unwrap(), None);
+        assert_eq!(probe.tab_title, "Claude");
+        assert_eq!(probe.origin, "https://github.com");
+        assert_eq!(probe.handle, "ax-1");
+        b.cancel(&probe);
+    }
+
+    #[test]
+    fn chrome_target_never_goes_to_the_helper() {
+        use onepass_bridge::agent::ListenerKind;
+        use std::time::Duration;
+
+        let hub = own_hub();
+        let b = HubBrowser {
+            hub: Arc::clone(&hub),
+            agent_only: Box::new(|| false),
+        };
+        let app = hub.register(ListenerKind::App);
+        assert!(hub.wait_job(app, Duration::ZERO).is_none());
+        assert_eq!(
+            b.probe("c", &BrowserTarget::Chrome, "https://github.com/login")
+                .unwrap_err(),
+            BrowserError::NoBrowser
+        );
+        assert!(hub.wait_job(app, Duration::ZERO).is_none());
     }
 
     #[test]

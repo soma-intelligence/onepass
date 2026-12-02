@@ -36,7 +36,7 @@ use serde::Deserialize;
 use time::OffsetDateTime;
 use zeroize::Zeroizing;
 
-use crate::agent::{AgentHub, AgentKind, AgentListener, WAIT_TIMEOUT};
+use crate::agent::{AgentHub, AgentKind, AgentListener, ListenerKind, WAIT_TIMEOUT};
 use crate::api::{
     AddressIn, AgentJobWire, CredentialStatus, Ctx, ErrorBody, Extra, FillField, FillKind,
     PasskeySummary, Recipe, RecipeKind, RecipeProfile, Reply, Request, Response, SecretString,
@@ -467,6 +467,15 @@ pub enum ClientKind {
     FillHelper,
 }
 
+/// The hub listener kind of a session: the fill helper serves the web page
+/// of the frontmost app, every other client is a browser.
+fn listener_kind(kind: ClientKind) -> ListenerKind {
+    match kind {
+        ClientKind::FillHelper => ListenerKind::App,
+        ClientKind::Browser => ListenerKind::Browser,
+    }
+}
+
 /// The request service of one session.
 pub struct Service<V: VaultAccess> {
     vault: V,
@@ -559,18 +568,29 @@ impl<V: VaultAccess> Service<V> {
     }
 
     /// Serves agent fills through `hub`: `agent_wait`, the result requests
-    /// and the `agent` context.
+    /// and the `agent` context. The session listens as the fill helper
+    /// (`App`) or as a browser, by its client kind.
     pub fn with_agent_hub(mut self, hub: Arc<AgentHub>) -> Self {
-        self.agent = Some(hub.listener());
+        self.agent = Some(hub.listener(listener_kind(self.kind)));
         self
     }
 
     /// Serves a client the host admitted as `kind` (a browser unless
     /// told). The host decides it from the connection, never from a
-    /// request.
+    /// request. A hub listener made before keeps up with the kind.
     pub fn with_client_kind(mut self, kind: ClientKind) -> Self {
         self.kind = kind;
+        if let Some(listener) = self.agent.take() {
+            let hub = Arc::clone(listener.hub());
+            drop(listener);
+            self.agent = Some(hub.listener(listener_kind(kind)));
+        }
         self
+    }
+
+    /// The kind this session listens as on the agent hub, if it serves one.
+    pub fn agent_listener_kind(&self) -> Option<ListenerKind> {
+        self.agent.as_ref().map(AgentListener::kind)
     }
 
     pub fn vault(&self) -> &V {
