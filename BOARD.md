@@ -22,6 +22,7 @@
 - OP-32 P1 Missions et provenance pour le remplissage agent, cible navigateur intégré de Claude `since:2026-12-01`
   Reste : spec + essai sur docs/agent-fill-missions (non poussée) ; dépendances sur main local (agent-identity fusionnée 889d6fed8, fill-anywhere déjà là) ; plan à écrire
 - OP-33 P2 Accueil : mise en page 2, synchro du fond d'écran, audit UI `since:2026-12-02`
+  Reste : E1 : titre et avatar de la barre en noir sur photo sombre en apparence claire (SwiftUI ignore toolbarColorScheme sur barre transparente) ; M2 police, F2 rayons, F6 mots à trancher ; UI tests non relancés
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
