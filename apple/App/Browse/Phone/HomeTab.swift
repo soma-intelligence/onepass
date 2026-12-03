@@ -53,7 +53,7 @@ struct HomeTab: View {
         Group {
             if isSearching {
                 SearchTab(query: $query, isSearching: $isSearching)
-            } else if counts.all == 0 {
+            } else if counts.all == 0, !rxDesign {
                 firstItemState
             } else if rxDesign {
                 RXHomePage(itemCount: counts.all, recents: recents, favorites: favorites) {

@@ -20,6 +20,8 @@ enum PhoneRoute: Hashable {
     /// Watchtower pushed from Accueil (its score or tile): it zooms out of what was tapped, where a
     /// tab switch only slid the page in. The Watchtower tab still shows the same page at its root.
     case watchtowerPage
+    /// Accueil > Récents > Tout voir: the items used last, in that order.
+    case recents
 
     var itemRef: ItemRef? {
         if case .item(let ref) = self { return ref }
@@ -197,6 +199,8 @@ struct PhoneTabsView: View {
                             DuplicatesReviewView()
                         case .profile:
                             ProfileView()
+                        case .recents:
+                            RXRecentsPage()
                         case .watchtowerPage:
                             WatchtowerTab()
                                 .environment(\.watchtowerPushed, true)

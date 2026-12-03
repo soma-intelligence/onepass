@@ -10,9 +10,10 @@ struct AccountBadgeAvatar: View {
     let color: Color
     var badge: String?
     var size: CGFloat = 32
+    var circle = false
 
     var body: some View {
-        AccountAvatar(initials: initials, photo: photo, size: size, tint: color)
+        AccountAvatar(initials: initials, photo: photo, size: size, tint: color, circle: circle)
             .overlay(alignment: .bottomTrailing) {
                 if let badge {
                     Image(systemName: badge)

@@ -30,7 +30,8 @@ public struct RXLiveWallpaper: ViewModifier {
         // No SwiftUI shaders on the Watch.
         content
         #else
-        if reduceMotion || !active {
+        // Low Power Mode: the picture holds still, as with Reduce Motion (audit F7).
+        if reduceMotion || !active || ProcessInfo.processInfo.isLowPowerModeEnabled {
             content
         } else {
             TimelineView(.animation(minimumInterval: 1 / 30)) { context in
