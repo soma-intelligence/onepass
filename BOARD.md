@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:34 -->
+<!-- board v1 prefix:OP next:35 -->
 
 ## Roadmap
 
@@ -22,7 +22,7 @@
 - OP-32 P1 Missions et provenance pour le remplissage agent, cible navigateur intégré de Claude `since:2026-12-01`
   Reste : spec + essai sur docs/agent-fill-missions (non poussée) ; dépendances sur main local (agent-identity fusionnée 889d6fed8, fill-anywhere déjà là) ; plan à écrire
 - OP-33 P2 Accueil : mise en page 2, synchro du fond d'écran, audit UI `since:2026-12-02`
-  Reste : E1 : titre et avatar de la barre en noir sur photo sombre en apparence claire (SwiftUI ignore toolbarColorScheme sur barre transparente) ; M2 police, F2 rayons, F6 mots à trancher ; UI tests non relancés
+  Reste : synchro du fond d'écran jamais testée sur un vrai compte iCloud (iPhone et Mac) ; recherche en bas et Accueil poli pas encore vérifiés sur appareil ou simulateur ; E1 contraste titre et avatar à revérifier ; iPad et Mac pas revérifiés après le déplacement de la recherche ; M2 police, F2 rayons, F6 mots à trancher ; UI tests non relancés. Pas poussé.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -54,6 +54,8 @@
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
 - OP-30 P2 VaultKit : comparer les 144 échecs de tests à main
   Reste : suite complète 1231 tests, 144 échecs (sync, unlock distant, délais), lancés pendant le build Mac, pas comparés à main. Test éditeur `preparedForSaveDropsEmptyAndRel...` échoué une fois, à revérifier isolé.
+- OP-34 P2 Page Statistiques : même disposition qu'Aujourd'hui, mieux agencée `since:2026-12-03`
+  Reste : demande de Quentin notée le 2026-12-03 (« aucun pour l'instant » à reprendre comme Aujourd'hui, en mieux agencé) ; pas commencée.
 
 ## Later
 - OP-17 P3 Coffre haute sécurité verrouillé par YubiKey
