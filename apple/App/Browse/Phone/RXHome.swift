@@ -8,8 +8,8 @@ import VaultKit
 /// Accueil in the RX look (Penpot "iPhone · Home"): a photo hero (the security score, three quick
 /// actions) that the page sheet scrolls over. The sheet holds the mock's cards in its order
 /// (Récents, Favoris, Coffres) followed by the classic cards (`extras`). The navigation bar shows,
-/// transparent over the art: the account menu, the large title "Accueil" and the search field are
-/// set by `HomeTab`, the art runs up behind them.
+/// transparent over the art: the account menu and the large title "Accueil" are set by `HomeTab`,
+/// the art runs up behind them.
 struct RXHomePage<Extras: View>: View {
     @Environment(AppModel.self) private var model
     let itemCount: Int
@@ -30,15 +30,16 @@ struct RXHomePage<Extras: View>: View {
         RXHeroPage(photo: wallpaper.image, lightPhoto: lightHero, livePhoto: liveWallpaper,
             flowPhoto: wallpaper.flows,
             initialOffset: Self.demoScroll) {
-            // One block under the search (layout 2, owner pick 2026-12-02): air above the
+            // One block under the large title (layout 2, owner pick 2026-12-02): air above the
             // greeting, then the status, the score and the actions at one rhythm.
-            // One token per gap (audit F1): 32 above the greeting, 32 above the actions, then the
-            // page's 24 under them.
+            // One token per gap between the blocks (audit F1): 32 above the actions, the page's
+            // 24 under them. Above the greeting 48, the room the search field left under the
+            // large title (owner decision 2026-12-03), so the block sits balanced in the photo.
             VStack(spacing: RX.Space.xxl) {
                 RXHomeScore(itemCount: itemCount)
                 quickActions
             }
-            .padding(.top, RX.Space.xxl)
+            .padding(.top, RX.Space.xxl + RX.Space.l)
             .environment(\.colorScheme, lightHero ? .light : .dark)
         } sheet: {
             VStack(spacing: RX.Space.l) {
