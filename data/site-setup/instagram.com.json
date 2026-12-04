@@ -1,0 +1,7 @@
+{
+  "domain": "instagram.com",
+  "setup_totp": {
+    "url": "https://accountscenter.instagram.com/password_and_security/two_factor/",
+    "steps": []
+  }
+}

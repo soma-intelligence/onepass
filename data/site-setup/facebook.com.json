@@ -1,0 +1,7 @@
+{
+  "domain": "facebook.com",
+  "setup_totp": {
+    "url": "https://accountscenter.facebook.com/password_and_security/two_factor",
+    "steps": []
+  }
+}

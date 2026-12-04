@@ -1,0 +1,11 @@
+{
+  "domain": "github.com",
+  "setup_totp": {
+    "url": "https://github.com/settings/security",
+    "steps": []
+  },
+  "setup_passkey": {
+    "url": "https://github.com/settings/security",
+    "steps": []
+  }
+}
