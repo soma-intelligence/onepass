@@ -98,28 +98,37 @@ Ruling S4: the app is a public client with PKCE (S256), redirect
 an app is not secret - cost if wrong: an IdP that refuses public clients
 needs E8's server-side exchange.
 
-### 3.3 Signed SSO configuration (record kind 33)
+### 3.3 Signed SSO configuration
 
 ```
-SsoConfigBody { format: 1, org_id, seq, prev_hash, roster_seq,
+SsoConfigBody { format: 1, org_id, seq, prev_hash,
                 provider: Google | Entra { tenant } | Okta | Generic,
                 issuer, client_id, domains: Vec<String>,
-                join: Off | Required, session_hours: u16 (0 = no gate) }
+                join: Off | Required, session_hours: u16 (0 = no gate),
+                issued_at }
 SignedSsoConfig { body, signer: DevicePublic, sig: HybridSignature }
 ```
 
 - Signed under `onepass/org-sso/v1` by a device of an Active `Owner` or
-  `Admin` of the roster at `roster_seq` (the pinned roster or older).
+  `Admin` of the pinned roster. A device checks it again against its
+  current pin each time it uses it: a signer since demoted or removed
+  makes the configuration unusable (fail closed) until an Owner or Admin
+  publishes again.
 - Chained like the roster: `seq` grows by one, `prev_hash` is the previous
-  body hash; a lower `seq` or a fork is refused (`OrgRosterRollback` reused
-  as rollback).
+  body hash; a lower `seq` or a fork is refused (`OrgSsoRollback`).
 - Strict shape: issuer `https://`, at most 256 bytes, no fragment, no
   query; client id 1 to 256 printable bytes; 1 to 16 domains, lower case,
   each a hostname; `session_hours` at most 168; Google issuer fixed,
   Entra issuer must name the tenant.
-- Stored as mailbox record kind 33, id zero, written by the admin device
-  through the existing commit path; the server also keeps a JSON copy for
-  its gate (3.5).
+- Sent to the server as an opaque blob with the plain fields its gate
+  reads (3.5); each device keeps the last one it accepted (`sso.bin` in the
+  org state directory).
+
+Ruling S10: the configuration travels as an opaque blob on the org-sso
+route, not as a mailbox record - a record kind needs commit rules, a
+proto change and a wasm rebuild for one small document that only managers
+write - cost if wrong: a later move to a record kind, with the blob as its
+body unchanged.
 
 Ruling S5: only Owner and Admin publish SSO settings, not PolicyManager -
 policies (E3) do not exist yet and the SSO issuer decides who may join -
@@ -155,7 +164,7 @@ online gate, not by the review.
 
 ### 3.5 Server
 
-Migration `20261204120000_mailbox_org_sso.sql`:
+Migration `20261204150000_mailbox_org_sso.sql`:
 
 - `org_sso(mailbox_id, issuer, client_id, provider, tenant, domains[],
   session_hours, updated_at)`: written by `api_org_sso_set` (manager of an
@@ -163,23 +172,51 @@ Migration `20261204120000_mailbox_org_sso.sql`:
 - `org_sso_sessions(mailbox_id, credential_id, subject, email, expires_at)`:
   written by `api_org_sso_session` after the edge function verified the
   token; a credential has at most one session.
-- `_authenticate` gains the gate: on an org account mailbox whose
-  `session_hours > 0`, a caller below the manager role without a live
-  session gets `forbidden`, except on the session route itself.
+- `credentials.sso_gated`, set by a manager through `api_org_sso_gate`
+  on a member credential (never on a manager credential).
+- `_authenticate` gains the gate, last: a gated credential below the
+  manager role, on an org whose `session_hours > 0`, without a live
+  session gets `forbidden`. Exempt: the session route and `api_org_sso_get`
+  (a gated member reads the configuration to know where to sign in).
+- `org_sso_lookup(mailbox, credential)`: the fields the edge verifies a
+  token against, for a live credential of the mailbox; no nonce, called
+  after the edge checked the request signature and before the session
+  entry point takes the nonce.
 
 Edge function (JSON, spec 7.6), all signed like every mailbox route:
 
-- `PUT /v1/mailboxes/{m}/org-sso` (manager): set or clear the config.
-- `GET /v1/mailboxes/{m}/org-sso`: read it.
-- `POST /v1/mailboxes/{m}/org-sso/session` `{ id_token }`: the function
-  fetches the issuer's discovery document and JWKS (cached 10 minutes,
-  `https` only, 64 KiB cap, 5 s timeout), verifies the token as 3.4 does
-  (nonce: `base64url(SHA-256("onepass/org-sso-session/v1" || credential id
-  || request nonce))`), then opens the session. Answer: `{ expires_at }`.
+- `PUT /v1/mailboxes/{m}/org-sso` (manager) `{ signed, provider, tenant,
+  issuer, client_id, domains, session_hours }`: set the config.
+- `GET /v1/mailboxes/{m}/org-sso`: read it (`absent` when none).
+- `POST /v1/mailboxes/{m}/org-sso/session` `{ id_token, challenge }`: the
+  function fetches the issuer's discovery document and JWKS (cached 10
+  minutes, a forced refresh for an unknown key at most once a minute,
+  `https` only, no redirects, 64 KiB cap, 5 s timeout), verifies the token
+  as 3.4 does (nonce: `base64url(SHA-256("onepass/org-sso-session/v1" ||
+  credential id || challenge))`), then opens the session. Answer:
+  `{ expires_at }`.
+- `PUT /v1/mailboxes/{m}/org-sso/gate/{c}` (manager) `{ gated }`.
 
-Ruling S8: the session nonce is bound to the credential and the signed
-request's own nonce - a token stolen from another flow does not open a
-session for another credential - cost if wrong: none.
+Ruling S8: the session nonce is bound to the signing credential and a
+16 byte challenge the client picks before the OIDC flow - the request's
+own signature nonce is only known when the request is signed, after the
+flow, so it cannot be in the token - cost if wrong: a token stolen with its
+challenge opens a session for the same credential only, which needs that
+credential's private key to use.
+
+Ruling S11: gating is per credential, set by a manager device after each
+roster edit (gated when the org asks for sessions and the member is not a
+manager, ungated when it becomes one), and never on join link
+credentials - a joiner has no session before it is a member, and an org
+that turns sessions on must not lock its own admins out - cost if wrong: a
+member accepted on a device that could not reach the server stays ungated
+until `apply_sso_gates` runs again.
+
+Ruling S12: the gate covers the org mailbox only. A managed account's own
+mailbox (plan managed, made with an org invite) is not gated yet: the org
+mailbox has no link to it on the server - cost if wrong: a member disabled
+in the IdP keeps reading its own managed account until the admin removes
+it from the roster (which revokes its org access).
 
 Ruling S9: JSON routes, no proto wasm change - avoids recommitting the wasm
 artifact for three admin routes, as spec 7.6 already allows JSON for
@@ -215,8 +252,10 @@ of this is done by this change.
   claim wrong one at a time, `alg` none and HS256, unknown `kid`, bad
   signature, Entra tenant, Google `hd`); SSO config shape, signer roles,
   chain and rollback.
-- FFI: `org_e2e` extended: access follows the roster key; SSO config
-  published and read back; Accept refused without proof when required.
+- FFI (`tests/org.rs`): access follows the roster key; SSO config
+  published, read back and chained; publish refused below Admin; Accept
+  refused without a verified proof when required, allowed after; the gate
+  follows roles; the session nonce binds the credential.
 - SQL: config set/get roles, session gate on and off, manager exempt,
   expired session refused.
 - Deno: token verification, discovery and JWKS fetch with a fake fetch,
