@@ -98,7 +98,7 @@ pub fn marked_fields(item: &Item, max_value: usize) -> Vec<CompanionField> {
 pub fn select_fields(item: &Item, ids: &[String], max_value: usize) -> Vec<CompanionField> {
     let mut out = Vec::new();
     for field in item.sections.iter().flat_map(|s| s.fields.iter()) {
-        if !ids.iter().any(|id| *id == field.id) {
+        if !ids.contains(&field.id) {
             continue;
         }
         // A field id appears once on the sheet even if two sections reuse it.
