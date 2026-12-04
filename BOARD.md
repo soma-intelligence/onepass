@@ -28,7 +28,7 @@
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
   Reste : fusionnée dans main local (b795bf686), N2 corrigé, flag CLEON_STORE_BUILD toujours éteint. Plan décidé le 2026-12-04 : tout dans Pro. Spec et plan Stripe écrits dans onepass-pro (docs/superpowers, 2026-12-04), pas encore codés. Avant d'activer : décisions fondateur (gratuits actuels SSH/MCP, organisations sans Stripe, page somalabs.me/onepass/business), produits ASC, test sandbox sur appareil. Puis Stripe (étape 5).
 - OP-37 P1 Import des passkeys depuis les autres gestionnaires (CXF/CXP, Bitwarden, 1Password) `since:2026-12-04`
-  Reste : tests et clippy lancés par l'agent, résultat non confirmé ; vérifier la sortie des tests avant de passer en Done.
+  Reste : clippy OK, build Mac en cours à la fin de la session ; tests non confirmés. Vérifier la sortie des tests avant de passer en Done.
 - OP-38 P1 Règle d'usage par secret pour les agents IA (durée, portée, approbation, journal) `since:2026-12-04`
   Reste : statut inconnu après la session ; vérifier le code et les commits avant de changer la carte.
 - OP-39 P1 Papiers prêts à présenter : expiration, rappels J-90/J-30, lien mode voyage, hors ligne `since:2026-12-04`
@@ -36,9 +36,9 @@
 - OP-40 P1 Fiche d'urgence et partage temporaire (tag urgence, Watch, liens qui expirent) `since:2026-12-04`
   Reste : statut inconnu après la session ; vérifier le code et les commits avant de changer la carte.
 - OP-41 P1 Déverrouillage Mac par Apple Watch (LAPolicy biometrics or watch) `since:2026-12-04`
-  Reste : build pas confirmé, en attente à la fin de la session.
+  Reste : build pas confirmé, en attente à la fin de la session ; l'agent attend le build du noyau.
 - OP-42 P1 Présence Apple Watch : clé de présence UWB, remplissage sans geste, rythme cardiaque comme preuve de port, signal de contrainte optionnel `since:2026-12-04`
-  Reste : même état qu'OP-41, build pas confirmé.
+  Reste : même état qu'OP-41, build pas confirmé ; l'agent attend le build du noyau.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
