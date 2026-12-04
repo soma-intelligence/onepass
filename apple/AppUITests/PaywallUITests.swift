@@ -20,11 +20,12 @@ final class PaywallUITests: XCTestCase {
     /// the RX look on (the tests default to the classic Réglages list).
     private func launch(
         _ storeArguments: [String], opening openingArguments: [String] = ["-OnePassDemoSettings", "YES", "-OnePassDemoSettingsPage", "travel"],
-        ready: String = "settings.travel.enter", rx: Bool = false
+        ready: String = "settings.travel.enter", rx: Bool = false, reset: Bool = true,
+        openingSidebar: Bool = false
     ) {
         app = XCUIApplication()
         app.launchArguments += [
-            "-OnePassTestIsolation", "YES", "-OnePassUITestReset", "YES", "-OnePassDemoData", "YES", "-OnePassRX", rx ? "YES" : "NO",
+            "-OnePassTestIsolation", "YES", "-OnePassUITestReset", reset ? "YES" : "NO", "-OnePassDemoData", "YES", "-OnePassRX", rx ? "YES" : "NO",
             "-OnePassDemoBiometrics", "NO", "-OnePassDemoCrypto", "NO",
             "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-CleonStoreBuild", "YES",
         ] + openingArguments + storeArguments
@@ -34,10 +35,14 @@ final class PaywallUITests: XCTestCase {
         let enter = element(ready)
         let field = app.secureTextFields.firstMatch
         let deadline = Date().addingTimeInterval(Self.seedTimeout)
+        var sidebarOpened = !openingSidebar
         while !enter.exists, Date() < deadline {
             if field.exists {
                 field.tap()
                 field.typeText("demo-onepass-2026\n")
+            } else if !sidebarOpened, app.searchFields.firstMatch.exists {
+                openSidebar()
+                sidebarOpened = true
             }
             _ = enter.waitForExistence(timeout: 5)
         }
@@ -241,5 +246,64 @@ final class PaywallUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.3)
         }
         return false
+    }
+
+    // MARK: - Home card
+
+    private static let cardArguments = ["-CleonStoreFake", "YES", "-CleonFirstUse", "2026-01-01"]
+
+    /// The demo has well over 20 items; `-CleonFirstUse` puts the first unlock months back.
+    private func launchHome(rx: Bool = false, reset: Bool = true) {
+        launch(Self.cardArguments, opening: [], ready: "pro.offer", rx: rx, reset: reset, openingSidebar: true)
+    }
+
+    /// The iPad in portrait folds the sidebar (the home of the iPad) behind its toggle, at the top
+    /// left of the list column.
+    private func openSidebar() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.037, dy: 0.045)).tap()
+    }
+
+    func testHomeCardOpensPaywallThenCloseHidesItForGood() throws {
+        launchHome()
+        element("pro.offer.open").tap()
+        waitForPaywall()
+        XCTAssertEqual(element("pro.paywall.context").label, "Plus de partage, de voyage et d'outils.")
+        element("pro.paywall.close").tap()
+        XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout), "paywall still open after Fermer")
+        XCTAssertTrue(element("pro.offer").exists, "the card left without being closed")
+        element("pro.offer.dismiss").tap()
+        XCTAssertTrue(element("pro.offer").waitForNonExistence(timeout: Self.uiTimeout), "card still shown after its close button")
+        app.terminate()
+        // Same isolated store, no reset: the close must have been kept.
+        app.launchArguments[app.launchArguments.firstIndex(of: "-OnePassUITestReset")! + 1] = "NO"
+        app.launch()
+        unlockIfNeeded()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: Self.uiTimeout))
+        openSidebar()
+        XCTAssertTrue(element("autofill.tip").waitForExistence(timeout: Self.uiTimeout), "the sidebar did not open")
+        XCTAssertFalse(element("pro.offer").waitForExistence(timeout: 8), "the card came back after a relaunch")
+    }
+
+    func testHomeCardHiddenBeforeTwoWeeks() throws {
+        app = XCUIApplication()
+        app.launchArguments += [
+            "-OnePassTestIsolation", "YES", "-OnePassUITestReset", "YES", "-OnePassDemoData", "YES", "-OnePassRX", "NO",
+            "-OnePassDemoBiometrics", "NO", "-OnePassDemoCrypto", "NO", "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR",
+            "-CleonStoreBuild", "YES", "-CleonStoreFake", "YES",
+        ]
+        app.launch()
+        unlockIfNeeded()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: Self.seedTimeout))
+        openSidebar()
+        XCTAssertTrue(element("autofill.tip").waitForExistence(timeout: Self.uiTimeout), "the sidebar did not open")
+        XCTAssertFalse(element("pro.offer").waitForExistence(timeout: 8), "the card shows on the first day")
+    }
+
+    private func unlockIfNeeded() {
+        let field = app.secureTextFields.firstMatch
+        if field.waitForExistence(timeout: 20) {
+            field.tap()
+            field.typeText("demo-onepass-2026\n")
+        }
     }
 }

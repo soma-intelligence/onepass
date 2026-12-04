@@ -204,6 +204,8 @@ enum HomeCardKeys {
     static let profile = "onepass.home.showsProfile"
     static let frequent = "onepass.home.showsFrequent"
     static let crypto = "onepass.home.showsCrypto"
+    /// The Pro offer card was closed (kept in the shared defaults, see `ProOfferStore`).
+    static let proOffer = ProOfferStore.dismissedKey
 }
 
 /// Réglages > Personnaliser l'accueil (RX): the cards the RX Home shows under its own sections. The

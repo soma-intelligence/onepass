@@ -126,6 +126,7 @@
 		5DE41A7C5FE01F654EF03FC1 /* FillDefaults.swift in Sources */ = {isa = PBXBuildFile; fileRef = 546EE620AB471666B20A9F5B /* FillDefaults.swift */; };
 		5E518F39B88F872FDCDEA3E2 /* ItemHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D289240B5C3A4D53B9BEFA50 /* ItemHeader.swift */; };
 		5ED861184AA47805C66DBFDF /* RemoveMemberSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7456079C54A0A0E3B8DAA5B /* RemoveMemberSheet.swift */; };
+		5EF86F261C18A79BF536464C /* ProOfferCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEAEF541C8152605CBB075BE /* ProOfferCard.swift */; };
 		5F4B28891DDA2D01DE8EEEAF /* OpenAndSignInUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0A6F20B1C5A245D948C3C8 /* OpenAndSignInUITests.swift */; };
 		60787E11A37E59DDCDBCC1A4 /* RXWallpaperSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 063D005E39A84279670853E7 /* RXWallpaperSettings.swift */; };
 		608A23FFF1AF64C0A8871372 /* PrivacyShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCDA2384BE1D7375EE1EABFA /* PrivacyShield.swift */; };
@@ -765,6 +766,7 @@
 		DCDA2384BE1D7375EE1EABFA /* PrivacyShield.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyShield.swift; sourceTree = "<group>"; };
 		DDA85AFA08E05EC86B1C9684 /* PassportScanModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassportScanModel.swift; sourceTree = "<group>"; };
 		DE732F4D473E8768C899CD4A /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		DEAEF541C8152605CBB075BE /* ProOfferCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProOfferCard.swift; sourceTree = "<group>"; };
 		DF4D9AF4B114E1B41881EA27 /* OnePassWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OnePassWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E0440AEC79751525D4647513 /* AppIconSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconSettings.swift; sourceTree = "<group>"; };
 		E1853FD8C25798971487CA6C /* ManageSubscriptionButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManageSubscriptionButton.swift; sourceTree = "<group>"; };
@@ -1368,6 +1370,7 @@
 				265568B9D1473D3931924509 /* PlanSummary.swift */,
 				007F0444AE653966B6EEB2C0 /* ProBadge.swift */,
 				323135CCBC416CB0BFD85D56 /* ProGate.swift */,
+				DEAEF541C8152605CBB075BE /* ProOfferCard.swift */,
 			);
 			path = Billing;
 			sourceTree = "<group>";
@@ -2591,6 +2594,7 @@
 				608A23FFF1AF64C0A8871372 /* PrivacyShield.swift in Sources */,
 				40E80294CFC9BF9009C94460 /* ProBadge.swift in Sources */,
 				94491E81698A1932ECDC7719 /* ProGate.swift in Sources */,
+				5EF86F261C18A79BF536464C /* ProOfferCard.swift in Sources */,
 				18744CB02F3B648F6B5BCC40 /* ProfileView.swift in Sources */,
 				0792B9A17998C8FFA5C457A9 /* PublicSessionMonitor.swift in Sources */,
 				399C50B0FD217D1ED10BB0D4 /* PublicSessionPicker.swift in Sources */,

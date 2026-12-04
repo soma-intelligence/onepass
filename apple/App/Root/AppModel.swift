@@ -1322,6 +1322,8 @@ final class AppModel {
         if state == .unlocked {
             // The account of a store is bound to its slot once known (M4, M5).
             accounts.bindIfNeeded(accounts.activeSlot)
+            // The Pro card counts its two weeks from the first unlock (written once).
+            ProOfferStore.recordFirstUse()
             consumePendingRoute()
             // "Me prévenir": a report after each unlock, so new findings are notified even when the
             // Watchtower page stays closed. Off: Watchtower runs only when its page is shown.

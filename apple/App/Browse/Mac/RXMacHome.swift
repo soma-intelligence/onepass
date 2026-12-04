@@ -38,6 +38,11 @@ struct RXMacHome: View {
                     resultsCard(session.items(filter: .all, query: "", sort: .title))
                 } else {
                     hero(itemCount: counts.all)
+                    ProOfferCard {
+                        $0.padding(RX.Space.l)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RX.Palette.cardBackground.color, in: RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous))
+                    }
                     // Equal heights: each card fills the row's height (the taller card's), its rows
                     // from the top.
                     HStack(alignment: .top, spacing: RX.Space.l) {
