@@ -6,6 +6,8 @@ use common::*;
 use onepass_bridge::audit::MemoryAudit;
 use onepass_bridge::service::{ClientKind, Service};
 use onepass_core::Id;
+use onepass_core::fill_plan::context::FieldRole;
+use onepass_core::fill_plan::intent::Intent;
 use onepass_core::model::{FieldValue, LoginMethod, MatchRule, Provider};
 use onepass_core::totp::{code_at, totp_from_secret};
 use serde_json::{Value, json};
@@ -1248,6 +1250,22 @@ fn note_fill_then_plan_prefers_last_used() {
     let reasons = plan["reasons"].as_array().unwrap();
     assert!(reasons.contains(&json!("last_on_site")), "{plan}");
     assert!(reasons.contains(&json!("same_shape")), "{plan}");
+}
+
+#[test]
+fn note_fill_records_what_the_site_received() {
+    let mut h = H::new();
+    let (_, b) = twins(&mut h);
+    assert_eq!(ok(&h.call(note(b, TWIN))), &json!({}));
+    let shared = &h.vault().shared;
+    assert_eq!(shared.len(), 1);
+    assert_eq!(shared[0].0, "twin.test");
+    assert_eq!(shared[0].1, b);
+    assert_eq!(
+        shared[0].2,
+        [FieldRole::Username, FieldRole::CurrentPassword]
+    );
+    assert_eq!(shared[0].3, Intent::Login);
 }
 
 // Autofill history: client_info, note_autofill, the learned order.

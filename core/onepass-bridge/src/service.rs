@@ -252,6 +252,22 @@ pub trait VaultAccess {
         let _ = ev;
         Ok(false)
     }
+    /// Note which personal fields `item_id` gave `site`
+    /// (`Repository::record_shared_fields`, the over-sharing view of the
+    /// privacy suite), best effort: the caller ignores the error. `false`
+    /// when nothing was kept (history off, Travel Mode). A host without the
+    /// store keeps nothing.
+    fn record_shared_fields(
+        &mut self,
+        site: &str,
+        item_id: Id,
+        roles: &[FieldRole],
+        intent: Intent,
+        at: OffsetDateTime,
+    ) -> Result<bool> {
+        let _ = (site, item_id, roles, intent, at);
+        Ok(false)
+    }
     /// The learned bonus of each item on `site` for a plan made in
     /// `client` (`Repository::autofill_affinity`). None without a history.
     fn autofill_affinity(
@@ -2793,6 +2809,10 @@ impl<V: VaultAccess> Service<V> {
         self.vault
             .record_usage(vault_id, item_id, usage, at, force)
             .map_err(app_code)?;
+        // What the site received, for the over-sharing view. Best effort.
+        let _ = self
+            .vault
+            .record_shared_fields(&site, item_id, fill.roles, fill.intent, at);
         // A fill that worked (the page moved on, a chain ended, a save
         // confirmed it): a choice for the history. Best effort.
         let _ = self.vault.record_autofill_event(AutofillEvent {
