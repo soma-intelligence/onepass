@@ -120,6 +120,60 @@ final class PaywallUITests: XCTestCase {
         XCTAssertTrue(element("pro.paywall.restore").waitForExistence(timeout: Self.uiTimeout))
     }
 
+    /// Apple's paywall rules: restore, terms and privacy sit beside the buy button, and the consumer
+    /// paywall carries no external purchase link (the team link lives on the Business variant).
+    func testPaywallHasRestoreTermsAndPrivacy() throws {
+        launch(["-CleonStoreFake", "YES"])
+        tapTurnOnTravel()
+        waitForPaywall()
+        for id in ["pro.paywall.restore", "pro.paywall.terms", "pro.paywall.privacy", "pro.paywall.legal"] {
+            XCTAssertTrue(element(id).waitForExistence(timeout: Self.uiTimeout), "no \(id) on the paywall")
+        }
+        XCTAssertFalse(element("pro.paywall.team").exists, "an external team link beside the purchase buttons")
+    }
+
+    /// A Pro subscriber who meets a Famille gate is offered Famille, and on the Pro tab only what is
+    /// above the annual plan they own: the lifetime purchase, no second annual or monthly plan.
+    func testPaywallOffersOnlyProductsAboveWhatIsOwned() throws {
+        launch(
+            ["-CleonStoreFake", "YES", "-CleonStoreFakeTier", "pro"],
+            opening: ["-OnePassDemoSettings", "YES", "-OnePassDemoSettingsPage", "family"], ready: "family.create")
+        element("family.create").tap()
+        waitForPaywall()
+        XCTAssertTrue(element("pro.paywall.card.annual").waitForExistence(timeout: Self.uiTimeout), "no Famille annual card")
+        let picker = element("pro.paywall.plan")
+        XCTAssertTrue(picker.exists, "no plan picker while two plans are on offer")
+        picker.buttons["Pro"].tap()
+        XCTAssertTrue(element("pro.paywall.card.lifetime").waitForExistence(timeout: Self.uiTimeout), "no Pro lifetime card")
+        XCTAssertFalse(element("pro.paywall.card.annual").exists, "the owned annual plan is on sale again")
+        XCTAssertFalse(element("pro.paywall.card.monthly").exists, "a lower plan is on sale")
+    }
+
+    /// No paywall during the onboarding, in a store build.
+    func testOnboardingNeverShowsThePaywall() throws {
+        app = XCUIApplication()
+        app.launchArguments += [
+            "-OnePassTestIsolation", "YES", "-OnePassUITestReset", "YES", "-OnePassRX", "NO", "-AppleLanguages", "(fr)",
+            "-AppleLocale", "fr_FR", "-CleonStoreBuild", "YES", "-CleonStoreFake", "YES", "-CleonFirstUse", "2026-01-01",
+        ]
+        app.launch()
+        XCTAssertTrue(app.buttons["onboarding.create"].waitForExistence(timeout: Self.uiTimeout), "the onboarding did not open")
+        XCTAssertFalse(element("pro.paywall").waitForExistence(timeout: 5), "the paywall showed during the onboarding")
+        XCTAssertFalse(element("pro.offer").exists, "the Pro card showed during the onboarding")
+    }
+
+    /// Receiving a share is never paid: accepting an invitation opens no paywall.
+    func testAcceptingAShareInvitationStaysFree() throws {
+        launch(
+            ["-CleonStoreFake", "YES", "-OnePassDemoSharing", "YES"],
+            opening: ["-OnePassDemoSettings", "YES", "-OnePassDemoSettingsPage", "contacts"], ready: "sharing.invites")
+        element("sharing.invites").tap()
+        let accept = element("sharing.invites.accept")
+        XCTAssertTrue(accept.waitForExistence(timeout: Self.uiTimeout), "no invitation to accept")
+        accept.tap()
+        XCTAssertFalse(element("pro.paywall").waitForExistence(timeout: 4), "accepting a share opened the paywall")
+    }
+
     // MARK: - Réglages plan card
 
     private static let rootArguments = ["-OnePassDemoSettings", "YES"]
