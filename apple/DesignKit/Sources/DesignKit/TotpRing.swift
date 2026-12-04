@@ -99,3 +99,56 @@ public struct TotpCountdown: View {
     }
     .padding()
 }
+
+/// Countdown of a one-time code at the trailing edge of a detail row, built like `StrengthBadge`:
+/// the seconds left on two digits ("07"), then a 16 pt ring that drains. Red in the last 5 seconds.
+public struct TotpSecondsBadge: View {
+    private let remaining: Int
+    private let period: Int
+    private let exact: Double?
+
+    /// `exact`: the seconds left with their fraction, so the ring drains continuously (redrawn
+    /// every frame by the caller) instead of jumping once a second.
+    public init(remaining: Int, period: Int, exact: Double? = nil) {
+        self.remaining = remaining
+        self.period = period
+        self.exact = exact
+    }
+
+    private var fraction: Double {
+        guard period > 0 else { return 0 }
+        return min(max((exact ?? Double(remaining)) / Double(period), 0), 1)
+    }
+
+    private var seconds: Int { max(remaining, 0) }
+    private var urgent: Bool { seconds <= 5 }
+
+    public var body: some View {
+        HStack(spacing: 7) {
+            Text(verbatim: String(format: "%02d", seconds))
+                .font(.callout.monospacedDigit().weight(.medium))
+                .foregroundStyle(urgent ? Color.red : Color.secondary)
+                .contentTransition(.numericText(countsDown: true))
+                .animation(.snappy(duration: 0.3), value: seconds)
+            ZStack {
+                Circle().stroke(Color.secondary.opacity(0.25), lineWidth: 2.5)
+                Circle()
+                    .trim(from: 0, to: fraction)
+                    .stroke(
+                        Theme.Wash.countdownColor(Theme.accent, secondsLeft: exact ?? Double(remaining)),
+                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 16, height: 16)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("totpRing.secondsLeft \(seconds)", bundle: DesignKitStrings.bundle))
+    }
+}
+
+#Preview("TotpSecondsBadge") {
+    VStack(alignment: .trailing, spacing: 10) {
+        ForEach([28, 15, 4, 1], id: \.self) { TotpSecondsBadge(remaining: $0, period: 30) }
+    }
+    .padding()
+}
