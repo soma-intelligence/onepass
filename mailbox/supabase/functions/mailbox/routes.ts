@@ -17,6 +17,7 @@ import { CODES, isSqlCode, Refusal } from "./errors.ts";
 import { a, type Arg, type Db, type Fn, refusalFromSqlError, type Row } from "./db.ts";
 import type { Signer } from "./storage.ts";
 import { clientAddress, ipKeyer, type IpSource } from "./ip.ts";
+import { JwksCache, sessionNonce, type SsoRow, verifyWithIssuer } from "./sso.ts";
 import {
   BadKey,
   checkBody,
@@ -55,6 +56,8 @@ export interface Deps {
   /** Milliseconds since the epoch. */
   now(): number;
   sleep(ms: number): Promise<void>;
+  /** OIDC signing keys of the org IdPs (sso.ts); one over fetch when absent. */
+  jwks?: JwksCache;
 }
 
 // ----------------------------------------------------------------- helpers
@@ -535,6 +538,148 @@ async function createOrgInvite(c: Ctx): Promise<Response> {
   return postcard(proto.encodeOrgInviteCreated({ token: rows[0].token }));
 }
 
+// ------------------------------------------------- organisation SSO (E5a)
+//
+// JSON bodies and answers (enterprise spec 7.6: JSON for administration),
+// signed like every route; errors stay postcard ErrorBodys.
+
+function json(status: number, v: unknown): Response {
+  return new Response(JSON.stringify(v), {
+    status,
+    headers: { "content-type": "application/json", ...NO_STORE },
+  });
+}
+
+function jsonBody(c: Ctx): Record<string, unknown> {
+  let v: unknown;
+  try {
+    v = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(c.body));
+  } catch {
+    throw new Refusal("malformed");
+  }
+  if (typeof v !== "object" || v === null || Array.isArray(v)) throw new Refusal("malformed");
+  return v as Record<string, unknown>;
+}
+
+function b64(b: Uint8Array): string {
+  let s = "";
+  for (const x of b) s += String.fromCharCode(x);
+  return btoa(s);
+}
+
+function unb64(v: unknown, max: number): Uint8Array {
+  if (typeof v !== "string" || v.length === 0 || v.length > Math.ceil(max / 3) * 4) throw new Refusal("malformed");
+  try {
+    return Uint8Array.from(atob(v), (ch) => ch.charCodeAt(0));
+  } catch {
+    throw new Refusal("malformed");
+  }
+}
+
+function text(v: unknown, max: number): string {
+  if (typeof v !== "string" || v.length > max) throw new Refusal("malformed");
+  return v;
+}
+
+/** Largest signed configuration blob (onepass-mailbox SSO_BLOB_MAX). */
+export const SSO_BLOB_MAX = 64 << 10;
+/** Body cap of PUT org-sso: the base64 blob and the fields. */
+const SSO_BODY = 96 << 10;
+
+/** GET /v1/mailboxes/{m}/org-sso: the signed blob and the gate's fields. */
+async function orgSsoGet(c: Ctx): Promise<Response> {
+  const m = unhex(c.groups[0]);
+  await authenticate(c, m);
+  requireEmpty(c);
+  const rows = await call(c.deps.db, "api_org_sso_get", signedArgs(c, m));
+  const refused = inBand(rows[0]);
+  if (refused) throw refused;
+  const r = rows[0];
+  return json(200, {
+    signed: b64(r.signed as Uint8Array),
+    provider: r.provider,
+    tenant: r.tenant,
+    issuer: r.issuer,
+    client_id: r.client_id,
+    domains: r.domains,
+    session_hours: r.session_hours,
+  });
+}
+
+/** PUT /v1/mailboxes/{m}/org-sso (manager): the shapes are SQL's to check. */
+async function orgSsoSet(c: Ctx): Promise<Response> {
+  const m = unhex(c.groups[0]);
+  await authenticate(c, m);
+  const b = jsonBody(c);
+  const signed = unb64(b.signed, SSO_BLOB_MAX);
+  if (signed.length > SSO_BLOB_MAX) throw new Refusal("too_large");
+  const domains = b.domains;
+  if (!Array.isArray(domains) || domains.length > 16) throw new Refusal("malformed");
+  const hours = b.session_hours;
+  if (typeof hours !== "number" || !Number.isInteger(hours) || hours < 0 || hours > 168) {
+    throw new Refusal("malformed");
+  }
+  const rows = await call(c.deps.db, "api_org_sso_set", [
+    ...signedArgs(c, m),
+    a.bytea(signed),
+    a.text(text(b.provider, 16)),
+    a.text(text(b.tenant ?? "", 64)),
+    a.text(text(b.issuer, 256)),
+    a.text(text(b.client_id, 256)),
+    a.textArray(domains.map((d) => text(d, 253))),
+    a.smallint(hours),
+  ]);
+  const refused = inBand(rows[0]);
+  if (refused) throw refused;
+  return empty(204);
+}
+
+/**
+ * POST /v1/mailboxes/{m}/org-sso/session: {id_token, challenge}. The token
+ * is checked against the org's row (org_sso_lookup) with the nonce bound to
+ * this credential and the client's challenge, then the session opens.
+ */
+async function orgSsoSession(c: Ctx): Promise<Response> {
+  const m = unhex(c.groups[0]);
+  await authenticate(c, m);
+  const b = jsonBody(c);
+  const token = text(b.id_token, 8 << 10);
+  const challenge = unb64(b.challenge, 16);
+  if (challenge.length !== 16) throw new Refusal("malformed");
+  const credential = c.checked!.params.keyid;
+  const found = await call(c.deps.db, "org_sso_lookup", [a.bytea(m), a.bytea(credential)]);
+  const row = found[0] as unknown as SsoRow | undefined;
+  if (!row || row.session_hours === 0) throw new Refusal("forbidden");
+  const nonce = await sessionNonce(credential, challenge);
+  const who = await verifyWithIssuer(c.deps.jwks!, token, row, nonce, c.deps.now());
+  const rows = await call(c.deps.db, "api_org_sso_session", [
+    ...signedArgs(c, m),
+    a.text(who.subject.slice(0, 255)),
+    a.text(who.email),
+  ]);
+  const refused = inBand(rows[0]);
+  if (refused) throw refused;
+  const end = rows[0].expires_at;
+  const secs = end instanceof Date ? Math.floor(end.getTime() / 1000) : Math.floor(Date.parse(String(end)) / 1000);
+  return json(200, { expires_at: secs });
+}
+
+/** PUT /v1/mailboxes/{m}/org-sso/gate/{c} (manager): {gated}. */
+async function orgSsoGate(c: Ctx): Promise<Response> {
+  const m = unhex(c.groups[0]);
+  await authenticate(c, m);
+  const b = jsonBody(c);
+  if (typeof b.gated !== "boolean") throw new Refusal("malformed");
+  const rows = await call(c.deps.db, "api_org_sso_gate", [
+    ...signedArgs(c, m),
+    a.bytea(unhex(c.groups[1])),
+    a.boolean(b.gated),
+  ]);
+  const refused = inBand(rows[0]);
+  if (refused) throw refused;
+  return empty(204);
+}
+
 const PUSH_KIND: Record<string, number> = { None: 0, Fcm: 1, Apns: 2, UnifiedPush: 3 };
 
 async function setPush(c: Ctx): Promise<Response> {
@@ -919,6 +1064,31 @@ const ROUTES: Route[] = [
     maxBody: SMALL_BODY,
     run: createOrgInvite,
   },
+  { method: "GET", re: new RegExp(`^${MB}/org-sso$`), auth: "signed", query: "none", maxBody: NONE, run: orgSsoGet },
+  {
+    method: "PUT",
+    re: new RegExp(`^${MB}/org-sso$`),
+    auth: "signed",
+    query: "none",
+    maxBody: SSO_BODY,
+    run: orgSsoSet,
+  },
+  {
+    method: "POST",
+    re: new RegExp(`^${MB}/org-sso/session$`),
+    auth: "signed",
+    query: "none",
+    maxBody: SMALL_BODY,
+    run: orgSsoSession,
+  },
+  {
+    method: "PUT",
+    re: new RegExp(`^${MB}/org-sso/gate/${H}$`),
+    auth: "signed",
+    query: "none",
+    maxBody: SMALL_BODY,
+    run: orgSsoGate,
+  },
   {
     method: "PUT",
     re: new RegExp(`^${MB}/locator$`),
@@ -1054,7 +1224,8 @@ function match(method: string, path: string): { route: Route; groups: string[] }
 }
 
 /** The request handler. */
-export function handler(deps: Deps): (req: Request) => Promise<Response> {
+export function handler(given: Deps): (req: Request) => Promise<Response> {
+  const deps: Deps = given.jwks ? given : { ...given, jwks: new JwksCache((u, i) => fetch(u, i)) };
   const keyer = ipKeyer(deps.ipSecret);
   return async (req) => {
     try {
