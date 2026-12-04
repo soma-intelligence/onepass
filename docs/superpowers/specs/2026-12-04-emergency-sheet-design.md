@@ -58,9 +58,13 @@ The companion payload (`companion::CompanionPayload`) gains a trailing `emergenc
 
 ### 4.2 Wire format
 
-- Plaintext: postcard of `LinkSharePayload { v: 1, title, item_type, fields: [ { label, value, concealed } ] }`, at most 16 KiB.
+- Plaintext: postcard of `LinkSharePayload { v: 1, title, item_type, fields: [ { label, value, concealed } ] }`, at most 8188 bytes (`link_share::MAX_PLAINTEXT`), so the sealed blob with padding stays under the 16 KiB server cap. A field whose value is over 2048 bytes is left out (never cut).
 - Blob: the core blob format (`crypto::aead::seal`, AES-256-GCM-SIV with key commitment and padding), `BlobKind::LinkShare = 24`, AAD `blob_id = link id`, no vault id, schema 1. No new cryptography.
 - Link fragment: `1.<base64url(link id)>.<base64url(key)>`, no padding. `link_share::parse_fragment` refuses anything else.
+- PUT body: `owner_hash (32 bytes) || ttl_secs (u32 big endian) || max_opens (u8) || sealed`. The 37 byte header is checked before SQL.
+- Open: `POST /v1/links/{id}/open` with an empty body. `200` with `application/octet-stream` and headers `x-onepass-opens` and `x-onepass-max-opens`; `404` once the link is expired, used up or revoked. There is no GET route, so a link preview bot cannot burn an open.
+- Status: `POST /v1/links/{id}/status`, body = the 32 byte owner token. Answer: 11 bytes, `opens (u8) || max_opens (u8) || expires_at (i64 big endian, Unix seconds) || state (u8: 0 active, 1 expired, 2 used_up, 3 revoked)`.
+- Revoke: `POST /v1/links/{id}/revoke`, body = the owner token, `204`; again `204` when already closed.
 
 ### 4.3 Server (mailbox migration `20261204120000_mailbox_link_shares.sql`)
 
