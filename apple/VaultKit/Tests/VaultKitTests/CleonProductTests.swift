@@ -1,0 +1,67 @@
+import Foundation
+import Testing
+
+@testable import VaultKit
+
+struct CleonProductTests {
+    private let day: TimeInterval = 86_400
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func idsMatchSpec() {
+        #expect(CleonProduct.allCases.map(\.rawValue) == [
+            "me.somalabs.onepass.pro.monthly",
+            "me.somalabs.onepass.pro.annual",
+            "me.somalabs.onepass.pro.lifetime",
+            "me.somalabs.onepass.family.monthly",
+            "me.somalabs.onepass.family.annual",
+            "me.somalabs.onepass.family.lifetime",
+        ])
+    }
+
+    @Test func pricesMatchSpec() {
+        #expect(CleonProduct.proMonthly.fallbackPrice == Decimal(string: "3.99"))
+        #expect(CleonProduct.proAnnual.fallbackPrice == Decimal(string: "34.99"))
+        #expect(CleonProduct.proLifetime.fallbackPrice == Decimal(string: "119.99"))
+        #expect(CleonProduct.familyMonthly.fallbackPrice == Decimal(string: "6.99"))
+        #expect(CleonProduct.familyAnnual.fallbackPrice == Decimal(string: "59.99"))
+        #expect(CleonProduct.familyLifetime.fallbackPrice == Decimal(string: "199.99"))
+    }
+
+    @Test func tiersAndKinds() {
+        #expect(CleonProduct.proLifetime.tier == .pro)
+        #expect(CleonProduct.familyMonthly.tier == .family)
+        #expect(CleonProduct.proMonthly.kind == .monthly)
+        #expect(CleonProduct.familyAnnual.kind == .annual)
+        #expect(CleonProduct.familyLifetime.kind == .lifetime)
+    }
+
+    @Test func trialOnlyOnAnnual() {
+        for product in CleonProduct.allCases {
+            #expect(product.hasTrial == (product.kind == .annual))
+        }
+    }
+
+    @Test func storeTierPicksHighestLive() {
+        let owned = [
+            OwnedProduct(productID: CleonProduct.proLifetime.rawValue, revoked: false, expires: nil),
+            OwnedProduct(productID: CleonProduct.familyMonthly.rawValue, revoked: false, expires: now.addingTimeInterval(-day)),
+        ]
+        #expect(CleonProduct.storeTier(owned, now: now) == .pro)
+
+        let withFamily = owned + [
+            OwnedProduct(productID: CleonProduct.familyAnnual.rawValue, revoked: false, expires: now.addingTimeInterval(day))
+        ]
+        #expect(CleonProduct.storeTier(withFamily, now: now) == .family)
+        #expect(CleonProduct.storeTier([], now: now) == .free)
+    }
+
+    @Test func revokedIsIgnored() {
+        let owned = [OwnedProduct(productID: CleonProduct.familyLifetime.rawValue, revoked: true, expires: nil)]
+        #expect(CleonProduct.storeTier(owned, now: now) == .free)
+    }
+
+    @Test func unknownIdIgnored() {
+        let owned = [OwnedProduct(productID: "me.somalabs.onepass.business.monthly", revoked: false, expires: nil)]
+        #expect(CleonProduct.storeTier(owned, now: now) == .free)
+    }
+}

@@ -1,0 +1,197 @@
+{
+  "identifier": "7A1F3C52",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "119.99",
+      "familyShareable": false,
+      "internalID": "6700015",
+      "localizations": [
+        {
+          "description": "Unlock Cléon Pro: lifetime",
+          "displayName": "Cléon Pro",
+          "locale": "en_US"
+        },
+        {
+          "description": "Débloque Cléon Pro : lifetime",
+          "displayName": "Cléon Pro",
+          "locale": "fr_FR"
+        }
+      ],
+      "productID": "me.somalabs.onepass.pro.lifetime",
+      "referenceName": "Pro à vie",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "199.99",
+      "familyShareable": true,
+      "internalID": "6700016",
+      "localizations": [
+        {
+          "description": "Unlock Cléon Family: lifetime",
+          "displayName": "Cléon Family",
+          "locale": "en_US"
+        },
+        {
+          "description": "Débloque Cléon Famille : lifetime",
+          "displayName": "Cléon Famille",
+          "locale": "fr_FR"
+        }
+      ],
+      "productID": "me.somalabs.onepass.family.lifetime",
+      "referenceName": "Famille à vie",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "6700000",
+    "_developerTeamID": "M968YV4J8W",
+    "_failTransactionsEnabled": false,
+    "_lastSynchronizedDate": 0,
+    "_locale": "fr_FR",
+    "_storefront": "FRA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21700001",
+      "localizations": [
+        {
+          "description": "Cléon plans",
+          "displayName": "Cléon",
+          "locale": "en_US"
+        },
+        {
+          "description": "Les formules Cléon",
+          "displayName": "Cléon",
+          "locale": "fr_FR"
+        }
+      ],
+      "name": "Cléon",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "6.99",
+          "familyShareable": true,
+          "groupNumber": 1,
+          "internalID": "6700011",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Unlock Cléon Family: monthly",
+              "displayName": "Cléon Family",
+              "locale": "en_US"
+            },
+            {
+              "description": "Débloque Cléon Famille : monthly",
+              "displayName": "Cléon Famille",
+              "locale": "fr_FR"
+            }
+          ],
+          "productID": "me.somalabs.onepass.family.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Famille mensuel",
+          "subscriptionGroupID": "21700001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "59.99",
+          "familyShareable": true,
+          "groupNumber": 1,
+          "internalID": "6700012",
+          "introductoryOffer": {
+            "internalID": "67000120",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P2W",
+            "type": "Introductory"
+          },
+          "localizations": [
+            {
+              "description": "Unlock Cléon Family: annual",
+              "displayName": "Cléon Family",
+              "locale": "en_US"
+            },
+            {
+              "description": "Débloque Cléon Famille : annual",
+              "displayName": "Cléon Famille",
+              "locale": "fr_FR"
+            }
+          ],
+          "productID": "me.somalabs.onepass.family.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Famille annuel",
+          "subscriptionGroupID": "21700001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "3.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6700013",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Unlock Cléon Pro: monthly",
+              "displayName": "Cléon Pro",
+              "locale": "en_US"
+            },
+            {
+              "description": "Débloque Cléon Pro : monthly",
+              "displayName": "Cléon Pro",
+              "locale": "fr_FR"
+            }
+          ],
+          "productID": "me.somalabs.onepass.pro.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Pro mensuel",
+          "subscriptionGroupID": "21700001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "34.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6700014",
+          "introductoryOffer": {
+            "internalID": "67000140",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P2W",
+            "type": "Introductory"
+          },
+          "localizations": [
+            {
+              "description": "Unlock Cléon Pro: annual",
+              "displayName": "Cléon Pro",
+              "locale": "en_US"
+            },
+            {
+              "description": "Débloque Cléon Pro : annual",
+              "displayName": "Cléon Pro",
+              "locale": "fr_FR"
+            }
+          ],
+          "productID": "me.somalabs.onepass.pro.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Pro annuel",
+          "subscriptionGroupID": "21700001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}
