@@ -233,6 +233,24 @@ run the suite only while nobody else uses the instance.
 - Invitees post their join request with a Write credential limited to kind 32 (`put_kinds`). Such a writer may announce blobs (`api_blob_announce`, migration 20261114120000: a reader is still refused, `403 forbidden`), because a join request is larger than the inline limit. The commit still refuses any put of another kind and any delete, so a blob only ever lands under kind 32. Nothing to do on the operator side.
 - A live join request is replaced only by the credential that wrote it first: `records.first_writer` keeps the credential whose put created the key (or landed on a tombstone), and a put of kind 32 by any other credential on a live row of another (or unknown) first writer is `403 forbidden`, managers included (migration 20261114130000, R42). A manager may still delete the row (Decline). Rows written before that migration have no first writer, so nobody can rewrite them: delete the row (a manager) if an invitee needs to post again. Nothing else to do on the operator side.
 
+## Facturation Business (org-billing)
+
+Edge function `org-billing` (OP-34, spec `docs/superpowers/specs/2026-12-04-cleon-business-stripe-design.md`): Stripe Checkout for Cléon Business, the invite code of the organisation, the billing standing the app reads, and the daily seat sync. Hosted only. Stripe test mode until the owner decides otherwise.
+
+- Migrations `20261204120000`, `20261204130000` and `20261204140000` create the billing tables, the role `onepass_mailbox_billing` and the jobs `onepass-billing-purge` (03:23 UTC) and `onepass-billing-seats` (04:23 UTC, `POST /org-billing/v1/cron/seats` with the Vault `mailbox_functions_url` and `mailbox_cron_key`, same as mailbox-gc). Neither job is named `onepass-mailbox-*`.
+- Role password, from a file, never a command line, like the other roles: `alter role onepass_mailbox_billing login password '...'` (`scripts/hosted-admin.sh` or `supabase db query --linked -f`). The function connects with it through the pooler (port 6543, user `onepass_mailbox_billing.<ref>`).
+- Secrets (`supabase secrets set --env-file`, never echoed): `STRIPE_SECRET_KEY` (`sk_test_...`; a live key is refused unless `ORG_BILLING_LIVE=true`), `STRIPE_WEBHOOK_SECRET`, `ORG_BILLING_DB_URL` (role above), `ORG_BILLING_SEAL_KEY` (base64 of 32 random bytes; it seals the invite code at rest, losing it loses unclaimed codes), `MAILBOX_CRON_KEY` (the Vault `mailbox_cron_key`), `ORG_BILLING_SUCCESS_URL`, `ORG_BILLING_CANCEL_URL`, `MAILBOX_PUBLIC_URL` (the server address shown to the buyer, exactly the hosted one). Optional `STRIPE_PRICE_BUSINESS` (Price lookup key, `cleon_business_annual` by default).
+- Deploy: `supabase functions deploy org-billing --no-verify-jwt`. The function refuses to start when a secret is missing.
+- Stripe objects, once per Stripe account:
+  ```
+  STRIPE_SECRET_KEY=sk_test_... deno run --allow-env --allow-net scripts/stripe-setup.ts \
+    --webhook-url https://<ref>.supabase.co/functions/v1/org-billing/v1/stripe/webhook
+  ```
+  It finds or creates the product "Cléon Business" and the Price (7200 cents USD a year per unit, lookup key `cleon_business_annual`), and creates the webhook endpoint for `checkout.session.completed` and `customer.subscription.created`, `.updated`, `.deleted`. The signing secret is printed once: set it as `STRIPE_WEBHOOK_SECRET`. `--dry-run` prints the parameters without network or key. A live key needs `--live`.
+- Customer portal: configure it in the Stripe dashboard (Settings > Billing > Customer portal): update payment method, view invoices, cancel at period end. Seat counts are not editable there: they follow the roster (daily sync, increases invoiced at once, decreases without credit).
+- Replay an event: Stripe dashboard > Developers > Events > the event > Resend to the endpoint. Processing is idempotent (an event is marked only once processed, `stripe_events` keeps 30 days). To force a seat sync now: `curl -X POST -H "Authorization: Bearer $KEY" <functions base>/org-billing/v1/cron/seats` with the cron key from a file.
+- Grace: a canceled subscription keeps Business until `grace_until` (end of period + 14 days). Logs never carry an invite code, a key or an email.
+
 ## Troubleshooting
 
 ### Revoked credentials and the credential row cap

@@ -54,6 +54,10 @@ Behind a reverse proxy, set `MAILBOX_CLIENT_IP_HEADER` and
 forged `X-Forwarded-For` and check which entry your proxies append. A wrong
 value rate limits a proxy instead of clients.
 
+### Business billing (hosted only)
+
+The `org-billing` edge function (Stripe Checkout and seat sync for Cléon Business) is optional and specific to the hosted instance. A self-hoster does not deploy it, does not set its secrets and does not need the Stripe account: the `org-billing` migrations still apply (the daily job only warns or sends nothing without the Vault entries, and the role stays without a password). See the "Facturation Business" section of [RUNBOOK.md](RUNBOOK.md).
+
 ### Signup and plans
 
 A self-host usually opens signup: new mailboxes then get plan `selfhost` (high
