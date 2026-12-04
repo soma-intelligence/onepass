@@ -2,6 +2,10 @@ import Foundation
 import GlanceKit
 import Observation
 import StoreKit
+import os
+#if os(visionOS)
+import UIKit
+#endif
 import VaultKit
 
 /// The StoreKit 2 client of Cléon Pro and Famille. It reads what the user owns, listens to
@@ -27,11 +31,25 @@ final class CleonStore {
     #endif
 
     @ObservationIgnored private let cache: EntitlementCache
+    @ObservationIgnored private let log = Logger(subsystem: "me.somalabs.onepass", category: "billing")
     @ObservationIgnored private var listener: Task<Void, Never>?
     @ObservationIgnored private var started = false
 
     init(defaults: UserDefaults = UserDefaults(suiteName: AppGroup.identifier) ?? .standard) {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "CleonStoreFake") {
+            // Own suite, wiped at each launch: a fake purchase never reaches the real App Group
+            // cache, and every UI test starts free.
+            let suite = "CleonStoreFake"
+            let fakeDefaults = UserDefaults(suiteName: suite) ?? .standard
+            fakeDefaults.removePersistentDomain(forName: suite)
+            cache = EntitlementCache(defaults: fakeDefaults)
+            return
+        }
+        #endif
         cache = EntitlementCache(defaults: defaults)
+        // A paying user must not flash as free before the first check returns.
+        storeTier = cache.read(now: .now)
     }
 
     isolated deinit { listener?.cancel() }
@@ -48,17 +66,18 @@ final class CleonStore {
     func start() async {
         guard !started else { return }
         started = true
-        cache.writeStoreBuild(CleonProduct.isStoreBuild)
         #if DEBUG
-        if fake {
-            storeTier = cache.read(now: .now)
-            return
-        }
+        if !fake { cache.writeStoreBuild(CleonProduct.isStoreBuild) }
+        #else
+        cache.writeStoreBuild(CleonProduct.isStoreBuild)
+        #endif
+        #if DEBUG
+        if fake { return }
         #endif
         listener = Task { [weak self] in
             for await update in Transaction.updates {
                 guard let self else { return }
-                await self.handle(update)
+                await self.handle(update, fromListener: true)
             }
         }
         #if DEBUG
@@ -83,7 +102,7 @@ final class CleonStore {
         purchasing = true
         defer { purchasing = false }
         do {
-            switch try await storeProduct.purchase() {
+            switch try await purchase(storeProduct) {
             case .success(let result):
                 await handle(result)
             case .pending, .userCancelled:
@@ -94,6 +113,19 @@ final class CleonStore {
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
+    /// `Product.purchase()` is unavailable on visionOS, which needs the scene the confirmation
+    /// sheet appears in. Taking it here keeps `buy(_:)` free of any view argument for callers.
+    private func purchase(_ product: Product) async throws -> Product.PurchaseResult {
+        #if os(visionOS)
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        else { throw StoreKitError.unknown }
+        return try await product.purchase(confirmIn: scene)
+        #else
+        return try await product.purchase()
+        #endif
     }
 
     /// "Restore purchases": asks the App Store to sync, then reads what is owned again.
@@ -136,18 +168,22 @@ final class CleonStore {
                 if let known = CleonProduct(rawValue: product.id) { byCatalog[known] = product }
             }
             products = byCatalog
+            let missing = CleonProduct.allCases.filter { byCatalog[$0] == nil }.map(\.rawValue)
+            log.info("products_loaded count=\(byCatalog.count) missing=\(missing.joined(separator: ","), privacy: .public)")
         } catch {
+            log.error("products_load_failed error=\(error.localizedDescription, privacy: .public)")
             lastError = error.localizedDescription
         }
     }
 
-    private func handle(_ result: VerificationResult<Transaction>) async {
+    private func handle(_ result: VerificationResult<Transaction>, fromListener: Bool = false) async {
         switch result {
         case .verified(let transaction):
             await transaction.finish()
             await refreshOwned()
         case .unverified(_, let error):
-            lastError = error.localizedDescription
+            log.error("transaction_unverified error=\(error.localizedDescription, privacy: .public)")
+            if !fromListener { lastError = error.localizedDescription }
         }
     }
 
