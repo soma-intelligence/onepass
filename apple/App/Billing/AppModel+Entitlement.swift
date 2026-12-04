@@ -16,9 +16,10 @@ extension AppModel {
         guard store.firstCheckDone else { return false }
         if case .managed? = accounts.activeProfile?.kind, !Self.orgPhaseSettled(shownOrgSession) { return false }
         // A managed account that is not shown counts too: it may hold the Business membership.
-        // One whose session cannot be made has nothing to read.
+        // One whose session cannot be made is unknown, so the plan stays unsettled and nothing is
+        // switched off: a Business seat must never be lost to an account the app cannot read.
         return otherManagedSlots.allSatisfy { slot in
-            orgSession(for: slot).map { Self.orgPhaseSettled($0) } ?? true
+            orgSession(for: slot).map { Self.orgPhaseSettled($0) } ?? false
         }
     }
 
