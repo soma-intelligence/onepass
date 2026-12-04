@@ -549,6 +549,21 @@ impl Session {
         self.update(&vault_id, &item_id, |i| i.favorite = favorite)
     }
 
+    /// Put the item on the emergency sheet (or take it off) with the fields
+    /// `field_ids` shown there (OP-40). Taking it off keeps the marks.
+    pub fn set_emergency(
+        &self,
+        vault_id: String,
+        item_id: String,
+        on: bool,
+        field_ids: Vec<String>,
+    ) -> Result<(), OnePassError> {
+        self.update(&vault_id, &item_id, |i| {
+            i.set_emergency(on);
+            i.set_emergency_fields(&field_ids);
+        })
+    }
+
     pub fn move_item(
         &self,
         item_id: String,

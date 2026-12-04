@@ -22,6 +22,7 @@ mod client;
 mod credential;
 mod drops;
 mod http;
+mod links;
 pub mod org;
 mod rendezvous;
 #[cfg(feature = "testing")]
@@ -41,6 +42,10 @@ pub use drops::{
     drop_put, invite_delete, invite_drop_id, invite_get, invite_put,
 };
 pub use http::{Endpoint, OpaquePost, tls_client_config};
+pub use links::{
+    LINK_MAX, LINK_OPENS_MAX, LINK_TTL_MAX, LINK_TTL_MIN, LinkState, LinkStatus, link_open,
+    link_put, link_revoke, link_status,
+};
 pub use onepass_mailbox_proto::ErrorCode;
 pub use org::{OrgStore, OrgStoreApi, OrgStoreError};
 pub use rendezvous::{RDV_FRAMES_MAX, RDV_SESSION_BYTES_MAX, RdvRole, Rendezvous};

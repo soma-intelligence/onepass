@@ -322,6 +322,14 @@ pub struct FfiItem {
     /// it has none. The bytes come from `Session::custom_icon_data`.
     #[uniffi(default = None)]
     pub custom_icon_id: Option<String>,
+    /// On the emergency sheet (the reserved tag `onepass:emergency`, never
+    /// listed in `tags`, OP-40).
+    #[uniffi(default = false)]
+    pub emergency: bool,
+    /// Ids of the fields shown on the emergency sheet (the reserved tags
+    /// `onepass:emergency-field:<id>`, never listed in `tags`).
+    #[uniffi(default = [])]
+    pub emergency_fields: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -424,6 +432,9 @@ pub struct FfiItemSummary {
     /// See `FfiItem::custom_icon_id`.
     #[uniffi(default = None)]
     pub custom_icon_id: Option<String>,
+    /// See `FfiItem::emergency`.
+    #[uniffi(default = false)]
+    pub emergency: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
