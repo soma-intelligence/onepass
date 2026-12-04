@@ -36,6 +36,17 @@ final class CleonStore {
     /// The live purchase behind `storeTier` (its period shows on the Réglages card). Nil when free,
     /// and until the first check returns: the cache keeps the tier only.
     private(set) var ownedProduct: CleonProduct?
+    /// True when a live Soma One bought in Cléon itself is owned (it counts as Pro). Soma One bought
+    /// in another app comes from `SomaOneAccount`, not from here.
+    private(set) var somaOneOwned = false
+    /// The Soma One products the store returned (not sold by the paywall yet).
+    private(set) var somaOneProducts: [SomaOneProduct: Product] = [:]
+
+    /// The app account token purchases carry when the person signed in for Soma One (nil otherwise).
+    @ObservationIgnored var appAccountToken: @MainActor () -> UUID? = { nil }
+    /// Receives the JWS of each verified transaction after a purchase or a restore, for the Soma One
+    /// server. Nil while the server is off.
+    @ObservationIgnored var onVerifiedTransaction: (@MainActor (String) async -> Void)?
 
     #if DEBUG
     /// UI tests (`-CleonStoreFake YES`): no StoreKit, six products available, purchases succeed at once.
@@ -147,13 +158,15 @@ final class CleonStore {
     /// `Product.purchase()` is unavailable on visionOS, which needs the scene the confirmation
     /// sheet appears in. Taking it here keeps `buy(_:)` free of any view argument for callers.
     private func purchase(_ product: Product) async throws -> Product.PurchaseResult {
+        var options: Set<Product.PurchaseOption> = []
+        if let token = appAccountToken() { options.insert(.appAccountToken(token)) }
         #if os(visionOS)
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
         else { throw StoreKitError.unknown }
-        return try await product.purchase(confirmIn: scene)
+        return try await product.purchase(confirmIn: scene, options: options)
         #else
-        return try await product.purchase()
+        return try await product.purchase(options: options)
         #endif
     }
 
@@ -179,7 +192,10 @@ final class CleonStore {
             log.error("restore_failed error=\(error.localizedDescription, privacy: .public)")
             lastError = .restore
         }
-        await refreshOwned()
+        let restored = await refreshOwned()
+        if let forward = onVerifiedTransaction {
+            for jws in restored { await forward(jws) }
+        }
     }
 
     /// Whether the 14-day trial still applies to this product (annual only, once per group).
@@ -221,12 +237,16 @@ final class CleonStore {
 
     private func loadProducts() async {
         do {
-            let loaded = try await Product.products(for: CleonProduct.allCases.map(\.rawValue))
+            let ids = CleonProduct.allCases.map(\.rawValue) + SomaOneProduct.allCases.map(\.rawValue)
+            let loaded = try await Product.products(for: ids)
             var byCatalog: [CleonProduct: Product] = [:]
+            var bundle: [SomaOneProduct: Product] = [:]
             for product in loaded {
                 if let known = CleonProduct(rawValue: product.id) { byCatalog[known] = product }
+                if let one = SomaOneProduct(rawValue: product.id) { bundle[one] = product }
             }
             products = byCatalog
+            somaOneProducts = bundle
             let missing = CleonProduct.allCases.filter { byCatalog[$0] == nil }.map(\.rawValue)
             log.info("products_loaded count=\(byCatalog.count) missing=\(missing.joined(separator: ","), privacy: .public)")
         } catch {
@@ -240,18 +260,23 @@ final class CleonStore {
         case .verified(let transaction):
             await transaction.finish()
             await refreshOwned()
+            if let forward = onVerifiedTransaction { await forward(result.jwsRepresentation) }
         case .unverified(_, let error):
             log.error("transaction_unverified error=\(error.localizedDescription, privacy: .public)")
             if !fromListener { lastError = .verification }
         }
     }
 
-    /// Recomputes the tier from the verified current entitlements and caches it.
-    private func refreshOwned() async {
+    /// Recomputes the tier from the verified current entitlements and caches it. Returns the JWS of
+    /// every verified current entitlement, for the Soma One server after a restore.
+    @discardableResult
+    private func refreshOwned() async -> [String] {
         var owned: [OwnedProduct] = []
         var shared = false
+        var signed: [String] = []
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result else { continue }
+            signed.append(result.jwsRepresentation)
             owned.append(
                 OwnedProduct(
                     productID: transaction.productID,
@@ -264,11 +289,14 @@ final class CleonStore {
             }
         }
         let now = Date.now
-        storeTier = CleonProduct.storeTier(owned, now: now)
+        somaOneOwned = SomaOneProduct.owned(owned, now: now)
+        // Soma One bought here grants Pro; a higher Cléon plan keeps its own tier.
+        storeTier = max(CleonProduct.storeTier(owned, now: now), somaOneOwned ? SomaOneProduct.annual.tier : .free)
         if storeTier > .free { awaitingApproval = false }
         ownedProduct = CleonProduct.ownedProduct(owned, now: now)
         familySharedBy = shared && storeTier == .family
         cache.write(storeTier, checkedAt: now)
         firstCheckDone = true
+        return signed
     }
 }

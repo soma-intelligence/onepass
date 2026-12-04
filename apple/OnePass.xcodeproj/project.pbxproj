@@ -322,6 +322,7 @@
 		F307A08C913E1C7261C07224 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2BD5E2B219AAE1C8E4788C /* NotificationService.swift */; };
 		F40BBE052065BF7A31B7C236 /* ItemListRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9119720BF7C06235BF6ED5AC /* ItemListRow.swift */; };
 		F44F6C0E0EFB3EA752AB6B93 /* CoinIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 470584D1B48820546C712920 /* CoinIcon.swift */; };
+		F554224491B5201AF189266A /* SomaOneAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9AE0603B54E386D77D3FFEE /* SomaOneAccount.swift */; };
 		F5E7599D30A18148EE9AD7D7 /* OnePassWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DF4D9AF4B114E1B41881EA27 /* OnePassWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F706685FFBC4E7BD9CC6BD64 /* RXSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5C3BD94740BA327E299532A /* RXSettingsView.swift */; };
 		F7E347F60EB684704FAD9336 /* CryptoPortfolioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 681C202A7F456BC917F549CE /* CryptoPortfolioView.swift */; };
@@ -740,6 +741,7 @@
 		C7456079C54A0A0E3B8DAA5B /* RemoveMemberSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoveMemberSheet.swift; sourceTree = "<group>"; };
 		C83485D924585FA30495DE07 /* SplitBrowseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitBrowseView.swift; sourceTree = "<group>"; };
 		C89189A5B59E73F9B657D77B /* EntryListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryListView.swift; sourceTree = "<group>"; };
+		C9AE0603B54E386D77D3FFEE /* SomaOneAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SomaOneAccount.swift; sourceTree = "<group>"; };
 		CA37D294EA87B1E34D803C3D /* RXHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RXHome.swift; sourceTree = "<group>"; };
 		CB8A13F593BFE7B0EEFA8FFE /* OrgConsole.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrgConsole.swift; sourceTree = "<group>"; };
 		CEB25B0FC46CD5AF0BE37BC2 /* SharingUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharingUITests.swift; sourceTree = "<group>"; };
@@ -1371,6 +1373,7 @@
 				007F0444AE653966B6EEB2C0 /* ProBadge.swift */,
 				323135CCBC416CB0BFD85D56 /* ProGate.swift */,
 				DEAEF541C8152605CBB075BE /* ProOfferCard.swift */,
+				C9AE0603B54E386D77D3FFEE /* SomaOneAccount.swift */,
 			);
 			path = Billing;
 			sourceTree = "<group>";
@@ -2640,6 +2643,7 @@
 				F11B0DEEF94AE3B918B6B287 /* SignalAmbience.swift in Sources */,
 				E3994E68351E59E6E7D53126 /* SiteSetupBanner.swift in Sources */,
 				9961C39F1CDB1708FB598A68 /* Snapshot.swift in Sources */,
+				F554224491B5201AF189266A /* SomaOneAccount.swift in Sources */,
 				AD29CFEF6D3AB96633FA488F /* SplitBrowseView.swift in Sources */,
 				22300EE0A3C12E327C3E2B41 /* SyncChoiceSheet.swift in Sources */,
 				88252B461F361E3E77E3BC1A /* SyncSettings.swift in Sources */,
