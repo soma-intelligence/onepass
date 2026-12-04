@@ -273,6 +273,8 @@ final class AppModel {
 
     /// The StoreKit client of Cléon Pro and Famille (started in `start()`).
     let store = CleonStore()
+    /// The paywall sheet, attached once at the root (`ProGate.swift`). Nil while closed.
+    var paywall: PaywallRequest?
 
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var started = false

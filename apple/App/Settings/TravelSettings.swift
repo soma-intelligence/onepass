@@ -69,7 +69,7 @@ struct TravelSettings: View {
         .settingsPage("Travel Mode")
         .task {
             await reload()
-            if autoConfirm, status?.active == false, !nothingLeaves { confirming = true }
+            if autoConfirm, status?.active == false, !nothingLeaves, model.unlock(.travelMode) { confirming = true }
         }
         .confirmationDialog(
             "settings.travel.forget.title", isPresented: $confirmForget, titleVisibility: .visible
@@ -256,6 +256,7 @@ struct TravelSettings: View {
             .accessibilityIdentifier("settings.travel.exit")
         } else {
             Button {
+                guard model.unlock(.travelMode) else { return }
                 errorMessage = nil
                 confirming = true
             } label: {

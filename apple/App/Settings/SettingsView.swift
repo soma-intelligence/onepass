@@ -225,6 +225,11 @@ struct SettingsView: View {
         // Not a tap gesture on the stack or the pages: on iOS 27 it swallows the taps of the
         // navigation rows and pickers below it. Opening or leaving a page counts as activity.
         .onChange(of: path) { model.session.noteActivity() }
+        // A sheet cannot present over another sheet: the root's paywall (`RootView`) steps aside while
+        // Réglages is up, and this one shows it (Travel Mode's gate is in Réglages).
+        .sheet(item: Binding(get: { model.paywall }, set: { model.paywall = $0 })) { request in
+            CleonPaywall(request: request)
+        }
         .onAppear {
             SettingsTiming.mark("shown")
             // A page asked by another screen (Profil > Synchronisation, Sécurité): opened on top.
