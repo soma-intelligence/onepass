@@ -17,6 +17,7 @@ extension ProFeature {
         case .familyVault: String(localized: "pro.feature.familyVault")
         case .familyRecovery: String(localized: "pro.feature.familyRecovery")
         case .organizations: String(localized: "pro.feature.organizations")
+        case .privacySuite: String(localized: "pro.feature.privacySuite")
         }
     }
 
@@ -30,13 +31,14 @@ extension ProFeature {
         case .appearance: String(localized: "pro.perk.appearance")
         case .familyVault: String(localized: "pro.perk.familyVault")
         case .familyRecovery: String(localized: "pro.perk.familyRecovery")
+        case .privacySuite: String(localized: "pro.perk.privacySuite")
         default: nil
         }
     }
 
     /// The perks of a plan, in display order: Pro first, the family ones added on Famille.
     static func perks(for tier: PlanTier) -> [ProFeature] {
-        let pro: [ProFeature] = [.sharing, .travelMode, .attachments, .developerTools, .appearance]
+        let pro: [ProFeature] = [.sharing, .travelMode, .attachments, .privacySuite, .developerTools, .appearance]
         return tier >= .family ? pro + [.familyVault, .familyRecovery] : pro
     }
 }

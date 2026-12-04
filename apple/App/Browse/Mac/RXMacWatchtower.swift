@@ -59,6 +59,7 @@ struct RXMacWatchtowerContent<Status: View>: View {
                     .frame(maxWidth: .infinity)
                 }
             }
+            PrivacyEntryCard()
             BreachSettingCard()
         }
         .environment(\.rxCards, true)

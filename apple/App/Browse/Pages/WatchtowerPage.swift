@@ -86,6 +86,7 @@ struct WatchtowerPage: View {
                     }
                 }
             }
+            PrivacyEntryCard()
             BreachSettingCard()
         }
         .padding(28)
@@ -580,16 +581,23 @@ struct BreachSettingCard: View {
                     .buttonStyle(.plain)
                     .help("browse.whatSent")
                     .popover(isPresented: $showingDetails, arrowEdge: .bottom) {
-                        Text("""
-                            Pour chaque mot de passe, Cleon envoie à Have I Been Pwned les 5 premiers \
-                            caractères de son empreinte SHA-1, partagés avec des centaines d'autres, et \
-                            compare le reste ici. La liste des sites piratés est téléchargée en entier \
-                            et gardée une semaine. Désactivé, aucune requête réseau.
-                            """)
-                            .font(.callout)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(width: 320)
-                            .padding(14)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("""
+                                Pour chaque mot de passe, Cleon envoie à Have I Been Pwned les 5 premiers \
+                                caractères de son empreinte SHA-1, partagés avec des centaines d'autres, et \
+                                compare le reste ici. La liste des sites piratés est téléchargée en entier \
+                                et gardée une semaine. Désactivé, aucune requête réseau.
+                                """)
+                                .font(.callout)
+                            // The address check is separate (privacy suite, spec 4): its own page,
+                            // its own consent, one address at a time.
+                            Text("watchtower.breach.emailCheckSeparate")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: 320)
+                        .padding(14)
                     }
                     .accessibilityLabel(Text("browse.whatSent"))
                     .accessibilityIdentifier("watchtower.checkBreaches.info")
