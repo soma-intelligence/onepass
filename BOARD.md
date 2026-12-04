@@ -11,12 +11,16 @@
 - OP-3 P2 Configuration 2FA et passkeys par site (vague 2, pack de sites) `since:2026-11-15`
   Reste : plan vague 2 écrit (10 tâches), code du site pack, parseur core et recettes non faits ; vagues 0 et 1 sur main locale non poussée.
 - OP-4 P2 OnePass Business E0 + E1 (organisations) `since:2026-11-13`
-  Reste : branche feat/business-e0-e1 non poussée, migrations non appliquées, pas de deno check, CI org_e2e en échec (wasm proto à recommiter), clé d'appareil à lier au roster (E2).
+  Reste : branche feat/business-e0-e1 non poussée, migrations non appliquées, pas de deno check, CI org_e2e en échec (wasm proto à recommiter), clé d'appareil à lier au roster (E2) ; agent SSO en cours, build pas fini à la fin de la session.
 - OP-5 P2 Guarded Kit : serveur de realms `since:2026-11-20`
   Reste : client complet sur la PR #12 ; serveur HTTP des 3 realms (Azure, AWS, GCP) à construire, pinned_realms() vide ; Quentin doit valider le coût des 3 realms avant déploiement.
 - OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27`
   Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
   Reste : PR #19 (fix/mcp-relay-survives-lock) en CI ; après fusion, reconstruire l'app Mac (update-onepass.sh) pour livrer le nouvel onepass-mcp.
+- OP-17 P3 Coffre haute sécurité verrouillé par YubiKey `since:2026-12-04`
+  Reste : spec et build faits ; agent attend la fin des tests de non-régression. Pas de résultat à la fin de la session.
+- OP-18 P3 Transfert sans fil vers un appareil hors Apple `since:2026-12-04`
+  Reste : spec et build faits ; agent attend la fin des tests de non-régression. Pas de résultat à la fin de la session.
 - OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni) `since:2026-12-04`
   Reste : suite confidentialité codée dans la PR #31 (vérif de fuite email côté serveur Soma via HIBP, 593 courtiers en liste signée, mode A lettres de retrait, mode B service géré désactivé par défaut, vue de sur-partage), non fusionnée.
 - OP-28 P1 Validation par iPhone des actions sensibles des agents hors coffre (push, déploiement, dépense) `since:2026-11-29`
@@ -32,13 +36,13 @@
 - OP-38 P1 Règle d'usage par secret pour les agents IA (durée, portée, approbation, journal) `since:2026-12-04`
   Reste : statut inconnu après la session ; vérifier le code et les commits avant de changer la carte.
 - OP-39 P1 Papiers prêts à présenter : expiration, rappels J-90/J-30, lien mode voyage, hors ligne `since:2026-12-04`
-  Reste : statut inconnu après la session ; vérifier le code et les commits avant de changer la carte.
+  Reste : PR #33 ouverte, en attente de relecture. Écran Présenter à vérifier à l'œil.
 - OP-40 P1 Fiche d'urgence et partage temporaire (tag urgence, Watch, liens qui expirent) `since:2026-12-04`
   Reste : statut inconnu après la session ; vérifier le code et les commits avant de changer la carte.
 - OP-41 P1 Déverrouillage Mac par Apple Watch (LAPolicy biometrics or watch) `since:2026-12-04`
-  Reste : build pas confirmé, en attente à la fin de la session ; l'agent attend le build du noyau.
+  Reste : PR #34 ouverte, non fusionnée. Manques comblés : écran de verrouillage affiche « Apple Watch introuvable » si la Watch est loin, verrouillée ou retirée (réglage reste actif) ; Mac sans Touch ID peut se déverrouiller par la Watch. Build pas confirmé.
 - OP-42 P1 Présence Apple Watch : clé de présence UWB, remplissage sans geste, rythme cardiaque comme preuve de port, signal de contrainte optionnel `since:2026-12-04`
-  Reste : même état qu'OP-41, build pas confirmé ; l'agent attend le build du noyau.
+  Reste : PR #34 non fusionnée. Présence sans geste jugée non faisable si validation App Store visée ; remplacée par « Toucher pour autoriser » sur Watch (même branche, agent relancé, build pas confirmé).
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -72,8 +76,6 @@
   Reste : suite complète 1231 tests, 144 échecs (sync, unlock distant, délais), lancés pendant le build Mac, pas comparés à main. Test éditeur `preparedForSaveDropsEmptyAndRel...` échoué une fois, à revérifier isolé.
 
 ## Later
-- OP-17 P3 Coffre haute sécurité verrouillé par YubiKey
-- OP-18 P3 Transfert sans fil vers un appareil hors Apple
 
 ## Done
 - OP-31 P2 Nouvelle icône Cléon : pavé soft (iOS, Mac, Watch) `since:2026-11-30` `done:2026-11-30`
