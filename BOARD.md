@@ -24,7 +24,7 @@
 - OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
   Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
-  Reste : tâches 1 à 3 faites et relues (commits 1ebf99f5d, 1af517847, f92871c35, baf49ca1f, e58bc8f33). Tâches 4 et 5 (ProGate, CleonPaywall) : fichiers non suivis, pas relus, état à vérifier. Restent : PaywallUITests (make -C apple test), chaînes fr/en/es/it (i18n.py check), builds visionOS et macOS, puis commits par tâche.
+  Reste : branche feat/cleon-pro (non poussée) : 9 tâches faites et relues, relecture finale corrigée. Avant d'activer CLEON_STORE_BUILD dans store/ship.sh : décisions fondateur (gratuits actuels SSH/MCP, organisations sans Stripe, page somalabs.me/onepass/business), produits ASC, test sandbox sur appareil. Puis Stripe (étape 5).
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
