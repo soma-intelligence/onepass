@@ -24,7 +24,7 @@
 - OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
   Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
-  Reste : spec écrite (docs/superpowers/specs/2026-12-03-cleon-pro-design.md, branche docs/cleon-pro), relecture du fondateur puis plan
+  Reste : tâches 1 à 3 faites et relues (commits 1ebf99f5d, 1af517847, f92871c35, baf49ca1f, e58bc8f33). Tâches 4 et 5 (ProGate, CleonPaywall) : fichiers non suivis, pas relus, état à vérifier. Restent : PaywallUITests (make -C apple test), chaînes fr/en/es/it (i18n.py check), builds visionOS et macOS, puis commits par tâche.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
