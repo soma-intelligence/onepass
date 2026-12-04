@@ -10,7 +10,7 @@ Ce que l'app sait d'un site (propose-t-il la double authentification, les passke
 | [2factorauth/passkeys](https://github.com/2factorauth/passkeys) (`entries/*/*.json`) | CC-BY-4.0 | `domain`, `additional-domains`, `passwordless` et `mfa`, `documentation` |
 | `data/site-setup/<domaine>.json` (écrit à la main) | celle du dépôt (AGPL) | domaines liés, page de réglages et recette de mise en place, vérifiées par le fondateur |
 
-Jamais embarqués : bitwarden/passkeys-index, passkeys.directory, les icônes de 2fa.directory. Mentions : [`NOTICE`](../NOTICE) et la ligne « Sources des données » de l'app. Le point CC-BY-4.0 dans une app de l'App Store reste une question juridique ouverte pour le fondateur ; ce pack ne la tranche pas.
+Jamais embarqués : bitwarden/passkeys-index, passkeys.directory, les icônes de 2fa.directory. Mentions : [`NOTICE`](../NOTICE) et la ligne « Sources des données » de l'app. Le point CC-BY-4.0 dans une app de l'App Store est tranché plus bas (« CC-BY-4.0 dans l'App Store », OP-9).
 
 ## Format
 
@@ -69,14 +69,24 @@ Tests : `python3 -I scripts/test_site_pack.py` (signature si OpenSSL 3 est là) 
 
 Dans l'app, `SitePackStore` (VaultKit, `apple/VaultKit/Sources/VaultKit/Support/SitePack.swift`) prend le plus récent du pack livré et du dernier pack téléchargé. Au plus une fois par semaine, il lit le manifeste et sa signature depuis `https://github.com/soma-intelligence/onepass/releases/download/site-pack/`, vérifie la signature avec la clé publique compilée dans l'app (`SitePackStore.publicKey`), puis, si la version est plus grande, télécharge le pack, contrôle taille et SHA-256, vérifie chaque recette et le met en place par un renommage atomique. Une version égale ou plus ancienne, une signature fausse ou un pack qui ne correspond pas sont refusés ; le pack en place reste. La copie téléchargée est revérifiée à chaque chargement. Sans clé publique, aucune mise à jour : le pack livré reste seul. La copie livrée est de confiance comme le reste de l'app.
 
-### Clé de signature (une fois, par le fondateur)
+### Clé de signature
 
-Une clé à part, jamais la clé Sparkle ni celle du pack d'icônes : une fuite de l'une ne doit rien donner sur les autres.
+Créée le 2026-12-04 (OP-9). Clé publique : `VcY/3aJaRwI68z4XiYTBeBDFRKc8hrlfro4uUABoLy4=`, écrite dans `SitePackStore.publicKey` et dans la variable `SITE_PACK_ED_PUBLIC_KEY` de l'environnement `site-pack`. La graine privée existe à un seul endroit : le secret `SITE_PACK_ED_PRIVATE_KEY` du même environnement, limité à la branche `main`. Elle a été générée en mémoire et passée à `gh secret set` par l'entrée standard, jamais écrite sur disque ni affichée. Un secret GitHub ne se relit pas : si un jour il faut signer hors de la CI, ou si le secret est perdu ou fuit, on ne le récupère pas, on fait une rotation (procédure ci-dessous avec une nouvelle graine, puis une version de l'app). Rien ne casse en attendant : une signature fausse laisse le pack en place.
+
+Ruling: seed only in the GitHub environment secret, no copy in a vault - one place to leak, the CI is the only signer, and the OnePass vault was locked when the key was made - cost if wrong: a rotation and an app release, and the pack shipped in the app keeps working meanwhile.
+
+Une clé à part, jamais la clé Sparkle ni celle du pack d'icônes : une fuite de l'une ne doit rien donner sur les autres. Procédure de création ou de rotation :
 
 1. `openssl genpkey -algorithm ed25519 -outform DER | tail -c 32 | base64` donne la graine (32 octets, base64). La ranger dans le gestionnaire de mots de passe de l'équipe.
 2. `SITE_PACK_ED_PRIVATE_KEY=<graine> python3 -I scripts/site_pack.py public-key` donne la clé publique.
 3. Dépôt public, Settings, Environments, New environment `site-pack` (relecteur obligatoire conseillé, références limitées à `main`) : secret `SITE_PACK_ED_PRIVATE_KEY`, variable `SITE_PACK_ED_PUBLIC_KEY`.
 4. Écrire la clé publique dans `SitePackStore.publicKey` et livrer une version de l'app.
+
+### CC-BY-4.0 dans l'App Store
+
+Ruling: the passkeys data (CC-BY-4.0) ships in App Store builds, with attribution in the app - CC BY 4.0 allows commercial use and redistribution of adapted material on attribution (section 3(a)), section 3(a)(2) accepts a link to a resource holding the attribution, and the data reaches every user unencumbered: the pack is a plain JSON resource (FairPlay encrypts the executable, not resources), published as is on the `site-pack` release, under the same licence - cost if wrong: rebuild the pack without the passkeys source (`passkey` field absent, the app shows less), with no data or setting lost.
+
+Ce que l'app montre (Réglages, À propos) : la ligne « Données des sites » nomme les deux jeux, leurs licences, l'auteur (2factorauth et ses contributeurs) et dit que les données sont adaptées ; la ligne « Licences et mentions » ouvre [`NOTICE`](../NOTICE), qui donne le lien vers la licence, le dépôt d'origine et ce qui a été changé. Aucune condition en plus n'est posée sur ces données : la licence AGPL du dépôt ne les couvre pas, `NOTICE` le dit par jeu. Si un avocat demande plus, le plus prudent est de retirer la source passkeys du workflow (une ligne de `site-pack.yml`) avant de toucher à l'app.
 
 ## Pack livré dans l'app
 

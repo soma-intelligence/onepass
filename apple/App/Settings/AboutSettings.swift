@@ -7,6 +7,8 @@ import UpdateKit
 struct AboutSettings: View {
     /// Placeholder until the repository is public (architecture spec, section 11).
     static let sourceURL = URL(string: "https://github.com/soma-intelligence/onepass")!
+    /// Third-party licences and the attribution of the site data (CC BY 4.0).
+    static let noticeURL = URL(string: "https://github.com/soma-intelligence/onepass/blob/main/NOTICE")!
 
     #if os(macOS) && !ONEPASS_APP_STORE
     /// `nil` in builds without the update key: no updates section then.
@@ -49,6 +51,12 @@ struct AboutSettings: View {
                 // Site pack licences (2FA Directory MIT, 2factorauth/passkeys CC BY 4.0), as in NOTICE.
                 Text("settings.about.dataSources")
                     .accessibilityIdentifier("settings.about.dataSources")
+                // CC BY 4.0, section 3(a)(2): the full attribution (creator, licence link, changes)
+                // is in NOTICE, one tap away (OP-9 ruling, docs/site-pack.md).
+                Link(destination: Self.noticeURL) {
+                    Label("settings.about.licenseNotices", systemImage: "doc.text")
+                }
+                .accessibilityIdentifier("settings.about.licenseNotices")
             }
             }
             .rxSettingsRows()

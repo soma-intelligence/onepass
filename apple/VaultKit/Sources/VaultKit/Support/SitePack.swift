@@ -29,10 +29,11 @@ public actor SitePackStore {
 
     /// The Ed25519 public key (raw 32 bytes, base64) the published manifest must be signed with.
     ///
-    /// Deliberately empty: the signing key is created once by the founder, never by a build or an
-    /// agent (docs/site-pack.md, "Clé de signature"). While it is empty `refreshIfDue` returns
-    /// `.disabled` and makes no request at all: Watchtower uses the pack the app ships with.
-    public static let publicKey = ""
+    /// Created on 2026-12-04 (OP-9, docs/site-pack.md, "Clé de signature"): the private seed lives
+    /// only in the `SITE_PACK_ED_PRIVATE_KEY` secret of the `site-pack` environment, the same value
+    /// as the `SITE_PACK_ED_PUBLIC_KEY` variable there. An empty string turns updates off again:
+    /// `refreshIfDue` then returns `.disabled` and Watchtower uses the pack the app ships with.
+    public static let publicKey = "VcY/3aJaRwI68z4XiYTBeBDFRKc8hrlfro4uUABoLy4="
 
     private let baseline: URL?
     private let directory: URL

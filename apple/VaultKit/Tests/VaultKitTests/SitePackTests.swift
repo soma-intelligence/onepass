@@ -114,9 +114,10 @@ struct SitePackTests {
         #expect(await f.store(baseline: nil, publicKey: "AAAA").refreshIfDue(force: true) == .disabled)
     }
 
-    @Test func shippedKeyIsEmptyUntilTheOwnerCreatesIt() {
-        // docs/site-pack.md, "Clé de signature": the key is the founder's step; no refresh until it is set.
-        #expect(SitePackStore.publicKey.isEmpty)
+    @Test func shippedKeyIsTheSitePackEnvironmentKey() {
+        // docs/site-pack.md, "Clé de signature": the raw 32-byte Ed25519 key whose seed signs in CI.
+        #expect(SitePackStore.publicKey == "VcY/3aJaRwI68z4XiYTBeBDFRKc8hrlfro4uUABoLy4=")
+        #expect(Data(base64Encoded: SitePackStore.publicKey)?.count == 32)
         #expect(SitePackStore.defaultBaseURL.absoluteString
             == "https://github.com/soma-intelligence/onepass/releases/download/site-pack/")
     }
