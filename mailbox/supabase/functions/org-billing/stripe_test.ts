@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import Stripe from "stripe";
-import { mapStatus, stripeGateway } from "./stripe.ts";
+import { mapStatus, stripeGateway, UntrackedStatusError } from "./stripe.ts";
 
 const WHSEC = "whsec_test_secret";
 
@@ -48,6 +48,19 @@ Deno.test("verify_rejects_bad_signature", async () => {
     cryptoProvider: Stripe.createSubtleCryptoProvider(),
   });
   await assertRejects(() => gw.verify(body, signed));
+});
+
+Deno.test("verify_rejects_tampered_body", async () => {
+  const gw = gateway([], () => ({}));
+  const body = JSON.stringify({ id: "evt_1", object: "event", type: "x", data: { object: { n: 1 } } });
+  const stripe = new Stripe("sk_test_x");
+  const sig = await stripe.webhooks.generateTestHeaderStringAsync({
+    payload: body,
+    secret: WHSEC,
+    cryptoProvider: Stripe.createSubtleCryptoProvider(),
+  });
+  await gw.verify(body, sig);
+  await assertRejects(() => gw.verify(body.replace('"n":1', '"n":2'), sig));
 });
 
 Deno.test("verify_accepts_signed", async () => {
@@ -150,7 +163,7 @@ Deno.test("subscription_canceled_with_end_and_expanded_customer", async () => {
   assertEquals(s.endedAt?.getTime(), 1790000000 * 1000);
 });
 
-Deno.test("subscription_unmapped_status_throws", async () => {
+Deno.test("subscription_untracked_status_typed_error", async () => {
   const gw = gateway([], () => ({
     id: "sub_3",
     object: "subscription",
@@ -158,7 +171,8 @@ Deno.test("subscription_unmapped_status_throws", async () => {
     status: "paused",
     items: { object: "list", data: [{ id: "si_3", quantity: 1, current_period_end: 1800000000 }] },
   }));
-  await assertRejects(() => gw.subscription("sub_3"));
+  const err = await assertRejects(() => gw.subscription("sub_3"), UntrackedStatusError);
+  assertEquals(err.status, "paused");
 });
 
 Deno.test("set_quantity_proration", async () => {

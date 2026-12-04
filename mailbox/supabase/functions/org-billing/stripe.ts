@@ -13,7 +13,7 @@ export interface SubscriptionState {
 export interface StripeGateway {
   /** Creates a subscription Checkout session and returns its URL. */
   createCheckout(p: { seats: number; email: string; successUrl: string; cancelUrl: string }): Promise<string>;
-  /** Throws when Stripe reports a status we do not track (incomplete, paused). */
+  /** Throws UntrackedStatusError when Stripe reports a status we do not track (incomplete, paused). */
   subscription(id: string): Promise<SubscriptionState>;
   setQuantity(itemId: string, seats: number, raise: boolean): Promise<void>;
   verify(
@@ -39,6 +39,16 @@ export function mapStatus(stripe: string): "active" | "past_due" | "canceled" | 
   }
 }
 
+/** The subscription is in a Stripe status we deliberately do not track (incomplete, paused). Not a transport failure. */
+export class UntrackedStatusError extends Error {
+  readonly status: string;
+  constructor(status: string) {
+    super("subscription status not tracked: " + status);
+    this.name = "UntrackedStatusError";
+    this.status = status;
+  }
+}
+
 export interface GatewayOptions {
   /** Test seam: replaces the fetch based client so no request leaves the process. */
   httpClient?: ReturnType<typeof Stripe.createFetchHttpClient>;
@@ -55,7 +65,7 @@ export function stripeGateway(
     timeout: 10_000,
     maxNetworkRetries: 1,
   });
-  const crypto = Stripe.createSubtleCryptoProvider();
+  const cryptoProvider = Stripe.createSubtleCryptoProvider();
   let priceId: string | undefined;
 
   async function price(): Promise<string> {
@@ -89,7 +99,7 @@ export function stripeGateway(
     async subscription(id) {
       const sub = await stripe.subscriptions.retrieve(id);
       const status = mapStatus(sub.status);
-      if (!status) throw new Error("subscription status not tracked: " + sub.status);
+      if (!status) throw new UntrackedStatusError(sub.status);
       const item = sub.items.data[0];
       if (!item) throw new Error("subscription has no item");
       // Recent API versions carry the period on the item; older ones on the subscription.
@@ -117,7 +127,7 @@ export function stripeGateway(
 
     async verify(body, signature) {
       if (!signature) throw new Error("missing stripe signature");
-      const ev = await stripe.webhooks.constructEventAsync(body, signature, webhookSecret, undefined, crypto);
+      const ev = await stripe.webhooks.constructEventAsync(body, signature, webhookSecret, undefined, cryptoProvider);
       return { id: ev.id, type: ev.type, object: ev.data.object as unknown as Record<string, unknown> };
     },
   };
