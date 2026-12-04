@@ -84,15 +84,14 @@ extension AppModel {
 
     /// The standing that counts on this device: Business is granted to the person, so the best active
     /// membership across all the managed accounts wins, not only the shown one. Nil without any
-    /// organisation. Billing is not live yet (spec step 5), so no membership grants anything in a
-    /// store build until `OrgStanding.businessBillingExists` turns true.
+    /// organisation.
     private var orgStanding: OrgStanding? {
         var sessions: [OrgSession] = []
         if let shown = shownOrgSession { sessions.append(shown) }
         sessions += otherManagedSlots.compactMap { orgSession(for: $0) }
         let standings = sessions.compactMap { org in
             org.me.map {
-                OrgStanding(memberActive: $0.state == .active, billingActive: OrgStanding.businessBillingExists)
+                OrgStanding(memberActive: $0.state == .active, billingActive: false)  // Task 6 wires the fetched standing here
             }
         }
         return OrgStanding.best(of: standings)

@@ -57,12 +57,18 @@ struct EntitlementTests {
         #expect(Entitlement.resolve(storeTier: .free, org: OrgStanding.best(of: []), storeBuild: true).allows(.developerTools) == false)
     }
 
-    @Test func businessBillingDoesNotExistYet() {
-        #expect(OrgStanding.businessBillingExists == false)
-        let member = OrgStanding(memberActive: true, billingActive: OrgStanding.businessBillingExists)
+    @Test func memberOfUnpaidOrgGetsNothingInAStoreBuild() {
+        let member = OrgStanding(memberActive: true, billingActive: false)
         let e = Entitlement.resolve(storeTier: .free, org: member, storeBuild: true)
         #expect(e.tier == .free)
         #expect(e.allows(.developerTools) == false)
+    }
+
+    @Test func memberOfPaidOrgGetsBusinessInAStoreBuild() {
+        let member = OrgStanding(memberActive: true, billingActive: true)
+        let e = Entitlement.resolve(storeTier: .free, org: member, storeBuild: true)
+        #expect(e.tier == .business)
+        #expect(e.allows(.developerTools))
     }
 
     @Test func sourceBuildUnlocksEverything() {
