@@ -140,6 +140,24 @@ impl Session {
         })
     }
 
+    /// The emergency sheet (OP-40): the live emergency items of the vaults
+    /// not in `excluded_vault_ids`, sorted by title, each with only its
+    /// marked fields. For the unlocked app only.
+    pub fn emergency_sheet(
+        &self,
+        excluded_vault_ids: Vec<String>,
+    ) -> Result<Vec<FfiCompanionEntry>, OnePassError> {
+        let excluded = parse_ids(&excluded_vault_ids)?;
+        self.with(|repo| {
+            let sheet = onepass_core::emergency::sheet(
+                repo,
+                &excluded,
+                onepass_core::emergency::MAX_SHEET_ENTRIES,
+            )?;
+            Ok(sheet.iter().map(entry_to_ffi).collect())
+        })
+    }
+
     /// The widget snapshot: favorites and their TOTP codes over a window.
     pub fn glance_snapshot(
         &self,
@@ -186,6 +204,32 @@ impl Session {
     }
 }
 
+pub(crate) fn entry_to_ffi(e: &companion::CompanionEntry) -> FfiCompanionEntry {
+    FfiCompanionEntry {
+        item_id: id_hex(e.item_id),
+        vault_id: id_hex(e.vault_id),
+        item_type: e.item_type.into(),
+        title: e.title.clone(),
+        subtitle: e.subtitle.clone(),
+        has_totp: e.totp.is_some(),
+        fields: e
+            .fields
+            .iter()
+            .map(|f| FfiCompanionField {
+                label: f.label.clone(),
+                value: f.value.to_string(),
+                kind: match f.kind {
+                    CompanionFieldKind::Text => FfiCompanionFieldKind::Text,
+                    CompanionFieldKind::Concealed => FfiCompanionFieldKind::Concealed,
+                    CompanionFieldKind::Barcode(format) => FfiCompanionFieldKind::Barcode {
+                        format: format.into(),
+                    },
+                },
+            })
+            .collect(),
+    }
+}
+
 /// An opened watch payload. Holds the decrypted entries (seeds included)
 /// inside Rust; Swift gets display fields and computed codes only.
 #[derive(uniffi::Object)]
@@ -213,33 +257,12 @@ impl CompanionVault {
     }
 
     pub fn entries(&self) -> Vec<FfiCompanionEntry> {
-        self.payload
-            .entries
-            .iter()
-            .map(|e| FfiCompanionEntry {
-                item_id: id_hex(e.item_id),
-                vault_id: id_hex(e.vault_id),
-                item_type: e.item_type.into(),
-                title: e.title.clone(),
-                subtitle: e.subtitle.clone(),
-                has_totp: e.totp.is_some(),
-                fields: e
-                    .fields
-                    .iter()
-                    .map(|f| FfiCompanionField {
-                        label: f.label.clone(),
-                        value: f.value.to_string(),
-                        kind: match f.kind {
-                            CompanionFieldKind::Text => FfiCompanionFieldKind::Text,
-                            CompanionFieldKind::Concealed => FfiCompanionFieldKind::Concealed,
-                            CompanionFieldKind::Barcode(format) => FfiCompanionFieldKind::Barcode {
-                                format: format.into(),
-                            },
-                        },
-                    })
-                    .collect(),
-            })
-            .collect()
+        self.payload.entries.iter().map(entry_to_ffi).collect()
+    }
+
+    /// The emergency sheet the phone sent (OP-40), read-only.
+    pub fn emergency_entries(&self) -> Vec<FfiCompanionEntry> {
+        self.payload.emergency.iter().map(entry_to_ffi).collect()
     }
 
     /// The code of an item at `unix_seconds`; `None` for an unknown item or

@@ -59,6 +59,10 @@ struct ItemDetailView: View {
     @State private var keyUses: (itemID: String, uses: [FfiKeyUse]) = ("", [])
     /// "Copier en JSON" asks first: the JSON holds every secret of the item.
     @State private var confirmCopyJSON = false
+    /// "Fiche d'urgence" (OP-40): which fields of this item the emergency sheet shows.
+    @State private var editingEmergency = false
+    /// "Partager par lien" (OP-40), while `LinkShareFeature.isEnabled`.
+    @State private var sharingByLink = false
     /// The identity color of the item shown (iPhone and iPad), computed once when the header
     /// reports its icon and keyed to the item so a switch never shows the previous tint.
     @State private var identity: (id: String, color: Color)?
@@ -308,6 +312,8 @@ struct ItemDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar { toolbar(item) }
+        .sheet(isPresented: $editingEmergency) { EmergencyMarksSheet(item: item) }
+        .sheet(isPresented: $sharingByLink) { LinkShareSheet(item: item) }
         .confirmationDialog(
             "Copier « \(item.title) » en JSON ?", isPresented: $confirmCopyJSON, titleVisibility: .visible
         ) {
@@ -823,6 +829,16 @@ struct ItemDetailView: View {
             MoveToVaultMenu(currentVaultID: item.vaultId, title: "Déplacer…") { vault in move(item, to: vault) }
             Button("item.duplicate", systemImage: "plus.square.on.square") { duplicate(item) }
                 .accessibilityIdentifier("item.duplicate")
+            Button("emergency.menu", systemImage: item.emergency ? "cross.case.fill" : "cross.case") {
+                editingEmergency = true
+            }
+            .disabled(isReadOnly(item) || locked(item))
+            .accessibilityIdentifier("item.emergency")
+            if LinkShareFeature.isEnabled {
+                Button("linkShare.menu", systemImage: "link.badge.plus") { sharingByLink = true }
+                    .disabled(locked(item))
+                    .accessibilityIdentifier("item.shareByLink")
+            }
             Divider()
             Button("item.copyPrivateLink", systemImage: "link") {
                 copyPlain(OnePassLink.item(vaultID: item.vaultId, itemID: item.id).url.absoluteString,

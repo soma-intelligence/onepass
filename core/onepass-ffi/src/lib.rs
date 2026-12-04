@@ -22,6 +22,7 @@ mod guard;
 mod hardening;
 mod import;
 mod key_use;
+mod link_share;
 mod mailbox;
 mod org;
 mod pairing;
