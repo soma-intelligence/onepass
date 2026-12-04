@@ -142,6 +142,11 @@ final class AppModel {
     /// "Wi-Fi automatique" (spec 2026-11-04-wifi-auto): the vault's networks on the device, and on
     /// the Mac the networks it joins in the vault.
     let wifi = WifiAutoController()
+    /// The papers' expiry reminders (spec 2026-12-04 documents-ready): local notifications of the
+    /// primary account's papers, rescheduled after each unlock and change.
+    let documents = DocumentReminderScheduler()
+    /// The paper shown full screen ("Présenter"), closed by the lock.
+    var presentedDocument: ItemRef?
     /// The Travel Mode sheet, opened by the suggestion card ("Oui", "Désactiver").
     var travelSheet: TravelSheetRequest?
     var selectedItem: ItemRef?
@@ -1228,6 +1233,7 @@ final class AppModel {
     /// starts. Nothing is erased when it throws.
     func deleteAccount(password: SecretBytes) async throws {
         try await session.deleteAccount(password: password)
+        documents.clear()
         showSettings = false
         onboardingStart = nil
         onboardingInProgress = true
@@ -1332,6 +1338,8 @@ final class AppModel {
             // "Me prévenir": a report after each unlock, so new findings are notified even when the
             // Watchtower page stays closed. Off: Watchtower runs only when its page is shown.
             if watchtower.notify { watchtower.refreshIfNeeded(session) }
+            // The papers' reminders follow the primary account's items.
+            documents.refresh(primarySession)
             // Every item's site icon the pack lacks, in the background: lists never show a
             // placeholder first.
             let urls = session.summaries.compactMap(\.primaryUrl)
@@ -1673,7 +1681,7 @@ final class AppModel {
             case .orgJoin:
                 showToast(String(localized: "org.join.linkExpired"), kind: .error)
                 return
-            case .link, .settings:
+            case .link, .settings, .present:
                 break
             }
         }
@@ -1691,6 +1699,15 @@ final class AppModel {
                 return
             }
             perform(.reveal(ref))
+        case .present(let ref):
+            guard session.summaries.contains(where: { $0.id == ref.itemID && $0.vaultId == ref.vaultID }),
+                !session.hiddenVaultIDs.contains(ref.vaultID)
+            else {
+                showToast(String(localized: "Élément introuvable"), kind: .error)
+                return
+            }
+            perform(.reveal(ref))
+            presentDocument(ref)
         case .link(.generator):
             showSettings = false
             showGenerator = true
@@ -1939,6 +1956,7 @@ final class AppModel {
     func resetNavigation() {
         dropToasts()
         selectedItem = nil
+        presentedDocument = nil
         watchtowerFilter = nil
         watchtower.clear()
         cryptoWatch.clear()
@@ -2327,6 +2345,13 @@ final class AppModel {
         guard let saved else { return }
         scanRevision &+= 1
         selectedItem = ItemRef(vaultID: saved.vaultId, itemID: saved.id)
+        documents.paperSaved(saved, session: primarySession)
+    }
+
+    /// "Présenter": the paper full screen, over whatever shows.
+    func presentDocument(_ ref: ItemRef) {
+        guard session.state == .unlocked else { return }
+        presentedDocument = ref
     }
 
     /// "Garder les données de la MRZ" (no chip, or no NFC): the passport made from the MRZ opens in
@@ -2350,7 +2375,10 @@ final class AppModel {
     func finishNewItem(_ saved: FfiItem?) {
         newItemDraft = nil
         editorDirty = false
-        if let saved { selectedItem = ItemRef(vaultID: saved.vaultId, itemID: saved.id) }
+        if let saved {
+            selectedItem = ItemRef(vaultID: saved.vaultId, itemID: saved.id)
+            documents.paperSaved(saved, session: primarySession)
+        }
     }
 
     /// ⌘⌫: the selected item goes to Supprimés récemment (not while editing, not twice).
