@@ -61,6 +61,9 @@ pub enum BlobKind {
     /// The Guarded Kit's guard and locator, kept for the devices under a
     /// key of the account keyset (`guarded_kit::params`).
     GuardKeep = 23,
+    /// A hardware-key gate of a vault (`crate::hwgate`): the gate key under
+    /// a slot or recovery key, and the vault key envelope under the gate key.
+    HardwareGate = 24,
 }
 
 /// Context a blob is bound to. Opening under any other context fails.
@@ -325,6 +328,7 @@ mod tests {
             (BlobKind::GuardShare, 21),
             (BlobKind::GuardLocator, 22),
             (BlobKind::GuardKeep, 23),
+            (BlobKind::HardwareGate, 24),
         ];
         for (kind, code) in all {
             assert_eq!(kind as u8, code);

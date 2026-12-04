@@ -937,6 +937,7 @@ pub(crate) fn commit_adoption<S: RecordStore>(
         lineage_mark: None,
         lineage_lock: None,
         contact_alerts: Vec::new(),
+        gate_keys: Default::default(),
     };
     let mut repo = repo;
     // Spec 10.4: replay this device's own writes under the new keys (best

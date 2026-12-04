@@ -651,7 +651,9 @@ impl<S: RecordStore> Repository<S> {
         ) else {
             return Ok(BTreeSet::new());
         };
-        let listed = Vault::open(&self.account, vault_id, &key.data, &meta.data)
+        let listed = self
+            .vault_envelope(vault_id, &key.data)
+            .and_then(|envelope| Vault::open(&self.account, vault_id, &envelope, &meta.data))
             .and_then(|vault| {
                 let sm = SignedManifest::decode(&manifest.data)?;
                 verify_manifest(&vault, &self.account.params.signing_pub, &sm, None)

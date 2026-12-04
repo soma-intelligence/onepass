@@ -420,7 +420,10 @@ impl Repository<SyncStore> {
         {
             return Ok(false);
         }
-        let Ok(theirs) = Vault::open(&self.account, v, &key.data, &meta.data) else {
+        let Ok(envelope) = self.vault_envelope(v, &key.data) else {
+            return Ok(false);
+        };
+        let Ok(theirs) = Vault::open(&self.account, v, &envelope, &meta.data) else {
             return Ok(false);
         };
         if !mine.has_same_key(&theirs) {
@@ -592,7 +595,11 @@ impl Repository<SyncStore> {
             .store
             .get(RecordKind::VaultMeta, v)?
             .ok_or(Error::InvalidFormat("vault meta"))?;
-        Vault::open(&self.account, v, &key.data, &meta.data)
+        let envelope = self.vault_envelope(v, &key.data)?;
+        Vault::open(&self.account, v, &envelope, &meta.data).map(|mut vault| {
+            vault.gated = crate::hwgate::is_gated(&key.data);
+            vault
+        })
     }
 
     /// A signed manifest record, verified without history: the local
