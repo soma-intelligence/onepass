@@ -42,6 +42,7 @@ struct RXHomePage<Extras: View>: View {
             VStack(spacing: RX.Space.l) {
                 recentCard
                 favoritesCard
+                emergencyCard
                 vaultsCard
                 extras
             }
@@ -177,6 +178,26 @@ struct RXHomePage<Extras: View>: View {
         // The card keeps its identifier without lending it to the buttons inside.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.favorites")
+    }
+
+    /// "Urgence" (OP-40): shown once an item is on the emergency sheet.
+    @ViewBuilder private var emergencyCard: some View {
+        let count = model.session.summaries.filter { $0.emergency && $0.trashedAt == nil && !$0.archived }.count
+        if count > 0 {
+            RXCard {
+                NavigationLink(value: PhoneRoute.emergency) {
+                    RXItemRow(title: Text("emergency.title"), subtitle: Text("browse.items \(count)"), chevron: true) {
+                        Image(systemName: "cross.case.fill")
+                            .font(.title3)
+                            .foregroundStyle(.red)
+                            .frame(width: RX.Metrics.itemLead, height: RX.Metrics.itemLead)
+                    }
+                }
+                .rxPress()
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("rx.home.emergency")
+        }
     }
 
     private var vaultsCard: some View {

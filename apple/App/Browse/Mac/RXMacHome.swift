@@ -10,6 +10,8 @@ import VaultKit
 /// list, the vault's items, the full list. A search field under the title (⌘F) filters the items
 /// live by title, username, site and tag: while it holds a search, the results take the cards' place.
 struct RXMacHome: View {
+    /// "Urgence" (OP-40), presented over the home.
+    @State private var showsEmergency = false
     @Environment(AppModel.self) private var model
     /// The Home search: memory only, emptied when the page goes away.
     @State private var query = ""
@@ -348,6 +350,29 @@ struct RXMacHome: View {
                 }
                 .rxPress()
             }
+            let emergency = summaries.filter { $0.emergency && $0.trashedAt == nil && !$0.archived }.count
+            if emergency > 0 {
+                Button { showsEmergency = true } label: {
+                    MacHomeRow(title: Text("emergency.title"), subtitle: Text("browse.items \(emergency)"), chevron: true) {
+                        Image(systemName: "cross.case.fill")
+                            .foregroundStyle(.red)
+                            .frame(width: macHomeLead, height: macHomeLead)
+                    }
+                }
+                .rxPress()
+                .accessibilityIdentifier("rx.mac.emergency")
+            }
+        }
+        .sheet(isPresented: $showsEmergency) {
+            NavigationStack {
+                EmergencySheetView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("common.done") { showsEmergency = false }
+                        }
+                    }
+            }
+            .frame(minWidth: 420, minHeight: 480)
         }
         .accessibilityIdentifier("rx.mac.vaults")
     }

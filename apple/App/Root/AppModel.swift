@@ -277,6 +277,8 @@ final class AppModel {
     let store = CleonStore()
     /// The paywall sheet, attached once at the root (`ProGate.swift`). Nil while closed.
     var paywall: PaywallRequest?
+    /// The temporary share links this device made (OP-40), made on first use (`linkShares()`).
+    var linkShareCenter: LinkShareCenter?
     /// Views that can present the paywall, oldest first: only the last one does (`PaywallHost`).
     var paywallHosts: [UUID] = []
     /// Switches off what a dropped plan no longer includes (`DowngradeController`).

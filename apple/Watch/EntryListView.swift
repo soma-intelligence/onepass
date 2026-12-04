@@ -2,7 +2,8 @@ import CompanionLink
 import OnePassCore
 import SwiftUI
 
-/// Two sections: "Codes" (entries with a TOTP, code shown live) and "Éléments" (the rest).
+/// "Urgence" first when the phone sent an emergency sheet (read-only, marked fields only), then
+/// "Codes" (entries with a TOTP, code shown live) and "Éléments" (the rest).
 struct EntryListView: View {
     let model: any WatchEntriesModel
 
@@ -11,6 +12,17 @@ struct EntryListView: View {
 
     var body: some View {
         List {
+            if !model.emergency.isEmpty {
+                Section("entryListView.emergency") {
+                    ForEach(model.emergency, id: \.itemId) { entry in
+                        NavigationLink {
+                            EntryDetailView(model: model, entry: entry)
+                        } label: {
+                            ItemRow(entry: entry)
+                        }
+                    }
+                }
+            }
             if !codes.isEmpty {
                 Section("entryListView.codes") {
                     ForEach(codes, id: \.itemId) { entry in
