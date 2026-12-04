@@ -2455,6 +2455,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "onepass-realm"
+version = "0.3.0"
+dependencies = [
+ "aws-lc-rs",
+ "data-encoding",
+ "onepass-core",
+ "postcard",
+ "rustls",
+ "serde",
+ "serde_bytes",
+ "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "onepass-relay"
 version = "0.3.0"
 dependencies = [
