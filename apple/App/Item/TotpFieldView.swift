@@ -65,13 +65,14 @@ struct TotpCodeView: View {
     }
 }
 
-/// Detail row of a one-time code field: label, live code with its countdown pill, Copier (the code).
-/// While the screen is captured (iOS, visionOS) the code is drawn as bullets; Copier still works.
+/// Detail row of a one-time code field, built like the password row: label, live code ("677 • 282"),
+/// then the seconds left and a small ring at the trailing edge, then the actions (Copier le code).
+/// A tap on the row copies the current code. While the screen is captured (iOS, visionOS) the code
+/// is drawn as bullets; Copier still works.
 struct TotpFieldView: View {
     let field: FfiField
     var captured = false
     let onCopy: (String) -> Void
-    @Environment(\.rxCards) private var rxCards
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// A bare "TOTP" or "OTP" label (an import, an older item) reads "Code de vérification" in both
@@ -89,59 +90,45 @@ struct TotpFieldView: View {
     }
 
     var body: some View {
-        #if os(iOS) || os(macOS)
-        if rxCards, !captured {
-            rxCard
-        } else {
-            classicRow
-        }
-        #else
-        classicRow
-        #endif
-    }
-
-    /// RX: the verification code card (DesignKit `RXCodeCard`, D-CODE-SIZE): the label, the 30 pt
-    /// digits centred with the 36 pt ring. The whole card is one button that copies the code.
-    private var rxCard: some View {
-        Button(action: copyCurrent) {
-            // Every frame so the ring drains smoothly; once a second with Reduce Motion.
-            TimelineView(.animation(minimumInterval: reduceMotion ? 1.0 : 1.0 / 30)) { context in
-                if let code = TotpCodeView.code(field.value.text, at: context.date) {
-                    let exact = TotpCodeView.exactRemaining(period: code.period, at: context.date)
-                    RXCodeCard(
-                        label: Text(label), code: code.code, remaining: Int(code.remaining),
-                        fraction: exact / Double(max(code.period, 1)))
-                } else {
-                    RXCardMessage(Text("item.invalidSecretPasteBase32"))
+        // Every frame while shown, so the ring drains smoothly; once a second with Reduce Motion.
+        TimelineView(.animation(minimumInterval: reduceMotion ? 1.0 : 1.0 / 30)) { context in
+            let code = TotpCodeView.code(field.value.text, at: context.date)
+            DetailRow(
+                label: label, copyIdentifier: "field.copy.\(field.id)",
+                copyLabel: Text("Copier le code"), onCopy: copyCurrent, showsMenu: false
+            ) {
+                value(code)
+            } accessory: {
+                if let code, !captured {
+                    TotpSecondsBadge(
+                        remaining: Int(code.remaining), period: Int(code.period),
+                        exact: reduceMotion ? nil : TotpCodeView.exactRemaining(period: code.period, at: context.date))
                 }
+            } menu: {
+                EmptyView()
             }
-            .padding(.vertical, Theme.RX.Space.m)
-            .padding(.horizontal, Theme.RX.Space.l)
         }
-        .rxPress()
-        .accessibilityHint(Text("Copier le code"))
-        .accessibilityIdentifier("field.copy.\(field.id)")
     }
 
-    private var classicRow: some View {
-        DetailRow(
-            label: label, copyIdentifier: "field.copy.\(field.id)",
-            copyLabel: Text("Copier le code"), onCopy: copyCurrent, showsMenu: false
-        ) {
-            if captured {
-                Text(verbatim: FieldRow.mask)
-                    .font(.title3.monospacedDigit())
-                    .accessibilityLabel(Text("term.oneTimeCode"))
-                    .accessibilityValue(Text("item.hidden2"))
-            } else {
-                TotpCodeView(secret: field.value.text)
-            }
-        } accessory: {
-            EmptyView()
-        } menu: {
-            EmptyView()
+    @ViewBuilder private func value(_ code: FfiTotpCode?) -> some View {
+        if captured {
+            Text(verbatim: FieldRow.mask)
+                .font(.body.monospacedDigit())
+                .accessibilityLabel(Text("term.oneTimeCode"))
+                .accessibilityValue(Text("item.hidden2"))
+        } else if let code {
+            Text(verbatim: TotpCodeView.grouped(code.code))
+                .font(.body.monospacedDigit())
+                .tracking(1)
+                .contentTransition(.numericText())
+                .animation(.snappy(duration: 0.35), value: code.code)
+                .accessibilityLabel(Text("term.oneTimeCode"))
+                .accessibilityValue(Text(verbatim: code.code))
+        } else {
+            Text("item.invalidSecretPasteBase32")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
-        .centeredOnValue(rxCards)
     }
 
     private func copyCurrent() {
