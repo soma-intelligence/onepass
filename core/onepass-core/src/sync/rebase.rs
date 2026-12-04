@@ -80,6 +80,7 @@ use crate::manifest::{
     Manifest, ManifestEntry, SignedManifest, manifest_hash, record_hash, verify_manifest,
 };
 use crate::model::Item;
+use crate::model::agent_policy::merge_agent_policy;
 use crate::model::key_use::merge_key_uses;
 use crate::model::usage::merge_trailers;
 use crate::repo::replay::recovered_meta;
@@ -805,7 +806,8 @@ impl Repository<SyncStore> {
 
 /// The item to save for one changed on both sides, once a side won: the
 /// winner, with the usage of both (`merge_trailers`, tombstones honoured)
-/// and the key-use log of both (`merge_key_uses`), its own `updated_at`
+/// the key-use log of both (`merge_key_uses`) and the later agent-access
+/// revocation of both (`merge_agent_policy`), its own `updated_at`
 /// unchanged. `None` when the remote wins and the merges change nothing in
 /// it: nothing to write.
 pub(crate) fn resolve(local: &Item, remote: Item, local_wins: bool) -> Option<Item> {
@@ -815,14 +817,21 @@ pub(crate) fn resolve(local: &Item, remote: Item, local_wins: bool) -> Option<It
         let mut out = local.clone();
         out.set_usage_trailer(usage);
         out.set_key_use_trailer(keys);
+        // A revocation of agent access survives the other side's edit.
+        out.agent_policy = merge_agent_policy(&local.agent_policy, &remote.agent_policy);
         return Some(out);
     }
-    if usage == remote.usage_trailer() && keys == remote.key_use_trailer() {
+    let policy = merge_agent_policy(&remote.agent_policy, &local.agent_policy);
+    if usage == remote.usage_trailer()
+        && keys == remote.key_use_trailer()
+        && policy == remote.agent_policy
+    {
         return None;
     }
     let mut out = remote;
     out.set_usage_trailer(usage);
     out.set_key_use_trailer(keys);
+    out.agent_policy = policy;
     Some(out)
 }
 
@@ -913,6 +922,39 @@ mod tests {
             merge_key_uses(&local.key_use_trailer(), &remote.key_use_trailer())
         );
         assert_eq!(out.key_use_trailer().entries.len(), 2);
+    }
+
+    #[test]
+    fn an_agent_access_revocation_survives_a_winning_edit() {
+        use crate::model::{AgentPolicy, AgentPolicySlot};
+        let t0 = datetime!(2026-12-04 12:00 UTC);
+        let ancestor = new_item(ItemType::Login, Id::new(), "Stripe");
+        let mut local = ancestor.clone();
+        assert!(local.agent_policy.revoke(t0));
+        let mut remote = ancestor.clone();
+        remote.title = "Stripe live".into();
+        remote.updated_at = t0 + time::Duration::minutes(5);
+        // The remote edit wins; the revocation rides on it.
+        let out = resolve(&local, remote.clone(), false).expect("revocation carried over");
+        assert_eq!(out.title, "Stripe live");
+        assert_eq!(out.agent_policy.policy().unwrap().revoked_at, Some(t0));
+        // The local side wins over a remote that revoked later.
+        let mut later = ancestor.clone();
+        later.agent_policy = AgentPolicySlot::Set(AgentPolicy {
+            revoked_at: Some(t0 + time::Duration::hours(1)),
+            ..AgentPolicy::default()
+        });
+        let mut mine = ancestor.clone();
+        mine.agent_policy = AgentPolicySlot::Set(AgentPolicy {
+            blocked: true,
+            ..AgentPolicy::default()
+        });
+        let out = resolve(&mine, later, true).unwrap();
+        let p = out.agent_policy.policy().unwrap();
+        assert!(p.blocked);
+        assert_eq!(p.revoked_at, Some(t0 + time::Duration::hours(1)));
+        // Nothing to carry: the remote is not rewritten.
+        assert_eq!(resolve(&ancestor, remote, false), None);
     }
 
     #[test]

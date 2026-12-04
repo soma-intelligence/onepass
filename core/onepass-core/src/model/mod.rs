@@ -1,5 +1,6 @@
 //! Plaintext data model of vault items. No cryptography lives here.
 
+pub mod agent_policy;
 pub mod checks;
 pub mod events;
 pub mod field;
@@ -10,6 +11,10 @@ pub mod templates;
 pub mod usage;
 pub mod validate;
 
+pub use agent_policy::{
+    AgentPolicy, AgentPolicySlot, AgentPolicyTrailer, AgentRequest, AgentTool, GrantShape,
+    GrantVerdict, PolicyDenial, PolicyInvalid, merge_agent_policy,
+};
 pub use events::{EventKind, ItemEvent, ItemTrailer};
 pub use field::{
     Address, AttachmentRef, BarcodeFormat, Field, FieldType, FieldValue, PasskeyCredential,
@@ -48,6 +53,19 @@ mod wire_tests {
         for (i, v) in variants.iter().enumerate() {
             assert_eq!(usize::from(tag(v)), i, "{v:?}");
         }
+    }
+
+    #[test]
+    fn agent_policy_indexes() {
+        use AgentTool::*;
+        check(&[
+            RunWithSecrets,
+            FillTemplate,
+            RevealSecret,
+            TotpCode,
+            FillInBrowser,
+        ]);
+        check(&[AgentPolicyTrailer::V1(AgentPolicy::default())]);
     }
 
     #[test]
