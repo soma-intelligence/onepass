@@ -26,8 +26,8 @@ use onepass_core::crypto::{
     HybridKemPublic, HybridKemSecret, HybridSigningKey, SymmetricKey, random_array,
 };
 use onepass_core::remote::{
-    self as core_remote, ApproverIdentity, PendingRequests, REQUEST_TTL_SECS, RemoteDecision,
-    RemoteKind, ReplayGuard, RequestBody, RequestHeader,
+    self as core_remote, ApproverIdentity, PendingRequests, RemoteDecision, RemoteKind,
+    ReplayGuard, RequestBody, RequestHeader,
 };
 use onepass_core::remote_unlock::{self, UnlockThrottle, clamp_window_minutes};
 use onepass_core::repo::Repository;
@@ -133,6 +133,10 @@ pub enum FfiRemoteKind {
     Pair,
     Lock,
     ForgetUnlock,
+    AgentRoster,
+    RevokeAgent,
+    StopAllAgents,
+    ExternalAction,
 }
 
 impl From<FfiRemoteKind> for RemoteKind {
@@ -144,6 +148,10 @@ impl From<FfiRemoteKind> for RemoteKind {
             FfiRemoteKind::Pair => RemoteKind::Pair,
             FfiRemoteKind::Lock => RemoteKind::Lock,
             FfiRemoteKind::ForgetUnlock => RemoteKind::ForgetUnlock,
+            FfiRemoteKind::AgentRoster => RemoteKind::AgentRoster,
+            FfiRemoteKind::RevokeAgent => RemoteKind::RevokeAgent,
+            FfiRemoteKind::StopAllAgents => RemoteKind::StopAllAgents,
+            FfiRemoteKind::ExternalAction => RemoteKind::ExternalAction,
         }
     }
 }
@@ -157,6 +165,10 @@ impl From<RemoteKind> for FfiRemoteKind {
             RemoteKind::Pair => FfiRemoteKind::Pair,
             RemoteKind::Lock => FfiRemoteKind::Lock,
             RemoteKind::ForgetUnlock => FfiRemoteKind::ForgetUnlock,
+            RemoteKind::AgentRoster => FfiRemoteKind::AgentRoster,
+            RemoteKind::RevokeAgent => FfiRemoteKind::RevokeAgent,
+            RemoteKind::StopAllAgents => FfiRemoteKind::StopAllAgents,
+            RemoteKind::ExternalAction => FfiRemoteKind::ExternalAction,
         }
     }
 }
@@ -236,6 +248,12 @@ pub enum FfiNoticeKind {
     Lock,
     /// The phone forgot `K_r`: erase `C`.
     ForgetUnlock,
+    /// "Révoquer" one agent: unpair it (agent identity spec 4.2).
+    RevokeAgent,
+    /// "Suspendre" one agent: end its lease.
+    SuspendAgent,
+    /// "Couper tous les agents".
+    StopAllAgents,
 }
 
 impl From<FfiNoticeKind> for RemoteKind {
@@ -243,6 +261,8 @@ impl From<FfiNoticeKind> for RemoteKind {
         match k {
             FfiNoticeKind::Lock => RemoteKind::Lock,
             FfiNoticeKind::ForgetUnlock => RemoteKind::ForgetUnlock,
+            FfiNoticeKind::RevokeAgent | FfiNoticeKind::SuspendAgent => RemoteKind::RevokeAgent,
+            FfiNoticeKind::StopAllAgents => RemoteKind::StopAllAgents,
         }
     }
 }
@@ -253,7 +273,15 @@ pub struct FfiNotice {
     pub kind: FfiNoticeKind,
     /// The phone's device id.
     pub from: String,
+    /// The agent a `RevokeAgent` or `SuspendAgent` names.
+    pub client_id: Option<String>,
 }
+
+/// The `mode` detail of a `RevokeAgent` order.
+const MODE_REVOKE: &str = "revoke";
+const MODE_SUSPEND: &str = "suspend";
+/// Longest client id an order may name.
+const MAX_CLIENT_ID: usize = 512;
 
 /// A phone's answer the Mac accepted.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -283,7 +311,10 @@ pub struct FfiUnlockThrottleState {
 // ---- conversions
 
 /// The identity of `device_id` from the keychain bytes, which are wiped.
-fn identity(keys: FfiApproverKeys, device_id: Id) -> Result<ApproverIdentity, OnePassError> {
+pub(crate) fn identity(
+    keys: FfiApproverKeys,
+    device_id: Id,
+) -> Result<ApproverIdentity, OnePassError> {
     let signing = Zeroizing::new(keys.signing);
     let kem = Zeroizing::new(keys.kem_secret);
     Ok(ApproverIdentity {
@@ -357,7 +388,7 @@ fn header(
         from,
         to,
         created_at,
-        expires_at: created_at + REQUEST_TTL_SECS,
+        expires_at: created_at + kind.max_ttl(),
         registry_seq: device_list_seq,
         approver_list_seq,
         kind,
@@ -518,7 +549,7 @@ pub fn throttle_state(db_path: String) -> Result<FfiUnlockThrottleState, OnePass
 
 // ---- session side
 
-fn this_device(repo: &Repo) -> Result<Id, OnePassError> {
+pub(crate) fn this_device(repo: &Repo) -> Result<Id, OnePassError> {
     repo.this_device_id().ok_or_else(unregistered)
 }
 
@@ -530,7 +561,7 @@ fn list_seqs(repo: &Repo) -> (u64, u64) {
     )
 }
 
-fn device_name(repo: &mut Repo, id: Id) -> Result<String, OnePassError> {
+pub(crate) fn device_name(repo: &mut Repo, id: Id) -> Result<String, OnePassError> {
     Ok(repo
         .devices()?
         .into_iter()
@@ -550,7 +581,7 @@ impl Session {
 
     /// Seal and sign `body` to `to` (holding the recipient role of `kind`).
     /// A request from the Mac is waited on; a phone notice is not answered.
-    fn seal_to(
+    pub(crate) fn seal_to(
         &self,
         repo: &mut Repo,
         me: &ApproverIdentity,
@@ -563,7 +594,7 @@ impl Session {
         let (d, a) = list_seqs(repo);
         let h = header(me.device_id, to, kind, d, a, unix_now())?;
         let blob = core_remote::seal_request(&me.signing, entry, h.clone(), body)?;
-        if kind.sender_role() == ApproverRole::Mac {
+        if kind.sender_role() == ApproverRole::Mac && kind.expects_answer() {
             lock(&self.pending).insert_header(&h);
         }
         Ok(sealed(&h, blob))
@@ -658,11 +689,17 @@ impl Session {
         body: FfiRequestBody,
     ) -> Result<FfiSealedRequest, OnePassError> {
         let kind = RemoteKind::from(kind);
-        if kind != RemoteKind::Approve {
+        if !matches!(kind, RemoteKind::Approve | RemoteKind::ExternalAction) {
             return Err(invalid("remote kind"));
         }
         let phone = parse_id(&to)?;
-        let body = body_to_core(body, None, None, None);
+        let mut body = body_to_core(body, None, None, None);
+        if kind == RemoteKind::ExternalAction {
+            // Approved once, with Face ID (agent action approval spec 3),
+            // whatever the caller asked.
+            body.remember_allowed = false;
+            body.strong_required = true;
+        }
         let me = self.with(|repo| this_device(repo))?;
         let me = identity(keys, me)?;
         self.with(|repo| self.seal_to(repo, &me, phone, kind, &body))
@@ -872,24 +909,69 @@ impl Session {
     }
 
     /// Phone side: a signed notice to the Mac `mac` ("Verrouiller
-    /// maintenant", or `K_r` forgotten), sealed to the Mac's key.
+    /// maintenant", or `K_r` forgotten), sealed to the Mac's key. The agent
+    /// orders go through `seal_agent_order`.
     pub fn seal_remote_notice(
         &self,
         keys: FfiApproverKeys,
         mac: String,
         kind: FfiNoticeKind,
     ) -> Result<FfiSealedRequest, OnePassError> {
+        if !matches!(kind, FfiNoticeKind::Lock | FfiNoticeKind::ForgetUnlock) {
+            return Err(invalid("remote kind"));
+        }
+        self.seal_notice(keys, mac, kind, None)
+    }
+
+    /// Phone side: an agent order to the Mac `mac` (agent identity spec
+    /// 4.2): `RevokeAgent` or `SuspendAgent` with the agent's `client_id`,
+    /// or `StopAllAgents` without one.
+    pub fn seal_agent_order(
+        &self,
+        keys: FfiApproverKeys,
+        mac: String,
+        kind: FfiNoticeKind,
+        client_id: Option<String>,
+    ) -> Result<FfiSealedRequest, OnePassError> {
+        match (kind, client_id.as_deref()) {
+            (FfiNoticeKind::RevokeAgent | FfiNoticeKind::SuspendAgent, Some(id))
+                if !id.is_empty() && id.len() <= MAX_CLIENT_ID => {}
+            (FfiNoticeKind::StopAllAgents, None) => {}
+            _ => return Err(invalid("agent order")),
+        }
+        self.seal_notice(keys, mac, kind, client_id)
+    }
+}
+
+impl Session {
+    fn seal_notice(
+        &self,
+        keys: FfiApproverKeys,
+        mac: String,
+        kind: FfiNoticeKind,
+        client_id: Option<String>,
+    ) -> Result<FfiSealedRequest, OnePassError> {
         let mac = parse_id(&mac)?;
+        let (action, details) = match kind {
+            FfiNoticeKind::Lock => ("lock", Vec::new()),
+            FfiNoticeKind::ForgetUnlock => ("forget_unlock", Vec::new()),
+            FfiNoticeKind::RevokeAgent => (
+                "revoke_agent",
+                vec![("mode".to_owned(), MODE_REVOKE.to_owned())],
+            ),
+            FfiNoticeKind::SuspendAgent => (
+                "revoke_agent",
+                vec![("mode".to_owned(), MODE_SUSPEND.to_owned())],
+            ),
+            FfiNoticeKind::StopAllAgents => ("stop_all_agents", Vec::new()),
+        };
         let kind = RemoteKind::from(kind);
         let body = RequestBody {
             client: "OnePass".into(),
             client_verified: true,
-            action: match kind {
-                RemoteKind::Lock => "lock".into(),
-                _ => "forget_unlock".into(),
-            },
-            details: Vec::new(),
-            targets: Vec::new(),
+            action: action.into(),
+            details,
+            targets: client_id.into_iter().collect(),
             remember_allowed: false,
             strong_required: false,
             confirm_code: String::new(),
@@ -913,6 +995,138 @@ impl Session {
             self.seal_to(repo, &me, mac, kind, &body)
         })
     }
+}
+
+/// The stored roster of one Mac on the phone: its time (monotonic per
+/// Mac) and its agent lines.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct StoredRoster {
+    created_at: i64,
+    agents: Vec<String>,
+}
+
+fn roster_key(mac: Id) -> String {
+    format!("remote.roster.{}", id_hex(mac))
+}
+
+/// Mac side: seal the roster (`agent` details) to the phone `phone`
+/// (agent identity spec 4.1). Not waited on.
+pub(crate) fn seal_roster(
+    session: &Session,
+    keys: FfiApproverKeys,
+    phone: &str,
+    details: Vec<(String, String)>,
+) -> Result<FfiSealedRequest, OnePassError> {
+    let phone = parse_id(phone)?;
+    let body = RequestBody {
+        client: "OnePass".into(),
+        client_verified: true,
+        action: "agent_roster".into(),
+        details,
+        targets: Vec::new(),
+        remember_allowed: false,
+        strong_required: false,
+        confirm_code: String::new(),
+        unlock_eph_pub: None,
+        transfer_key: None,
+        window_minutes: None,
+    };
+    let me = session.with(|repo| this_device(repo))?;
+    let me = identity(keys, me)?;
+    session.with(|repo| session.seal_to(repo, &me, phone, RemoteKind::AgentRoster, &body))
+}
+
+/// The agents of one Mac, as its last roster says.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiAgentRoster {
+    pub mac: String,
+    pub mac_name: String,
+    /// When the Mac signed it.
+    pub created_at: i64,
+    pub agents: Vec<crate::developer::FfiRosterAgent>,
+}
+
+#[uniffi::export]
+impl Session {
+    /// Phone side: check and keep a roster from a Mac (signature, recipient,
+    /// expiry; older than the one kept: refused). Returns it.
+    pub fn open_agent_roster(
+        &self,
+        keys: FfiApproverKeys,
+        blob: Vec<u8>,
+    ) -> Result<FfiAgentRoster, OnePassError> {
+        let me = self.with(|repo| this_device(repo))?;
+        let me = identity(keys, me)?;
+        let _meta = lock(&META);
+        self.with(|repo| {
+            let approvers = repo.approvers()?;
+            let (request, body) =
+                core_remote::open_roster(&blob, &me, &approvers, unix_now(), None)?;
+            let key = roster_key(request.from);
+            let last: Option<StoredRoster> = match repo.store().meta(&key)? {
+                Some(bytes) => serde_json::from_slice(&bytes).ok(),
+                None => None,
+            };
+            // Older than the kept one: a replay (spec 4.1).
+            if last.is_some_and(|l| request.created_at < l.created_at) {
+                return Err(integrity(IntegrityError::RemoteReplay));
+            }
+            let agents: Vec<String> = body
+                .details
+                .into_iter()
+                .filter(|(k, _)| k == "agent")
+                .map(|(_, v)| v)
+                .collect();
+            let stored = StoredRoster {
+                created_at: request.created_at,
+                agents,
+            };
+            let bytes = serde_json::to_vec(&stored).map_err(|_| invalid("agent roster"))?;
+            repo.store_mut().set_meta(&key, &bytes)?;
+            roster_of(repo, request.from, stored)
+        })
+    }
+
+    /// Phone side: the kept roster of every Mac approver, most recent first.
+    pub fn agent_rosters(&self) -> Result<Vec<FfiAgentRoster>, OnePassError> {
+        self.with(|repo| {
+            let macs: Vec<Id> = repo
+                .approvers()?
+                .into_iter()
+                .filter(|e| e.role == ApproverRole::Mac)
+                .map(|e| e.device_id)
+                .collect();
+            let mut out = Vec::new();
+            for mac in macs {
+                let Some(bytes) = repo.store().meta(&roster_key(mac))? else {
+                    continue;
+                };
+                let Ok(stored) = serde_json::from_slice::<StoredRoster>(&bytes) else {
+                    continue;
+                };
+                out.push(roster_of(repo, mac, stored)?);
+            }
+            out.sort_by_key(|r| std::cmp::Reverse(r.created_at));
+            Ok(out)
+        })
+    }
+}
+
+fn roster_of(
+    repo: &mut Repo,
+    mac: Id,
+    stored: StoredRoster,
+) -> Result<FfiAgentRoster, OnePassError> {
+    Ok(FfiAgentRoster {
+        mac: id_hex(mac),
+        mac_name: device_name(repo, mac)?,
+        created_at: stored.created_at,
+        agents: stored
+            .agents
+            .iter()
+            .filter_map(|j| crate::developer::FfiRosterAgent::parse(j))
+            .collect(),
+    })
 }
 
 // ---- remote unlock, Mac side, before any session
@@ -1005,11 +1219,45 @@ impl RemoteUnlocker {
     /// meta). `Lock` comes from any active phone; `ForgetUnlock` only from
     /// `enrolled_phone`, the phone whose `C` this Mac holds (`None`: no
     /// enrollment, refused as `RemoteUnknownDevice`). Any other kind is
-    /// refused. A refused notice is not remembered.
+    /// refused. A refused notice is not remembered. An agent order is
+    /// refused here, unopened (its replay mark is left for
+    /// `open_agent_order`): each reader of the mailbox claims only its own
+    /// kinds.
     pub fn open_remote_notice(
         &self,
         blob: Vec<u8>,
         enrolled_phone: Option<String>,
+    ) -> Result<FfiNotice, OnePassError> {
+        self.open_notice(blob, enrolled_phone, false)
+    }
+
+    /// Mac side, locked or not: check and open an agent order
+    /// (`RevokeAgent`, `SuspendAgent`, `StopAllAgents`) from any active
+    /// phone of the list, remembered against replay. Any other notice is
+    /// refused, unopened.
+    pub fn open_agent_order(&self, blob: Vec<u8>) -> Result<FfiNotice, OnePassError> {
+        self.open_notice(blob, None, true)
+    }
+
+    /// This Mac's device id, read from the store (locked or not): the
+    /// mailbox its remote messages are addressed to.
+    pub fn device_id(&self) -> String {
+        id_hex(self.me.device_id)
+    }
+
+    /// The phone's decision in the last answer `finish` accepted (`Once` or
+    /// `Grant5m` also cover the agent request that asked).
+    pub fn last_decision(&self) -> Option<FfiRemoteDecision> {
+        *lock(&self.last_decision)
+    }
+}
+
+impl RemoteUnlocker {
+    fn open_notice(
+        &self,
+        blob: Vec<u8>,
+        enrolled_phone: Option<String>,
+        orders: bool,
     ) -> Result<FfiNotice, OnePassError> {
         let enrolled = enrolled_phone.as_deref().map(parse_id).transpose()?;
         let _meta = lock(&META);
@@ -1019,9 +1267,16 @@ impl RemoteUnlocker {
             Some(b) => ReplayGuard::from_bytes(&b)?,
             None => ReplayGuard::new(),
         };
-        let (request, _) =
+        let (request, body) =
             core_remote::open_request(&blob, &self.me, &approvers.entries, unix_now(), &mut guard)?;
+        let mut client_id = None;
         let kind = match request.kind {
+            RemoteKind::Lock | RemoteKind::ForgetUnlock if orders => {
+                return Err(invalid("remote kind"));
+            }
+            RemoteKind::RevokeAgent | RemoteKind::StopAllAgents if !orders => {
+                return Err(invalid("remote kind"));
+            }
             RemoteKind::Lock => FfiNoticeKind::Lock,
             RemoteKind::ForgetUnlock if enrolled == Some(request.from) => {
                 FfiNoticeKind::ForgetUnlock
@@ -1029,19 +1284,34 @@ impl RemoteUnlocker {
             RemoteKind::ForgetUnlock => {
                 return Err(integrity(IntegrityError::RemoteUnknownDevice));
             }
+            // Agent orders come from any active phone of the list (they
+            // only take rights away, like `Lock`).
+            RemoteKind::RevokeAgent => {
+                let mode = body
+                    .details
+                    .iter()
+                    .find(|(k, _)| k == "mode")
+                    .map(|(_, v)| v.as_str());
+                let id = body.targets.first().cloned().unwrap_or_default();
+                if id.is_empty() || id.len() > MAX_CLIENT_ID {
+                    return Err(invalid("agent order"));
+                }
+                client_id = Some(id);
+                match mode {
+                    Some(MODE_REVOKE) => FfiNoticeKind::RevokeAgent,
+                    Some(MODE_SUSPEND) => FfiNoticeKind::SuspendAgent,
+                    _ => return Err(invalid("agent order")),
+                }
+            }
+            RemoteKind::StopAllAgents => FfiNoticeKind::StopAllAgents,
             _ => return Err(invalid("remote kind")),
         };
         store.set_meta(NOTICE_REPLAY_KEY, &guard.to_bytes()?)?;
         Ok(FfiNotice {
             kind,
             from: id_hex(request.from),
+            client_id,
         })
-    }
-
-    /// The phone's decision in the last answer `finish` accepted (`Once` or
-    /// `Grant5m` also cover the agent request that asked).
-    pub fn last_decision(&self) -> Option<FfiRemoteDecision> {
-        *lock(&self.last_decision)
     }
 }
 

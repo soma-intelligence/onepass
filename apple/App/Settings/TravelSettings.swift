@@ -69,7 +69,7 @@ struct TravelSettings: View {
         .settingsPage("Travel Mode")
         .task {
             await reload()
-            if autoConfirm, status?.active == false, !nothingLeaves { confirming = true }
+            if autoConfirm, status?.active == false, !nothingLeaves, model.unlock(.travelMode) { confirming = true }
         }
         .confirmationDialog(
             "settings.travel.forget.title", isPresented: $confirmForget, titleVisibility: .visible
@@ -170,7 +170,10 @@ struct TravelSettings: View {
             NavigationLink {
                 TravelTripEditor(trip: nil)
             } label: {
-                Label("settings.travel.addTrip", systemImage: "plus")
+                HStack(spacing: 8) {
+                    Label("settings.travel.addTrip", systemImage: "plus")
+                    ProBadge(.travelMode)
+                }
             }
             .accessibilityIdentifier("settings.travel.addTrip")
         } header: {
@@ -256,11 +259,13 @@ struct TravelSettings: View {
             .accessibilityIdentifier("settings.travel.exit")
         } else {
             Button {
+                guard model.unlock(.travelMode) else { return }
                 errorMessage = nil
                 confirming = true
             } label: {
                 HStack {
                     Text("settings.turnOnTravelMode")
+                    ProBadge(.travelMode)
                     if working { Spacer(); ProgressView().controlSize(.small) }
                 }
             }
@@ -273,6 +278,8 @@ struct TravelSettings: View {
         Binding {
             vault.meta.travelSafe
         } set: { safe in
+            // Marking a vault travel-safe is Travel Mode setup; un-marking is never gated.
+            if safe, !model.unlock(.travelMode) { return }
             var meta = vault.meta
             meta.travelSafe = safe
             Task {

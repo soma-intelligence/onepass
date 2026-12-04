@@ -71,6 +71,7 @@ struct TravelTripEditor: View {
     }
 
     private func save() {
+        guard model.unlock(.travelMode) else { return }
         // An edit keeps the trip's identity; a new start date earns a new automatic attempt.
         var trip = existing ?? TravelTrip(start: start, end: Self.endOfDay(end))
         let startMoved = existing.map { $0.start != start } ?? false

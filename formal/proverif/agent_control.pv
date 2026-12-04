@@ -1,0 +1,34 @@
+(* formal-lib: agent_control_core.pvl *)
+(* OnePass formal model: agent orders from the iPhone, the Mac's agent
+   roster and the phone's approval of an action outside the vault (agent
+   identity and agent action approval specs, 2026-11-29). Processes,
+   events and abstractions in agent_control_core.pvl. CloudKit is the
+   attacker's network; a second phone and a second Mac of the approver
+   list are compromised. *)
+
+query mc: bitstring, p: bitstring, k: bitstring, cl: bitstring,
+      r: bitstring, a: bitstring;
+  (* An order applied as coming from the honest phone was sent by it,
+     with the same kind and client. *)
+  event(MacApplied(mc, phone_id, k, cl, r)) ==>
+    event(PhoneOrdered(mc, phone_id, k, cl, r));
+  (* A roster shown as the honest Mac's was signed by it, unchanged. *)
+  event(PhoneShowsRoster(mac_id, p, a)) ==> event(MacSentRoster(mac_id, p, a));
+  (* An external action runs only after the phone approved that request,
+     having shown that exact text. *)
+  event(MacRuns(mc, p, r, a)) ==> event(PhoneApproved(mc, p, r, a));
+  (* One approval lets at most one action run. *)
+  inj-event(MacRuns(mc, p, r, a)) ==> inj-event(PhoneApproved(mc, p, r, a));
+  (* The approval answers the request the Mac asked, with the same text. *)
+  event(PhoneApproved(mac_id, p, r, a)) ==> event(MacAsked(mac_id, p, r, a)).
+
+(* Sanity (expected false): an order is applied, a roster shown, an
+   action runs. *)
+query mc: bitstring, k: bitstring, cl: bitstring, r: bitstring,
+      a: bitstring, p: bitstring;
+  event(MacApplied(mc, phone_id, k, cl, r));
+  event(PhoneShowsRoster(mac_id, p, a));
+  event(MacRuns(mc, p, r, a)).
+
+process
+  AgentControl(sig_checked)

@@ -55,6 +55,7 @@ struct BrowseRoot: View {
                             }
                         }
                 }
+                .paywallHost()
                 #if os(macOS)
                 .frame(minWidth: 460, minHeight: 520)
                 #endif

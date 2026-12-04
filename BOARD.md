@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:26 -->
+<!-- board v1 prefix:OP next:35 -->
 
 ## Roadmap
 
@@ -17,10 +17,20 @@
 - OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27`
   Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
   Reste : PR #19 (fix/mcp-relay-survives-lock) en CI ; après fusion, reconstruire l'app Mac (update-onepass.sh) pour livrer le nouvel onepass-mcp.
+- OP-28 P1 Validation par iPhone des actions sensibles des agents hors coffre (push, déploiement, dépense) `since:2026-11-29`
+  Reste : fusionné dans le main local le 2026-12-01 (889d6fed8), non poussé ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents
+- OP-32 P1 Missions et provenance pour le remplissage agent, cible navigateur intégré de Claude `since:2026-12-01`
+  Reste : spec + essai sur docs/agent-fill-missions (non poussée) ; dépendances sur main local (agent-identity fusionnée 889d6fed8, fill-anywhere déjà là) ; plan à écrire
+- OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
+  Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
+- OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
+  Reste : fusionnée dans main local (b795bf686), N2 corrigé, flag CLEON_STORE_BUILD toujours éteint. Avant de l'activer : décisions fondateur (gratuits actuels SSH/MCP, organisations sans Stripe, page somalabs.me/onepass/business), produits ASC, test sandbox sur appareil. Puis Stripe (étape 5).
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
   Bloqué : Quentin dépose le dossier (onepass-work/anssi) sur demarche.numerique.gouv.fr et fournit le récépissé ; ensuite ITSEncryptionExportComplianceCode et soumission de la mise à jour.
+- OP-29 P0 Test réel du déverrouillage à distance (inscription au Mac puis Face ID)
+  Bloqué : Quentin, devant le Mac déverrouillé : Réglages > Développeur > carte iPhone (Approuver aussi sur l'iPhone, Déverrouiller depuis mon iPhone), puis iPhone Réglages > Agents > Approuver les demandes sur cet iPhone.
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
@@ -44,6 +54,8 @@
 - OP-7 P0 Nom Cleon : recherche de marque et domaine
   Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+- OP-30 P2 VaultKit : comparer les 144 échecs de tests à main
+  Reste : suite complète 1231 tests, 144 échecs (sync, unlock distant, délais), lancés pendant le build Mac, pas comparés à main. Test éditeur `preparedForSaveDropsEmptyAndRel...` échoué une fois, à revérifier isolé.
 
 ## Later
 - OP-17 P3 Coffre haute sécurité verrouillé par YubiKey
@@ -51,6 +63,10 @@
 - OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni)
 
 ## Done
+- OP-31 P2 Nouvelle icône Cléon : pavé soft (iOS, Mac, Watch) `since:2026-11-30` `done:2026-11-30`
+- OP-27 P1 Gestionnaire d'identité des agents : droits limités dans le temps, vue Mes agents sur iPhone, coupure à distance `since:2026-11-29` `done:2026-11-29`
+- OP-26 P1 Rotation automatique des clés API (GitHub, Azure, Stripe, OpenAI...) et alertes d'expiration `since:2026-11-29` `done:2026-11-29`
+  Reste : test réel avec de vrais jetons fournisseurs, revue des traductions de, ko, zh-Hans, choix de Quentin sur Stripe et la portée MCP. Code sur feat/key-rotation (onepass-work/key-rotation, 31a69ce14, non poussé).
 - OP-14 P2 Documents NFC : passeport (P1) `done:2026-11-27`
   Spec réglée le 2026-11-21, plan écrit (nfc-documents-p1-passport), code pas commencé.
 - OP-20 P1 Renommage de l'app en Cleon (nom affiché uniquement) `done:2026-11-26` `7ce3f12e1`

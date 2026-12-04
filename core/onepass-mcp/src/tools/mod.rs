@@ -13,6 +13,7 @@
 //! existence. Every call, refused or not, writes one audit entry per target
 //! with ids only and the client's identity.
 
+mod approval;
 mod fill;
 mod meta;
 mod rotate;
@@ -30,7 +31,7 @@ use onepass_core::model::{Item, KeyUseAction};
 use onepass_core::reference::{SecretRef, parse_ref};
 use onepass_guard::{
     Answer, ApprovalRequest, Approver, AuditEntry, AuditSink, Clock, GrantStore, LocalSigner,
-    OUTCOME_CLIENT_COOLING_DOWN, OUTCOME_NOT_PAIRED, OUTCOME_RATE_LIMITED,
+    OUTCOME_CLIENT_COOLING_DOWN, OUTCOME_LEASE_EXPIRED, OUTCOME_NOT_PAIRED, OUTCOME_RATE_LIMITED,
     OUTCOME_REGISTRY_UNUSABLE, OUTCOME_STRONG_AUTH_FAILED, PromptGate, StrongAuth, Surface,
     Throttle,
 };
@@ -91,6 +92,8 @@ pub(crate) enum Refusal {
     AuditUnusable,
     /// The client is not in the registry for MCP.
     NotPaired,
+    /// The client's lease ended (agent identity spec 3.1).
+    LeaseExpired,
     /// The client registry cannot be trusted (bad signature, replayed).
     RegistryUnusable,
     /// Too many prompts or secret requests in the last minute.
@@ -119,6 +122,9 @@ impl Refusal {
             Refusal::NotPaired => {
                 "client not paired: run onepass clients pair --surface mcp".into()
             }
+            Refusal::LeaseExpired => {
+                "lease expired: approve the renewal on your Mac or iPhone, then call again".into()
+            }
             Refusal::RegistryUnusable => "client registry failed verification".into(),
             Refusal::RateLimited => {
                 "rate limited: too many requests from this client, try again in a minute".into()
@@ -136,6 +142,7 @@ impl Refusal {
     pub(crate) fn outcome(&self) -> &'static str {
         match self {
             Refusal::NotPaired => OUTCOME_NOT_PAIRED,
+            Refusal::LeaseExpired => OUTCOME_LEASE_EXPIRED,
             Refusal::RegistryUnusable => OUTCOME_REGISTRY_UNUSABLE,
             Refusal::RateLimited => OUTCOME_RATE_LIMITED,
             Refusal::CoolingDown => OUTCOME_CLIENT_COOLING_DOWN,
@@ -376,7 +383,13 @@ pub struct McpTools<P: VaultPort> {
     browser: Option<Box<dyn BrowserFill>>,
     /// Carries the provider calls of `rotate_secret`; `None` refuses it.
     rotation_http: Option<Box<dyn onepass_core::secret_rotation::Http + Send>>,
+    /// Told when a call is refused for an ended lease: the app asks the
+    /// owner to renew it (agent identity spec 3.2). `None`: nobody is told.
+    on_lease_expired: Option<LeaseExpiredFn>,
 }
+
+/// Called with the client id when its lease ended (must not block).
+pub type LeaseExpiredFn = Box<dyn FnMut(&str) + Send>;
 
 /// Reads the policy in force and its narrowing, verified. An error (a
 /// tampered or unreadable file) exposes nothing for that call.
@@ -421,7 +434,14 @@ impl<P: VaultPort> McpTools<P> {
             policy_source: None,
             browser: None,
             rotation_http: None,
+            on_lease_expired: None,
         }
+    }
+
+    /// The same host telling `f` when a call is refused for an ended lease.
+    pub fn with_lease_expired(mut self, f: LeaseExpiredFn) -> Self {
+        self.on_lease_expired = Some(f);
+        self
     }
 
     /// True (and counted) when a refusal before pairing may still be
@@ -506,6 +526,16 @@ impl<P: VaultPort> McpTools<P> {
             return Err(Refusal::ControlLost);
         }
         let reg = (self.registry)().map_err(|_| Refusal::RegistryUnusable)?;
+        // An ended lease refuses before any scope is read (agent identity
+        // spec 3.1); the owner is asked to renew it.
+        if let Some(rec) = reg.find(Surface::Mcp, &self.client.client_id)
+            && !rec.lease_state(self.clock.now_unix()).is_usable()
+        {
+            if let Some(f) = self.on_lease_expired.as_mut() {
+                f(&self.client.client_id);
+            }
+            return Err(Refusal::LeaseExpired);
+        }
         let scopes = McpGuards::paired_scopes(&reg, &self.client).ok_or(Refusal::NotPaired)?;
         self.client_scopes = Some(scopes);
         Ok(())
@@ -690,6 +720,7 @@ impl<P: VaultPort> McpTools<P> {
             "reveal_secret" => self.reveal_secret(client, args, call),
             "fill_in_browser" => self.fill_in_browser(client, args, call),
             "rotate_secret" => self.rotate_secret(client, args, call),
+            "request_approval" => self.request_approval(client, args, call),
             _ => Err(Failure::Params("unknown tool".into())),
         }
     }
@@ -762,7 +793,10 @@ impl<P: VaultPort> ToolHost for McpTools<P> {
             Ok(()) => match self.admit_client() {
                 Ok(()) => self.dispatch(client, name, args, &mut call),
                 Err(r) => {
-                    before_pairing = matches!(r, Refusal::NotPaired | Refusal::RegistryUnusable);
+                    before_pairing = matches!(
+                        r,
+                        Refusal::NotPaired | Refusal::RegistryUnusable | Refusal::LeaseExpired
+                    );
                     Err(Failure::Refused(r))
                 }
             },

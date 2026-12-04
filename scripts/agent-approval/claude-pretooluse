@@ -1,0 +1,105 @@
+#!/usr/bin/env -S python3 -I
+"""Cleon: approve chosen Bash commands of Claude Code on your Mac or iPhone.
+
+A Claude Code PreToolUse hook on the Bash tool. In ~/.claude/settings.json:
+
+  "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+      {"type": "command", "command": "/path/to/claude-pretooluse"}]}]}
+
+Patterns: one regular expression per line in ~/.config/cleon/approve-patterns
+(# starts a comment), else the defaults below. A command that matches is sent
+to `onepass approve`; an approval lets the call go on to Claude Code's own
+permission check (it is never allowed in its place), a refusal blocks it with
+exit 2 and the reason on stderr. A command that matches nothing passes.
+Fails closed: Cleon unreachable or an unknown answer blocks the command.
+The approval command: ONEPASS_APPROVE_BIN (default: onepass).
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+
+DEFAULTS = [
+    r"\bgit\s+push\b.*\b(main|master)\b",
+    r"\bgit\s+push\b.*(\s--force\b|\s-f\b|\s--force-with-lease\b)",
+    r"\bvercel\b.*\s--prod\b",
+    r"(^|[;&|(]\s*|\s)az\s",
+    r"\bkubectl\s+(apply|delete)\b",
+    r"\bterraform\s+(apply|destroy)\b",
+    r"\bsupabase\s+db\s+push\b",
+    r"\bprisma\s+migrate\s+deploy\b",
+    r"\balembic\s+upgrade\b",
+    r"\brails\s+db:migrate\b",
+    r"\bstripe\s+(?!listen\b)",
+    r"\bnpm\s+publish\b",
+    r"\bcargo\s+publish\b",
+    r"\bfly\s+deploy\b",
+    r"(^|[;&|(]\s*|\s)gcloud\s",
+    r"(^|[;&|(]\s*|\s)aws\s",
+]
+
+MAX_ACTION = 200
+
+
+def patterns():
+    path = os.path.expanduser("~/.config/cleon/approve-patterns")
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = [line.strip() for line in f]
+    except OSError:
+        return [re.compile(p) for p in DEFAULTS]
+    out = []
+    for line in lines:
+        if line and not line.startswith("#"):
+            try:
+                out.append(re.compile(line))
+            except re.error:
+                # A broken pattern must not open the gate: it matches all.
+                out.append(re.compile(""))
+    return out
+
+
+def block(reason):
+    print(reason, file=sys.stderr)
+    sys.exit(2)
+
+
+def main():
+    try:
+        event = json.load(sys.stdin)
+    except (ValueError, OSError):
+        block("cleon: unreadable hook input, command blocked")
+    if not isinstance(event, dict) or event.get("tool_name") != "Bash":
+        sys.exit(0)
+    command = str((event.get("tool_input") or {}).get("command") or "")
+    if not command or not any(p.search(command) for p in patterns()):
+        sys.exit(0)
+    action = " ".join(command.split())
+    if len(action) > MAX_ACTION:
+        action = action[: MAX_ACTION - 3] + "..."
+    cwd = str(event.get("cwd") or os.getcwd())
+    args = [
+        os.environ.get("ONEPASS_APPROVE_BIN", "onepass"),
+        "approve",
+        "--action", action,
+        "--detail", "Dossier=" + (os.path.basename(cwd.rstrip("/")) or "/")[:200],
+        "--reason", "Claude Code",
+        "--wait",
+    ]
+    try:
+        code = subprocess.run(args, stdin=subprocess.DEVNULL, check=False).returncode
+    except OSError:
+        block("cleon: onepass not found, command blocked (install Cleon or remove this hook)")
+    if code == 0:
+        sys.exit(0)
+    if code == 1:
+        block("cleon: refused on the Mac or iPhone. Do not run this command.")
+    if code == 2:
+        block("cleon: no answer in time, command blocked. Ask the user before trying again.")
+    block("cleon: approval unavailable (exit %d), command blocked." % code)
+
+
+if __name__ == "__main__":
+    main()

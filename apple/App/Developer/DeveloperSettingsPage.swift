@@ -48,6 +48,12 @@ struct DeveloperSettingsPage: View {
             if hosts.settings.mcpEnabled {
                 exposedSection
                 agentFillSection
+            }
+            if hosts.settings.mcpEnabled || hosts.settings.sshEnabled {
+                // Above the paired clients: the agents as identities (agent identity spec 5).
+                AgentsSection(agents: model.developerAgents, revision: hosts.revision)
+            }
+            if hosts.settings.mcpEnabled {
                 clientsSection
                 grantsSection
             }
@@ -74,7 +80,7 @@ struct DeveloperSettingsPage: View {
         Section {
             // The card's heading is its switch: the tool, one line, its state, on or off.
             Toggle(isOn: setting(\.sshEnabled)) {
-                ToolHeading(Text("app.sshAgent"), message: Text("browse.keepSshKeysIn")) {
+                ToolHeading(Text("app.sshAgent"), message: Text("browse.keepSshKeysIn"), badge: .developerTools) {
                     CategoryTile(category: .of(.sshKey), size: toolTileSize)
                 } status: {
                     statusLine(running: hosts.sshRunning, error: hosts.sshError, enabled: hosts.settings.sshEnabled)
@@ -156,7 +162,7 @@ struct DeveloperSettingsPage: View {
     @ViewBuilder private var mcpSection: some View {
         Section {
             Toggle(isOn: setting(\.mcpEnabled)) {
-                ToolHeading(Text("app.mcpServer"), message: Text("browse.letAiAgentUse")) {
+                ToolHeading(Text("app.mcpServer"), message: Text("browse.letAiAgentUse"), badge: .developerTools) {
                     PageTile(symbol: "point.3.connected.trianglepath.dotted", color: .purple, size: toolTileSize)
                 } status: {
                     statusLine(running: hosts.mcpRunning, error: hosts.mcpError, enabled: hosts.settings.mcpEnabled)
@@ -504,6 +510,8 @@ struct DeveloperSettingsPage: View {
         Binding {
             hosts.settings[keyPath: key]
         } set: { value in
+            // Turning the SSH agent or the MCP server on is Pro; turning anything off never is.
+            if value, key == \DeveloperSettings.sshEnabled || key == \DeveloperSettings.mcpEnabled, !model.unlock(.developerTools) { return }
             update { $0[keyPath: key] = value }
         }
     }
@@ -661,11 +669,17 @@ private struct ToolHeading<Tile: View, Status: View>: View {
     var message: Text?
     let tile: Tile
     let status: Status
+    /// The paid feature the tool sits behind: its "Pro" badge shows while the plan lacks it.
+    var badge: ProFeature?
     @Environment(\.rxSettings) private var rx
 
     private typealias RX = Theme.RX
 
-    init(_ title: Text, message: Text? = nil, @ViewBuilder tile: () -> Tile, @ViewBuilder status: () -> Status) {
+    init(
+        _ title: Text, message: Text? = nil, badge: ProFeature? = nil, @ViewBuilder tile: () -> Tile,
+        @ViewBuilder status: () -> Status
+    ) {
+        self.badge = badge
         self.title = title
         self.message = message
         self.tile = tile()
@@ -679,9 +693,12 @@ private struct ToolHeading<Tile: View, Status: View>: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: rx ? RX.Space.xxs : Theme.Space.xxs) {
                 if rx {
-                    title
-                        .rxFont(.headline)
-                        .foregroundStyle(RX.Palette.textPrimary.color)
+                    HStack(spacing: RX.Space.s) {
+                        title
+                            .rxFont(.headline)
+                            .foregroundStyle(RX.Palette.textPrimary.color)
+                        if let badge { ProBadge(badge) }
+                    }
                     if let message {
                         message
                             .rxFont(.footnote)
@@ -689,7 +706,10 @@ private struct ToolHeading<Tile: View, Status: View>: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
-                    title.font(.headline)
+                    HStack(spacing: Theme.Space.s) {
+                        title.font(.headline)
+                        if let badge { ProBadge(badge) }
+                    }
                     if let message {
                         message
                             .font(.callout)

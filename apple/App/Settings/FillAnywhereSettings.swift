@@ -304,10 +304,15 @@ private struct FillAnywhereForm: View {
 
     private var mainSection: some View {
         Section {
-            Toggle("fillAnywhere.toggle", isOn: Binding(
+            Toggle(isOn: Binding(
                 get: { state.isOn },
-                set: { on in Task { await state.setOn(on, bridge: model.browserBridge) } }
-            ))
+                set: { on in
+                    // Autofill is free on every plan (spec 3): no gate here.
+                    Task { await state.setOn(on, bridge: model.browserBridge) }
+                }
+            )) {
+                Text("fillAnywhere.toggle")
+            }
             .disabled(state.busy)
             .accessibilityIdentifier("fillAnywhere.enabled")
             if state.status == .requiresApproval {

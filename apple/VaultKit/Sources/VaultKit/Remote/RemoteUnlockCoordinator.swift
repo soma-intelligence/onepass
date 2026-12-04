@@ -84,6 +84,11 @@ public final class RemoteUnlockCoordinator {
     /// Bumped by every enrollment and every forget: a keychain read started before one of them is
     /// stale when it returns.
     @ObservationIgnored private var enrollmentEpoch = 0
+    /// The phone's agent orders and this Mac's roster (agent identity spec 4).
+    @ObservationIgnored lazy var agentControl = AgentControl(
+        vault: vault, hosts: hosts, channel: channel, approverKeys: approverKeys,
+        defaults: hosts.settingsDefaults, now: now
+    ) { [unowned self] device in self.mailbox(for: device) }
     /// The approver the window's first tool request races with (tests read it).
     @ObservationIgnored private(set) var windowApprover: RemoteApprover?
     /// Tests: runs after the phone's approval, right before the window opens.
@@ -166,6 +171,35 @@ public final class RemoteUnlockCoordinator {
         }
         await channel.purgeExpired(now: now())
         if enrolledPhone != nil, vault.state == .locked, vault.agentSession == nil { hosts.armGate() }
+        agentControl.start()
+    }
+
+    // MARK: - Agents
+
+    /// After a full unlock: the orders kept while locked apply, the phones get the roster, and
+    /// this Mac subscribes to the push that brings the next order.
+    public func agentsUnlocked() async {
+        await agentControl.sessionUnlocked()
+        #if canImport(CloudKit)
+        if let cloud = channel as? CloudKitRemoteChannel, let me = vault.coreSession?.thisDeviceId() {
+            try? await cloud.subscribe(device: me)
+        }
+        #endif
+    }
+
+    /// A push or the settings: reads the mailbox for agent orders now.
+    public func checkAgentOrders() async {
+        await agentControl.check()
+    }
+
+    /// The agents changed here (settings): the phones get the new roster.
+    public func agentsChanged() async {
+        await agentControl.sendRosters(force: true)
+    }
+
+    /// The gate refuses this agent until the next unlock (an order from the phone waits for it).
+    public func agentBlocked(_ clientId: String) -> Bool {
+        agentControl.blocks(clientId)
     }
 
     /// Keychain reads never run on the main actor.
@@ -322,6 +356,8 @@ public final class RemoteUnlockCoordinator {
     /// `timeout` (60 s): false at the latest then, and an approval after that opens nothing.
     /// Concurrent agents share one request.
     public func handleLockedRequest(client: FfiMcpClient) async -> Bool {
+        // Revoked, suspended or stopped from the phone while locked: refused before any unlock.
+        if agentControl.blocks(client.id) { return false }
         if vault.state == .unlocked || vault.agentSession != nil { return true }
         let task: Task<Bool, Never>
         if let pending {
@@ -584,6 +620,8 @@ public final class RemoteUnlockCoordinator {
         let store = vault.environment.databaseURL.deletingLastPathComponent().path
         let approver = RemoteApprover(channel: channel, session: session, keys: keys, now: now, mailbox: box)
         windowApprover = approver
+        // The phone's orders kept while locked apply before any agent is served.
+        await agentControl.applyPending(on: session)
         await hosts.agentWindowOpened(session, store: store, approver: approver)
         if let whileServersStart { await whileServersStart() }
         // Ended while the servers started (lock, sleep, time out): everything stops again.
@@ -634,6 +672,8 @@ public final class RemoteUnlockCoordinator {
                 switch notice.kind {
                 case .lock: self?.lockNow()
                 case .forgetUnlock: self?.clearEnrollment()
+                // Opened by `AgentControl` only (`openRemoteNotice` refuses them).
+                case .revokeAgent, .suspendAgent, .stopAllAgents: break
                 }
             }
             return true

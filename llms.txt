@@ -32,6 +32,7 @@
 - [2FA codes and QR setup](https://github.com/soma-intelligence/onepass/blob/main/docs/guides/two-factor-codes-totp.md): TOTP storage, one-click 2FA setup from a page's QR code
 - [Browser extension](https://github.com/soma-intelligence/onepass/blob/main/docs/guides/browser-extension.md): Safari, Chrome and Firefox setup, pairing, limits
 - [MCP server for AI agents](https://github.com/soma-intelligence/onepass/blob/main/docs/guides/mcp-server-ai-agents.md): let Claude Code, Codex or Cursor use a secret without seeing it
+- [Approve an agent's actions](https://github.com/soma-intelligence/onepass/blob/main/docs/guides/agent-action-approval.md): approve a git push, a deploy or a migration on your iPhone before it runs
 - [SSH agent](https://github.com/soma-intelligence/onepass/blob/main/docs/guides/ssh-agent.md): keys, approvals, supported formats
 - [Command line (CLI)](https://github.com/soma-intelligence/onepass/blob/main/docs/guides/command-line-cli.md): commands, exit codes, onepass:// references, limits
 - [Travel Mode](https://github.com/soma-intelligence/onepass/blob/main/docs/guides/travel-mode.md): remove vaults before a border crossing, bring them back verified

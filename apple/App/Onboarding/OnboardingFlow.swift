@@ -243,7 +243,15 @@ final class OnboardingModel {
     /// while mailbox signup is off in this build.
     var syncChoice: SyncChoice = .default
     var showSyncChoice = false
-    var effectiveSyncChoice: SyncChoice { model.mailboxSignupEnabled ? syncChoice : .iCloud }
+    var effectiveSyncChoice: SyncChoice {
+        guard model.mailboxSignupEnabled else { return .iCloud }
+        // The Cleon server is part of Pro: a store build offers it to no one during the onboarding,
+        // and never shows a paywall there.
+        if case .hosted = syncChoice, !model.entitlement.allows(.cleonServerSync) { return .iCloud }
+        return syncChoice
+    }
+    /// Whether the Cleon server row is offered (not in a store build on the free plan).
+    var offersCleonServer: Bool { model.entitlement.allows(.cleonServerSync) }
     var mailboxSignupEnabled: Bool { model.mailboxSignupEnabled }
     /// The server line of a self-host kit (scanned), or typed in "Mon serveur".
     var restoreServer: URL?

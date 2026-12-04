@@ -1,0 +1,14 @@
+(* formal-lib: agent_control_core.pvl *)
+(* Broken variant of agent_control.pv: the Mac applies an agent order
+   without checking the phone's signature. The authenticity of orders
+   must fail (anyone on CloudKit could stop or revoke the agents); the
+   roster and the external action keep their proofs. *)
+
+query mc: bitstring, p: bitstring, k: bitstring, cl: bitstring,
+      r: bitstring, a: bitstring;
+  event(MacApplied(mc, phone_id, k, cl, r)) ==>
+    event(PhoneOrdered(mc, phone_id, k, cl, r));
+  event(MacRuns(mc, p, r, a)) ==> event(PhoneApproved(mc, p, r, a)).
+
+process
+  AgentControl(sig_skipped)

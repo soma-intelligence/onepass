@@ -1,4 +1,5 @@
 pub mod account;
+pub mod approve;
 pub mod backup;
 pub mod display;
 pub mod exec;

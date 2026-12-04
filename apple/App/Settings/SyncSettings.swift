@@ -42,6 +42,19 @@ struct SyncSettings: View {
     var body: some View {
         Form {
             Group {
+            if model.onCleonServer, !model.entitlement.allows(.cleonServerSync) {
+                // The plan lapsed while this account syncs through the Cleon server: sync keeps
+                // running, nothing switches on its own.
+                Section {
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                        Text("pro.sync.serverBanner.title").font(.headline)
+                        Text("pro.sync.serverBanner.detail").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Button("pro.sync.serverBanner.action") { model.unlock(.cleonServerSync) }
+                        .accessibilityIdentifier("settings.sync.serverBanner.plans")
+                }
+                .accessibilityIdentifier("settings.sync.serverBanner")
+            }
             Section {
                 if model.router != nil {
                     LabeledContent("settings.sync.backend", value: model.syncBackendName)
@@ -72,8 +85,16 @@ struct SyncSettings: View {
             }
             if model.mailboxSignupEnabled, model.coordinator != nil, model.mailbox == nil {
                 Section {
-                    Button("settings.sync.migrate.button") { migrating = true }
-                        .accessibilityIdentifier("settings.sync.migrate")
+                    Button {
+                        guard model.unlock(.cleonServerSync) else { return }
+                        migrating = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text("settings.sync.migrate.button")
+                            ProBadge(.cleonServerSync)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.sync.migrate")
                 }
             }
             if model.ignoredDeletionCount > 0 {

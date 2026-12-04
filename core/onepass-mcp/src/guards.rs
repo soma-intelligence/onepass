@@ -139,5 +139,7 @@ pub fn mcp_client_record(
                 .collect(),
         ),
         ssh_keys: None,
+        lease_granted_at: None,
+        lease_expires_at: None,
     }
 }

@@ -5,6 +5,8 @@ import VaultKit
 /// iCloud, or the user's own server with a "Tester" button (`GET /v1/config`).
 struct SyncChoiceSheet: View {
     @Binding var choice: SyncChoice
+    /// False in a store build on the free plan: the row is not offered, the onboarding shows no paywall.
+    var offersCleonServer = true
     @Environment(\.dismiss) private var dismiss
 
     private enum Option: Hashable { case hosted, iCloud, selfHost }
@@ -19,7 +21,9 @@ struct SyncChoiceSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    row(.hosted, title: MailboxEndpoints.hostedName, detail: "onboarding.syncChoice.hosted.detail")
+                    if offersCleonServer {
+                        row(.hosted, title: MailboxEndpoints.hostedName, detail: "onboarding.syncChoice.hosted.detail")
+                    }
                     row(.iCloud, title: "iCloud", detail: "onboarding.syncChoice.iCloud.detail")
                     row(.selfHost, title: String(localized: "onboarding.syncChoice.selfHost.title"), detail: nil)
                 }
@@ -95,7 +99,7 @@ struct SyncChoiceSheet: View {
 
     private func load() {
         switch choice {
-        case .hosted: option = .hosted
+        case .hosted: option = offersCleonServer ? .hosted : .iCloud
         case .iCloud: option = .iCloud
         case .selfHost(let url, let ca):
             option = .selfHost
@@ -106,7 +110,7 @@ struct SyncChoiceSheet: View {
 
     private func save() {
         switch option {
-        case .hosted: choice = .hosted
+        case .hosted: choice = offersCleonServer ? .hosted : .iCloud
         case .iCloud: choice = .iCloud
         case .selfHost:
             guard let url else { return }

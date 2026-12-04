@@ -62,6 +62,7 @@ struct ItemAttachmentsSection: View {
                 .overlay { if busy { ProgressView().controlSize(.small) } }
             }
             .accessibilityIdentifier("item.attachments")
+            .paywallHost()
             #if DEBUG
             .task(id: item.attachments.first?.id) {
                 // Captures (`-OnePassDebugAttachmentPreview YES`): the first file opens in the preview.
@@ -147,12 +148,17 @@ struct ItemAttachmentsSection: View {
 
     private var addButton: some View {
         Button {
+            guard model.unlock(.attachments) else { return }
             errorMessage = nil
             picking = true
         } label: {
-            Label("item.addFile", systemImage: "paperclip")
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
+            HStack(spacing: 8) {
+                Label("item.addFile", systemImage: "paperclip")
+                ProBadge(.attachments)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.readableAccent)

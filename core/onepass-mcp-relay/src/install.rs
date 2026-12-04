@@ -181,7 +181,7 @@ fn parse_args(args: &[OsString]) -> Result<Options, Error> {
 
 /// The socket of the app: `<container>/.onepass/mcp.sock`, the container
 /// being the sandbox `Data` folder of the app (`NSHomeDirectory()` there).
-fn default_socket(home: &Path) -> PathBuf {
+pub fn default_socket(home: &Path) -> PathBuf {
     home.join("Library/Containers")
         .join(APP_ID)
         .join("Data/.onepass/mcp.sock")

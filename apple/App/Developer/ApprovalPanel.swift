@@ -159,6 +159,13 @@ struct ApprovalView: View {
             }
         }
         Text(Self.actionTitle(r.action)).font(.title3.weight(.semibold))
+        if r.action == "external_action" {
+            // The text is the agent's (or its hook's): read it before approving.
+            Label("agents.externalWarning", systemImage: "exclamationmark.shield")
+                .font(.callout)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
         // A web fill: the site the values go to, in large type (spec 4).
         let isFill = r.action == "fill_login" || r.action == "fill_card"
         if isFill, let site = r.details.first(where: { $0.label == "site" })?.value {

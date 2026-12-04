@@ -47,6 +47,8 @@ final class AppModel {
     @ObservationIgnored var orgSessions: [String: OrgSession] = [:]
     /// The org client of each managed slot, under its org session.
     @ObservationIgnored var orgBackends: [String: any OrgBackend] = [:]
+    /// Managed slots whose org session a background load is reading (`loadOtherOrgSessions`).
+    @ObservationIgnored var orgLoading: Set<String> = []
     #if DEBUG
     /// Screenshots (`-OnePassDemoOrg`): a fake organisation the Organisation page shows for the
     /// personal demo account (`shownOrgSession`). Never set outside the demo.
@@ -89,6 +91,8 @@ final class AppModel {
     /// The iPhone that approves the agents' requests and unlocks for them (agent-ready spec 5 to 7),
     /// with the remote unlock coordinator (CloudKit builds only).
     let phoneApprovals: PhoneApprovals
+    /// Réglages > Développeur > Agents: the paired programs as identities (agent identity spec 5).
+    let developerAgents: DeveloperAgents
     /// "Installer dans un agent": the bundled relay's `install` (spec 8).
     let agentInstaller: AgentInstaller
     #endif
@@ -272,6 +276,15 @@ final class AppModel {
     /// The newest request seen while not unlocked (spent: there was nothing to lock).
     @ObservationIgnored private var spentLockRequest: Date?
 
+    /// The StoreKit client of Cléon Pro and Famille (started in `start()`).
+    let store = CleonStore()
+    /// The paywall sheet, attached once at the root (`ProGate.swift`). Nil while closed.
+    var paywall: PaywallRequest?
+    /// Views that can present the paywall, oldest first: only the last one does (`PaywallHost`).
+    var paywallHosts: [UUID] = []
+    /// Switches off what a dropped plan no longer includes (`DowngradeController`).
+    @ObservationIgnored lazy var downgrade = DowngradeController(model: self)
+
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var started = false
     /// At most one automatic biometric attempt per lock presentation, whatever the number of
@@ -450,6 +463,7 @@ final class AppModel {
         let vault = session
         let unlockCoordinator = macChannel.map { RemoteUnlockCoordinator(vault: vault, hosts: hosts, channel: $0) }
         phoneApprovals = PhoneApprovals(vault: vault, hosts: hosts, coordinator: unlockCoordinator)
+        developerAgents = DeveloperAgents(vault: vault, hosts: hosts, coordinator: unlockCoordinator)
         #if DEBUG
         // Demo data and UI tests never run the real relay against the real home.
         agentInstaller = demo != nil || isolated
@@ -559,6 +573,7 @@ final class AppModel {
         case "profile": page = .profile
         // Travel screenshots: Réglages > Travel Mode in its sheet.
         case "travel": travelSheet = .exit
+        case "travelEnter": travelSheet = .enter
         default: break
         }
         #endif
@@ -602,6 +617,8 @@ final class AppModel {
         }
         #endif
         tasks.append(Task { [weak self] in await self?.refreshAutoFillStatus() })
+        tasks.append(Task { [weak self] in await self?.store.start() })
+        trackEntitlement()
         // A recovery asked by an organizer shows at launch, locked or not (sharing spec 11.5).
         tasks.append(Task { [weak self] in await self?.primarySession.refreshRecoveryAlerts() })
         guard let router else { return }
@@ -722,6 +739,12 @@ final class AppModel {
     /// A background push (CloudKit or the mailbox's silent wake): one round through the router,
     /// cut at the push budget.
     func silentPush() async -> Bool {
+        #if os(macOS)
+        // A phone's agent order (revoke, suspend, stop) wakes the Mac too: read it now.
+        if let coordinator = phoneApprovals.coordinator {
+            Task { await coordinator.checkAgentOrders() }
+        }
+        #endif
         guard let router, let syncStore, let mailbox else {
             if let coordinator { await coordinator.syncNow() }
             return coordinator != nil
@@ -825,6 +848,8 @@ final class AppModel {
             screenCameBack()
             #endif
             iconEpoch &+= 1
+            // A subscription that ran out while the app was away.
+            Task { await store.refresh() }
             biometricAutoPrompt.scenePhaseChanged(.active)
             accounts.scenePhaseChanged(.active)
             // A lock asked by a Control while the app was in the background or not notified.
@@ -1304,6 +1329,8 @@ final class AppModel {
         if state == .unlocked {
             // The account of a store is bound to its slot once known (M4, M5).
             accounts.bindIfNeeded(accounts.activeSlot)
+            // The Pro card counts its two weeks from the first unlock (written once).
+            ProOfferStore.recordFirstUse()
             consumePendingRoute()
             // "Me prévenir": a report after each unlock, so new findings are notified even when the
             // Watchtower page stays closed. Off: Watchtower runs only when its page is shown.
@@ -1356,6 +1383,8 @@ final class AppModel {
     /// A trip marked automatic starts (spec 2026-11-14): its one attempt runs at this unlock. A
     /// failure shows the trip's card with the reason instead.
     private func enterTravelForTripIfDue() {
+        // A lapsed plan skips the automatic entry without a word: no paywall at an unlock.
+        guard entitlement.allows(.travelMode) else { return }
         // Claimed before the Task starts: the card's Oui cannot slip in a second entry meanwhile.
         guard let id = travel.unlocked(travelling: session.isTravelling), travel.beginEntry() else { return }
         Task {

@@ -172,6 +172,8 @@ struct RootView: View {
                 case .create(let look): OrgCreateSheet(look: look)
                 }
             }
+            // The one paywall of Cleon Pro, opened by `AppModel.unlock(_:)` (`PaywallHost`).
+            .paywallHost()
             .sheet(isPresented: Binding(
                 get: { model.showAllAccountsSearch && model.accounts.unifiedSearch },
                 set: { model.showAllAccountsSearch = $0 })) {

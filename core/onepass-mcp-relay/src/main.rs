@@ -36,7 +36,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 use zeroize::Zeroizing;
 
-const USAGE: &str = "usage: onepass-mcp --socket <path>\n       onepass-mcp install|uninstall --client <claude-code|claude-desktop|codex|cursor> [--dry-run] [--force] [--with-docs] [--home <dir>] [--socket <path>]";
+const USAGE: &str = "usage: onepass-mcp --socket <path>\n       onepass-mcp approve --action <text> [--detail <label>=<value>]... [--reason <text>] [--wait] [--timeout <seconds>] [--socket <path>]\n       onepass-mcp install|uninstall --client <claude-code|claude-desktop|codex|cursor> [--dry-run] [--force] [--with-docs] [--home <dir>] [--socket <path>]";
 
 /// `EX_USAGE` of sysexits.h.
 const EXIT_USAGE: u8 = 64;
@@ -67,6 +67,9 @@ fn main() -> ExitCode {
         Some("uninstall") => Some(install::Action::Uninstall),
         _ => None,
     };
+    if args.first().and_then(|a| a.to_str()) == Some("approve") {
+        return ExitCode::from(approve_main(&args[1..]));
+    }
     if let Some(action) = action {
         return match install::run(action, &args[1..], &mut io::stdout()) {
             Ok(()) => ExitCode::SUCCESS,
@@ -104,6 +107,57 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         }
+    }
+}
+
+/// `onepass-mcp approve ...`: the exit code (see [`approve`]).
+fn approve_main(args: &[OsString]) -> u8 {
+    use onepass_mcp_relay::approve;
+    let o = match approve::parse(args) {
+        Ok(o) => o,
+        Err(m) => {
+            eprintln!("onepass-mcp: {m}\n{}", approve::USAGE);
+            return approve::EXIT_USAGE;
+        }
+    };
+    #[cfg(not(unix))]
+    {
+        let _ = o;
+        eprintln!("onepass-mcp: approvals are not available on this system yet");
+        approve::EXIT_UNAVAILABLE
+    }
+    #[cfg(unix)]
+    {
+        let socket = match o.socket.clone() {
+            Some(s) => s,
+            None => match std::env::var_os("HOME").filter(|h| !h.is_empty()) {
+                Some(home) => install::default_socket(Path::new(&home)),
+                None => {
+                    eprintln!("onepass-mcp: HOME is not set, pass --socket");
+                    return approve::EXIT_USAGE;
+                }
+            },
+        };
+        let hello = hello();
+        let Ok(stream) = UnixStream::connect(&socket) else {
+            eprintln!("onepass-mcp: Cleon is not running or not reachable");
+            return approve::EXIT_UNAVAILABLE;
+        };
+        let code = approve::run_on(stream, &hello, &o, &mut |code| {
+            eprintln!("Approuve sur ton Mac ou ton iPhone, code {code}");
+        });
+        match code {
+            approve::EXIT_APPROVED => {}
+            approve::EXIT_DENIED => eprintln!("onepass-mcp: refused"),
+            approve::EXIT_TIMEOUT => eprintln!("onepass-mcp: no answer in time"),
+            approve::EXIT_UNAVAILABLE => {
+                eprintln!("onepass-mcp: Cleon is locked or not reachable")
+            }
+            _ => eprintln!(
+                "onepass-mcp: Cleon refused to ask (agent not paired, lease ended or limit)"
+            ),
+        }
+        code
     }
 }
 

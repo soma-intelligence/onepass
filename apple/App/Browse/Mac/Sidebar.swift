@@ -248,6 +248,25 @@ struct Sidebar: View {
                         .padding(.top, 10)
                     #endif
                 }
+                #if os(macOS)
+                ProOfferCard {
+                    $0.padding(Theme.Space.m)
+                        .background(.thickMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.08))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.bottom, Theme.Space.xs)
+                }
+                #else
+                ProOfferCard {
+                    $0.padding(Theme.Space.m)
+                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+                        .padding(.horizontal, 10)
+                        .padding(.top, 10)
+                }
+                #endif
                 if model.showsSafariSetupCard {
                     #if os(macOS)
                     SafariSetupCard()

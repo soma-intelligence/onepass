@@ -1203,4 +1203,195 @@ mod mcp {
             .expect("run_with_secrets in the report");
         assert_eq!(entry.approved_on.as_deref(), Some("phone:7f3a9c"));
     }
+
+    /// Waits until `ok` holds (at most about 6 s).
+    fn wait_until(mut ok: impl FnMut() -> bool) {
+        for _ in 0..300 {
+            if ok() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        panic!("condition not met in time");
+    }
+
+    fn renewals(ui: &ScriptedUi) -> usize {
+        ui.asked
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|a| a.action == "renew_lease")
+            .count()
+    }
+
+    #[test]
+    fn agents_are_listed_suspended_renewed_stopped_and_revoked() {
+        let fx = fixture();
+        exposed(&fx);
+        let ui = ScriptedUi::new(FfiDecision::AllowOnce, true);
+        let host = start(&fx, ui.clone());
+        let data = fx.data();
+        let mut r = Relay::connect(&fx.mcp_socket(), signed_client());
+        initialize(&mut r);
+        wait_until(|| !fx.session.clone().agents(data.clone()).unwrap().is_empty());
+        let listed = r.call(
+            2,
+            "tools/call",
+            serde_json::json!({"name": "list_vaults", "arguments": {}}),
+            &no_exec,
+        );
+        assert_eq!(listed["result"]["isError"], false, "{listed}");
+
+        // A new pairing gets the default lease; the open session and the
+        // last signed audit line show.
+        let agent = &fx.session.clone().agents(data.clone()).unwrap()[0];
+        assert_eq!(agent.id, "team:TEAMID0001:com.exemple.agent");
+        assert_eq!(agent.code, "com.exemple.agent (TEAMID0001)");
+        assert!(agent.signed);
+        assert_eq!(agent.lease_state, FfiLeaseState::Active);
+        assert_eq!(
+            agent.lease_expires_at.unwrap() - agent.lease_granted_at.unwrap(),
+            30 * 86_400
+        );
+        assert_eq!(agent.connections, 1);
+        assert_eq!(agent.last_action.as_deref(), Some("list_vaults"));
+        assert!(agent.actions_30d >= 1);
+        let id = agent.id.clone();
+
+        // Suspended: the lease ends now and the open session ends.
+        fx.session
+            .clone()
+            .suspend_agent(data.clone(), id.clone(), Some("mac".into()))
+            .unwrap();
+        assert!(r.closed());
+        let agent = &fx.session.clone().agents(data.clone()).unwrap()[0];
+        assert_eq!(agent.lease_state, FfiLeaseState::Expired);
+        wait_until(|| fx.session.clone().agents(data.clone()).unwrap()[0].connections == 0);
+
+        // Back: the owner is asked once (the admission and the refusal
+        // share one question) to renew. The scripted owner answers at once,
+        // so the renewal may land before the session starts; a session
+        // started before it refuses the call.
+        let mut r = Relay::connect(&fx.mcp_socket(), signed_client());
+        initialize(&mut r);
+        let refused = r.call(
+            2,
+            "tools/call",
+            serde_json::json!({"name": "list_vaults", "arguments": {}}),
+            &no_exec,
+        );
+        if refused["result"]["isError"] == true {
+            assert!(refused.to_string().contains("lease expired"), "{refused}");
+        }
+        wait_until(|| {
+            fx.session.clone().agents(data.clone()).unwrap()[0].lease_state == FfiLeaseState::Active
+        });
+        assert_eq!(renewals(&ui), 1);
+        let asked = ui.asked.lock().unwrap().last().cloned().unwrap();
+        assert!(asked.strong_required);
+        assert!(!asked.remember_allowed);
+        // Touch ID on the Mac for a renewal answered there.
+        assert!(ui.presence_checks.load(Ordering::SeqCst) >= 1);
+        let listed = r.call(
+            3,
+            "tools/call",
+            serde_json::json!({"name": "list_vaults", "arguments": {}}),
+            &no_exec,
+        );
+        assert_eq!(listed["result"]["isError"], false, "{listed}");
+
+        // The kill switch: every session ends, every lease too.
+        let ended = fx
+            .session
+            .clone()
+            .stop_all_agents(data.clone(), Some("mac".into()))
+            .unwrap();
+        assert_eq!(ended, 1);
+        assert!(r.closed());
+        assert_eq!(
+            fx.session.clone().agents(data.clone()).unwrap()[0].lease_state,
+            FfiLeaseState::Expired
+        );
+
+        // Revoked: unpaired.
+        fx.session
+            .clone()
+            .revoke_agent(data.clone(), id.clone(), Some("mac".into()))
+            .unwrap();
+        assert!(fx.session.clone().agents(data.clone()).unwrap().is_empty());
+        assert_eq!(
+            fx.session
+                .clone()
+                .revoke_agent(data.clone(), id, None)
+                .unwrap_err(),
+            OnePassError::NotFound
+        );
+        host.stop();
+
+        let actions: Vec<String> = fx
+            .session
+            .clone()
+            .audit_report(data)
+            .unwrap()
+            .entries
+            .into_iter()
+            .map(|e| e.action)
+            .collect();
+        for want in [
+            "client_paired",
+            "client_suspended",
+            "client_lease_renewed",
+            "agents_stopped",
+            "client_unpaired",
+        ] {
+            assert!(actions.iter().any(|a| a == want), "{want} in {actions:?}");
+        }
+    }
+
+    #[test]
+    fn a_refused_renewal_keeps_the_agent_out_and_is_audited() {
+        let fx = fixture();
+        exposed(&fx);
+        let ui = ScriptedUi::new(FfiDecision::AllowOnce, true);
+        let host = start(&fx, ui.clone());
+        let data = fx.data();
+        let mut r = Relay::connect(&fx.mcp_socket(), signed_client());
+        initialize(&mut r);
+        wait_until(|| !fx.session.clone().agents(data.clone()).unwrap().is_empty());
+        let id = fx.session.clone().agents(data.clone()).unwrap()[0]
+            .id
+            .clone();
+        fx.session
+            .clone()
+            .suspend_agent(data.clone(), id, None)
+            .unwrap();
+        *ui.answer.lock().unwrap() = FfiDecision::Deny;
+        let mut r = Relay::connect(&fx.mcp_socket(), signed_client());
+        initialize(&mut r);
+        wait_until(|| renewals(&ui) == 1);
+        wait_until(|| {
+            fx.session
+                .clone()
+                .audit_report(data.clone())
+                .unwrap()
+                .entries
+                .iter()
+                .any(|e| e.action == "client_lease_renewal_denied")
+        });
+        // Refused: not asked again at once, still out.
+        let refused = r.call(
+            2,
+            "tools/call",
+            serde_json::json!({"name": "list_vaults", "arguments": {}}),
+            &no_exec,
+        );
+        assert_eq!(refused["result"]["isError"], true, "{refused}");
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!(renewals(&ui), 1);
+        assert_eq!(
+            fx.session.clone().agents(data).unwrap()[0].lease_state,
+            FfiLeaseState::Expired
+        );
+        host.stop();
+    }
 }

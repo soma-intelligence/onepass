@@ -1843,3 +1843,42 @@ fn guard_status_off_and_enable_refused_without_pinned_realms() {
     let read = run(dir.path(), &["read", "onepass://Personnel/GitHub/password"]);
     assert_eq!(read.code, 0, "{}", read.stderr);
 }
+
+/// `onepass approve` becomes the relay named by `ONEPASS_MCP_RELAY`, with
+/// its arguments, and keeps its exit code (agent action approval spec 5).
+#[cfg(unix)]
+#[test]
+fn approve_hands_over_to_the_relay() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let relay = dir.path().join("relay");
+    let seen = dir.path().join("seen");
+    fs::write(
+        &relay,
+        format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\nexit 3\n",
+            seen.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&relay, fs::Permissions::from_mode(0o755)).unwrap();
+    let out = Command::cargo_bin("onepass")
+        .unwrap()
+        .env("ONEPASS_MCP_RELAY", &relay)
+        .args(["approve", "--action", "git push origin main", "--wait"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(3));
+    assert_eq!(
+        fs::read_to_string(&seen).unwrap(),
+        "approve\n--action\ngit push origin main\n--wait\n"
+    );
+    // No relay: 69, and nothing asked.
+    let out = Command::cargo_bin("onepass")
+        .unwrap()
+        .env("ONEPASS_MCP_RELAY", dir.path().join("missing"))
+        .args(["approve", "--action", "x"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(69));
+}

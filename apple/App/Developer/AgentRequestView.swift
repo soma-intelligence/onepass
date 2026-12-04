@@ -26,6 +26,9 @@ enum AgentRequestText {
         case "tab": String(localized: "developer.tabLabel")
         case "card": String(localized: "developer.cardLabel")
         case "browser": String(localized: "developer.browserLabel")
+        case "action": String(localized: "agents.detailAction")
+        case "reason": String(localized: "agents.detailReason")
+        case "lease_days": String(localized: "agents.leaseLength")
         default: label
         }
     }
@@ -34,6 +37,7 @@ enum AgentRequestText {
         // Only the browser row names a browser kind: "cdp" elsewhere (a tab
         // title, a site) is shown as it is.
         if label == "browser" && value == "cdp" { return String(localized: "developer.cdpBrowser") }
+        if label == "lease_days", let days = Int(value) { return String(localized: "agents.days \(days)") }
         switch value {
         case "yes": return String(localized: "oui")
         case "no": return String(localized: "developer.no")
@@ -53,6 +57,8 @@ enum AgentRequestText {
         case "remote_unlock_pair": String(localized: "developer.turnOnRemoteUnlock")
         case "fill_login": String(localized: "developer.fillLoginInPage")
         case "fill_card": String(localized: "developer.fillCardInPage")
+        case "external_action": String(localized: "agents.externalAction")
+        case "renew_lease": String(localized: "agents.renewLeaseAction")
         default: action
         }
     }
@@ -128,6 +134,13 @@ struct AgentRequestView: View {
                      : AgentRequestText.actionTitle(body_.action))
                     .font(.title3.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
+                if request.isExternalAction {
+                    // The text is the agent's (or its hook's): read it before approving.
+                    Label("agents.externalWarning", systemImage: "exclamationmark.shield")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if request.isUnlock, let minutes = body_.windowMinutes {
                     Label("developer.agentsWindow \(Self.duration(minutes))", systemImage: "timer")
                         .font(.callout)

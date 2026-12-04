@@ -36,6 +36,9 @@ settings:
     SWIFT_EMIT_LOC_STRINGS: YES
     # Signing identity, as build settings only (a personal team overrides them, see
     # scripts/install-iphone.sh; never edit an entitlements file or a bundle id below for it).
+    # YES only in store builds (ship.sh sets it at release time). Every other build, AGPL builds
+    # from source included, has all features unlocked; read as Info.plist CleonStoreBuild.
+    CLEON_STORE_BUILD: NO
     # Bundle id base: the app; its extensions and the watch app add a suffix.
     ONEPASS_BUNDLE_ID_PREFIX: me.somalabs.onepass
     # App Group of the app, the AutoFill extension, the widgets and the notification extension:
@@ -189,6 +192,7 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         AppIdentifierPrefix: $(AppIdentifierPrefix)
         OnePassKeychainGroup: $(ONEPASS_KEYCHAIN_GROUP)
+        CleonStoreBuild: $(CLEON_STORE_BUILD)
         OnePassMailboxURL: $(ONEPASS_MAILBOX_URL)
         OnePassMailboxSignup: $(ONEPASS_MAILBOX_SIGNUP)
         OnePassAppGroup: $(ONEPASS_APP_GROUP)
@@ -920,6 +924,7 @@ schemes:
             fi
     run:
       config: Debug
+      storeKitConfiguration: Cleon.storekit
     test:
       config: Debug
       targets:

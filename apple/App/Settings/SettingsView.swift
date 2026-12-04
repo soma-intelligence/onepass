@@ -225,6 +225,8 @@ struct SettingsView: View {
         // Not a tap gesture on the stack or the pages: on iOS 27 it swallows the taps of the
         // navigation rows and pickers below it. Opening or leaving a page counts as activity.
         .onChange(of: path) { model.session.noteActivity() }
+        // Réglages is a sheet: the paywall must present from here, not from under it.
+        .paywallHost()
         .onAppear {
             SettingsTiming.mark("shown")
             // A page asked by another screen (Profil > Synchronisation, Sécurité): opened on top.
@@ -245,6 +247,9 @@ struct SettingsView: View {
                     SettingsAccountHeader()
                 }
                 .accessibilityIdentifier("settings.account")
+            }
+            if RXPlus.offered {
+                Section { planRows }
             }
             Section {
                 row(.general)
@@ -281,6 +286,34 @@ struct SettingsView: View {
         .settingsPage("Réglages")
         .toolbar { doneItem }
         .sheet(isPresented: $showsFeatureRequest) { FeatureRequestSheet() }
+    }
+
+    /// The plan of the classic list: free offers Cleon Pro, a plan names itself and, when the store
+    /// holds it, offers to manage it.
+    private static let planTint = Color(red: 0.30, green: 0.35, blue: 0.85)
+
+    @ViewBuilder private var planRows: some View {
+        let plan = model.planSummary
+        if plan.tier == .free {
+            Button {
+                model.paywall = PaywallRequest(feature: nil)
+            } label: {
+                SettingsRowLabel(title: plan.title, symbol: "sparkles", color: Self.planTint)
+                    .foregroundStyle(.primary)
+            }
+            .accessibilityIdentifier("settings.plan")
+        } else {
+            SettingsRowLabel(title: plan.title, symbol: "sparkles", color: Self.planTint)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("settings.plan")
+            if plan.managedByStore {
+                ManageSubscriptionButton {
+                    SettingsRowLabel(title: Text("pro.settings.manage"), symbol: "creditcard.fill", color: Self.planTint)
+                        .foregroundStyle(.primary)
+                }
+                .accessibilityIdentifier("settings.plan.manage")
+            }
+        }
     }
 
     /// "Suggérer une fonctionnalité": a sheet over Réglages, the row drawn like the others.
@@ -562,6 +595,9 @@ struct MacSettingsView: View {
             } else if model.session.state == .unlocked {
                 NavigationSplitView {
                     List(selection: $page) {
+                        if RXPlus.offered {
+                            Section { planRows }
+                        }
                         Section {
                             ForEach([SettingsPage.general, .security, .autofill, .sync], id: \.self) { row($0) }
                         }
@@ -608,6 +644,48 @@ struct MacSettingsView: View {
         .onChange(of: model.settingsPageRequest) { takeRequest() }
         .simultaneousGesture(TapGesture().onEnded { model.session.noteActivity() })
         .sheet(isPresented: $showsFeatureRequest) { FeatureRequestSheet() }
+        // The Réglages window is its own scene: the paywall opens here, not in a window behind.
+        .paywallHost()
+    }
+
+    /// The plan, in the sidebar's look: free offers Cleon Pro, a plan names itself and, when the
+    /// store holds it, offers to manage it (the App Store's subscriptions page).
+    @ViewBuilder private var planRows: some View {
+        let plan = model.planSummary
+        if plan.tier == .free {
+            Button {
+                model.paywall = PaywallRequest(feature: nil)
+            } label: {
+                planLabel(plan.title, symbol: "sparkles")
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("settings.plan")
+        } else {
+            planLabel(plan.title, symbol: "sparkles")
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("settings.plan")
+            if plan.managedByStore {
+                ManageSubscriptionButton { planLabel(Text("pro.settings.manage"), symbol: "creditcard.fill") }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("settings.plan.manage")
+            }
+        }
+    }
+
+    private func planLabel(_ title: Text, symbol: String) -> some View {
+        Label {
+            title
+        } icon: {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(Color(red: 0.30, green: 0.35, blue: 0.85),
+                            in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
     }
 
     /// "Suggérer une fonctionnalité": opens its sheet, nothing selected (the sidebar rows' look).

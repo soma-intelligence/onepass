@@ -478,7 +478,10 @@ struct VaultEditorView: View {
                 Button {
                     sharingVault = true
                 } label: {
-                    Label("sharing.vault.share", systemImage: "person.crop.circle.badge.plus")
+                    HStack(spacing: 8) {
+                        Label("sharing.vault.share", systemImage: "person.crop.circle.badge.plus")
+                        ProBadge(.sharing)
+                    }
                 }
                 .accessibilityIdentifier("vault.editor.share")
                 .sheet(isPresented: $sharingVault) { ShareVaultSheet(vaultID: vault.id) }

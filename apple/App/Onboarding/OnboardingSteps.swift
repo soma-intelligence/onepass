@@ -586,7 +586,7 @@ private struct PasswordStep: View {
                 .font(.footnote)
                 .accessibilityIdentifier("onboarding.syncChoice")
                 .sheet(isPresented: $model.showSyncChoice) {
-                    SyncChoiceSheet(choice: $model.syncChoice)
+                    SyncChoiceSheet(choice: $model.syncChoice, offersCleonServer: model.offersCleonServer)
                 }
         }
         VStack(alignment: .leading, spacing: 10) {

@@ -1116,6 +1116,8 @@ mod tests {
             paired_at,
             mcp_scopes: None,
             ssh_keys: None,
+            lease_granted_at: None,
+            lease_expires_at: None,
         };
         let mut reg = ClientRegistry::empty(ACC);
         reg.clients.push(rec(1_000));

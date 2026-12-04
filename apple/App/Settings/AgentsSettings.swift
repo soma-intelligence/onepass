@@ -54,11 +54,17 @@ struct AgentsSettings: View {
                 }
                 .accessibilityIdentifier("agents.pending")
             } else {
-                Button("settings.approveRequestsOnIphone") {
+                Button {
+                    guard model.unlock(.developerTools) else { return }
                     run {
                         try await agents.enable()
                         // The alert of a request (time sensitive, no action in it).
                         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+                    }
+                } label: {
+                    HStack(spacing: Theme.Space.s) {
+                        Text("settings.approveRequestsOnIphone")
+                        ProBadge(.developerTools)
                     }
                 }
                 .accessibilityIdentifier("agents.enable")
@@ -81,6 +87,21 @@ struct AgentsSettings: View {
             }
         } footer: {
             SettingsFootnote("settings.agents.footer")
+        }
+
+        if agents.isEnabled {
+            Section {
+                NavigationLink {
+                    MyAgentsView(agents: agents)
+                } label: {
+                    LabeledContent("agents.mine") {
+                        Text(verbatim: "\(agents.rosters.reduce(0) { $0 + $1.agents.count })")
+                    }
+                }
+                .accessibilityIdentifier("agents.mine")
+            } footer: {
+                SettingsFootnote("agents.mineFooter")
+            }
         }
 
         ForEach(agents.macs) { mac in

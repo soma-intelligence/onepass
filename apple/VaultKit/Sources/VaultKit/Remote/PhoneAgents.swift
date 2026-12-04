@@ -41,7 +41,14 @@ public final class PhoneAgents {
     public private(set) var macs: [Mac] = []
     /// This phone is a phone approver of the account (its approval keys are in the signed list).
     public private(set) var isEnabled = false
+    /// A lapsed plan turned the approval off on this phone (`suspendForPlan`): refresh keeps it off
+    /// until `enable()` runs again. Not persisted; the launch pass of the plan sets it again.
+    @ObservationIgnored private var suspendedByPlan = false
     public private(set) var log: [LogLine] = []
+    /// "Mes agents": the last signed roster of each Mac (agent identity spec 4.1), newest first.
+    public private(set) var rosters: [FfiAgentRoster] = []
+    /// Orders sent from here and not yet seen in a newer roster: client id (or "*" for all) per Mac.
+    public private(set) var sentOrders: [String: Set<String>] = [:]
     /// Set when a request arrives or a notification is tapped; the app shows the request screen.
     public var showRequests = false
     /// A remote transport exists (CloudKit build).
@@ -119,6 +126,7 @@ public final class PhoneAgents {
         let old = responder
         responder = nil
         requests = []
+        rosters = []
         await old?.stop()
     }
 
@@ -133,6 +141,7 @@ public final class PhoneAgents {
         requests = await responder.pending()
         clockLooksWrong = await responder.clockLooksWrong
         faceIDNeedsReset = await responder.faceIDNeedsReset
+        await pullRosters()
         if requests.contains(where: { !before.contains($0.id) }) { showRequests = true }
     }
 
@@ -155,7 +164,7 @@ public final class PhoneAgents {
         }.value
         guard let (approvers, me) = try? await vault.read({ core in (try core.approvers(), core.thisDeviceId()) })
         else { return }
-        isEnabled = hasKeys && approvers.contains { $0.deviceId == me && $0.role == .phone }
+        isEnabled = hasKeys && !suspendedByPlan && approvers.contains { $0.deviceId == me && $0.role == .phone }
         let now = Date()
         windows = windows.filter { $0.value > now }
         macs = approvers.filter { $0.role == .mac }.map {
@@ -173,6 +182,7 @@ public final class PhoneAgents {
     /// Makes this iPhone an approver (spec 4): its approval keys (this device only) join the signed
     /// list, the Face ID item every answer reads is written, and the CloudKit push is subscribed.
     public func enable() async throws {
+        suspendedByPlan = false
         let approverKeys = self.approverKeys
         let keyring = self.keyring
         let keys = try await Task.detached { () throws -> FfiApproverKeys in
@@ -191,6 +201,13 @@ public final class PhoneAgents {
         #endif
         await sessionChanged()
         await refresh()
+    }
+
+    /// The plan no longer includes agents: this phone stops approving. Keys and enrollments stay,
+    /// so enabling again after a new purchase needs no new pairing.
+    public func suspendForPlan() {
+        suspendedByPlan = true
+        isEnabled = false
     }
 
     // MARK: - Answers
@@ -241,6 +258,52 @@ public final class PhoneAgents {
         try await responder.lockNow(mac: mac)
         windows.removeValue(forKey: mac)
         await refresh()
+    }
+
+    // MARK: - Agents
+
+    private func pullRosters() async {
+        guard let responder else { return }
+        let next = await responder.rosters()
+        // A newer roster from a Mac settles the orders sent to it before.
+        for roster in next {
+            if let old = rosters.first(where: { $0.mac == roster.mac }), old.createdAt < roster.createdAt {
+                sentOrders.removeValue(forKey: roster.mac)
+            }
+        }
+        rosters = next
+    }
+
+    /// Reads the rosters again (the page appears).
+    public func refreshRosters() async {
+        await pullRosters()
+    }
+
+    /// "Suspendre" on the iPhone: the agent's lease ends on `mac` at once; renewing needs the Mac.
+    public func suspend(agent: String, on mac: String) async throws {
+        try await order(.suspendAgent, clientId: agent, mac: mac)
+    }
+
+    /// "Révoquer": the agent is unpaired on `mac`.
+    public func revoke(agent: String, on mac: String) async throws {
+        try await order(.revokeAgent, clientId: agent, mac: mac)
+    }
+
+    /// "Couper tous les agents" of `mac`.
+    public func stopAll(on mac: String) async throws {
+        try await order(.stopAllAgents, clientId: nil, mac: mac)
+    }
+
+    private func order(_ kind: FfiNoticeKind, clientId: String?, mac: String) async throws {
+        guard vault.state == .unlocked, let responder else { throw RemoteResponderError.unavailable }
+        try await responder.order(kind, clientId: clientId, mac: mac)
+        sentOrders[mac, default: []].insert(clientId ?? "*")
+    }
+
+    /// An order for this agent left this phone and the Mac has not sent a newer roster yet.
+    public func orderSent(agent: String, on mac: String) -> Bool {
+        guard let sent = sentOrders[mac] else { return false }
+        return sent.contains(agent) || sent.contains("*")
     }
 
     // MARK: - Journal

@@ -73,6 +73,7 @@ struct OrgCreateSheet: View {
         .onAppear {
             if server.isEmpty { server = Self.defaultServer() }
         }
+        .paywallHost()
     }
 
     /// The server the device management profile names, else the hosted one.
@@ -93,6 +94,7 @@ struct OrgCreateSheet: View {
 
     private func create() {
         guard canCreate else { return }
+        guard model.unlock(.organizations) else { return }
         guard let url = URL(string: trimmed(server)) else {
             errorMessage = AccountsError.serverUnavailable.message
             return

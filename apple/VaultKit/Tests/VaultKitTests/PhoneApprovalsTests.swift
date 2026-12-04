@@ -70,7 +70,8 @@ struct PhoneApprovalsTests {
         #expect(card.unlockPhone == nil)
         #expect(card.errorMessage != nil)
         #expect(try f.store.load() == nil)
-        #expect(f.channel.stored().isEmpty)
+        // Only the agent roster the unlock sends (agent identity spec 4), no enrollment.
+        #expect(f.channel.stored().allSatisfy { $0.id.hasPrefix("roster-") })
 
         // Touch ID accepted: `C` kept here, `K_r` on its way to the phone, the code shown.
         await card.setUnlockFromPhone(true)
@@ -78,7 +79,7 @@ struct PhoneApprovalsTests {
         #expect(card.errorMessage == nil)
         #expect(card.pairingCode?.isEmpty == false)
         #expect(try f.store.load() != nil)
-        #expect(f.channel.stored().contains { $0.to == f.phone.id })
+        #expect(f.channel.stored().contains { $0.to == f.phone.id && !$0.id.hasPrefix("roster-") })
 
         // Off: `C` erased on this Mac.
         await card.setUnlockFromPhone(false)

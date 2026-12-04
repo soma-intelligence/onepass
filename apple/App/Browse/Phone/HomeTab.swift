@@ -86,6 +86,7 @@ struct HomeTab: View {
                                 .padding(Theme.Space.l)
                                 .phoneCard()
                         }
+                        if !searchActive { ProOfferCard { $0.padding(Theme.Space.l).phoneCard() } }
                         if showsNearby { HomeNearbyCard() }
                         if showsCrypto { HomeCryptoCard() }
                         if showsProfile { HomeProfileCard(summary: session.mainIdentity) }
@@ -171,6 +172,7 @@ struct HomeTab: View {
         if model.showsSafariSetupCard, !searchActive {
             SafariSetupCard().padding(Theme.Space.l).phoneCard()
         }
+        if !searchActive { ProOfferCard { $0.padding(Theme.Space.l).phoneCard() } }
         if showsNearby { HomeNearbyCard() }
         if showsCrypto { HomeCryptoCard() }
         if showsProfile { HomeProfileCard(summary: session.mainIdentity) }
