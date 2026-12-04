@@ -47,13 +47,13 @@ Ruling: trust on first use of the privacy key, no entitlement check on the serve
 
 ### 4.2 Ownership code
 
-1. `POST /v1/privacy/emails/code {email}`: the server makes a 6-digit code, stores SHA-256(code, key id, email HMAC) with a 10-minute expiry and 5 attempts, and emails it (section 8.3 mailer). Limits: 5 codes per hour per key and per client IP (IP stored as an HMAC), 5 addresses per key.
-2. `POST /v1/privacy/emails/verify {email, code}`: on a match the address becomes verified for that key. The address is stored as HMAC-SHA256 under `PRIVACY_EMAIL_HMAC_SECRET` (lookup) plus an AES-256-GCM copy under `PRIVACY_AT_REST_KEY` (needed to call HIBP again and to send mode B mail), never in clear.
-3. `POST /v1/privacy/emails/remove {email}` deletes it and its cached result.
+1. `POST /v1/emails/code {email}`: the server makes a 6-digit code, stores SHA-256(code, key id, email HMAC) with a 10-minute expiry and 5 attempts, and emails it (section 8.3 mailer). Limits: 5 codes per hour per key and per client IP (IP stored as an HMAC), 5 addresses per key.
+2. `POST /v1/emails/verify {email, code}`: on a match the address becomes verified for that key. The address is stored as HMAC-SHA256 under `PRIVACY_EMAIL_HMAC_SECRET` (lookup) plus an AES-256-GCM copy under `PRIVACY_AT_REST_KEY` (needed to call HIBP again and to send mode B mail), never in clear.
+3. `POST /v1/emails/remove {email}` deletes it and its cached result.
 
 ### 4.3 Lookup
 
-`POST /v1/privacy/emails/check {email}` (verified addresses only) calls `GET https://haveibeenpwned.com/api/v3/breachedaccount/{email}?truncateResponse=false` with `hibp-api-key` and `user-agent: Cleon-Privacy/1 (+https://somalabs.me)`. The server keeps only the list of breach names and `checked_at` per verified address (needed to notify on new names) and answers from it for 24 hours. A global limit of 8 HIBP calls per minute (one row per minute in the database) sits under the 10 RPM of Core 1; over it, or on HIBP 429/503, the answer is `{"status":"pending","retry_after":s}` and the app says "check later", never loops. Per key: 10 lookups a day.
+`POST /v1/emails/check {email}` (verified addresses only) calls `GET https://haveibeenpwned.com/api/v3/breachedaccount/{email}?truncateResponse=false` with `hibp-api-key` and `user-agent: Cleon-Privacy/1 (+https://somalabs.me)`. The server keeps only the list of breach names and `checked_at` per verified address (needed to notify on new names) and answers from it for 24 hours. A global limit of 8 HIBP calls per minute (one row per minute in the database) sits under the 10 RPM of Core 1; over it, or on HIBP 429/503, the answer is `{"status":"pending","retry_after":s}` and the app says "check later", never loops. Per key: 10 lookups a day.
 
 Answer: `{status: "ok", checked_at, breaches: [{name, title, domain, breach_date, added_date, pwn_count, data_classes[], is_verified, is_fabricated, is_spam_list, description}]}` (description stripped of HTML on the server). 404 from HIBP is `breaches: []`.
 
@@ -162,17 +162,17 @@ Ruling: the mandate requires a verified address (section 4.2) that becomes the c
 
 ### 7.2 Sealed profile
 
-The data the agent needs (full name, verified address, other identifiers, city, state or country, residency) is sealed on the device to the service's X25519 public key (published by `GET /v1/privacy/config`): ephemeral X25519, HKDF-SHA256 (info `onepass.privacy.seal.v1`), AES-256-GCM with the ephemeral public key as additional data. The server stores the sealed blob only. The worker opens it in memory when it composes a letter and drops it after; the private key is the secret `PRIVACY_AGENT_SEAL_KEY`. No identity document is ever collected.
+The data the agent needs (full name, verified address, other identifiers, city, state or country, residency) is sealed on the device to the service's X25519 public key (published by `GET /v1/config`): ephemeral X25519, HKDF-SHA256 (info `onepass.privacy.seal.v1`), AES-256-GCM with the ephemeral public key as additional data. The server stores the sealed blob only. The worker opens it in memory when it composes a letter and drops it after; the private key is the secret `PRIVACY_AGENT_SEAL_KEY`. No identity document is ever collected.
 
 Ruling: the server can open the profile (it must, to write the letters); sealing protects the stored rows and backups, not against the running service. Why: an agent that writes letters must read the name. Cost if wrong: none relative to any agent service; documented honestly in the privacy notes.
 
 ### 7.3 Sending and follow-ups
 
-`POST /v1/privacy/agent/tick` (pg_cron, `Authorization: Bearer <PRIVACY_CRON_KEY>`) sends at most 20 letters per run: the initial letter of each queued request, then follow-ups due by the deadlines of section 6.2 (one follow-up per deadline, two at most), one message per broker per mandate. Letters are the B templates (sent by Soma as mandataire, mandate attached as a text attachment with the signature fingerprint), English to US businesses, French or English to EU ones by the broker's region. From: `Soma Labs (Cléon privacy agent) <PRIVACY_AGENT_FROM>`; Reply-To: `PRIVACY_AGENT_REPLY_TO` with `+<request id prefix>` plus-addressing; never the person's address as From.
+`POST /v1/agent/tick` (pg_cron, `Authorization: Bearer <PRIVACY_CRON_KEY>`) sends at most 20 letters per run: the initial letter of each queued request, then follow-ups due by the deadlines of section 6.2 (one follow-up per deadline, two at most), one message per broker per mandate. Letters are the B templates (sent by Soma as mandataire, mandate attached as a text attachment with the signature fingerprint), English to US businesses, French or English to EU ones by the broker's region. From: `Soma Labs (Cléon privacy agent) <PRIVACY_AGENT_FROM>`; Reply-To: `PRIVACY_AGENT_REPLY_TO` with `+<request id prefix>` plus-addressing; never the person's address as From.
 
-Status: queued, sent, follow_up_sent, needs_confirmation, completed, refused, cancelled. An operator (or a later inbound parser) sets reply statuses through `POST /v1/privacy/agent/requests/{id}/status` with `Authorization: Bearer <PRIVACY_OPERATOR_KEY>`. The app reads `GET /v1/privacy/agent/mandates/{id}` and mirrors statuses into its tracker (mode `managed`).
+Status: queued, sent, follow_up_sent, needs_confirmation, completed, refused, cancelled. An operator (or a later inbound parser) sets reply statuses through `POST /v1/agent/requests/{id}/status` with `Authorization: Bearer <PRIVACY_OPERATOR_KEY>`. The app reads `GET /v1/agent/mandates/{id}` and mirrors statuses into its tracker (mode `managed`).
 
-Revocation (`POST /v1/privacy/agent/mandates/{id}/revoke`, signed by the same key) stops every queued send at once, marks pending requests cancelled, and deletes the sealed profile 30 days later (time to answer brokers who replied). A mandate past its end date behaves as revoked. Audit events (request id, kind, time; never PII) are kept 3 years.
+Revocation (`POST /v1/agent/mandates/{id}/revoke`, signed by the same key) stops every queued send at once, marks pending requests cancelled, and deletes the sealed profile 30 days later (time to answer brokers who replied). A mandate past its end date behaves as revoked. Audit events (request id, kind, time; never PII) are kept 3 years.
 
 Ruling: no automatic sending to brokers whose only channel is a web form or postal mail; those requests stay "needs_action" and the app tells the person to do them in mode A. Why: filling third-party forms needs a browser automation the service does not have, and CAPTCHAs must not be bypassed. Cost if wrong: about 5% of the catalog stays manual.
 
@@ -188,16 +188,16 @@ Ruling: mode B ships behind a server switch `PRIVACY_AGENT_ENABLED` (off by defa
 
 | Method | Path | Auth | Body cap |
 |---|---|---|---|
-| GET | `/v1/privacy/config` | none | |
-| POST | `/v1/privacy/emails/code` | signed | 1 KiB |
-| POST | `/v1/privacy/emails/verify` | signed | 1 KiB |
-| POST | `/v1/privacy/emails/check` | signed | 1 KiB |
-| POST | `/v1/privacy/emails/remove` | signed | 1 KiB |
-| POST | `/v1/privacy/agent/mandates` | signed | 128 KiB |
-| GET | `/v1/privacy/agent/mandates/{uuid}` | signed | |
-| POST | `/v1/privacy/agent/mandates/{uuid}/revoke` | signed | 1 KiB |
-| POST | `/v1/privacy/agent/tick` | cron bearer | |
-| POST | `/v1/privacy/agent/requests/{uuid}/status` | operator bearer | 1 KiB |
+| GET | `/v1/config` | none | |
+| POST | `/v1/emails/code` | signed | 1 KiB |
+| POST | `/v1/emails/verify` | signed | 1 KiB |
+| POST | `/v1/emails/check` | signed | 1 KiB |
+| POST | `/v1/emails/remove` | signed | 1 KiB |
+| POST | `/v1/agent/mandates` | signed | 128 KiB |
+| GET | `/v1/agent/mandates/{uuid}` | signed | |
+| POST | `/v1/agent/mandates/{uuid}/revoke` | signed | 1 KiB |
+| POST | `/v1/agent/tick` | cron bearer | |
+| POST | `/v1/agent/requests/{uuid}/status` | operator bearer | 1 KiB |
 
 Bodies are JSON. Errors are `{"error": "<code>"}` with codes `bad_signature`, `stale_request`, `replayed`, `not_verified`, `quota`, `pending`, `not_configured`, `bad_request`, `not_found`, `disabled`. Handler built with injected dependencies (db, hibp, mailer, clock, secrets) so `routes_test.ts` runs without network, like the mailbox function.
 
@@ -205,7 +205,7 @@ Bodies are JSON. Errors are `{"error": "<code>"}` with codes `bad_signature`, `s
 
 ### 8.2 Schema `onepass_privacy`
 
-Tables: `clients(key_id, public_key, created_at)`, `nonces(key_id, nonce, seen_at)`, `emails(key_id, email_hmac, email_sealed, verified_at, checked_at, breach_names)`, `codes(key_id, email_hmac, code_hash, expires_at, attempts)`, `rate(bucket, window_start, n)` (HIBP minute bucket, per-key daily lookups, per-key and per-IP hourly codes), `mandates(id, key_id, email_hmac, sealed_profile, mandate_version, text_sha256, signature, starts_at, ends_at, revoked_at, ip_hmac, app_version, created_at, profile_deleted_at)`, `agent_requests(id, mandate_id, broker_id, broker_name, broker_email, law, language, status, sent_at, next_at, follow_ups, updated_at)`, `agent_events(request_id, at, kind)`. Constraint triggers: 5 addresses per key; a revoked or ended mandate refuses new sends (`tick` filters on it and a trigger refuses status `sent` on a revoked mandate). Role `onepass_privacy_api` with rights on this schema only. pg_cron jobs: tick every 10 minutes, cleanup hourly (nonces older than 10 minutes, expired codes, rate rows older than 2 days, sealed profiles of mandates revoked 30 days ago).
+Tables: `clients(key_id, public_key, created_at)`, `nonces(key_id, nonce, seen_at)`, `emails(key_id, email_hmac, email_sealed, verified_at, checked_at, breach_names)`, `codes(key_id, email_hmac, code_hash, expires_at, attempts)`, `rate(bucket, window_start, n)` (HIBP minute bucket, per-key daily lookups, per-key and per-IP hourly codes), `mandates(id, key_id, email_hmac, sealed_profile, mandate_version, text_sha256, signature, starts_at, ends_at, revoked_at, ip_hmac, app_version, created_at, profile_deleted_at)`, `agent_requests(id, mandate_id, broker_id, broker_name, broker_email, law, language, status, sent_at, next_at, follow_ups, updated_at)`, `agent_events(request_id, at, kind)`. Constraint triggers: 5 addresses per key; a revoked or ended mandate refuses new sends (`tick` filters on it and a trigger refuses status `sent` on a revoked mandate). Role `onepass_privacy_api` with rights on this schema only. One pg_cron job calls tick every 10 minutes; each tick also runs the cleanup (nonces older than 10 minutes, expired codes, rate rows older than 2 days, sealed profiles of mandates revoked 30 days ago).
 
 ### 8.3 Secrets
 
@@ -239,8 +239,14 @@ Updated in this branch: README "Privacy" section, `docs/guides/email-breach-chec
 
 1. HIBP API key, Core 1 ($4.39/month billed yearly, $52.68/year, 10 RPM) on a Soma account; set `PRIVACY_HIBP_API_KEY`.
 2. A transactional mail provider with a verified sending domain (SPF, DKIM, DMARC) for codes and agent letters, e.g. Resend; set the mail secrets. Decide the agent addresses (From, Reply-To with plus-addressing) and a mailbox where a person reads broker replies.
-3. Generate the secrets of section 8.3, apply the migration on the mailbox project, deploy the `privacy` function, schedule the two cron jobs.
+3. Generate the secrets of section 8.3, apply the migration on the mailbox project, deploy the `privacy` function, schedule the tick cron job (every 10 minutes).
 4. Broker pack signing key (with OP-9), then a publishing workflow like the site pack.
 5. Counsel review before mode B is switched on: mandate text, EU representative (art. 27) and transfers, CCPA agent duties, whether any state registration applies, liability for a wrong-person deletion, use of the CA registry data in a commercial app.
 6. App Store Connect "App Privacy" answers: email address, name, physical address, other contact info collected, linked to the user, for app functionality.
 7. Update the published Cléon privacy policy (text in `docs/privacy-suite-policy.md`).
+
+## 13. Implementation notes
+
+- Server routes live under the `privacy` function: the client calls `<base>/functions/v1/privacy/v1/...`, and the function strips the `/privacy` prefix. The cleanup runs inside each `tick`, so one cron job is enough.
+- The bridge records what a site received at `note_fill` through `VaultAccess::record_shared_fields` (default no-op). The FFI exposes the same call as `record_shared_fields(site, item_id, roles, intent, at)` for app-side fill paths that do not go through the bridge.
+- `ProFeature.privacySuite` is listed among the paywall perks, after Travel Mode attachments and before developer tools.
