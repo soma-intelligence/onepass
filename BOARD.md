@@ -17,6 +17,8 @@
 - OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27`
   Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
   Reste : PR #19 (fix/mcp-relay-survives-lock) en CI ; après fusion, reconstruire l'app Mac (update-onepass.sh) pour livrer le nouvel onepass-mcp.
+- OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni) `since:2026-12-04`
+  Reste : suite confidentialité codée dans la PR #31 (vérif de fuite email côté serveur Soma via HIBP, 593 courtiers en liste signée, mode A lettres de retrait, mode B service géré désactivé par défaut, vue de sur-partage), non fusionnée.
 - OP-28 P1 Validation par iPhone des actions sensibles des agents hors coffre (push, déploiement, dépense) `since:2026-11-29`
   Reste : fusionné dans le main local le 2026-12-01 (889d6fed8), non poussé ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents
 - OP-32 P1 Missions et provenance pour le remplissage agent, cible navigateur intégré de Claude `since:2026-12-01`
@@ -24,13 +26,19 @@
 - OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
   Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
-  Reste : fusionnée dans main local (b795bf686), N2 corrigé, flag CLEON_STORE_BUILD toujours éteint. Avant de l'activer : décisions fondateur (gratuits actuels SSH/MCP, organisations sans Stripe, page somalabs.me/onepass/business), produits ASC, test sandbox sur appareil. Puis Stripe (étape 5).
+  Reste : fusionnée dans main local (b795bf686), N2 corrigé, flag CLEON_STORE_BUILD toujours éteint. Plan décidé le 2026-12-04 : tout dans Pro. Spec et plan Stripe écrits dans onepass-pro (docs/superpowers, 2026-12-04), pas encore codés. Avant d'activer : décisions fondateur (gratuits actuels SSH/MCP, organisations sans Stripe, page somalabs.me/onepass/business), produits ASC, test sandbox sur appareil. Puis Stripe (étape 5).
 - OP-37 P1 Import des passkeys depuis les autres gestionnaires (CXF/CXP, Bitwarden, 1Password) `since:2026-12-04`
+  Reste : tests et clippy lancés par l'agent, résultat non confirmé ; vérifier la sortie des tests avant de passer en Done.
 - OP-38 P1 Règle d'usage par secret pour les agents IA (durée, portée, approbation, journal) `since:2026-12-04`
+  Reste : statut inconnu après la session ; vérifier le code et les commits avant de changer la carte.
 - OP-39 P1 Papiers prêts à présenter : expiration, rappels J-90/J-30, lien mode voyage, hors ligne `since:2026-12-04`
+  Reste : statut inconnu après la session ; vérifier le code et les commits avant de changer la carte.
 - OP-40 P1 Fiche d'urgence et partage temporaire (tag urgence, Watch, liens qui expirent) `since:2026-12-04`
+  Reste : statut inconnu après la session ; vérifier le code et les commits avant de changer la carte.
 - OP-41 P1 Déverrouillage Mac par Apple Watch (LAPolicy biometrics or watch) `since:2026-12-04`
+  Reste : build pas confirmé, en attente à la fin de la session.
 - OP-42 P1 Présence Apple Watch : clé de présence UWB, remplissage sans geste, rythme cardiaque comme preuve de port, signal de contrainte optionnel `since:2026-12-04`
+  Reste : même état qu'OP-41, build pas confirmé.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -66,7 +74,6 @@
 ## Later
 - OP-17 P3 Coffre haute sécurité verrouillé par YubiKey
 - OP-18 P3 Transfert sans fil vers un appareil hors Apple
-- OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni)
 
 ## Done
 - OP-31 P2 Nouvelle icône Cléon : pavé soft (iOS, Mac, Watch) `since:2026-11-30` `done:2026-11-30`
