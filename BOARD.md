@@ -25,6 +25,7 @@
   Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
   Reste : sur main (GitHub d546f1d84), flag CLEON_STORE_BUILD éteint. Décisions 2026-12-04 : SSH/MCP passent en Pro pour tous (pas de maintien gratuit), soumission App Store après Stripe (Business compris), publier somalabs.me/onepass/business avant, test sandbox sur iPhone avant. Prochaine étape : Stripe (étape 5).
+- OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni) `since:2026-12-04`
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -60,7 +61,6 @@
 ## Later
 - OP-17 P3 Coffre haute sécurité verrouillé par YubiKey
 - OP-18 P3 Transfert sans fil vers un appareil hors Apple
-- OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni)
 
 ## Done
 - OP-31 P2 Nouvelle icône Cléon : pavé soft (iOS, Mac, Watch) `since:2026-11-30` `done:2026-11-30`
