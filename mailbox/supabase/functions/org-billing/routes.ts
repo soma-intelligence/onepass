@@ -27,6 +27,8 @@ export interface RouteDeps {
   /** 32 random bytes for an invite code. */
   mintToken: () => Uint8Array;
   log: (m: string) => void;
+  /** The clock of the seat sync; the real time when unset. */
+  now?: () => Date;
 }
 
 const PREFIX = "/org-billing";
@@ -35,6 +37,8 @@ const WEBHOOK_MAX = 512 * 1024;
 const SESSION = /^cs_(test|live)_[A-Za-z0-9]{10,200}$/;
 const ORG = /^[0-9a-f]{32}$/;
 const SEATS = /^[0-9]{1,4}$/;
+/** The cron runs daily: a decrease goes to Stripe only this close to the renewal. */
+const DECREASE_WINDOW_MS = 2 * 86_400_000;
 
 class TooLarge extends Error {}
 class BadBody extends Error {}
@@ -171,6 +175,9 @@ export function handler(deps: RouteDeps): (req: Request) => Promise<Response> {
       const subId = idOf(object.subscription);
       if (object.mode !== "subscription" || object.payment_status !== "paid" || !session || !subId) return true;
       const sub = await deps.stripe.subscription(subId);
+      // Another subscription product of the same Stripe account: not ours,
+      // acknowledged without a row or an invitation.
+      if (!sub.business) return true;
       const raw = deps.mintToken();
       if (raw.length !== 32) throw new Error("mintToken must give 32 bytes");
       const code = "inv-" + hex(raw);
@@ -235,15 +242,35 @@ export function handler(deps: RouteDeps): (req: Request) => Promise<Response> {
     const jobs = await deps.store.seatJobs();
     let updated = 0;
     let failed = 0;
+    const now = (deps.now ?? (() => new Date()))();
     for (const job of jobs) {
-      if (job.seatsNow === job.seatsBilled) continue;
       const target = Math.max(1, job.seatsNow);
+      if (target === job.seatsBilled) continue;
       try {
-        const sub = await deps.stripe.subscription(job.subscription);
         // Stripe's current quantity decides: the buyer may have changed it.
-        if (sub.seats !== target) await deps.stripe.setQuantity(sub.itemId, target, target > sub.seats);
-        await deps.store.setSeats(job.subscription, target);
-        updated++;
+        const sub = await deps.stripe.subscription(job.subscription);
+        let held = sub.seats;
+        let changed = false;
+        if (target > sub.seats) {
+          // A raise is billed now, prorated.
+          await deps.stripe.setQuantity(sub.itemId, target, true);
+          held = target;
+          changed = true;
+        } else if (target < sub.seats && sub.periodEnd.getTime() - now.getTime() < DECREASE_WINDOW_MS) {
+          // A decrease waits for the renewal (spec D3, ruling R10): lowering
+          // mid-period credits nothing, and the next raise would be billed
+          // again for seats already paid. Applied in the last two days, it
+          // only shapes the next invoice.
+          await deps.stripe.setQuantity(sub.itemId, target, false);
+          held = target;
+          changed = true;
+        }
+        // The stored count follows what Stripe holds, not the target.
+        if (held !== job.seatsBilled) {
+          await deps.store.setSeats(job.subscription, held);
+          changed = true;
+        }
+        if (changed) updated++;
       } catch (e) {
         if (e instanceof UntrackedStatusError) {
           // incomplete or paused: skipped, counted neither updated nor failed.

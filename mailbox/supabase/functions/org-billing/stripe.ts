@@ -8,6 +8,19 @@ export interface SubscriptionState {
   periodEnd: Date;
   endedAt: Date | null;
   itemId: string;
+  /** Cleon Business: the item's Price has our lookup key, or the subscription carries metadata.product = cleon_business. */
+  business: boolean;
+}
+
+/** The subscription metadata set on every Cleon Business checkout. */
+export const BUSINESS_PRODUCT = "cleon_business";
+
+/**
+ * A live key (secret sk_live_ or restricted rk_live_) is refused unless the
+ * deployment says it is live: a test deployment never charges real cards.
+ */
+export function liveKeyRefused(secretKey: string, liveFlag: string | undefined): boolean {
+  return /^(sk|rk)_live_/.test(secretKey) && liveFlag !== "true";
 }
 
 export interface StripeGateway {
@@ -90,7 +103,7 @@ export function stripeGateway(
         allowed_payment_method_types: ["card"],
         success_url: p.successUrl + "?session_id={CHECKOUT_SESSION_ID}",
         cancel_url: p.cancelUrl,
-        subscription_data: { metadata: { product: "cleon_business" } },
+        subscription_data: { metadata: { product: BUSINESS_PRODUCT } },
       });
       if (!session.url) throw new Error("stripe checkout session has no url");
       return session.url;
@@ -107,14 +120,18 @@ export function stripeGateway(
         (sub as unknown as { current_period_end?: number }).current_period_end;
       if (typeof end !== "number") throw new Error("subscription has no period end");
       const customer = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+      const business = item.price?.lookup_key === priceLookupKey || sub.metadata?.product === BUSINESS_PRODUCT;
       return {
         id: sub.id,
         customer,
         status,
-        seats: item.quantity ?? 1,
+        // At least 1: a quantity of 0 set in the dashboard would break the
+        // seats_billed >= 1 check and fail the webhook on every retry.
+        seats: Math.max(1, item.quantity ?? 1),
         periodEnd: new Date(end * 1000),
         endedAt: sub.ended_at ? new Date(sub.ended_at * 1000) : null,
         itemId: item.id,
+        business,
       };
     },
 

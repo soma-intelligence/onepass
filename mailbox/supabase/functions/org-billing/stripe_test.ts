@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import Stripe from "stripe";
-import { mapStatus, stripeGateway, UntrackedStatusError } from "./stripe.ts";
+import { liveKeyRefused, mapStatus, stripeGateway, UntrackedStatusError } from "./stripe.ts";
 
 const WHSEC = "whsec_test_secret";
 
@@ -186,4 +186,52 @@ Deno.test("set_quantity_proration", async () => {
   assertEquals(up.get("proration_behavior"), "always_invoice");
   assertEquals(down.get("quantity"), "3");
   assertEquals(down.get("proration_behavior"), "none");
+});
+
+Deno.test("subscription_business_by_price_or_metadata", async () => {
+  const base = {
+    object: "subscription",
+    customer: "cus_1",
+    status: "active",
+    ended_at: null,
+  };
+  const item = (lookup: string | null) => ({
+    object: "list",
+    data: [{ id: "si_1", quantity: 2, current_period_end: 1800000000, price: { id: "price_x", lookup_key: lookup } }],
+  });
+  const cases: [Record<string, unknown>, boolean][] = [
+    [{ ...base, id: "sub_a", items: item("cleon_business_annual"), metadata: {} }, true],
+    [{ ...base, id: "sub_b", items: item(null), metadata: { product: "cleon_business" } }, true],
+    [{ ...base, id: "sub_c", items: item("karla_monthly"), metadata: { product: "karla" } }, false],
+    [{ ...base, id: "sub_d", items: item(null), metadata: {} }, false],
+  ];
+  for (const [body, want] of cases) {
+    const gw = gateway([], () => body);
+    assertEquals((await gw.subscription(body.id as string)).business, want, body.id as string);
+  }
+});
+
+Deno.test("subscription_quantity_clamped_to_1", async () => {
+  for (const quantity of [0, null]) {
+    const gw = gateway([], () => ({
+      id: "sub_0",
+      object: "subscription",
+      customer: "cus_0",
+      status: "active",
+      ended_at: null,
+      items: { object: "list", data: [{ id: "si_0", quantity, current_period_end: 1800000000 }] },
+    }));
+    assertEquals((await gw.subscription("sub_0")).seats, 1, String(quantity));
+  }
+});
+
+Deno.test("live_key_guard", () => {
+  assert(liveKeyRefused("sk_live_abc", undefined));
+  assert(liveKeyRefused("rk_live_abc", undefined));
+  assert(liveKeyRefused("rk_live_abc", "TRUE"));
+  assert(liveKeyRefused("sk_live_abc", "1"));
+  assert(!liveKeyRefused("sk_live_abc", "true"));
+  assert(!liveKeyRefused("rk_live_abc", "true"));
+  assert(!liveKeyRefused("sk_test_abc", undefined));
+  assert(!liveKeyRefused("rk_test_abc", undefined));
 });

@@ -135,6 +135,7 @@ function sub(id: string, over: Partial<SubscriptionState> = {}): SubscriptionSta
     periodEnd: new Date("2027-12-04T00:00:00Z"),
     endedAt: null,
     itemId: "si_" + id,
+    business: true,
     ...over,
   };
 }
@@ -148,7 +149,10 @@ interface Env {
   key: CryptoKey;
 }
 
-async function env(): Promise<Env> {
+/** The cron's clock in these tests: far from the 2027-12-04 renewal of sub(). */
+const NOW = new Date("2027-03-01T00:00:00Z");
+
+async function env(now: Date = NOW): Promise<Env> {
   const store = new MemStore();
   const stripe = new MemStripe();
   const logs: string[] = [];
@@ -169,6 +173,7 @@ async function env(): Promise<Env> {
       return b;
     },
     log: (m) => logs.push(m),
+    now: () => now,
   };
   return { store, stripe, logs, minted, handle: handler(deps), key };
 }
@@ -353,6 +358,18 @@ Deno.test("webhook_completed_records_with_subscription_quantity", async () => {
   assertEquals(e.store.rows.length, 1);
 });
 
+Deno.test("webhook_completed_other_product_ignored", async () => {
+  const e = await env();
+  e.stripe.subs.set("sub_k", sub("sub_k", { business: false }));
+  const res = await e.handle(webhook(e, completed("evt_k", "sub_k")));
+  assertEquals(res.status, 200);
+  assertEquals(e.store.rows.length, 0);
+  assertEquals(e.minted.length, 0);
+  assert(!e.store.calls.includes("recordCheckout"));
+  // Handled: marked seen, so a retry does not read Stripe again.
+  assert(e.store.seen.has("evt_k"));
+});
+
 Deno.test("webhook_duplicate_ignored", async () => {
   const e = await env();
   e.stripe.subs.set("sub_1", sub("sub_1"));
@@ -456,7 +473,7 @@ Deno.test("cron_requires_key", async () => {
   assertEquals(get.status, 405);
 });
 
-Deno.test("cron_raise_prorates_lower_does_not", async () => {
+Deno.test("cron_raise_prorates_lower_waits", async () => {
   const e = await env();
   e.store.jobs = [
     { subscription: "sub_up", seatsBilled: 5, seatsNow: 8 },
@@ -468,12 +485,83 @@ Deno.test("cron_raise_prorates_lower_does_not", async () => {
   e.stripe.subs.set("sub_same", sub("sub_same", { seats: 4 }));
   const res = await cron(e, "Bearer " + CRON);
   assertEquals(res.status, 200);
-  assertEquals(await res.json(), { updated: 2, failed: 0 });
-  assertEquals(e.stripe.quantities, [
-    { itemId: "si_sub_up", seats: 8, raise: true },
-    { itemId: "si_sub_down", seats: 2, raise: false },
-  ]);
-  assertEquals(e.store.calls, ["setSeats sub_up 8", "setSeats sub_down 2"]);
+  assertEquals(await res.json(), { updated: 1, failed: 0 });
+  // The decrease is nine months from renewal: nothing goes to Stripe.
+  assertEquals(e.stripe.quantities, [{ itemId: "si_sub_up", seats: 8, raise: true }]);
+  assertEquals(e.store.calls, ["setSeats sub_up 8"]);
+});
+
+Deno.test("cron_lower_far_from_renewal_skipped", async () => {
+  // Paid 10 seats, 9 invitations not yet accepted: the count reads 1.
+  const e = await env(new Date("2027-12-01T23:59:00Z")); // 2 days and a minute before renewal
+  e.store.jobs = [{ subscription: "sub_1", seatsBilled: 10, seatsNow: 1 }];
+  e.stripe.subs.set("sub_1", sub("sub_1", { seats: 10 }));
+  const res = await cron(e, "Bearer " + CRON);
+  assertEquals(await res.json(), { updated: 0, failed: 0 });
+  assertEquals(e.stripe.quantities, []);
+  assertEquals(e.store.calls, []);
+});
+
+Deno.test("cron_lower_near_renewal_applied_without_proration", async () => {
+  const e = await env(new Date("2027-12-02T12:00:00Z")); // 36 hours before renewal
+  e.store.jobs = [{ subscription: "sub_1", seatsBilled: 10, seatsNow: 3 }];
+  e.stripe.subs.set("sub_1", sub("sub_1", { seats: 10 }));
+  const res = await cron(e, "Bearer " + CRON);
+  assertEquals(await res.json(), { updated: 1, failed: 0 });
+  assertEquals(e.stripe.quantities, [{ itemId: "si_sub_1", seats: 3, raise: false }]);
+  assertEquals(e.store.calls, ["setSeats sub_1 3"]);
+  // Down to 0 members: billed at least 1.
+  const z = await env(new Date("2027-12-03T00:00:00Z"));
+  z.store.jobs = [{ subscription: "sub_1", seatsBilled: 4, seatsNow: 0 }];
+  z.stripe.subs.set("sub_1", sub("sub_1", { seats: 4 }));
+  await cron(z, "Bearer " + CRON);
+  assertEquals(z.stripe.quantities, [{ itemId: "si_sub_1", seats: 1, raise: false }]);
+});
+
+Deno.test("cron_stripe_already_at_target_sends_nothing", async () => {
+  const e = await env();
+  // The buyer raised the quantity in Stripe; the stored count lags behind.
+  e.store.jobs = [
+    { subscription: "sub_1", seatsBilled: 5, seatsNow: 8 },
+    { subscription: "sub_2", seatsBilled: 1, seatsNow: 0 },
+  ];
+  e.stripe.subs.set("sub_1", sub("sub_1", { seats: 8 }));
+  e.stripe.subs.set("sub_2", sub("sub_2", { seats: 1 }));
+  const res = await cron(e, "Bearer " + CRON);
+  assertEquals(await res.json(), { updated: 1, failed: 0 });
+  assertEquals(e.stripe.quantities, []);
+  assertEquals(e.store.calls, ["setSeats sub_1 8"]);
+});
+
+Deno.test("cron_raise_after_skipped_decrease_sends_nothing", async () => {
+  const e = await env();
+  e.stripe.subs.set("sub_1", sub("sub_1", { seats: 10 }));
+  // Night 1: 1 member of 10 paid seats. Skipped.
+  e.store.jobs = [{ subscription: "sub_1", seatsBilled: 10, seatsNow: 1 }];
+  await cron(e, "Bearer " + CRON);
+  // Night 2: 9 members joined. Still under what Stripe holds: nothing to bill.
+  e.store.jobs = [{ subscription: "sub_1", seatsBilled: 10, seatsNow: 9 }];
+  await cron(e, "Bearer " + CRON);
+  // Night 3: back to 10, equal to the stored count: Stripe is not even read.
+  e.store.jobs = [{ subscription: "sub_1", seatsBilled: 10, seatsNow: 10 }];
+  await cron(e, "Bearer " + CRON);
+  assertEquals(e.stripe.quantities, []);
+  assertEquals(e.store.calls, []);
+  // Night 4: an eleventh member is a real raise.
+  e.store.jobs = [{ subscription: "sub_1", seatsBilled: 10, seatsNow: 11 }];
+  await cron(e, "Bearer " + CRON);
+  assertEquals(e.stripe.quantities, [{ itemId: "si_sub_1", seats: 11, raise: true }]);
+});
+
+Deno.test("cron_stored_count_follows_stripe_on_skip", async () => {
+  const e = await env();
+  // Stored 6 but Stripe holds 9 (a missed webhook): a skipped decrease to 4 resyncs the store to 9.
+  e.store.jobs = [{ subscription: "sub_1", seatsBilled: 6, seatsNow: 4 }];
+  e.stripe.subs.set("sub_1", sub("sub_1", { seats: 9 }));
+  const res = await cron(e, "Bearer " + CRON);
+  assertEquals(await res.json(), { updated: 1, failed: 0 });
+  assertEquals(e.stripe.quantities, []);
+  assertEquals(e.store.calls, ["setSeats sub_1 9"]);
 });
 
 Deno.test("cron_one_failure_does_not_stop_others", async () => {

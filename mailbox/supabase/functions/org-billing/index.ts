@@ -2,7 +2,7 @@
 // in config.toml: the checkout form, Stripe and the app call it without a
 // Supabase JWT; routes.ts checks the Stripe signature and the cron key.
 //
-// Secrets: STRIPE_SECRET_KEY (sk_test_; an sk_live_ key only with
+// Secrets: STRIPE_SECRET_KEY (sk_test_; an sk_live_ or rk_live_ key only with
 // ORG_BILLING_LIVE=true), STRIPE_WEBHOOK_SECRET, ORG_BILLING_DB_URL (as
 // onepass_mailbox_billing), ORG_BILLING_SEAL_KEY (base64, at least 32 bytes),
 // MAILBOX_CRON_KEY (at least 32 characters), ORG_BILLING_SUCCESS_URL,
@@ -14,7 +14,7 @@ import { cronKeyFromEnv } from "../_shared/cron.ts";
 import { handler } from "./routes.ts";
 import { sealKey } from "./seal.ts";
 import { billingStore } from "./store.ts";
-import { stripeGateway } from "./stripe.ts";
+import { liveKeyRefused, stripeGateway } from "./stripe.ts";
 
 function required(name: string): string {
   const v = Deno.env.get(name);
@@ -23,7 +23,7 @@ function required(name: string): string {
 }
 
 const secretKey = required("STRIPE_SECRET_KEY");
-if (secretKey.startsWith("sk_live_") && Deno.env.get("ORG_BILLING_LIVE") !== "true") {
+if (liveKeyRefused(secretKey, Deno.env.get("ORG_BILLING_LIVE"))) {
   throw new Error("org-billing: a live Stripe key needs ORG_BILLING_LIVE=true");
 }
 
