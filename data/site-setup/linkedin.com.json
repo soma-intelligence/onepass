@@ -1,0 +1,7 @@
+{
+  "domain": "linkedin.com",
+  "setup_totp": {
+    "url": "https://www.linkedin.com/psettings/two-step-verification",
+    "steps": []
+  }
+}
