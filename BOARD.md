@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:35 -->
+<!-- board v1 prefix:OP next:36 -->
 
 ## Roadmap
 
@@ -45,7 +45,7 @@
 - OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
   Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
-  Reste : spec sur docs/cleon-pro ; plan écrit (docs/superpowers/plans/2026-12-03-cleon-pro.md, ignoré par git), relecture et choix d'exécution par Quentin ; collecte maximale décidée par Quentin (utilisateur, navigateur, etc.), allègement pour les formules payantes plus tard ; PNG cleon-home-hero-*.png à la racine (non suivis) à ranger ou supprimer.
+  Reste : spec écrite (docs/superpowers/specs/2026-12-03-cleon-pro-design.md, non suivie par git) ; plan écrit (docs/superpowers/plans/2026-12-03-cleon-pro.md, ignoré par git), relecture et choix d'exécution par Quentin ; état d'exécution à vérifier (onepass-pro/.superpowers/sdd/2026-12-03-cleon-pro/progress.md) ; collecte maximale décidée par Quentin (utilisateur, navigateur, etc.), allègement pour les formules payantes plus tard ; PNG cleon-home-hero-*.png à la racine (non suivis) à ranger ou supprimer.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -55,6 +55,8 @@
 - OP-5 P2 Guarded Kit : serveur de realms `since:2026-11-20`
   Bloqué : Quentin valide le coût des 3 realms avant déploiement (estimé 312 USD/mois attendu, 233 bas, 856 haut ; le crédit Azure paie la part Azure).
   Reste : PR #25 à relire et fusionner. Rien déployé, aucune ressource cloud créée.
+- OP-35 P2 Collecte de données iOS (utilisateur, navigateur, etc.) pour la recommandation `since:2026-12-04`
+  Bloqué : cadrage légal (RGPD, consentement, ATT Apple, règles App Store) à valider par Quentin avant toute collecte. Décision prise : collecter au max pour tous, avec ou sans compte, réduire plus tard pour les formules payantes.
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
