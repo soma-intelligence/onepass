@@ -250,6 +250,67 @@ Edge function `org-billing` (OP-34, spec `docs/superpowers/specs/2026-12-04-cleo
 - Customer portal: configure it in the Stripe dashboard (Settings > Billing > Customer portal): update payment method, view invoices, cancel at period end. Seat counts are not editable there: they follow the roster (daily sync, increases invoiced at once, decreases without credit).
 - Replay an event: Stripe dashboard > Developers > Events > the event > Resend to the endpoint. Processing is idempotent (an event is marked only once processed, `stripe_events` keeps 30 days). To force a seat sync now: `curl -X POST -H "Authorization: Bearer $KEY" <functions base>/org-billing/v1/cron/seats` with the cron key from a file.
 - Grace: a canceled subscription keeps Business until `grace_until` (end of period + 14 days). Logs never carry an invite code, a key or an email.
+- Stripe retry setting (once per Stripe account, dashboard Settings > Billing > Subscriptions and emails > Manage failed payments): "If all retries for a payment fail" must be **cancel the subscription**. "Mark the subscription as unpaid" or "leave it past due" keeps Business forever: `unpaid` maps to `past_due`, which grants Business (spec D5), and the subscription never ends, so no grace starts.
+- Seat decreases wait for the renewal (ruling R10): the daily sync raises the Stripe quantity at once (prorated, invoiced now) but lowers it only in the last 2 days before the period end (no proration), so the next yearly invoice follows the roster. Until then Stripe and `seats_billed` keep the higher count already paid.
+
+### Reattach a canceled organisation to a new subscription
+
+A canceled organisation stays canceled: a new purchase on the Business page makes a new subscription, a new `org_billing` row and a new one-use code that would create a second, empty organisation. When the admin buys again to keep the existing organisation, move the new subscription onto the old row and delete the new row and its invitation, in one transaction, before the new code is used.
+
+1. Find the two rows. The old one by its Stripe customer (the dashboard finds it by email) or by its org mailbox; the new one by the `cs_` id of the new checkout (dashboard > Payments > the payment > Checkout session):
+   ```sql
+   select id, stripe_customer, stripe_subscription, status, grace_until, encode(org_mailbox, 'hex') as org, checkout_session
+   from onepass_mailbox.org_billing
+   where stripe_customer in ('cus_OLD', 'cus_NEW') or checkout_session = 'cs_NEW';
+   ```
+   The old row must be `canceled` with an `org_mailbox`; the new row must have `org_mailbox` null (its code not used yet). If the new code already created an organisation, stop: that is a second organisation, handled by hand with the admin.
+2. Put the two values in this file and run it as the owner (`scripts/hosted-admin.sh` or `supabase db query --linked -f`). It turns on maintenance mode for its transaction (the invites policy needs it, as in `hosted-admin.sh`), locks both rows, fails as a whole if either is not as expected (`select ... into strict`), deletes the new row before the update (customer, subscription and session are unique), and removes the new invitation so the new code can no longer create anything:
+   ```sql
+   begin;
+   do $$
+   declare
+       v_old uuid := 'OLD_BILLING_ID';   -- org_billing.id of the canceled organisation
+       v_session text := 'cs_NEW';       -- checkout session of the new purchase
+       o onepass_mailbox.org_billing%rowtype;
+       n onepass_mailbox.org_billing%rowtype;
+   begin
+       -- Maintenance mode for this transaction: the invites policy lets the owner touch only the
+       -- current invite otherwise (as in scripts/hosted-admin.sh).
+       perform set_config('onepass.maintenance', 'on', true);
+       select * into strict o from onepass_mailbox.org_billing
+       where id = v_old and status = 'canceled' and org_mailbox is not null for update;
+       select * into strict n from onepass_mailbox.org_billing
+       where checkout_session = v_session and org_mailbox is null and id <> o.id for update;
+       delete from onepass_mailbox.org_billing where id = n.id;
+       delete from onepass_mailbox.invites where token_hash = n.invite_hash and plan = 'org';
+       update onepass_mailbox.org_billing
+       set stripe_customer = n.stripe_customer,
+           stripe_subscription = n.stripe_subscription,
+           status = n.status,
+           seats_billed = n.seats_billed,
+           period_end = n.period_end,
+           grace_until = null,
+           checkout_session = n.checkout_session,
+           invite_sealed = null,
+           updated_at = now()
+       where id = o.id;
+   end
+   $$;
+   commit;
+   ```
+3. Check: the old row now shows the new subscription and `active`, the new row and its invitation are gone. The welcome page of the new session answers "already created", the members' apps get Business back at their next hourly read, and later webhooks and the seat sync of the new subscription land on the old row. Tell the admin the code shown on the welcome page is void.
+
+### Periodic check: paid subscriptions without an organisation
+
+An org mailbox that is deleted sets `org_billing.org_mailbox` to null (`on delete set null`); the seat sync then skips the row and the customer keeps paying for an organisation that no longer exists. Run monthly, as the owner:
+
+```sql
+select id, stripe_customer, stripe_subscription, status, period_end, created_at
+from onepass_mailbox.org_billing
+where org_mailbox is null and status <> 'canceled' and invite_sealed is null;
+```
+
+A row with `invite_sealed` still set is a code not used yet (or within its 30 days): not a problem. Any row returned is a live subscription with no organisation: cancel it in the Stripe dashboard (or refund, with the owner's decision) and tell the customer.
 
 ## Troubleshooting
 
