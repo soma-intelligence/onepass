@@ -271,6 +271,9 @@ final class AppModel {
     /// The newest request seen while not unlocked (spent: there was nothing to lock).
     @ObservationIgnored private var spentLockRequest: Date?
 
+    /// The StoreKit client of Cléon Pro and Famille (started in `start()`).
+    let store = CleonStore()
+
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var started = false
     /// At most one automatic biometric attempt per lock presentation, whatever the number of
@@ -602,6 +605,7 @@ final class AppModel {
         }
         #endif
         tasks.append(Task { [weak self] in await self?.refreshAutoFillStatus() })
+        tasks.append(Task { [weak self] in await self?.store.start() })
         // A recovery asked by an organizer shows at launch, locked or not (sharing spec 11.5).
         tasks.append(Task { [weak self] in await self?.primarySession.refreshRecoveryAlerts() })
         guard let router else { return }

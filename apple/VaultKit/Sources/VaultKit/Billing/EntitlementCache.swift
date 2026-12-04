@@ -6,6 +6,7 @@ import Foundation
 public struct EntitlementCache {
     private static let tierKey = "cleon.entitlement.tier"
     private static let checkedAtKey = "cleon.entitlement.checkedAt"
+    private static let storeBuildKey = "cleon.entitlement.storeBuild"
     private static let grace: TimeInterval = 30 * 86_400
 
     private let defaults: UserDefaults
@@ -17,6 +18,17 @@ public struct EntitlementCache {
     public func write(_ tier: PlanTier, checkedAt: Date) {
         defaults.set(tier.rawValue, forKey: Self.tierKey)
         defaults.set(checkedAt, forKey: Self.checkedAtKey)
+    }
+
+    /// Whether the app is a store build. The app writes it at start: extensions cannot tell, since
+    /// `CleonProduct.isStoreBuild` reads the main bundle, which is the extension's own there.
+    public func writeStoreBuild(_ storeBuild: Bool) {
+        defaults.set(storeBuild, forKey: Self.storeBuildKey)
+    }
+
+    /// False when the app never wrote it.
+    public func readStoreBuild() -> Bool {
+        defaults.bool(forKey: Self.storeBuildKey)
     }
 
     /// Repairs a check date in the future by rewriting it as `now`, then counts the 30 days from

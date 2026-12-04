@@ -72,4 +72,22 @@ struct EntitlementTests {
         #expect(cache.read(now: t) == .pro)
         #expect(cache.read(now: t.addingTimeInterval(30 * day)) == .free)
     }
+
+    @Test func storeBuildFlagDefaultsToFalseAndRoundTrips() {
+        let cache = freshCache()
+        #expect(cache.readStoreBuild() == false)
+        cache.writeStoreBuild(true)
+        #expect(cache.readStoreBuild() == true)
+        cache.writeStoreBuild(false)
+        #expect(cache.readStoreBuild() == false)
+    }
+
+    @Test func sharedFamilyRevocationDropsTier() {
+        let owned = [
+            OwnedProduct(
+                productID: CleonProduct.familyAnnual.rawValue, revoked: true,
+                expires: t.addingTimeInterval(day))
+        ]
+        #expect(CleonProduct.storeTier(owned, now: t) == .free)
+    }
 }

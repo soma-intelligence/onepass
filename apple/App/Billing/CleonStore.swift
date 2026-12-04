@@ -1,0 +1,176 @@
+import Foundation
+import GlanceKit
+import Observation
+import StoreKit
+import VaultKit
+
+/// The StoreKit 2 client of Cléon Pro and Famille. It reads what the user owns, listens to
+/// transaction updates for the life of the app, and writes the resulting tier to the App Group
+/// cache so extensions need no StoreKit. It only reports a plan: it never locks anything.
+@MainActor @Observable
+final class CleonStore {
+    /// Products the store returned, by catalog entry. Empty until `start()` loads them, and when
+    /// the store is unreachable (the UI then shows fallback prices and no buy button).
+    private(set) var products: [CleonProduct: Product] = [:]
+    /// The highest plan among live purchases (free when none, or before the first check).
+    private(set) var storeTier: PlanTier = .free
+    private(set) var purchasing = false
+    private(set) var lastError: String?
+    /// True when the live family purchase is shared by a family organizer, not bought here.
+    private(set) var familySharedBy = false
+
+    #if DEBUG
+    /// UI tests (`-CleonStoreFake YES`): no StoreKit, six products available, purchases succeed at once.
+    @ObservationIgnored private let fake = UserDefaults.standard.bool(forKey: "CleonStoreFake")
+    /// UI tests (`-CleonStoreNoProducts YES`): products never load.
+    @ObservationIgnored private let noProducts = UserDefaults.standard.bool(forKey: "CleonStoreNoProducts")
+    #endif
+
+    @ObservationIgnored private let cache: EntitlementCache
+    @ObservationIgnored private var listener: Task<Void, Never>?
+    @ObservationIgnored private var started = false
+
+    init(defaults: UserDefaults = UserDefaults(suiteName: AppGroup.identifier) ?? .standard) {
+        cache = EntitlementCache(defaults: defaults)
+    }
+
+    isolated deinit { listener?.cancel() }
+
+    /// The products a buy button can act on: the store's, or all six with the fake source.
+    var available: Set<CleonProduct> {
+        #if DEBUG
+        if fake { return Set(CleonProduct.allCases) }
+        #endif
+        return Set(products.keys)
+    }
+
+    /// Loads the products, reads what is owned, then keeps listening. Called once after launch.
+    func start() async {
+        guard !started else { return }
+        started = true
+        cache.writeStoreBuild(CleonProduct.isStoreBuild)
+        #if DEBUG
+        if fake {
+            storeTier = cache.read(now: .now)
+            return
+        }
+        #endif
+        listener = Task { [weak self] in
+            for await update in Transaction.updates {
+                guard let self else { return }
+                await self.handle(update)
+            }
+        }
+        #if DEBUG
+        if !noProducts { await loadProducts() }
+        #else
+        await loadProducts()
+        #endif
+        await refreshOwned()
+    }
+
+    func buy(_ product: CleonProduct) async {
+        guard !purchasing else { return }
+        lastError = nil
+        #if DEBUG
+        if fake {
+            storeTier = product.tier
+            cache.write(storeTier, checkedAt: .now)
+            return
+        }
+        #endif
+        guard let storeProduct = products[product] else { return }
+        purchasing = true
+        defer { purchasing = false }
+        do {
+            switch try await storeProduct.purchase() {
+            case .success(let result):
+                await handle(result)
+            case .pending, .userCancelled:
+                break
+            @unknown default:
+                break
+            }
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    /// "Restore purchases": asks the App Store to sync, then reads what is owned again.
+    func restore() async {
+        lastError = nil
+        #if DEBUG
+        if fake { return }
+        #endif
+        do {
+            try await AppStore.sync()
+        } catch {
+            lastError = error.localizedDescription
+        }
+        await refreshOwned()
+    }
+
+    /// Whether the 14-day trial still applies to this product (annual only, once per group).
+    func trialAvailable(_ product: CleonProduct) async -> Bool {
+        guard product.hasTrial else { return false }
+        #if DEBUG
+        if fake { return true }
+        #endif
+        guard let info = products[product]?.subscription else { return false }
+        return await info.isEligibleForIntroOffer
+    }
+
+    /// The store's localized price, or the USD fallback while the store has not answered.
+    func displayPrice(_ product: CleonProduct, locale: Locale) -> String {
+        if let price = products[product]?.displayPrice { return price }
+        return product.fallbackPrice.formatted(.currency(code: "USD").locale(locale))
+    }
+
+    // MARK: - Private
+
+    private func loadProducts() async {
+        do {
+            let loaded = try await Product.products(for: CleonProduct.allCases.map(\.rawValue))
+            var byCatalog: [CleonProduct: Product] = [:]
+            for product in loaded {
+                if let known = CleonProduct(rawValue: product.id) { byCatalog[known] = product }
+            }
+            products = byCatalog
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    private func handle(_ result: VerificationResult<Transaction>) async {
+        switch result {
+        case .verified(let transaction):
+            await transaction.finish()
+            await refreshOwned()
+        case .unverified(_, let error):
+            lastError = error.localizedDescription
+        }
+    }
+
+    /// Recomputes the tier from the verified current entitlements and caches it.
+    private func refreshOwned() async {
+        var owned: [OwnedProduct] = []
+        var shared = false
+        for await result in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = result else { continue }
+            owned.append(
+                OwnedProduct(
+                    productID: transaction.productID,
+                    revoked: transaction.revocationDate != nil,
+                    expires: transaction.expirationDate))
+            if transaction.ownershipType == .familyShared, transaction.revocationDate == nil,
+                CleonProduct(rawValue: transaction.productID)?.tier == .family
+            {
+                shared = true
+            }
+        }
+        let now = Date.now
+        storeTier = CleonProduct.storeTier(owned, now: now)
+        familySharedBy = shared && storeTier == .family
+        cache.write(storeTier, checkedAt: now)
+    }
+}
