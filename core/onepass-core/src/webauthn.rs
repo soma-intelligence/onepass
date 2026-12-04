@@ -252,6 +252,13 @@ fn check_hash(hash: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// True when `private_key` is a key this authenticator can sign with
+/// (ES256, PKCS#8 DER, with or without its public point): the check an
+/// imported passkey must pass before it is stored.
+pub fn is_usable_key(private_key: &[u8]) -> bool {
+    EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, private_key).is_ok()
+}
+
 /// A key that does not parse as PKCS#8 P-256 (for instance a passkey imported
 /// with another algorithm) is rejected.
 fn key_pair(cred: &PasskeyCredential) -> Result<EcdsaKeyPair> {

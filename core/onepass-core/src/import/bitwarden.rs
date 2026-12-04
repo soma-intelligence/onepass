@@ -420,16 +420,18 @@ fn passkey(d: &mut Draft, p: &Fido2, raw: &RawItem, entry: u32, out: &mut Import
         .unwrap_or(OffsetDateTime::UNIX_EPOCH);
     match (credential_id, user_handle, key) {
         (Some(credential_id), Some(user_handle), Some(key)) => {
-            d.set_value(
-                "passkeys",
-                FieldValue::Passkey(PasskeyCredential {
+            super::passkey::place(
+                d,
+                PasskeyCredential {
                     rp_id: some(&p.rp_id).to_owned(),
                     user_name: some(&p.user_name).to_owned(),
                     user_handle,
                     credential_id,
                     private_key: Zeroizing::new(key),
                     created_at,
-                }),
+                },
+                entry,
+                out,
             );
         }
         _ => {
@@ -596,7 +598,10 @@ mod tests {
         assert_eq!(p.user_name, "alice");
         assert_eq!(p.user_handle, b"fake-user-handle");
         assert_eq!(p.credential_id, b"fake-credential-id");
-        assert_eq!(p.private_key.as_slice(), b"fake-pkcs8-key-bytes??");
+        assert_eq!(
+            p.private_key.as_slice(),
+            super::super::cxf::b64(super::super::passkey::TEST_KEY_B64).unwrap()
+        );
         assert_eq!(p.created_at.year(), 2024);
 
         // The broken passkey is kept as a hidden extra and warned about.
@@ -776,7 +781,7 @@ mod tests {
 
     #[test]
     fn guid_and_prefixed_credential_ids() {
-        let key = "ZmFrZS1wa2NzOC1rZXktYnl0ZXM_Pw";
+        let key = super::super::passkey::TEST_KEY_B64;
         let one = |cid: &str, date: &str| {
             let src = format!(
                 r#"{{"items":[{{"type":1,"name":"P","login":{{"username":"u","fido2Credentials":[
