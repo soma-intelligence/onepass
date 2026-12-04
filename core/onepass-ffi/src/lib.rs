@@ -20,6 +20,7 @@ mod error;
 mod family;
 mod guard;
 mod hardening;
+mod hwgate;
 mod import;
 mod key_use;
 mod mailbox;
