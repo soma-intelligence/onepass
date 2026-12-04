@@ -30,4 +30,28 @@ public struct TravelTrip: Codable, Equatable, Sendable, Identifiable {
         self.calendarEventID = calendarEventID
         self.autoTried = autoTried
     }
+
+    // Written by hand (review finding M3): `id`, `start` and `end` are the trip; every other field
+    // falls back to its default, so a file from another build opens with its trips instead of
+    // failing and being forgotten with the places it learned.
+    private enum CodingKeys: String, CodingKey {
+        case id, start, end, source, autoEnter, calendarEventID, autoTried
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        start = try c.decode(Date.self, forKey: .start)
+        end = try c.decode(Date.self, forKey: .end)
+        source = (try? c.decodeIfPresent(Source.self, forKey: .source)) ?? .manual
+        autoEnter = (try? c.decodeIfPresent(Bool.self, forKey: .autoEnter)) ?? false
+        calendarEventID = try? c.decodeIfPresent(String.self, forKey: .calendarEventID)
+        autoTried = (try? c.decodeIfPresent(Bool.self, forKey: .autoTried)) ?? false
+    }
+}
+
+/// One element of a list that may fail to decode without failing the list.
+struct Lossy<Value: Decodable>: Decodable {
+    let value: Value?
+    init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
 }

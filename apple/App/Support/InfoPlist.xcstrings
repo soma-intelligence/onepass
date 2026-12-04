@@ -301,6 +301,54 @@
           }
         }
       }
+    },
+    "NSCalendarsFullAccessUsageDescription" : {
+      "comment" : "",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cleon liest die nächsten 30 Tage deines Kalenders, um einen Flug oder Aufenthalt zu erkennen und dir eine Reise vorzuschlagen. Es wird nichts in deinen Kalender geschrieben, das Lesen bleibt auf diesem Gerät."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon reads the next 30 days of your calendar to spot a flight or a stay and offer to create a trip. Nothing is written to your calendar and the reading stays on this device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon lee los próximos 30 días de tu calendario para detectar un vuelo o una estancia y proponerte crear un viaje. No se escribe nada en tu calendario y la lectura se queda en este dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon lit tes 30 prochains jours de calendrier pour repérer un vol ou un séjour et te proposer de créer un voyage. Rien n'est écrit dans ton calendrier et la lecture reste sur cet appareil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon legge i prossimi 30 giorni del tuo calendario per individuare un volo o un soggiorno e proporti di creare un viaggio. Non viene scritto nulla nel calendario e la lettura resta su questo dispositivo."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cleon은 캘린더의 앞으로 30일을 읽어 항공편이나 숙박을 찾고 여행 만들기를 제안해요. 캘린더에는 아무것도 쓰지 않으며 읽기는 이 기기에서만 이뤄져요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cleon 会读取你日历未来 30 天的内容，以发现航班或住宿并建议创建行程。不会向日历写入任何内容，读取仅在此设备上进行。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

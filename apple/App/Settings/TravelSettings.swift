@@ -39,6 +39,7 @@ struct TravelSettings: View {
             itemsSection
             tripsSection
             detectionSection
+            calendarSection
             if status?.active != true {
                 Section {
                     ForEach(travelVaults, id: \.id) { vault in
@@ -215,6 +216,28 @@ struct TravelSettings: View {
             SettingsHeader("settings.travel.detection.header")
         } footer: {
             SettingsFootnote("settings.travel.detection.footer")
+        }
+    }
+
+    /// "Chercher mes vols dans le calendrier": off by default, asks the system on first use. The
+    /// calendar is read on this device only and nothing from it is kept but event ids.
+    private var calendarSection: some View {
+        let travel = model.travel
+        return Section {
+            Toggle(
+                "settings.travel.calendar",
+                isOn: Binding(
+                    get: { travel.calendarEnabled },
+                    set: { on in Task { await travel.setCalendar(on) } })
+            )
+            .accessibilityIdentifier("settings.travel.calendar")
+            if travel.calendarDenied {
+                Label("settings.travel.calendar.denied", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("settings.travel.calendar.denied")
+            }
+        } footer: {
+            SettingsFootnote("settings.travel.calendar.footer")
         }
     }
 

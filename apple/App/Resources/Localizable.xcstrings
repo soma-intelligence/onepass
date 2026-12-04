@@ -124236,6 +124236,246 @@
           }
         }
       }
+    },
+    "travel.flight.title" : {
+      "comment" : "Card title when the calendar holds a flight or a stay.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Reise in deinem Kalender gefunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trip Found in Your Calendar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viaje encontrado en tu calendario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voyage trouvé dans ton calendrier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viaggio trovato nel tuo calendario"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "캘린더에서 여행을 찾았어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在你的日历中找到了行程"
+          }
+        }
+      }
+    },
+    "travel.flight.body %@" : {
+      "comment" : "Card body for a flight found in the calendar. %@ is the date, like 3 Dec.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ein Flug oder Aufenthalt beginnt am %@. Lege eine Reise an, damit Cleon dich vor der Grenze an den Travel Mode erinnert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A flight or a stay starts on %@. Create a trip so Cleon reminds you to turn on Travel Mode before the border."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un vuelo o una estancia empieza el %@. Crea un viaje para que Cleon te recuerde activar el Travel Mode antes de la frontera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un vol ou un séjour commence le %@. Crée un voyage pour que Cleon te rappelle d'activer le Travel Mode avant la frontière."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un volo o un soggiorno inizia il %@. Crea un viaggio così Cleon ti ricorda di attivare il Travel Mode prima della frontiera."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@에 항공편이나 숙박이 시작돼요. 여행을 만들면 국경 전에 Travel Mode를 켜라고 Cleon이 알려 줘요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 有航班或住宿开始。创建行程后，Cleon 会在过境前提醒你开启 Travel Mode。"
+          }
+        }
+      }
+    },
+    "settings.travel.calendar" : {
+      "comment" : "Settings > Travel Mode switch: look for flights in the calendar. Off by default.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Flüge im Kalender suchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Look for My Flights in the Calendar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar mis vuelos en el calendario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chercher mes vols dans le calendrier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca i miei voli nel calendario"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "캘린더에서 항공편 찾기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在日历中查找我的航班"
+          }
+        }
+      }
+    },
+    "settings.travel.calendar.footer" : {
+      "comment" : "Footer under the calendar switch: what is read, what is kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cleon liest die nächsten 30 Tage deines Kalenders, nur auf diesem Gerät und einmal am Tag, um einen Flug oder Aufenthalt zu erkennen und dir eine Reise vorzuschlagen. Es wird nichts in deinen Kalender geschrieben. Weder Titel noch Ort oder Notizen werden gespeichert, nur die Kennung des Termins und die Daten der Reise, die du anlegst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon reads the next 30 days of your calendar, on this device only and once a day, to spot a flight or a stay and offer you a trip. Nothing is written to your calendar. No title, place or notes are kept, only the event's identifier and the dates of the trip you create."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon lee los próximos 30 días de tu calendario, solo en este dispositivo y una vez al día, para detectar un vuelo o una estancia y proponerte un viaje. No se escribe nada en tu calendario. No se guarda ni el título, ni el lugar, ni las notas: solo el identificador del evento y las fechas del viaje que creas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon lit tes 30 prochains jours de calendrier, sur cet appareil seulement, une fois par jour, pour repérer un vol ou un séjour et te proposer un voyage. Rien n'est écrit dans ton calendrier. Ni titre, ni lieu, ni notes ne sont gardés, seulement l'identifiant de l'événement et les dates du voyage que tu crées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon legge i prossimi 30 giorni del tuo calendario, solo su questo dispositivo e una volta al giorno, per individuare un volo o un soggiorno e proporti un viaggio. Non viene scritto nulla nel tuo calendario. Non vengono conservati titolo, luogo o note, solo l'identificativo dell'evento e le date del viaggio che crei."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cleon은 이 기기에서만 하루에 한 번 캘린더의 앞으로 30일을 읽어 항공편이나 숙박을 찾고 여행을 제안해요. 캘린더에는 아무것도 쓰지 않아요. 제목, 장소, 메모는 저장하지 않고 일정 식별자와 만든 여행의 날짜만 저장해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cleon 仅在此设备上、每天一次读取你日历未来 30 天的内容，用来发现航班或住宿并向你建议创建行程。不会向日历写入任何内容。不保存标题、地点或备注，只保存事件标识符和你创建的行程日期。"
+          }
+        }
+      }
+    },
+    "settings.travel.calendar.denied" : {
+      "comment" : "Line under the calendar switch when the system refused access.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Kalenderzugriff wurde abgelehnt. Erlaube ihn in den Systemeinstellungen > Datenschutz > Kalender."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar access is refused. Allow it in System Settings > Privacy > Calendars."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El acceso al calendario está denegado. Permítelo en Ajustes del sistema > Privacidad > Calendarios."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'accès au calendrier est refusé. Autorise-le dans Réglages du système > Confidentialité > Calendriers."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'accesso al calendario è stato negato. Consentilo in Impostazioni di Sistema > Privacy > Calendari."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "캘린더 접근이 거부되었어요. 시스템 설정 > 개인정보 보호 > 캘린더에서 허용해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "日历访问被拒绝。请在“系统设置”>“隐私”>“日历”中允许。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -40,6 +40,7 @@
 		116889BCA47AF3D26B09A0BB /* EditorAccessibilityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35781A6DB2B93CD30228A712 /* EditorAccessibilityUITests.swift */; };
 		13C8E7A53B120D156D57F73C /* FillLabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85849B22B4B3CEA9CE1AE971 /* FillLabApp.swift */; };
 		1477CD379703B78BDAF940D8 /* DesignKit in Frameworks */ = {isa = PBXBuildFile; productRef = A0A01364B1DB7E9E76CB8258 /* DesignKit */; };
+		1527852B920139C11AF74DA8 /* TravelCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E596CDAA9E647E92CABE640 /* TravelCalendar.swift */; };
 		15FB8F91DBC0162C7EBD40AC /* ReceivedItemsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C620AB29D8AD99FA48847C5 /* ReceivedItemsView.swift */; };
 		167746F3C029FF29F71A6152 /* CryptoWalletWatchCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83445BEBCAE9923380128647 /* CryptoWalletWatchCard.swift */; };
 		171119C2FFE2DAC378FDDFA6 /* FillTestLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9702B4EBCA06783CC202E694 /* FillTestLog.swift */; };
@@ -537,6 +538,7 @@
 		2BD7EC0A628B2ABE8D58F0A8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		2BFEBDCF2AC2C6C2D8E999C5 /* VisibleVaultsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisibleVaultsView.swift; sourceTree = "<group>"; };
 		2DA5D3BEFD66DDB5359D0F0D /* PassportScanUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassportScanUITests.swift; sourceTree = "<group>"; };
+		2E596CDAA9E647E92CABE640 /* TravelCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TravelCalendar.swift; sourceTree = "<group>"; };
 		2EC837A6CA8E1AFDC3709C80 /* OtpScanButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtpScanButton.swift; sourceTree = "<group>"; };
 		2F45C46BA4FEB08CD8A7C5FE /* ImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportSheet.swift; sourceTree = "<group>"; };
 		2F4807ECE87FEA8C5106548F /* DemoWatchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoWatchModel.swift; sourceTree = "<group>"; };
@@ -1297,6 +1299,7 @@
 				D01023E7F8B52E18C675B84F /* SafeExitViews.swift */,
 				863713D1483535E8956E5D18 /* SecretInputField.swift */,
 				DA59281B681069BA80A59493 /* Snapshot.swift */,
+				2E596CDAA9E647E92CABE640 /* TravelCalendar.swift */,
 				047E43789BA4E8B2FE6C15B1 /* TravelDetection.swift */,
 				A9CD2D4CA386C947DB696B2C /* TravelReminderCenter+System.swift */,
 				29FAC83196CF84E1C4C92CA5 /* VisionGlass.swift */,
@@ -2618,6 +2621,7 @@
 				E0F05CC1047E16590D806097 /* TagEditor.swift in Sources */,
 				2298C723CE7AB7505D0CCEFF /* TextFieldEditor.swift in Sources */,
 				3DE3CD55A4E8F4D47BBB186A /* TotpFieldView.swift in Sources */,
+				1527852B920139C11AF74DA8 /* TravelCalendar.swift in Sources */,
 				68FC4A9B4F59EDDA983F6311 /* TravelDetection.swift in Sources */,
 				D9808B01BC7B1CB0EDD6BAF2 /* TravelReminderCenter+System.swift in Sources */,
 				5AD704952C61BCF3A67100E6 /* TravelSettings.swift in Sources */,

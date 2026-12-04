@@ -138,3 +138,38 @@ Chaque phase a son plan et se livre seule ; B et C dépendent de A.
 6. 20 aéroports les plus proches, liste embarquée - limite de 20 zones d'iOS, pas de réseau - coût si faux : un petit aéroport n'est pas couvert.
 7. Notification d'aéroport `timeSensitive` - elle doit passer la Concentration pour arriver avant le contrôle - coût si faux : un entitlement de plus, une notification par jour au plus.
 8. Le planner est un nouveau type, `TravelDetector` reste tel quel - ses tests et son comportement sont figés - coût si faux : deux types à lire pour comprendre la décision.
+
+## 13. Addendum phase B (2026-12-04, card OP-15)
+
+Phase B builds section 6. What the code settled, with the rulings the founder was not there to give.
+
+### 13.1 Review finding M3 (fixed first)
+
+`TravelPlaces` had a hand-written decoder, but `TravelTrip` used the synthesized one. One trip with a missing or malformed field made `decodeIfPresent([TravelTrip])` throw, the whole file failed to decode, `TravelPlacesStore.open()` answered `.missing` and the next save replaced the file: every learned place and every other trip lost. Now `TravelTrip` has a hand-written `init(from:)` (only `id`, `start` and `end` are required, `source` falls back to `.manual`, the flags to `false`) and `TravelPlaces` decodes `trips` element by element: an unreadable trip is dropped, never the file. Tests: `TravelTripTests` (four cases).
+
+### 13.2 Matcher and scan
+
+- `FlightMatcher` (VaultKit, pure): rules 1 to 3 of section 6, plus a stay rule (section 13.4). Input `CalendarEventInfo` (id, title, dates, all-day, time zone offset, has a structured location), the only fields the app copies out of EventKit. Output `FlightProposal(eventID, start, end)`.
+- The return is the next flight after the first, else the end of the stay, else `start + 7 days`.
+- Excluded: events already answered (`seenEventIDs`), events already tied to a trip (`calendarEventID`), events that start inside a trip the owner already planned (from one day before its start), events that are over or more than 30 days ahead.
+- `.flightFound` is not part of `TravelPlanner.decide` (as the spec says). `TravelDetection.decide` shows it only when the planner answers `.none` and Travel Mode is off, so a starting trip, an airport or a place always wins.
+- Scan: at foreground or unlock, vault unlocked, `FlightMatcher.scanDue` (one per day). Words of rule 2 cover fr, en, es, it, and de for the German catalog.
+
+### 13.3 Permission and wording
+
+- `EKEventStore.requestFullAccessToEvents()` only when the switch goes on. Refusal: the switch returns to off and a line points to System Settings > Privacy > Calendars. Write-only access counts as refused. A switch left on after the system took the permission back turns itself off at launch and at the next scan.
+- `NSCalendarsFullAccessUsageDescription` in `project.yml` and `App/Support/Info.plist`, translated in `InfoPlist.xcstrings` (fr, en, es, it, and de, ko, zh-Hans like the other keys; the last three marked needs_review). macOS: `com.apple.security.personal-information.calendars` in the three macOS entitlements files.
+- The app only reads. No `EKEvent` is ever saved, no `EKEventStore` write call exists.
+
+### 13.4 Rulings
+
+1. Airport list for rule 1 - a short embedded set of about 230 busy airport codes in `IATACodes.swift`, because `airports.json` belongs to phase C - phase C swaps the set for the full list, the matcher does not change - cost if wrong: a flight between two small airports is found by rule 2 or 3 or not at all.
+2. Hotel and rental stays count (the card was asked for "flights or hotel events") - a stay word (hotel, airbnb, check-in and their translations), at least 20 hours long, with a map location or a foreign time zone, proposes a trip whose end is the check-out - cost if wrong: one extra card, answered Non once.
+3. A found flight is not stamped as scanned - the scan repeats at each foreground until the card is answered, so a relaunch finds it again without storing anything about the event - cost if wrong: a cheap EventKit query per foreground while a card waits.
+4. "Oui" opens the trip editor with the flight's dates, it does not enter Travel Mode (spec section 6) - the owner still chooses automatic entry there - cost if wrong: one extra tap.
+5. `seenEventIDs` is a set with no order, so over 256 ids any old one may go - the window is 30 days, an evicted id comes back at worst once - cost if wrong: one repeated card.
+6. Saving a trip that came from the calendar also marks its event as seen - cost if wrong: none, `calendarEventID` already excludes it.
+
+### 13.5 Tests
+
+`FlightMatcherTests` (rules in four languages, look-alikes such as "Volley" and "Volontariat", time zone rule, stays, return date, 30 day window, seen events, planned trips, cap of 256, once-a-day throttle, only the id is stored after "Non"). `TravelTripTests` (M3). `TravelModeTests` unchanged.

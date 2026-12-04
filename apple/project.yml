@@ -237,6 +237,11 @@ targets:
         # App/Support/InfoPlist.xcstrings.
         NSLocationWhenInUseUsageDescription: "Cleon utilise ta position pour placer un lieu sur un élément et pour lister les éléments à proximité. Elle reste sur cet appareil."
         NSLocationUsageDescription: "Cleon utilise ta position pour placer un lieu sur un élément, pour lister les éléments à proximité et pour lire le nom du réseau Wi-Fi de ce Mac (Wi-Fi automatique). Elle reste sur cet appareil."
+        # Travel Mode, phase B: asked only when "Chercher mes vols dans le calendrier" is switched on
+        # in Réglages > Travel Mode (read only, 30 days, on this device). macOS also needs the
+        # `com.apple.security.personal-information.calendars` sandbox entitlement. Translated in
+        # App/Support/InfoPlist.xcstrings.
+        NSCalendarsFullAccessUsageDescription: "Cleon lit tes 30 prochains jours de calendrier pour repérer un vol ou un séjour et te proposer de créer un voyage. Rien n'est écrit dans ton calendrier et la lecture reste sur cet appareil."
         # The launch screen: the RX page colour and the bare mark tile; RXSplash carries on from it.
         UILaunchScreen:
           UIColorName: LaunchBackground

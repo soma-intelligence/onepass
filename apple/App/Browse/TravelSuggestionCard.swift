@@ -21,8 +21,14 @@ struct TravelSuggestionCard: View {
                 error: Self.autoError(for: reason, message: model.travel.lastAutoError)
             ) {
                 Button("app.yes") {
-                    model.travel.answerYes()
-                    model.travelSheet = .enter
+                    if case .flightFound = reason {
+                        // The trip editor first, with the flight's dates: Travel Mode comes later.
+                        model.travel.answerYesFlight()
+                        model.travelSheet = .tripFromCalendar
+                    } else {
+                        model.travel.answerYes()
+                        model.travelSheet = .enter
+                    }
                 }
                 .buttonStyle(.glassProminent)
                 .accessibilityIdentifier("travel.suggest.yes")
@@ -56,8 +62,8 @@ struct TravelSuggestionCard: View {
         }
     }
 
-    /// The card's words follow why it appears. Airport and calendar reasons are not produced yet
-    /// and speak like "away" until their own texts come.
+    /// The card's words follow why it appears. The airport reason is not produced yet (phase C) and
+    /// speaks like "away" until its own text comes.
     private static func text(for reason: TravelReason)
         -> (title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String) {
         switch reason {
@@ -65,7 +71,9 @@ struct TravelSuggestionCard: View {
             ("travel.trip.title", "travel.trip.body", "airplane.departure")
         case .newTimeZone:
             ("travel.timezone.title", "travel.timezone.body", "clock.arrow.2.circlepath")
-        case .away, .atAirport, .flightFound:
+        case .flightFound(_, let start, _):
+            ("travel.flight.title", "travel.flight.body \(start.formatted(.dateTime.day().month(.abbreviated)))", "airplane")
+        case .away, .atAirport:
             ("travel.suggest.title", "travel.suggest.body", "airplane.departure")
         }
     }

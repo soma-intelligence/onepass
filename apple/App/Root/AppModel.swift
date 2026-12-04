@@ -2634,5 +2634,7 @@ enum TravelSheetRequest: String, Identifiable {
     case enter
     /// "De retour ?": the page, with "Désactiver".
     case exit
+    /// "Oui" on a flight found in the calendar: the trip editor, prefilled.
+    case tripFromCalendar
     var id: String { rawValue }
 }
