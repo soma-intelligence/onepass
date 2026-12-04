@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:33 -->
+<!-- board v1 prefix:OP next:35 -->
 
 ## Roadmap
 
@@ -12,44 +12,55 @@
   Reste : plan vague 2 écrit (10 tâches), code du site pack, parseur core et recettes non faits ; vagues 0 et 1 sur main locale non poussée.
 - OP-4 P2 OnePass Business E0 + E1 (organisations) `since:2026-11-13`
   Reste : branche feat/business-e0-e1 non poussée, migrations non appliquées, pas de deno check, CI org_e2e en échec (wasm proto à recommiter), clé d'appareil à lier au roster (E2).
-- OP-5 P2 Guarded Kit : serveur de realms `since:2026-11-20`
-  Reste : client complet sur la PR #12 ; serveur HTTP des 3 realms (Azure, AWS, GCP) à construire, pinned_realms() vide ; Quentin doit valider le coût des 3 realms avant déploiement.
 - OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27`
   Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
   Reste : PR #19 (fix/mcp-relay-survives-lock) en CI ; après fusion, reconstruire l'app Mac (update-onepass.sh) pour livrer le nouvel onepass-mcp.
 - OP-28 P1 Validation par iPhone des actions sensibles des agents hors coffre (push, déploiement, dépense) `since:2026-11-29`
   Reste : fusionné dans le main local le 2026-12-01 (889d6fed8), non poussé ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents
 - OP-32 P1 Missions et provenance pour le remplissage agent, cible navigateur intégré de Claude `since:2026-12-01`
-  Reste : revue finale, 6 points importants (mission revérifiée avant remplissage, ancre Apple du helper, iframe d'un autre site, panneau open_mission, demande citée et titre de page, scope de open_mission) : fix wave lancé, commit et suite Rust non confirmés. E2E manuel avec Quentin (panneaux Mac et iPhone, remplissage dans le navigateur intégré de Claude, Chrome avec mission) ; contrôles live AXDOMInputType, focus, CFHash, coût SecCode, libellés App/Cible, Fermer la mission, +N sites ; TravelModeTests:72 à confirmer sur la base
+  Reste : revue finale, 6 points importants (mission revérifiée avant remplissage, ancre Apple du helper, iframe d'un autre site, panneau open_mission, demande citée et titre de page, scope de open_mission) : fix wave commité (commits OP-32 fix jusqu'à 51d34f50c), suite Rust non confirmée. E2E manuel avec Quentin (panneaux Mac et iPhone, remplissage dans le navigateur intégré de Claude, Chrome avec mission) ; contrôles live AXDOMInputType, focus, CFHash, coût SecCode, libellés App/Cible, Fermer la mission, +N sites ; TravelModeTests:72 à confirmer sur la base
+- OP-15 P2 Mode voyage phase B (calendrier) `since:2026-12-04`
+  Corriger d'abord le décodeur TravelTrip écrit à la main (M3), puis plan et code de la lecture du calendrier.
+  Reste : code calendrier et correctif M3 (un voyage mal formé ignoré, pas tout le fichier) écrits sur feat/travel-b, dans le worktree onepass-travel-b (règle globale interdit les worktrees : à déplacer). Rien testé ni commité ; tests VaultKit, build app, push et PR à faire.
+- OP-8 P0 Mac Fill : nouvel App ID et build installé `since:2026-12-04`
+  Question : Quentin autorise l'installation d'un build avec le helper (enregistre me.quentincaron.onepass.fill sur la team M968YV4J8W), secret de release à créer.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+  Reste : agent « decide and do » lancé pour OP-7 à OP-11, pas de résultat reçu à la fin de la session.
+- OP-9 P0 Clé de signature du pack de sites et licence CC-BY-4.0 `since:2026-12-04`
+  Question : Quentin crée la clé de signature (secret GitHub Actions) et tranche la question juridique CC-BY-4.0 dans un build App Store.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+  Reste : agent « decide and do » lancé pour OP-7 à OP-11, pas de résultat reçu à la fin de la session.
+- OP-10 P0 Vérifs à la main extension 2FA `since:2026-12-04`
+  Question : Quentin teste le clic barre d'outils Chrome (capture activeTab), la checklist Firefox du README et la sonde Safari.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+  Reste : agent « decide and do » lancé pour OP-7 à OP-11, pas de résultat reçu à la fin de la session.
+- OP-11 P0 CLA de la PR publique et pousser les branches locales `since:2026-12-04`
+  Question : Quentin signe le CLA sur la PR #7 et dit oui au push de la main locale (key usage log, travel auto, 2FA) et de feat/business-e0-e1.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+  Reste : agent « decide and do » lancé pour OP-7 à OP-11, pas de résultat reçu à la fin de la session.
+- OP-7 P0 Nom Cleon : recherche de marque et domaine `since:2026-12-04`
+  Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+  Reste : agent « decide and do » lancé pour OP-7 à OP-11, pas de résultat reçu à la fin de la session.
+- OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
+  Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
+- OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
+  Reste : spec sur docs/cleon-pro ; plan écrit (docs/superpowers/plans/2026-12-03-cleon-pro.md, ignoré par git), relecture et choix d'exécution par Quentin ; collecte maximale décidée par Quentin (utilisateur, navigateur, etc.), allègement pour les formules payantes plus tard ; PNG cleon-home-hero-*.png à la racine (non suivis) à ranger ou supprimer.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
   Bloqué : Quentin dépose le dossier (onepass-work/anssi) sur demarche.numerique.gouv.fr et fournit le récépissé ; ensuite ITSEncryptionExportComplianceCode et soumission de la mise à jour.
 - OP-29 P0 Test réel du déverrouillage à distance (inscription au Mac puis Face ID)
   Bloqué : Quentin, devant le Mac déverrouillé : Réglages > Développeur > carte iPhone (Approuver aussi sur l'iPhone, Déverrouiller depuis mon iPhone), puis iPhone Réglages > Agents > Approuver les demandes sur cet iPhone.
+- OP-5 P2 Guarded Kit : serveur de realms `since:2026-11-20`
+  Bloqué : Quentin valide le coût des 3 realms avant déploiement (estimé 312 USD/mois attendu, 233 bas, 856 haut ; le crédit Azure paie la part Azure).
+  Reste : PR #25 à relire et fusionner. Rien déployé, aucune ressource cloud créée.
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
   visionOS 1.0.3 attend la publication ; créer ensuite la version 1.0.5 avec le build 202611261512 et soumettre.
-- OP-15 P2 Mode voyage phase B (calendrier)
-  Corriger d'abord le décodeur TravelTrip écrit à la main (M3), puis plan et code de la lecture du calendrier.
 - OP-16 P2 CI rouge sur main
   Les tests du core bloquent 4 à 6 h et l'émulateur Android adb est instable ; trouver et corriger.
-- OP-8 P0 Mac Fill : nouvel App ID et build installé
-  Question : Quentin autorise l'installation d'un build avec le helper (enregistre me.quentincaron.onepass.fill sur la team M968YV4J8W), secret de release à créer.
-  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
-- OP-9 P0 Clé de signature du pack de sites et licence CC-BY-4.0
-  Question : Quentin crée la clé de signature (secret GitHub Actions) et tranche la question juridique CC-BY-4.0 dans un build App Store.
-  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
-- OP-10 P0 Vérifs à la main extension 2FA
-  Question : Quentin teste le clic barre d'outils Chrome (capture activeTab), la checklist Firefox du README et la sonde Safari.
-  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
-- OP-11 P0 CLA de la PR publique et pousser les branches locales
-  Question : Quentin signe le CLA sur la PR #7 et dit oui au push de la main locale (key usage log, travel auto, 2FA) et de feat/business-e0-e1.
-  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
-- OP-7 P0 Nom Cleon : recherche de marque et domaine
-  Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
-  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
 - OP-30 P2 VaultKit : comparer les 144 échecs de tests à main
   Reste : suite complète 1231 tests, 144 échecs (sync, unlock distant, délais), lancés pendant le build Mac, pas comparés à main. Test éditeur `preparedForSaveDropsEmptyAndRel...` échoué une fois, à revérifier isolé.
 
