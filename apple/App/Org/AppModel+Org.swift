@@ -32,7 +32,7 @@ struct OrgAccountLook: Equatable {
 /// creating (Mac and iPad).
 enum OrgSheet: Identifiable, Equatable {
     case join(FfiOrgInvite?, OrgAccountLook?)
-    case create(OrgAccountLook?)
+    case create(OrgAccountLook?, prefill: OrgCreateLink?)
 
     var id: String {
         switch self {

@@ -1675,7 +1675,7 @@ final class AppModel {
             case .otpLink:
                 showToast(String(localized: "root.verificationCodeLinkExpired"), kind: .error)
                 return
-            case .orgJoin:
+            case .orgJoin, .orgCreate:
                 showToast(String(localized: "org.join.linkExpired"), kind: .error)
                 return
             case .link, .settings:
@@ -1710,6 +1710,12 @@ final class AppModel {
             Task { await presentOtpLink(link, source: .link) }
         case .orgJoin(let link):
             Task { await openOrgJoinLink(link) }
+        case .orgCreate(let link):
+            guard OrgConsole.isConsoleDevice else {
+                showToast(String(localized: "org.console.elsewhere"), kind: .error)
+                return
+            }
+            Task { await presentOrgSheet(.create(nil, prefill: link)) }
         case .settings(let page, let focus):
             openSettingsPage(page, focus: focus)
         }

@@ -1,4 +1,5 @@
 import GlanceKit
+import VaultKit
 
 /// Something the app was asked to show from outside (a deep link from a widget or a Control, an
 /// App Intent, a verification code link from the system). A route that arrives while the vault is locked waits in `AppModel.pendingRoute`
@@ -15,6 +16,9 @@ enum AppRoute: Equatable {
     /// and member token: waits like `otpLink` (2 minutes, dropped on lock or when the app leaves
     /// the screen).
     case orgJoin(String)
+    /// An `onepass://org/create` link from the landing's welcome page after a Business payment: it
+    /// pre-fills the "create an organisation" sheet. Its invite is a secret: waits like `orgJoin`.
+    case orgCreate(OrgCreateLink)
     /// A settings page, and the part of it to open (`AppModel.settingsFocusRequest`): the Mac's
     /// `onepass://settings/fill-anywhere` from OnePass Fill (`FillAnywhereLink`).
     case settings(SettingsPage, focus: String?)
@@ -22,7 +26,7 @@ enum AppRoute: Equatable {
     /// The route holds a secret: it never waits long, nor past a lock.
     var holdsSecret: Bool {
         switch self {
-        case .otpLink, .orgJoin: true
+        case .otpLink, .orgJoin, .orgCreate: true
         case .link, .copyTotp, .settings: false
         }
     }
