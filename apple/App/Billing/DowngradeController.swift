@@ -9,6 +9,7 @@ import UIKit
 /// the default. It never locks the vault, never deletes data, and never ends Travel Mode in
 /// progress (leaving it is never gated, so the hidden vaults come back when the person leaves).
 /// The Cleon server stays in use until the person moves: only a banner in Réglages > Sync says so.
+/// What stopped is kept for a notice on Home that never blocks (`DowngradeNoticeStore`).
 /// The decisions live in `DowngradeAction` and `DowngradeRunner` (VaultKit); this is the app's
 /// side of `DowngradeEffects`.
 @MainActor
@@ -26,6 +27,7 @@ final class DowngradeController: DowngradeEffects {
             from: old, to: new, settled: { self.model.planSettled }, current: { self.model.entitlement },
             delay: Self.settleDelay, effects: self)
         if !ran.isEmpty { log.info("downgrade actions=\(ran.map(String.init(describing:)).joined(separator: ","), privacy: .public)") }
+        noteStopped(ran)
     }
 
     /// The launch pass, and the pass after any settling event: state against the current plan.
@@ -34,6 +36,12 @@ final class DowngradeController: DowngradeEffects {
             settled: { self.model.planSettled }, current: { self.model.entitlement },
             delay: Self.settleDelay, effects: self)
         if !ran.isEmpty { log.info("downgrade_enforced actions=\(ran.map(String.init(describing:)).joined(separator: ","), privacy: .public)") }
+        noteStopped(ran)
+    }
+
+    /// Keeps what stopped for the notice on Home (`ProOfferCard`), until the person dismisses it.
+    private func noteStopped(_ ran: [DowngradeAction]) {
+        DowngradeNoticeStore(defaults: ProOfferStore.defaults).record(ran)
     }
 
     // MARK: - State

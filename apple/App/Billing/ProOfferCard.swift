@@ -42,12 +42,14 @@ extension ISO8601DateFormatter {
 }
 #endif
 
-/// The one Pro offer on Home: after two weeks and twenty items on the free plan of a store build.
-/// It shows itself only when `ProOfferRule` says so, so every home just places it. The close
-/// button hides it for good; the button opens the paywall. `frame` is the home's own card surface.
+/// The one Pro card on Home. Two things can fill it, never both: the notice of what a plan drop
+/// stopped (until it is dismissed), else the offer after two weeks and twenty items on the free plan
+/// of a store build (when `ProOfferRule` says so). Every home just places it. The close button hides
+/// the card for good; the button opens the paywall. `frame` is the home's own card surface.
 struct ProOfferCard<Frame: View>: View {
     @Environment(AppModel.self) private var model
     @AppStorage(ProOfferStore.dismissedKey, store: ProOfferStore.defaults) private var dismissed = false
+    @AppStorage(DowngradeNoticeStore.key, store: ProOfferStore.defaults) private var noticeText = ""
     private let frame: (ProOfferCardBody) -> Frame
 
     init(@ViewBuilder frame: @escaping (ProOfferCardBody) -> Frame) {
@@ -56,13 +58,23 @@ struct ProOfferCard<Frame: View>: View {
 
     var body: some View {
         let entitlement = model.entitlement
-        if !model.onboardingInProgress,
+        let stopped = DowngradeNoticeStore.items(from: noticeText)
+        if !model.onboardingInProgress, !stopped.isEmpty {
+            frame(
+                ProOfferCardBody(
+                    content: .notice(stopped),
+                    open: { model.paywall = PaywallRequest(feature: nil) },
+                    close: { withAnimation(.snappy) { noticeText = "" } }))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("pro.notice")
+        } else if !model.onboardingInProgress,
             ProOfferRule.shouldShow(
                 firstUse: ProOfferStore.firstUse, now: .now, itemCount: model.session.counts().all,
                 tier: entitlement.tier, storeBuild: entitlement.storeBuild, dismissed: dismissed)
         {
             frame(
                 ProOfferCardBody(
+                    content: .offer,
                     open: { model.paywall = PaywallRequest(feature: nil) },
                     close: { withAnimation(.snappy) { dismissed = true } }))
             .accessibilityElement(children: .contain)
@@ -72,16 +84,28 @@ struct ProOfferCard<Frame: View>: View {
 }
 
 struct ProOfferCardBody: View {
+    enum Content {
+        case offer
+        /// What a plan drop stopped.
+        case notice([DowngradeNotice.Item])
+    }
+
+    let content: Content
     let open: () -> Void
     let close: () -> Void
+
+    private var isNotice: Bool {
+        if case .notice = content { return true }
+        return false
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "sparkles")
+                Image(systemName: isNotice ? "info.circle" : "sparkles")
                     .foregroundStyle(.tint)
                     .accessibilityHidden(true)
-                Text("pro.offer.title")
+                Text(isNotice ? LocalizedStringKey("pro.notice.title") : LocalizedStringKey("pro.offer.title"))
                     .font(.subheadline.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -92,19 +116,39 @@ struct ProOfferCardBody: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(Text("Fermer"))
-                .accessibilityIdentifier("pro.offer.dismiss")
+                .accessibilityIdentifier(isNotice ? "pro.notice.dismiss" : "pro.offer.dismiss")
             }
-            Text("pro.offer.body")
+            Text(bodyText)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(isNotice ? "pro.notice.body" : "pro.offer.body")
             Button(action: open) {
-                Text("pro.offer.cta")
+                Text(isNotice ? LocalizedStringKey("pro.notice.cta") : LocalizedStringKey("pro.offer.cta"))
                     .font(.footnote.weight(.semibold))
             }
             .buttonStyle(.glassProminent)
             .controlSize(.small)
-            .accessibilityIdentifier("pro.offer.open")
+            .accessibilityIdentifier(isNotice ? "pro.notice.open" : "pro.offer.open")
+        }
+    }
+
+    private var bodyText: String {
+        switch content {
+        case .offer:
+            return String(localized: "pro.offer.body")
+        case .notice(let items):
+            let names = items.map(Self.name(of:)).formatted(.list(type: .and))
+            return String(localized: "pro.notice.body \(names)")
+        }
+    }
+
+    private static func name(of item: DowngradeNotice.Item) -> String {
+        switch item {
+        case .ssh: String(localized: "pro.notice.item.ssh")
+        case .mcp: String(localized: "pro.notice.item.mcp")
+        case .agents: String(localized: "pro.notice.item.agents")
+        case .appearance: String(localized: "pro.notice.item.appearance")
         }
     }
 }
