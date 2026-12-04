@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:35 -->
+<!-- board v1 prefix:OP next:43 -->
 
 ## Roadmap
 
@@ -25,6 +25,12 @@
   Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
   Reste : fusionnée dans main local (b795bf686), N2 corrigé, flag CLEON_STORE_BUILD toujours éteint. Avant de l'activer : décisions fondateur (gratuits actuels SSH/MCP, organisations sans Stripe, page somalabs.me/onepass/business), produits ASC, test sandbox sur appareil. Puis Stripe (étape 5).
+- OP-37 P1 Import des passkeys depuis les autres gestionnaires (CXF/CXP, Bitwarden, 1Password) `since:2026-12-04`
+- OP-38 P1 Règle d'usage par secret pour les agents IA (durée, portée, approbation, journal) `since:2026-12-04`
+- OP-39 P1 Papiers prêts à présenter : expiration, rappels J-90/J-30, lien mode voyage, hors ligne `since:2026-12-04`
+- OP-40 P1 Fiche d'urgence et partage temporaire (tag urgence, Watch, liens qui expirent) `since:2026-12-04`
+- OP-41 P1 Déverrouillage Mac par Apple Watch (LAPolicy biometrics or watch) `since:2026-12-04`
+- OP-42 P1 Présence Apple Watch : clé de présence UWB, remplissage sans geste, rythme cardiaque comme preuve de port, signal de contrainte optionnel `since:2026-12-04`
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
