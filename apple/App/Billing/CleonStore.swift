@@ -25,6 +25,9 @@ final class CleonStore {
     enum Failure: Sendable { case purchase, restore, verification, storeUnreachable }
     /// True when the live family purchase is shared by a family organizer, not bought here.
     private(set) var familySharedBy = false
+    /// The live purchase behind `storeTier` (its period shows on the Réglages card). Nil when free,
+    /// and until the first check returns: the cache keeps the tier only.
+    private(set) var ownedProduct: CleonProduct?
 
     #if DEBUG
     /// UI tests (`-CleonStoreFake YES`): no StoreKit, six products available, purchases succeed at once.
@@ -97,6 +100,7 @@ final class CleonStore {
         #if DEBUG
         if fake {
             storeTier = product.tier
+            ownedProduct = product
             cache.write(storeTier, checkedAt: .now)
             return
         }
@@ -211,6 +215,7 @@ final class CleonStore {
         }
         let now = Date.now
         storeTier = CleonProduct.storeTier(owned, now: now)
+        ownedProduct = CleonProduct.ownedProduct(owned, now: now)
         familySharedBy = shared && storeTier == .family
         cache.write(storeTier, checkedAt: now)
     }

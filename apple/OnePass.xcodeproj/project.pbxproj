@@ -224,6 +224,7 @@
 		AFBE12EE3D68AE79110EA0D1 /* ImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F45C46BA4FEB08CD8A7C5FE /* ImportSheet.swift */; };
 		B19D7967A80446677BDC9032 /* PhoneTabsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4681AE91A8FB719ABD3F23AC /* PhoneTabsView.swift */; };
 		B1AC73CAE0657700EC636CE4 /* Picker.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF0D739CD7A2D45AC31B199 /* Picker.swift */; };
+		B1CD82ADF579C501345C82CA /* PlanSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 265568B9D1473D3931924509 /* PlanSummary.swift */; };
 		B276AB0AD778228B92AE1643 /* OrganisationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A58B20343EC3146979CECB70 /* OrganisationSettings.swift */; };
 		B2BF2279EFEFAA687CA91229 /* IconCheckSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6578DD1A294793BBA2E5AB8A /* IconCheckSettings.swift */; };
 		B2F387C1CCCBB83AC30E1E16 /* BarcodeEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0151B9E949BF8C50E53F3176 /* BarcodeEditor.swift */; };
@@ -295,6 +296,7 @@
 		E1F9ECC90A514F5FE2FE9875 /* AllAccountsSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A106C3614367687097B3B54C /* AllAccountsSearch.swift */; };
 		E3994E68351E59E6E7D53126 /* SiteSetupBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = D838BBE555FF15937D141DE6 /* SiteSetupBanner.swift */; };
 		E3FAF6588A99559716A0EF40 /* WatchtowerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1C5D9F63AB4E2FAD9DE9780 /* WatchtowerModel.swift */; };
+		E4A38571BD56402FA5ED699B /* ManageSubscriptionButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1853FD8C25798971487CA6C /* ManageSubscriptionButton.swift */; };
 		E62C0A437934476CA1395891 /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FFB44CC51A27D430FC17378 /* DemoData.swift */; };
 		E6FE63D3C82773BAC6D19424 /* FoldLayoutUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42BE6F635EE865D00B34DB84 /* FoldLayoutUITests.swift */; };
 		E77957147DC095431387EEE3 /* SettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C03A96E28FD859133D56AB58 /* SettingsUITests.swift */; };
@@ -530,6 +532,7 @@
 		2276FC48964520BC441BFD23 /* TotpRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TotpRing.swift; sourceTree = "<group>"; };
 		22D05EF0D636B20D9A8FD08D /* OrgCreateSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrgCreateSheet.swift; sourceTree = "<group>"; };
 		257C8A4056D753F50F27FF62 /* GeneralSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralSettings.swift; sourceTree = "<group>"; };
+		265568B9D1473D3931924509 /* PlanSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanSummary.swift; sourceTree = "<group>"; };
 		26F18FA1D69899B15C1B0D78 /* login.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = login.html; sourceTree = "<group>"; };
 		28F8B7B44189B3BB3D964112 /* SavePasswordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavePasswordView.swift; sourceTree = "<group>"; };
 		29816FC64123CECF0063156E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -760,6 +763,7 @@
 		DE732F4D473E8768C899CD4A /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		DF4D9AF4B114E1B41881EA27 /* OnePassWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OnePassWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E0440AEC79751525D4647513 /* AppIconSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconSettings.swift; sourceTree = "<group>"; };
+		E1853FD8C25798971487CA6C /* ManageSubscriptionButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManageSubscriptionButton.swift; sourceTree = "<group>"; };
 		E1C5D9F63AB4E2FAD9DE9780 /* WatchtowerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchtowerModel.swift; sourceTree = "<group>"; };
 		E364C6482B7E724032103715 /* onepass-icons.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = "onepass-icons.bin"; sourceTree = "<group>"; };
 		E41252F90FFDB8A0F0C5E4E3 /* SharingSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharingSupport.swift; sourceTree = "<group>"; };
@@ -1354,7 +1358,9 @@
 				1DEBEB6DE9EBBF17336629EC /* AppModel+Entitlement.swift */,
 				14FDB13AFCE1B7990F120701 /* CleonPaywall.swift */,
 				739F33A20EA4D7BE518D9B30 /* CleonStore.swift */,
+				E1853FD8C25798971487CA6C /* ManageSubscriptionButton.swift */,
 				8CC78EDAE48048EEF9EEAAE9 /* PaywallFeatureLine.swift */,
+				265568B9D1473D3931924509 /* PlanSummary.swift */,
 				323135CCBC416CB0BFD85D56 /* ProGate.swift */,
 			);
 			path = Billing;
@@ -2537,6 +2543,7 @@
 				E04761763662B47771A1A831 /* LockView.swift in Sources */,
 				2055202225034EAB82503783 /* MacWifi.swift in Sources */,
 				3590802262EF3AA389F7A464 /* MainCard.swift in Sources */,
+				E4A38571BD56402FA5ED699B /* ManageSubscriptionButton.swift in Sources */,
 				9C373AB08DC115C907C85D82 /* MembersView.swift in Sources */,
 				0CC7CE12C087FB5B9DE37825 /* MenuFieldEditor.swift in Sources */,
 				2370DDB10983D8E556FD40DB /* MigrationSheet.swift in Sources */,
@@ -2573,6 +2580,7 @@
 				D21C020FD752FEE1668BF6D7 /* PasswordHistoryView.swift in Sources */,
 				7F4CF175B208C155F6A56220 /* PaywallFeatureLine.swift in Sources */,
 				B19D7967A80446677BDC9032 /* PhoneTabsView.swift in Sources */,
+				B1CD82ADF579C501345C82CA /* PlanSummary.swift in Sources */,
 				608A23FFF1AF64C0A8871372 /* PrivacyShield.swift in Sources */,
 				94491E81698A1932ECDC7719 /* ProGate.swift in Sources */,
 				18744CB02F3B648F6B5BCC40 /* ProfileView.swift in Sources */,

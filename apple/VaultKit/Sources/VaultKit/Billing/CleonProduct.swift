@@ -24,7 +24,17 @@ public enum CleonProduct: String, CaseIterable, Sendable {
     case familyAnnual = "me.somalabs.onepass.family.annual"
     case familyLifetime = "me.somalabs.onepass.family.lifetime"
 
-    public enum Kind: Sendable { case monthly, annual, lifetime }
+    public enum Kind: Sendable {
+        case monthly, annual, lifetime
+
+        fileprivate var rank: Int {
+            switch self {
+            case .monthly: 0
+            case .annual: 1
+            case .lifetime: 2
+            }
+        }
+    }
 
     public var tier: PlanTier {
         switch self {
@@ -63,6 +73,15 @@ public enum CleonProduct: String, CaseIterable, Sendable {
             .filter { !$0.revoked && ($0.expires.map { $0 > now } ?? true) }
             .compactMap { CleonProduct(rawValue: $0.productID)?.tier }
             .max() ?? .free
+    }
+
+    /// The live product behind `storeTier`: the highest plan, and within it the longest period
+    /// (lifetime over annual over monthly). Nil when nothing live is owned.
+    public static func ownedProduct(_ owned: [OwnedProduct], now: Date) -> CleonProduct? {
+        owned
+            .filter { !$0.revoked && ($0.expires.map { $0 > now } ?? true) }
+            .compactMap { CleonProduct(rawValue: $0.productID) }
+            .max { ($0.tier, $0.kind.rank) < ($1.tier, $1.kind.rank) }
     }
 
     /// True only in builds that ship through the stores (`CLEON_STORE_BUILD = YES`). Every other

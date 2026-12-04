@@ -3,12 +3,11 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// The Plus offer of Réglages: the plan card on the iPhone and everything it opens (the plan page,
-/// the "Get more from Plus" perk carousel). OnePass sells no plan today, so the card stays hidden;
-/// turn this on once a paid subscription exists and the card, its page and its carousel come back
-/// as they were, on iPhone and Mac.
+/// The Cleon Pro offer of Réglages: the plan card on the iPhone and everything it opens (the plan
+/// page, the "Get more from Plus" perk carousel). Only store builds sell a plan: every other build
+/// has everything unlocked, so the card stays hidden there.
 enum RXPlus {
-    static let offered = false
+    static var offered: Bool { CleonProduct.isStoreBuild }
 }
 
 #if os(iOS)
@@ -30,6 +29,25 @@ struct RXSettingsHome: View {
 
     private typealias RX = Theme.RX
 
+    @ViewBuilder private var planCard: some View {
+        let plan = model.planSummary
+        let card = PlanCard(
+            title: plan.title, subtitle: Text("rx.plan.cardSubtitle"), art: Image("rx-plan-lux"),
+            perks: ["key.fill", "person.3.fill", "airplane", "chevron.right"],
+            frosted: true)
+        if plan.tier == .free {
+            Button { model.paywall = PaywallRequest(feature: nil) } label: { card }
+                .buttonStyle(.plain)
+                .rxPress(haptic: .selection)
+                .accessibilityIdentifier("settings.plan")
+        } else {
+            NavigationLink(value: SettingsRoute.plan) { card }
+                .rxPress(haptic: .selection)
+                .zoomSource(Self.planZoomID)
+                .accessibilityIdentifier("settings.plan")
+        }
+    }
+
     var body: some View {
         let _ = model.settingsRevision
         RXFrostedPage {
@@ -37,20 +55,9 @@ struct RXSettingsHome: View {
         } header: {
             header
         } content: {
-            // The plan card opens its page and scrolls with the rest. Hidden while no paid plan
-            // exists (`RXPlus.offered`): a card that sells nothing would promise what is not there.
-            if RXPlus.offered {
-                NavigationLink(value: SettingsRoute.plan) {
-                    PlanCard(
-                        // swiftlint:disable:next db_unlocalized_string - plan name, the same in every language
-                        title: Text(verbatim: "Plus"), subtitle: Text("rx.plan.cardSubtitle"), art: Image("rx-plan-lux"),
-                        perks: ["key.fill", "person.3.fill", "airplane", "chevron.right"],
-                        frosted: true)
-                }
-                .rxPress(haptic: .selection)
-                .zoomSource(Self.planZoomID)
-                .accessibilityIdentifier("rx.settings.plan")
-            }
+            // The plan card scrolls with the rest: free opens the paywall, a plan opens its page.
+            // Hidden outside store builds (`RXPlus.offered`).
+            if RXPlus.offered { planCard }
             RXFrostedCard {
                 menu(.general)
                 pushRow(Text("rx.settings.homeCards"), systemImage: "house.fill", id: "rx.settings.homeCards",
@@ -392,10 +399,11 @@ struct RXAvatar: View {
 }
 /// The Plus card's page (Penpot "Plan benefits", laid out as a plan page: the name big over the
 /// photo, the perk carousel, then grouped lists). Each line opens the page of Réglages that
-/// already holds it. Cleon has no plan or subscription data: every benefit listed is a feature
-/// of this build, so nothing here is invented. The system back button stays (long press menu,
+/// already holds it. Every benefit listed is a feature
+/// of this build, so nothing here is invented. The name is the plan this install runs on. The system back button stays (long press menu,
 /// swipe back) on a clear bar over the photo.
 struct RXPlanPage: View {
+    @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .largeTitle) private var planNameSize: CGFloat = 52
     #if os(macOS)
     @Environment(\.rxMacSettingsSelect) private var select
@@ -408,8 +416,7 @@ struct RXPlanPage: View {
             VStack(alignment: .leading, spacing: RX.Space.xl) {
                 // The plan name big and centred, a line under it.
                 VStack(spacing: RX.Space.s) {
-                    // swiftlint:disable:next db_unlocalized_string - plan name, the same in every language
-                    Text(verbatim: "Plus")
+                    model.planSummary.name
                         .font(RX.Typography.display.font(size: planNameSize))
                         .tracking(-1.5)
                         .dbText(maxLines: 1, minimumScale: 0.7)
@@ -433,6 +440,13 @@ struct RXPlanPage: View {
                 // The carousel opens Famille, Sécurité, Remplissage and Voyage: the list holds the
                 // rest, so no page has two entries on this screen.
                 RXCard {
+                    if model.planSummary.managedByStore {
+                        ManageSubscriptionButton {
+                            RXMenuRow(Text("pro.settings.manage"), systemImage: "creditcard")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("rx.plan.manage")
+                    }
                     benefit(.vaults, Text("rx.plan.vaults"))
                     benefit(.contacts, Text("rx.plan.sharing"))
                     benefit(.organisation, Text("rx.plan.organisation"))
@@ -440,11 +454,6 @@ struct RXPlanPage: View {
                     benefit(.crypto, Text("rx.plan.crypto"))
                 }
                 .rxPress(haptic: .selection)
-                Text("rx.plan.footnote")
-                    .rxFont(.footnote)
-                    .foregroundStyle(RX.Palette.textTertiary.color)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
             }
         }
         #if os(iOS)

@@ -186,7 +186,7 @@ struct RXMacSettingsPopup: View {
             .navigationDestination(for: SettingsRoute.self) { route in
                 switch route {
                 case .page(let page): page.content
-                // Nothing pushes the plan page while no plan is offered (`RXPlus.offered`).
+                // Nothing pushes the plan page outside store builds (`RXPlus.offered`).
                 case .plan: if RXPlus.offered { RXPlanPage() }
                 }
             }
@@ -271,6 +271,7 @@ private struct RXMacSettingsColumn: View {
         let name = model.settings.displayName.isEmpty ? String(localized: "Profil") : model.settings.displayName
         ScrollView {
             VStack(alignment: .leading, spacing: RX.Space.xxs) {
+                if RXPlus.offered { planRow }
                 // Profil: one plain row, the avatar in place of the glyph.
                 row(Text(verbatim: name), selected: selection == .profile, id: "settings.account") {
                     selection = .profile
@@ -309,6 +310,43 @@ private struct RXMacSettingsColumn: View {
         .scrollIndicators(.never)
         .accessibilityIdentifier("rx.settings.categories")
         .sheet(isPresented: $showsFeatureRequest) { FeatureRequestSheet() }
+    }
+
+    /// The plan: free opens the Cleon Pro paywall; a plan opens the App Store's subscriptions page
+    /// (the plan page itself is not pushed from this column).
+    @ViewBuilder private var planRow: some View {
+        let plan = model.planSummary
+        if plan.tier == .free {
+            row(plan.title, selected: false, id: "settings.plan") {
+                model.paywall = PaywallRequest(feature: nil)
+            } glyph: {
+                symbol("sparkles")
+            }
+        } else if plan.managedByStore {
+            ManageSubscriptionButton {
+                planRowLabel(plan.title)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("settings.plan")
+        } else {
+            planRowLabel(plan.title)
+                .accessibilityIdentifier("settings.plan")
+        }
+    }
+
+    private func planRowLabel(_ title: Text) -> some View {
+        HStack(spacing: RX.Space.m) {
+            symbol("sparkles")
+                .frame(width: RX.Metrics.macRowGlyph, height: RX.Metrics.macRowGlyph)
+                .accessibilityHidden(true)
+            title.dbText(maxLines: 2)
+            Spacer(minLength: 0)
+        }
+        .rxFont(.callout)
+        .foregroundStyle(RX.Palette.textPrimary.color)
+        .padding(.horizontal, RX.Space.s)
+        .padding(.vertical, RX.Space.s)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder private func group(_ pages: [SettingsPage]) -> some View {

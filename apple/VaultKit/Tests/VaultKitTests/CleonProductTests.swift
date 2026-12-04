@@ -64,4 +64,22 @@ struct CleonProductTests {
         let owned = [OwnedProduct(productID: "me.somalabs.onepass.business.monthly", revoked: false, expires: nil)]
         #expect(CleonProduct.storeTier(owned, now: now) == .free)
     }
+
+    @Test func ownedProductIsTheHighestTierThenTheLongestPeriod() {
+        let live = now.addingTimeInterval(day)
+        let proAndFamily = [
+            OwnedProduct(productID: CleonProduct.proLifetime.rawValue, revoked: false, expires: nil),
+            OwnedProduct(productID: CleonProduct.familyMonthly.rawValue, revoked: false, expires: live),
+        ]
+        #expect(CleonProduct.ownedProduct(proAndFamily, now: now) == .familyMonthly)
+        let proTwice = [
+            OwnedProduct(productID: CleonProduct.proMonthly.rawValue, revoked: false, expires: live),
+            OwnedProduct(productID: CleonProduct.proLifetime.rawValue, revoked: false, expires: nil),
+            OwnedProduct(productID: CleonProduct.proAnnual.rawValue, revoked: false, expires: live),
+        ]
+        #expect(CleonProduct.ownedProduct(proTwice, now: now) == .proLifetime)
+        #expect(CleonProduct.ownedProduct([], now: now) == nil)
+        let expired = [OwnedProduct(productID: CleonProduct.proAnnual.rawValue, revoked: false, expires: now.addingTimeInterval(-day))]
+        #expect(CleonProduct.ownedProduct(expired, now: now) == nil)
+    }
 }

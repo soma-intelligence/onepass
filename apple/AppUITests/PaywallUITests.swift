@@ -15,17 +15,22 @@ final class PaywallUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ storeArguments: [String], opening openingArguments: [String] = ["-OnePassDemoSettings", "YES", "-OnePassDemoSettingsPage", "travel"]) {
+    /// `ready` is the identifier of an element that shows when the opening page is up; `rx` turns
+    /// the RX look on (the tests default to the classic Réglages list).
+    private func launch(
+        _ storeArguments: [String], opening openingArguments: [String] = ["-OnePassDemoSettings", "YES", "-OnePassDemoSettingsPage", "travel"],
+        ready: String = "settings.travel.enter", rx: Bool = false
+    ) {
         app = XCUIApplication()
         app.launchArguments += [
-            "-OnePassTestIsolation", "YES", "-OnePassUITestReset", "YES", "-OnePassDemoData", "YES", "-OnePassRX", "NO",
+            "-OnePassTestIsolation", "YES", "-OnePassUITestReset", "YES", "-OnePassDemoData", "YES", "-OnePassRX", rx ? "YES" : "NO",
             "-OnePassDemoBiometrics", "NO", "-OnePassDemoCrypto", "NO",
             "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-CleonStoreBuild", "YES",
         ] + openingArguments + storeArguments
         app.launch()
         // The demo opens Réglages on Travel Mode by itself. A lock screen (the demo auto-locks
         // when idle) takes the demo password.
-        let enter = element("settings.travel.enter")
+        let enter = element(ready)
         let field = app.secureTextFields.firstMatch
         let deadline = Date().addingTimeInterval(Self.seedTimeout)
         while !enter.exists, Date() < deadline {
@@ -35,7 +40,7 @@ final class PaywallUITests: XCTestCase {
             }
             _ = enter.waitForExistence(timeout: 5)
         }
-        XCTAssertTrue(enter.exists, "Travel Mode settings not shown")
+        XCTAssertTrue(enter.exists, "\(ready) not shown")
     }
 
     private func element(_ id: String) -> XCUIElement {
@@ -107,5 +112,59 @@ final class PaywallUITests: XCTestCase {
         tapTurnOnTravel()
         waitForPaywall()
         XCTAssertTrue(element("pro.paywall.restore").waitForExistence(timeout: Self.uiTimeout))
+    }
+
+    // MARK: - Réglages plan card
+
+    private static let rootArguments = ["-OnePassDemoSettings", "YES"]
+
+    private func launchSettingsRoot(rx: Bool = false) {
+        launch(["-CleonStoreFake", "YES"], opening: Self.rootArguments, ready: "settings.plan", rx: rx)
+    }
+
+    /// Scrolls until the card is on screen (the RX page is taller than the iPad window at large sizes).
+    private func card() -> XCUIElement {
+        let card = element("settings.plan")
+        XCTAssertTrue(card.waitForExistence(timeout: Self.uiTimeout), "no plan card")
+        return card
+    }
+
+    func testSettingsCardShowsUpgradeWhenFree() throws {
+        launchSettingsRoot()
+        let card = card()
+        XCTAssertTrue(card.label.contains("Passer à Pro"), "card reads: \(card.label)")
+        XCTAssertFalse(element("settings.plan.manage").exists, "manage row on the free plan")
+        card.tap()
+        waitForPaywall()
+        XCTAssertFalse(element("pro.paywall.context").label.contains("Travel Mode"), "a feature context without a feature")
+    }
+
+    func testSettingsCardShowsProAfterPurchase() throws {
+        launchSettingsRoot()
+        card().tap()
+        waitForPaywall()
+        element("pro.paywall.card.annual").tap()
+        element("pro.paywall.buy").tap()
+        XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout), "paywall still open after the purchase")
+        let card = card()
+        XCTAssertTrue(card.label.contains("Cleon Pro · annuel"), "card reads: \(card.label)")
+        XCTAssertFalse(card.label.contains("Passer à Pro"), "still offers the upgrade: \(card.label)")
+        XCTAssertTrue(element("settings.plan.manage").waitForExistence(timeout: Self.uiTimeout), "no manage row on a paid plan")
+    }
+
+    func testRXSettingsCardOpensPaywallThenShowsPlan() throws {
+        launchSettingsRoot(rx: true)
+        let card = card()
+        XCTAssertTrue(card.label.contains("Passer à Pro"), "card reads: \(card.label)")
+        card.tap()
+        waitForPaywall()
+        element("pro.paywall.card.annual").tap()
+        element("pro.paywall.buy").tap()
+        XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout), "paywall still open after the purchase")
+        let paid = self.card()
+        XCTAssertTrue(paid.label.contains("Cleon Pro · annuel"), "card reads: \(paid.label)")
+        paid.tap()
+        XCTAssertTrue(element("rx.plan").waitForExistence(timeout: Self.uiTimeout), "plan page not pushed")
+        XCTAssertTrue(element("rx.plan.manage").waitForExistence(timeout: Self.uiTimeout), "no manage row on the plan page")
     }
 }
