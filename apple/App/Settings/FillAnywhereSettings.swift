@@ -307,15 +307,11 @@ private struct FillAnywhereForm: View {
             Toggle(isOn: Binding(
                 get: { state.isOn },
                 set: { on in
-                    // Turning Remplir partout on is Pro; turning it off never is.
-                    if on, !model.unlock(.developerTools) { return }
+                    // Autofill is free on every plan (spec 3): no gate here.
                     Task { await state.setOn(on, bridge: model.browserBridge) }
                 }
             )) {
-                HStack(spacing: 8) {
-                    Text("fillAnywhere.toggle")
-                    ProBadge(.developerTools)
-                }
+                Text("fillAnywhere.toggle")
             }
             .disabled(state.busy)
             .accessibilityIdentifier("fillAnywhere.enabled")

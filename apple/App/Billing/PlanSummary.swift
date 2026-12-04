@@ -9,14 +9,15 @@ struct PlanSummary {
     let title: Text
     /// The plan's name, big on the plan page.
     let name: Text
-    /// A store subscription or purchase exists, so the system can manage it.
+    /// The person has a subscription of their own the system can manage: not a lifetime purchase and
+    /// not a family plan shared by an organizer.
     let managedByStore: Bool
 }
 
 extension AppModel {
     var planSummary: PlanSummary {
         let tier = entitlement.tier
-        let managed = store.storeTier != .free
+        let managed = CleonProduct.isManageable(store.ownedProduct, familyShared: store.familySharedBy)
         switch tier {
         case .free:
             // swiftlint:disable:next db_unlocalized_string - product name, the same in every language

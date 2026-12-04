@@ -91,14 +91,11 @@ struct FamilyView: View {
             if let enrollment = sharing.recoveryEnrollment {
                 LabeledContent("recovery.enrolledWith", value: enrollment.organizerNameLocal)
             } else if !family.iAmOrganizer {
+                // Never gated: the organizer pays for the family, the member only joins its recovery.
                 Button {
-                    guard model.unlock(.familyRecovery) else { return }
                     enrolling = true
                 } label: {
-                    HStack(spacing: 8) {
-                        Text("recovery.enroll.title")
-                        ProBadge(.familyRecovery)
-                    }
+                    Text("recovery.enroll.title")
                 }
                 .accessibilityIdentifier("recovery.enroll")
             }
