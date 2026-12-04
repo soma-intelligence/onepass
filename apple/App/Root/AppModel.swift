@@ -47,6 +47,8 @@ final class AppModel {
     @ObservationIgnored var orgSessions: [String: OrgSession] = [:]
     /// The org client of each managed slot, under its org session.
     @ObservationIgnored var orgBackends: [String: any OrgBackend] = [:]
+    /// Managed slots whose org session a background load is reading (`loadOtherOrgSessions`).
+    @ObservationIgnored var orgLoading: Set<String> = []
     #if DEBUG
     /// Screenshots (`-OnePassDemoOrg`): a fake organisation the Organisation page shows for the
     /// personal demo account (`shownOrgSession`). Never set outside the demo.
@@ -843,6 +845,8 @@ final class AppModel {
             screenCameBack()
             #endif
             iconEpoch &+= 1
+            // A subscription that ran out while the app was away.
+            Task { await store.refresh() }
             biometricAutoPrompt.scenePhaseChanged(.active)
             accounts.scenePhaseChanged(.active)
             // A lock asked by a Control while the app was in the background or not notified.
@@ -1376,6 +1380,8 @@ final class AppModel {
     /// A trip marked automatic starts (spec 2026-11-14): its one attempt runs at this unlock. A
     /// failure shows the trip's card with the reason instead.
     private func enterTravelForTripIfDue() {
+        // A lapsed plan skips the automatic entry without a word: no paywall at an unlock.
+        guard entitlement.allows(.travelMode) else { return }
         // Claimed before the Task starts: the card's Oui cannot slip in a second entry meanwhile.
         guard let id = travel.unlocked(travelling: session.isTravelling), travel.beginEntry() else { return }
         Task {
