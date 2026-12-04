@@ -81502,43 +81502,90 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Website-Daten: 2FA Directory (MIT) und Passkeys Directory (CC BY 4.0)."
+            "value" : "Website-Daten: 2FA Directory (MIT) und Passkeys Directory (CC BY 4.0) von 2factorauth und Mitwirkenden, angepasst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Site data: 2FA Directory (MIT) and Passkeys Directory (CC BY 4.0)."
+            "value" : "Site data: 2FA Directory (MIT) and Passkeys Directory (CC BY 4.0) by 2factorauth and contributors, adapted."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Datos de sitios: 2FA Directory (MIT) y Passkeys Directory (CC BY 4.0)."
+            "value" : "Datos de sitios: 2FA Directory (MIT) y Passkeys Directory (CC BY 4.0) de 2factorauth y colaboradores, adaptados."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Données des sites : 2FA Directory (MIT) et Passkeys Directory (CC BY 4.0)."
+            "value" : "Données des sites : 2FA Directory (MIT) et Passkeys Directory (CC BY 4.0) de 2factorauth et ses contributeurs, adaptées."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dati dei siti: 2FA Directory (MIT) e Passkeys Directory (CC BY 4.0)."
+            "value" : "Dati dei siti: 2FA Directory (MIT) e Passkeys Directory (CC BY 4.0) di 2factorauth e collaboratori, adattati."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "사이트 데이터: 2FA Directory (MIT) 및 Passkeys Directory (CC BY 4.0)."
+            "value" : "사이트 데이터: 2factorauth 및 기여자의 2FA Directory (MIT) 및 Passkeys Directory (CC BY 4.0), 수정됨."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "网站数据：2FA Directory（MIT）和 Passkeys Directory（CC BY 4.0）。"
+            "value" : "网站数据：2factorauth 及贡献者的 2FA Directory（MIT）和 Passkeys Directory（CC BY 4.0），经改编。"
+          }
+        }
+      }
+    },
+    "settings.about.licenseNotices" : {
+      "comment" : "Réglages > À propos: link to the NOTICE file (third-party licences, CC BY 4.0 attribution of the site data)",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lizenzen und Hinweise"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licences and notices"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licencias y avisos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licences et mentions"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licenze e note"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라이선스 및 고지"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "许可证与声明"
           }
         }
       }

@@ -31,6 +31,18 @@
   Bloqué : Quentin dépose le dossier (onepass-work/anssi) sur demarche.numerique.gouv.fr et fournit le récépissé ; ensuite ITSEncryptionExportComplianceCode et soumission de la mise à jour.
 - OP-29 P0 Test réel du déverrouillage à distance (inscription au Mac puis Face ID)
   Bloqué : Quentin, devant le Mac déverrouillé : Réglages > Développeur > carte iPhone (Approuver aussi sur l'iPhone, Déverrouiller depuis mon iPhone), puis iPhone Réglages > Agents > Approuver les demandes sur cet iPhone.
+- OP-7 P0 Nom Cleon : recherche de marque et domaine
+  Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+  Bloqué : recherche INPI, EUIPO et WIPO à faire à la main ou par un conseil (USPTO propre en classes 9/42/45, marques CLEO proches) ; rapport docs/naming/2026-12-04-cleon-name-check.md. Renommage store et dépôt suspendu d'ici là
+- OP-8 P0 Mac Fill : nouvel App ID et build installé
+  Question : Quentin autorise l'installation d'un build avec le helper (enregistre me.quentincaron.onepass.fill sur la team M968YV4J8W), secret de release à créer.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+  Bloqué : créer l'App ID Developer ID me.somalabs.onepass.fill, son profil et le secret MACOS_PROFILE_FILL_BASE64 (étapes dans docs/security/release-pipeline.md). Le build personnel n'en a pas besoin (profil joker, déjà installé)
+- OP-10 P0 Vérifs à la main extension 2FA
+  Question : Quentin teste le clic barre d'outils Chrome (capture activeTab), la checklist Firefox du README et la sonde Safari.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+  Bloqué : lancer npx playwright install chromium puis npm run e2e -- setup-qr ; puis les 7 vérifs à la main du README extension et la sonde Safari signée
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
@@ -39,21 +51,6 @@
   Corriger d'abord le décodeur TravelTrip écrit à la main (M3), puis plan et code de la lecture du calendrier.
 - OP-16 P2 CI rouge sur main
   Les tests du core bloquent 4 à 6 h et l'émulateur Android adb est instable ; trouver et corriger.
-- OP-8 P0 Mac Fill : nouvel App ID et build installé
-  Question : Quentin autorise l'installation d'un build avec le helper (enregistre me.quentincaron.onepass.fill sur la team M968YV4J8W), secret de release à créer.
-  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
-- OP-9 P0 Clé de signature du pack de sites et licence CC-BY-4.0
-  Question : Quentin crée la clé de signature (secret GitHub Actions) et tranche la question juridique CC-BY-4.0 dans un build App Store.
-  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
-- OP-10 P0 Vérifs à la main extension 2FA
-  Question : Quentin teste le clic barre d'outils Chrome (capture activeTab), la checklist Firefox du README et la sonde Safari.
-  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
-- OP-11 P0 CLA de la PR publique et pousser les branches locales
-  Question : Quentin signe le CLA sur la PR #7 et dit oui au push de la main locale (key usage log, travel auto, 2FA) et de feat/business-e0-e1.
-  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
-- OP-7 P0 Nom Cleon : recherche de marque et domaine
-  Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
-  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
 - OP-30 P2 VaultKit : comparer les 144 échecs de tests à main
   Reste : suite complète 1231 tests, 144 échecs (sync, unlock distant, délais), lancés pendant le build Mac, pas comparés à main. Test éditeur `preparedForSaveDropsEmptyAndRel...` échoué une fois, à revérifier isolé.
 
@@ -63,6 +60,14 @@
 - OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni)
 
 ## Done
+- OP-11 P0 CLA de la PR publique et pousser les branches locales `done:2026-12-04`
+  Question : Quentin signe le CLA sur la PR #7 et dit oui au push de la main locale (key usage log, travel auto, 2FA) et de feat/business-e0-e1.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+  Reste : PR #24 (push/local-main) à fusionner : seul 3fcd634b1 manquait, le reste était déjà sur main. CLA sans objet : la PR #7 est fermée
+- OP-9 P0 Clé de signature du pack de sites et licence CC-BY-4.0 `done:2026-12-04`
+  Question : Quentin crée la clé de signature (secret GitHub Actions) et tranche la question juridique CC-BY-4.0 dans un build App Store.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+  Reste : commit f55963c2b sur feat/p0-batch (PR à fusionner). Clé publique dans l'app, graine seulement dans le secret GitHub site-pack ; CC BY 4.0 gardé avec attribution et lien NOTICE
 - OP-31 P2 Nouvelle icône Cléon : pavé soft (iOS, Mac, Watch) `since:2026-11-30` `done:2026-11-30`
 - OP-27 P1 Gestionnaire d'identité des agents : droits limités dans le temps, vue Mes agents sur iPhone, coupure à distance `since:2026-11-29` `done:2026-11-29`
 - OP-26 P1 Rotation automatique des clés API (GitHub, Azure, Stripe, OpenAI...) et alertes d'expiration `since:2026-11-29` `done:2026-11-29`

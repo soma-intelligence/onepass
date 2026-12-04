@@ -189,6 +189,8 @@ Permissions : aucune nouvelle. La fonction utilise `activeTab` et `scripting`, d
 
 État : Chromium vert en tests unitaires et de bout en bout (`e2e/setup-qr.spec.ts`), avec la capture remplacée par un bouchon, car Chromium sans interface n'accorde pas `activeTab`. Firefox : non exercé. Safari et les vrais sites : non exercés.
 
+Passe automatique du 2026-12-04 (OP-10) : tests unitaires de la configuration 2FA (`test/setup`, otpauth et décodeur QR) verts, manifeste vert, build des trois cibles vert, relais Safari `swift test --package-path apple/SafariExtension/SafariRelay` 39/39 vert. Non joués : `e2e/setup-qr.spec.ts` (13 tests) et les tests du labo qui ouvrent Chromium, car le Chromium que demande Playwright 1.59.1 (`chromium-1217`) n'est pas installé sur la machine (`npx playwright install chromium` à lancer une fois) ; la sonde Safari (`apple/scripts/safari-probe`, `test/bridge/app-safari.test.ts`), qui doit être signée avec l'identité de l'équipe et joindre une app Cleon signée ouverte. Restent donc à la main les sept points ci-dessous, plus la sonde Safari : construire et signer la sonde comme l'indique l'en-tête de `main.swift`, ouvrir l'app, lancer `test/bridge/app-safari.test.ts`.
+
 Vérification à la main (à faire par le propriétaire, avec l'hôte de développement et le coffre de la fixture, sur les pages `/2fa/*` que sert `e2e/server.ts` pour `https://atlas-cloud.test`, avec le certificat et les règles de résolution du harnais, voir "Tests de bout en bout") :
 
 1. Chrome, `dist/chromium` : page `/2fa/frame` (QR dans un cadre d'une autre origine), clic sur le bouton de l'extension dans la barre d'outils, puis "Scanner le QR code 2FA". Attendu : la capture lit le QR et la carte s'ouvre. C'est le seul test de la vraie capture `activeTab`.
