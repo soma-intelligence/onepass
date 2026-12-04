@@ -66,6 +66,25 @@ public enum CleonProduct: String, CaseIterable, Sendable {
     /// The 14-day free trial exists on the annual products only.
     public var hasTrial: Bool { kind == .annual }
 
+    /// Where the product sits in the ladder: plan first, then period (monthly, annual, lifetime).
+    /// A higher rank covers everything a lower one does.
+    public var rank: Int { tier.rawValue * 10 + kind.rank }
+
+    /// What the paywall may sell to someone who owns `owned` (the live product behind their plan):
+    /// only products above it. Nothing remains for the top product. Buying below or beside what is
+    /// owned would double bill or unlock nothing.
+    public static func offered(above owned: CleonProduct?) -> [CleonProduct] {
+        guard let owned else { return allCases }
+        return allCases.filter { $0.rank > owned.rank }
+    }
+
+    /// Whether the person has a subscription of their own the system can manage: not a lifetime
+    /// purchase (nothing to manage) and not a family plan shared by an organizer.
+    public static func isManageable(_ owned: CleonProduct?, familyShared: Bool) -> Bool {
+        guard let owned, !familyShared else { return false }
+        return owned.kind != .lifetime
+    }
+
     /// The highest plan among live purchases: not revoked, and either lifetime or not yet expired.
     /// Ids this build does not know are ignored.
     public static func storeTier(_ owned: [OwnedProduct], now: Date) -> PlanTier {

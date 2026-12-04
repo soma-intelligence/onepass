@@ -8,12 +8,20 @@ public enum ProFeature: String, CaseIterable, Sendable {
     case familyVault, familyRecovery
     case organizations
 
-    /// The lowest plan that unlocks this feature.
+    /// The lowest plan that unlocks this feature. Every case is listed: a new feature does not
+    /// compile until someone chooses its plan.
+    ///
+    /// `familyRecovery` is a perk of Famille that nothing gates: a member enrolling in the family's
+    /// recovery never pays (the organizer does, with the family vault).
     public var minimumTier: PlanTier {
         switch self {
-        case .familyVault, .familyRecovery: .family
-        case .organizations: .business
-        default: .pro
+        case .sharing, .shareLink, .travelMode, .attachments, .maskedEmail, .developerTools,
+            .continuousWatchtower, .cleonServerSync, .appearance:
+            .pro
+        case .familyVault, .familyRecovery:
+            .family
+        case .organizations:
+            .business
         }
     }
 }

@@ -21,6 +21,50 @@ struct EntitlementTests {
         #expect(ProFeature.allCases.count == 12)
     }
 
+    /// The whole table, spelled out: a feature moving plan must change this test too.
+    @Test func everyFeatureHasItsPlan() {
+        let table: [ProFeature: PlanTier] = [
+            .sharing: .pro, .shareLink: .pro, .travelMode: .pro, .attachments: .pro, .maskedEmail: .pro,
+            .developerTools: .pro, .continuousWatchtower: .pro, .cleonServerSync: .pro, .appearance: .pro,
+            .familyVault: .family, .familyRecovery: .family, .organizations: .business,
+        ]
+        #expect(table.count == ProFeature.allCases.count)
+        for feature in ProFeature.allCases { #expect(feature.minimumTier == table[feature], "\(feature)") }
+    }
+
+    // MARK: - Org standing across accounts (final review I2, I3)
+
+    @Test func bestStandingTakesAnyGrantingMembership() {
+        let granting = OrgStanding(memberActive: true, billingActive: true)
+        let removed = OrgStanding(memberActive: false, billingActive: true)
+        let unpaid = OrgStanding(memberActive: true, billingActive: false)
+        #expect(OrgStanding.best(of: [removed, granting, unpaid]) == granting)
+        #expect(OrgStanding.best(of: [granting, removed]) == granting)
+    }
+
+    @Test func bestStandingWithoutAGrantKeepsTheFirst() {
+        let removed = OrgStanding(memberActive: false, billingActive: true)
+        let unpaid = OrgStanding(memberActive: true, billingActive: false)
+        #expect(OrgStanding.best(of: [removed, unpaid]) == removed)
+        #expect(OrgStanding.best(of: []) == nil)
+    }
+
+    @Test func switchingToAPersonalAccountKeepsBusinessWhileAnotherAccountIsAMember() {
+        let member = OrgStanding(memberActive: true, billingActive: true)
+        // The shown account is personal (no standing); the org account is another slot.
+        let org = OrgStanding.best(of: [member])
+        #expect(Entitlement.resolve(storeTier: .free, org: org, storeBuild: true).allows(.developerTools))
+        #expect(Entitlement.resolve(storeTier: .free, org: OrgStanding.best(of: []), storeBuild: true).allows(.developerTools) == false)
+    }
+
+    @Test func businessBillingDoesNotExistYet() {
+        #expect(OrgStanding.businessBillingExists == false)
+        let member = OrgStanding(memberActive: true, billingActive: OrgStanding.businessBillingExists)
+        let e = Entitlement.resolve(storeTier: .free, org: member, storeBuild: true)
+        #expect(e.tier == .free)
+        #expect(e.allows(.developerTools) == false)
+    }
+
     @Test func sourceBuildUnlocksEverything() {
         let e = Entitlement.resolve(storeTier: .free, org: nil, storeBuild: false)
         for f in ProFeature.allCases { #expect(e.allows(f)) }

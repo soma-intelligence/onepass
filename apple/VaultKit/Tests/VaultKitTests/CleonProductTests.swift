@@ -82,4 +82,50 @@ struct CleonProductTests {
         let expired = [OwnedProduct(productID: CleonProduct.proAnnual.rawValue, revoked: false, expires: now.addingTimeInterval(-day))]
         #expect(CleonProduct.ownedProduct(expired, now: now) == nil)
     }
+
+    // MARK: - Offer above what is owned (final review I4)
+
+    @Test func nothingOwnedOffersEverySixProducts() {
+        #expect(CleonProduct.offered(above: nil) == CleonProduct.allCases)
+    }
+
+    @Test func ranksAscendByPlanThenPeriod() {
+        let ranks = CleonProduct.allCases.map(\.rank)
+        #expect(ranks == ranks.sorted())
+        #expect(Set(ranks).count == 6)
+    }
+
+    @Test func ownedProMonthlyOffersEverythingAboveIt() {
+        #expect(
+            CleonProduct.offered(above: .proMonthly)
+                == [.proAnnual, .proLifetime, .familyMonthly, .familyAnnual, .familyLifetime])
+    }
+
+    @Test func ownedProLifetimeOffersOnlyFamily() {
+        #expect(CleonProduct.offered(above: .proLifetime) == [.familyMonthly, .familyAnnual, .familyLifetime])
+    }
+
+    @Test func ownedProAnnualDoesNotOfferProMonthly() {
+        let offered = CleonProduct.offered(above: .proAnnual)
+        #expect(!offered.contains(.proMonthly))
+        #expect(!offered.contains(.proAnnual))
+        #expect(offered.contains(.proLifetime))
+    }
+
+    @Test func ownedFamilyAnnualOffersOnlyFamilyLifetime() {
+        #expect(CleonProduct.offered(above: .familyAnnual) == [.familyLifetime])
+    }
+
+    @Test func topProductOffersNothing() {
+        #expect(CleonProduct.offered(above: .familyLifetime).isEmpty)
+    }
+
+    @Test func onlyAnOwnSubscriptionCanBeManaged() {
+        #expect(CleonProduct.isManageable(.proMonthly, familyShared: false))
+        #expect(CleonProduct.isManageable(.familyAnnual, familyShared: false))
+        #expect(!CleonProduct.isManageable(.proLifetime, familyShared: false))
+        #expect(!CleonProduct.isManageable(.familyLifetime, familyShared: false))
+        #expect(!CleonProduct.isManageable(.familyAnnual, familyShared: true))
+        #expect(!CleonProduct.isManageable(nil, familyShared: false))
+    }
 }
