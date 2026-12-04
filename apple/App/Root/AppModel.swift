@@ -275,6 +275,8 @@ final class AppModel {
     let store = CleonStore()
     /// The paywall sheet, attached once at the root (`ProGate.swift`). Nil while closed.
     var paywall: PaywallRequest?
+    /// Views that can present the paywall, oldest first: only the last one does (`PaywallHost`).
+    var paywallHosts: [UUID] = []
 
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var started = false
@@ -564,6 +566,7 @@ final class AppModel {
         case "profile": page = .profile
         // Travel screenshots: Réglages > Travel Mode in its sheet.
         case "travel": travelSheet = .exit
+        case "travelEnter": travelSheet = .enter
         default: break
         }
         #endif

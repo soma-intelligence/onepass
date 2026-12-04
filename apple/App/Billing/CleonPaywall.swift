@@ -46,8 +46,8 @@ struct CleonPaywall: View {
                             .multilineTextAlignment(.center)
                             .accessibilityIdentifier("pro.paywall.unavailable")
                     }
-                    if let error = store.lastError {
-                        Text(verbatim: error)
+                    if let failure = store.lastError {
+                        Text(Self.message(for: failure))
                             .font(.footnote)
                             .foregroundStyle(.red)
                             .multilineTextAlignment(.center)
@@ -283,6 +283,15 @@ struct CleonPaywall: View {
 
     private static func product(_ tier: PlanTier, _ kind: CleonProduct.Kind) -> CleonProduct {
         CleonProduct.allCases.first { $0.tier == tier && $0.kind == kind } ?? .proAnnual
+    }
+
+    private static func message(for failure: CleonStore.Failure) -> LocalizedStringKey {
+        switch failure {
+        case .purchase: "pro.paywall.error.purchase"
+        case .restore: "pro.paywall.error.restore"
+        case .verification: "pro.paywall.error.verification"
+        case .storeUnreachable: "pro.paywall.error.store"
+        }
     }
 
     private static func slug(_ kind: CleonProduct.Kind) -> String {

@@ -172,11 +172,8 @@ struct RootView: View {
                 case .create(let look): OrgCreateSheet(look: look)
                 }
             }
-            // The one paywall of Cleon Pro, opened by `AppModel.unlock(_:)` or from Réglages.
-            // Not while Réglages is up: it is itself a sheet and shows the paywall on its own.
-            .sheet(item: Binding(get: { model.showSettings ? nil : model.paywall }, set: { model.paywall = $0 })) { request in
-                CleonPaywall(request: request)
-            }
+            // The one paywall of Cleon Pro, opened by `AppModel.unlock(_:)` (`PaywallHost`).
+            .paywallHost()
             .sheet(isPresented: Binding(
                 get: { model.showAllAccountsSearch && model.accounts.unifiedSearch },
                 set: { model.showAllAccountsSearch = $0 })) {

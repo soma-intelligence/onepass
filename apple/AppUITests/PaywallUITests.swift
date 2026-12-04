@@ -15,14 +15,13 @@ final class PaywallUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ storeArguments: [String]) {
+    private func launch(_ storeArguments: [String], opening openingArguments: [String] = ["-OnePassDemoSettings", "YES", "-OnePassDemoSettingsPage", "travel"]) {
         app = XCUIApplication()
         app.launchArguments += [
             "-OnePassTestIsolation", "YES", "-OnePassUITestReset", "YES", "-OnePassDemoData", "YES", "-OnePassRX", "NO",
             "-OnePassDemoBiometrics", "NO", "-OnePassDemoCrypto", "NO",
-            "-OnePassDemoSettings", "YES", "-OnePassDemoSettingsPage", "travel",
             "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-CleonStoreBuild", "YES",
-        ] + storeArguments
+        ] + openingArguments + storeArguments
         app.launch()
         // The demo opens Réglages on Travel Mode by itself. A lock screen (the demo auto-locks
         // when idle) takes the demo password.
@@ -67,6 +66,15 @@ final class PaywallUITests: XCTestCase {
         let context = element("pro.paywall.context")
         XCTAssertTrue(context.waitForExistence(timeout: Self.uiTimeout))
         XCTAssertEqual(context.label, "Travel Mode fait partie de Cleon Pro.")
+    }
+
+    /// "Tu voyages ? > Oui" opens Travel Mode in a sheet of its own: the paywall must appear over it.
+    func testTravelSheetOpensPaywall() throws {
+        launch(["-CleonStoreFake", "YES"], opening: ["-OnePassDemoPage", "travelEnter"])
+        waitForPaywall()
+        XCTAssertEqual(element("pro.paywall.context").label, "Travel Mode fait partie de Cleon Pro.")
+        element("pro.paywall.close").tap()
+        XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout), "paywall still open after Fermer")
     }
 
     func testPurchaseAnnualUnlocks() throws {

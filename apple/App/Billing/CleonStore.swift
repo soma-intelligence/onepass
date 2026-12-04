@@ -19,7 +19,10 @@ final class CleonStore {
     /// The highest plan among live purchases (free when none, or before the first check).
     private(set) var storeTier: PlanTier = .free
     private(set) var purchasing = false
-    private(set) var lastError: String?
+    /// What went wrong, for the paywall to word in the user's language. The raw error is logged.
+    private(set) var lastError: Failure?
+
+    enum Failure: Sendable { case purchase, restore, verification, storeUnreachable }
     /// True when the live family purchase is shared by a family organizer, not bought here.
     private(set) var familySharedBy = false
 
@@ -111,7 +114,8 @@ final class CleonStore {
                 break
             }
         } catch {
-            lastError = error.localizedDescription
+            log.error("purchase_failed error=\(error.localizedDescription, privacy: .public)")
+            lastError = .purchase
         }
     }
 
@@ -137,7 +141,8 @@ final class CleonStore {
         do {
             try await AppStore.sync()
         } catch {
-            lastError = error.localizedDescription
+            log.error("restore_failed error=\(error.localizedDescription, privacy: .public)")
+            lastError = .restore
         }
         await refreshOwned()
     }
@@ -172,7 +177,7 @@ final class CleonStore {
             log.info("products_loaded count=\(byCatalog.count) missing=\(missing.joined(separator: ","), privacy: .public)")
         } catch {
             log.error("products_load_failed error=\(error.localizedDescription, privacy: .public)")
-            lastError = error.localizedDescription
+            lastError = .storeUnreachable
         }
     }
 
@@ -183,7 +188,7 @@ final class CleonStore {
             await refreshOwned()
         case .unverified(_, let error):
             log.error("transaction_unverified error=\(error.localizedDescription, privacy: .public)")
-            if !fromListener { lastError = error.localizedDescription }
+            if !fromListener { lastError = .verification }
         }
     }
 
