@@ -89,8 +89,10 @@ mod key_use;
 pub mod kit;
 mod local;
 pub mod members;
+mod oversharing;
 pub mod migrate;
 pub mod pairing;
+pub mod privacy;
 pub mod profile;
 pub mod recovery;
 pub mod rekey;
@@ -1461,24 +1463,26 @@ impl<S: RecordStore> Repository<S> {
             return Err(Error::InvalidFormat("last vault"));
         }
         let loaded = self.load(vault)?;
-        let mut profile = None;
+        let mut hidden = Vec::new();
         for (_, rec) in &loaded.records {
             let item = vault.open_item(rec)?;
-            if item.is_profile() {
-                profile = Some(item.id);
+            if item.is_hidden_system() {
+                hidden.push(item.id);
             } else if item.trashed_at.is_none() {
                 return Err(Error::InvalidFormat("vault not empty"));
             }
         }
-        // The hidden account profile does not count, and moves to another
-        // live vault before this one goes.
-        if let Some(id) = profile {
+        // The hidden system items (account profile, privacy tracker) do
+        // not count, and move to another live vault before this one goes.
+        if !hidden.is_empty() {
             let to = self
                 .personal_vaults()?
                 .into_iter()
                 .find(|v| v.id != vault.id);
             if let Some(to) = to {
-                self.move_item(id, vault, &to)?;
+                for id in hidden {
+                    self.move_item(id, vault, &to)?;
+                }
             }
         }
 
@@ -1603,7 +1607,7 @@ impl<S: RecordStore> Repository<S> {
     /// listed.
     pub fn items(&mut self, vault: &Vault) -> Result<Vec<Item>> {
         let mut items = self.all_items(vault)?;
-        items.retain(|i| !i.is_profile());
+        items.retain(|i| !i.is_hidden_system());
         Ok(items)
     }
 
@@ -1720,7 +1724,7 @@ impl<S: RecordStore> Repository<S> {
         let (_, rec) = loaded.listed(item_id).ok_or(Error::NotFound)?;
         let mut item = vault.open_item(rec)?;
         // The account profile is no item of the lists.
-        if item.is_profile() {
+        if item.is_hidden_system() {
             return Err(Error::NotFound);
         }
         item.note_app_use(now);

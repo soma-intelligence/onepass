@@ -73,6 +73,9 @@ pub const PENDING_TAG: &str = "onepass:pending";
 pub const WEAK_BY_SITE_TAG: &str = "onepass:weak-by-site";
 /// Tag of the account profile item (`repo::profile`): never listed.
 pub const PROFILE_TAG: &str = "onepass:profile";
+/// Tag of the privacy request tracker (`repo::privacy`): a hidden system item like the
+/// profile, never listed.
+pub const PRIVACY_TAG: &str = "onepass:privacy";
 /// Tag of an item that leaves the device in Travel Mode even when its vault
 /// stays (`repo::travel`, spec 2026-11-02).
 pub const TRAVEL_HIDDEN_TAG: &str = "onepass:travel-hidden";
@@ -154,6 +157,17 @@ impl Item {
     /// Carries `PROFILE_TAG`: the hidden account profile item.
     pub fn is_profile(&self) -> bool {
         self.tags.iter().any(|t| t == PROFILE_TAG)
+    }
+
+    /// Carries `PRIVACY_TAG`: the hidden privacy request tracker.
+    pub fn is_privacy_tracker(&self) -> bool {
+        self.tags.iter().any(|t| t == PRIVACY_TAG)
+    }
+
+    /// A hidden system item of the account (the profile, the privacy tracker): never listed,
+    /// filled, exported, checked or shared.
+    pub fn is_hidden_system(&self) -> bool {
+        self.is_profile() || self.is_privacy_tracker()
     }
 
     /// Carries `TRAVEL_HIDDEN_TAG`: leaves the device in Travel Mode.

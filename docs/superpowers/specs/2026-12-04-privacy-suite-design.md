@@ -144,7 +144,7 @@ Requests live in one hidden item per account (`PRIVACY_TAG = "onepass:privacy"`,
 
 Ruling: last writer wins on the whole tracker item across devices (the item merge rule). Why: requests are edited rarely and by hand; per-request merge needs a new trailer format. Cost if wrong: an edit made on two devices within one sync cycle keeps only one of the two; the lost one is a status change the person can redo.
 
-Ruling: at most 1,000 requests and 256 KiB of JSON; older closed requests are dropped first when the cap is reached.
+Ruling: at most 1,000 requests and 512 KiB of JSON; older closed requests are dropped first when the cap is reached.
 
 ### 6.4 DROP
 

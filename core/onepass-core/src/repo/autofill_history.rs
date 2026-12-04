@@ -43,6 +43,8 @@ impl<S: RecordStore> Repository<S> {
         }
         if !on {
             self.store.autofill_clear()?;
+            // The over-sharing store follows the same switch.
+            self.clear_shared_fields()?;
         }
         self.store.set_local_meta(SWITCH_KEY, Some(&[u8::from(on)]))
     }
@@ -142,6 +144,7 @@ impl<S: RecordStore> Repository<S> {
         if !self.store.keeps_autofill_history() {
             return Ok(0);
         }
+        self.clear_shared_fields()?;
         self.store.autofill_clear()
     }
 

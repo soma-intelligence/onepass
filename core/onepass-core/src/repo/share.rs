@@ -310,17 +310,18 @@ impl<S: RecordStore> Repository<S> {
         let Some(other) = other else {
             return Err(Error::InvalidFormat("last vault"));
         };
-        // The hidden account profile never goes to a shared vault.
+        // The hidden system items (account profile, privacy tracker) never go to a shared vault.
         let loaded = self.load(vault)?;
-        let profile = loaded
+        let hidden: Vec<Id> = loaded
             .records
             .iter()
             .map(|(_, rec)| vault.open_item(rec))
             .collect::<Result<Vec<_>>>()?
             .into_iter()
-            .find(|i| i.is_profile())
-            .map(|i| i.id);
-        if let Some(id) = profile {
+            .filter(|i| i.is_hidden_system())
+            .map(|i| i.id)
+            .collect();
+        for id in hidden {
             self.move_item(id, vault, &other)?;
         }
         let loaded = self.load(vault)?;
