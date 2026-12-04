@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:41 -->
+<!-- board v1 prefix:OP next:43 -->
 
 ## Roadmap
 
@@ -29,6 +29,8 @@
 - OP-38 P1 Règle d'usage par secret pour les agents IA (durée, portée, approbation, journal) `since:2026-12-04`
 - OP-39 P1 Papiers prêts à présenter : expiration, rappels J-90/J-30, lien mode voyage, hors ligne `since:2026-12-04`
 - OP-40 P1 Fiche d'urgence et partage temporaire (tag urgence, Watch, liens qui expirent) `since:2026-12-04`
+- OP-41 P1 Déverrouillage Mac par Apple Watch (LAPolicy biometrics or watch) `since:2026-12-04`
+- OP-42 P1 Présence Apple Watch : clé de présence UWB, remplissage sans geste, rythme cardiaque comme preuve de port, signal de contrainte optionnel `since:2026-12-04`
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
