@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:37 -->
+<!-- board v1 prefix:OP next:40 -->
 
 ## Roadmap
 
@@ -46,6 +46,12 @@
   Reste : PR #21 (feat/key-rotation) mise à jour avec main, conflits résolus (commandes rotate et approve gardées), 5 traductions de, ko, zh-Hans corrigées, 126 tests Rust OK ; commit b156a3b7b poussé. CI pas verte (environ 56 vérifications encore en cours), PR pas fusionnée. Rapport : cleon-fanout/key-rotation-report.md. Reste à faire : test réel à la main avec tes jetons chez chaque fournisseur (scripts/rotation-manual-test.md), choix Stripe et portée MCP, puis merge.
 - OP-36 P1 Cleon : code à usage unique, refonte `since:2026-12-04`
   Reste : PR #28 ouverte, pas fusionnée ; commit f93a04218 poussé. Vérifié sur simulateur iPhone seulement ; build Mac pas lancé (make -C apple build-mac).
+- OP-37 P1 Règle d'usage des secrets pour les agents IA (session OP-38) `since:2026-12-04`
+  Reste : codé, PR #32 ouverte, pas fusionnée. Compilation Swift (noyau puis app Mac) lancée, résultat non vu ; tests serveur MCP, couche FFI et clippy à confirmer. Relire la PR avant fusion.
+- OP-38 P2 Papiers prêts à présenter, rappels d'expiration et lien voyages (session OP-39) `since:2026-12-04`
+  Reste : codé, PR #33 ouverte, pas fusionnée. Relire la PR, vérifier les tests et les textes i18n dans les 4 langues (FR, EN, ES, IT).
+- OP-39 P2 Apple Watch : déverrouillage et présence (session OP-41/42) `since:2026-12-04`
+  Reste : build Mac lancé, pas de résultat en fin de session. Récupérer le résultat avant tout commit.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
