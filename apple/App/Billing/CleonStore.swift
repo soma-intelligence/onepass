@@ -29,6 +29,8 @@ final class CleonStore {
     private(set) var lastError: Failure?
 
     enum Failure: Sendable { case purchase, restore, verification, storeUnreachable }
+    /// The last purchase waits for an approval (Ask to Buy): nothing is owned yet, nothing failed.
+    private(set) var awaitingApproval = false
     /// True when the live family purchase is shared by a family organizer, not bought here.
     private(set) var familySharedBy = false
     /// The live purchase behind `storeTier` (its period shows on the Réglages card). Nil when free,
@@ -113,6 +115,7 @@ final class CleonStore {
     func buy(_ product: CleonProduct) async {
         guard !purchasing else { return }
         lastError = nil
+        awaitingApproval = false
         #if DEBUG
         if fake {
             storeTier = product.tier
@@ -128,7 +131,9 @@ final class CleonStore {
             switch try await purchase(storeProduct) {
             case .success(let result):
                 await handle(result)
-            case .pending, .userCancelled:
+            case .pending:
+                awaitingApproval = true
+            case .userCancelled:
                 break
             @unknown default:
                 break
@@ -150,6 +155,16 @@ final class CleonStore {
         #else
         return try await product.purchase()
         #endif
+    }
+
+    /// Reads what is owned again, when the app comes to the front: an expiry or a refund sends no
+    /// transaction update, so without this a lapse is noticed only at the next cold launch.
+    func refresh() async {
+        guard started else { return }
+        #if DEBUG
+        if fake { return }
+        #endif
+        await refreshOwned()
     }
 
     /// "Restore purchases": asks the App Store to sync, then reads what is owned again.
@@ -250,6 +265,7 @@ final class CleonStore {
         }
         let now = Date.now
         storeTier = CleonProduct.storeTier(owned, now: now)
+        if storeTier > .free { awaitingApproval = false }
         ownedProduct = CleonProduct.ownedProduct(owned, now: now)
         familySharedBy = shared && storeTier == .family
         cache.write(storeTier, checkedAt: now)

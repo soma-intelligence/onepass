@@ -41,3 +41,14 @@ struct DowngradeNoticeTests {
         #expect(DowngradeNoticeStore.items(from: "").isEmpty)
     }
 }
+
+struct CleonLinksTests {
+    @Test func termsAreAppleStandardLicense() {
+        #expect(CleonLinks.terms.absoluteString == "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")
+    }
+
+    @Test func everyLinkIsHTTPS() {
+        for url in [CleonLinks.terms, CleonLinks.privacy, CleonLinks.team] { #expect(url.scheme == "https") }
+        #expect(CleonLinks.privacy.host == "somalabs.me")
+    }
+}

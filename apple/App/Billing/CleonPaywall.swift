@@ -2,9 +2,10 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// The one paywall of Cleon Pro and Famille: a plan picker, three price cards with the annual one
-/// chosen, the perks, then the buy and restore buttons. It never blocks security: only the
-/// feature it was opened for waits behind it.
+/// The one paywall of Cleon Pro and Famille: a plan picker, up to three price cards with the annual
+/// one chosen, the perks, then the buy and restore buttons. It offers only products above what the
+/// person already owns (`CleonProduct.offered(above:)`); at the top it says the plan is already
+/// included. It never blocks security: only the feature it was opened for waits behind it.
 struct CleonPaywall: View {
     let request: PaywallRequest
 
@@ -16,18 +17,39 @@ struct CleonPaywall: View {
     /// The annual products the store still offers the free trial on.
     @State private var trials: Set<CleonProduct> = []
 
-    private static let termsURL = URL(string: "https://somalabs.me/onepass/terms")!
-    private static let privacyURL = URL(string: "https://somalabs.me/onepass/privacy")!
-    private static let teamURL = URL(string: "https://somalabs.me/onepass/business")!
-
     init(request: PaywallRequest) {
         self.request = request
         _tier = State(initialValue: (request.feature?.minimumTier ?? .pro) >= .family ? .family : .pro)
     }
 
     private var store: CleonStore { model.store }
-    private var selected: CleonProduct { Self.product(tier, kind) }
-    private var canBuy: Bool { store.available.contains(selected) && !store.purchasing }
+
+    /// What the store lets this person buy: products above what they own.
+    private var offered: [CleonProduct] { CleonProduct.offered(above: store.ownedProduct) }
+
+    /// The plans with something to buy. Both while the person owns nothing; one once they own Pro.
+    private var offeredTiers: [PlanTier] { [PlanTier.pro, .family].filter { t in offered.contains { $0.tier == t } } }
+
+    /// The plan shown: the one asked for, or the other when the asked one has nothing left to sell.
+    private var shownTier: PlanTier { offeredTiers.contains(tier) ? tier : (offeredTiers.first ?? tier) }
+
+    /// The cards of the shown plan, annual first.
+    private var cards: [CleonProduct] {
+        [CleonProduct.Kind.annual, .monthly, .lifetime].map { Self.product(shownTier, $0) }.filter(offered.contains)
+    }
+
+    /// Everything the person could own is already theirs.
+    private var alreadyIncluded: Bool { offered.isEmpty }
+
+    private var selected: CleonProduct? {
+        cards.first { $0.kind == kind } ?? cards.first
+    }
+    private var canBuy: Bool { selected.map { store.available.contains($0) && !store.purchasing } ?? false }
+
+    /// A subscription renews by itself: buying a lifetime on top of it would keep billing.
+    private var lifetimeOverSubscription: Bool {
+        selected?.kind == .lifetime && CleonProduct.isManageable(store.ownedProduct, familyShared: store.familySharedBy)
+    }
 
     var body: some View {
         NavigationStack {
@@ -41,17 +63,28 @@ struct CleonPaywall: View {
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("pro.paywall.business.line")
-                        Link("pro.paywall.team", destination: Self.teamURL)
+                        Link("pro.paywall.team", destination: CleonLinks.team)
                             .font(.headline)
                             .accessibilityIdentifier("pro.paywall.team")
+                    } else if alreadyIncluded {
+                        includedState
                     } else {
                         planPicker
                         VStack(spacing: 10) {
-                            ForEach([CleonProduct.Kind.annual, .monthly, .lifetime], id: \.self) { card(Self.product(tier, $0)) }
+                            ForEach(cards, id: \.self) { card($0) }
                         }
+                        if lifetimeOverSubscription { renewalNote }
                         perks
                     }
-                    if !isBusiness, store.available.isEmpty {
+                    if !isBusiness, !alreadyIncluded, store.awaitingApproval {
+                        Text("pro.paywall.pending")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("pro.paywall.pending")
+                    }
+                    // One message for one fact: a store that did not answer says so once, in the error.
+                    if !isBusiness, !alreadyIncluded, store.available.isEmpty, store.lastError != .storeUnreachable {
                         Text("pro.paywall.unavailable")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -73,7 +106,7 @@ struct CleonPaywall: View {
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { if !isBusiness { buyBar } }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if !isBusiness, !alreadyIncluded { buyBar } }
             #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -123,16 +156,52 @@ struct CleonPaywall: View {
         return String(localized: "pro.paywall.context.feature \(feature.paywallName)")
     }
 
+    /// Everything that could be sold is owned: nothing to buy, the subscription to manage if there is one.
+    private var includedState: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.largeTitle)
+                .foregroundStyle(.tint)
+                .accessibilityHidden(true)
+            Text("pro.paywall.included")
+                .font(.headline)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("pro.paywall.included")
+            if CleonProduct.isManageable(store.ownedProduct, familyShared: store.familySharedBy) {
+                ManageSubscriptionButton { Text("pro.settings.manage") }
+                    .accessibilityIdentifier("pro.paywall.manage")
+            }
+        }
+        .padding(.vertical, 12)
+    }
+
+    /// Under a lifetime card while a subscription is live: the subscription keeps renewing.
+    private var renewalNote: some View {
+        VStack(spacing: 6) {
+            Text("pro.paywall.lifetime.renewing")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("pro.paywall.renewing")
+            ManageSubscriptionButton { Text("pro.settings.manage").font(.footnote.weight(.semibold)) }
+                .accessibilityIdentifier("pro.paywall.manage")
+        }
+    }
+
     private var planPicker: some View {
         VStack(spacing: 6) {
-            Picker("pro.paywall.plan.label", selection: $tier) {
-                Text("pro.paywall.plan.pro").tag(PlanTier.pro)
-                Text("pro.paywall.plan.family").tag(PlanTier.family)
+            if offeredTiers.count > 1 {
+                Picker("pro.paywall.plan.label", selection: $tier) {
+                    Text("pro.paywall.plan.pro").tag(PlanTier.pro)
+                    Text("pro.paywall.plan.family").tag(PlanTier.family)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityIdentifier("pro.paywall.plan")
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityIdentifier("pro.paywall.plan")
-            if tier == .family {
+            if shownTier == .family {
                 Text("pro.paywall.family.people")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -193,7 +262,7 @@ struct CleonPaywall: View {
 
     private var perks: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(ProFeature.perks(for: tier), id: \.self) { PaywallFeatureLine(feature: $0) }
+            ForEach(ProFeature.perks(for: shownTier), id: \.self) { PaywallFeatureLine(feature: $0) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 4)
@@ -203,7 +272,7 @@ struct CleonPaywall: View {
         VStack(spacing: 0) {
             Divider()
             Button {
-                Task { await store.buy(selected) }
+                if let selected { Task { await store.buy(selected) } }
             } label: {
                 HStack {
                     if store.purchasing { ProgressView().controlSize(.small) }
@@ -228,9 +297,9 @@ struct CleonPaywall: View {
                 .disabled(store.purchasing)
                 .accessibilityIdentifier("pro.paywall.restore")
             HStack(spacing: 18) {
-                Link("pro.paywall.terms", destination: Self.termsURL)
+                Link("pro.paywall.terms", destination: CleonLinks.terms)
                     .accessibilityIdentifier("pro.paywall.terms")
-                Link("pro.paywall.privacy", destination: Self.privacyURL)
+                Link("pro.paywall.privacy", destination: CleonLinks.privacy)
                     .accessibilityIdentifier("pro.paywall.privacy")
             }
             .font(.footnote)
@@ -240,15 +309,13 @@ struct CleonPaywall: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("pro.paywall.legal")
-            Link("pro.paywall.team", destination: Self.teamURL)
-                .font(.footnote.weight(.semibold))
-                .accessibilityIdentifier("pro.paywall.team")
         }
     }
 
     // MARK: - Values
 
     private var ctaTitle: LocalizedStringKey {
+        guard let selected else { return "pro.paywall.cta.buy" }
         if selected.kind == .lifetime { return "pro.paywall.cta.lifetime" }
         if trials.contains(selected) { return "pro.paywall.cta.trial" }
         return "pro.paywall.cta.buy"
@@ -273,8 +340,8 @@ struct CleonPaywall: View {
 
     /// `(1 - annual / (monthly * 12)) * 100`, rounded down; nil when it is not a saving.
     private var savingPercent: Int? {
-        let monthly = price(Self.product(tier, .monthly))
-        let annual = price(Self.product(tier, .annual))
+        let monthly = price(Self.product(shownTier, .monthly))
+        let annual = price(Self.product(shownTier, .annual))
         guard monthly > 0 else { return nil }
         let value = (1 - annual / (monthly * 12)) * 100
         let percent = Int(truncating: NSDecimalNumber(decimal: value).rounding(accordingToBehavior: Self.roundDown))
