@@ -92,3 +92,8 @@ verify_jwt = false
 
 [functions.mailbox-gc]
 verify_jwt = false
+
+# The Business checkout form, Stripe and the app call org-billing without a
+# Supabase JWT: the function checks the Stripe signature and the cron key.
+[functions.org-billing]
+verify_jwt = false
