@@ -149,4 +149,36 @@ struct OrgBillingTests {
         // A check date in the future (clock set ahead) is due, not trusted.
         #expect(cache.isDue(orgMailboxID: orgID, now: t.addingTimeInterval(-60)))
     }
+
+    @Test func next_change_is_earliest_grace_end_still_ahead() {
+        let soon = t.addingTimeInterval(2 * day)
+        let later = t.addingTimeInterval(9 * day)
+        let standings = [
+            standing(.active), standing(.pastDue), standing(.canceled, grace: later),
+            standing(.canceled, grace: soon),
+            // Already past: Business is already off for it, nothing left to wait for.
+            standing(.canceled, grace: t.addingTimeInterval(-day)),
+            standing(.canceled),
+        ]
+        #expect(OrgBillingStanding.nextChange(of: standings, after: t) == soon)
+        // Once the first grace ends, the next one is the later grace.
+        #expect(OrgBillingStanding.nextChange(of: standings, after: soon) == later)
+        #expect(OrgBillingStanding.nextChange(of: standings, after: later) == nil)
+    }
+
+    @Test func next_change_nil_without_a_grace() {
+        #expect(OrgBillingStanding.nextChange(of: [OrgBillingStanding](), after: t) == nil)
+        #expect(OrgBillingStanding.nextChange(of: [standing(.active), standing(.pastDue), standing(.canceled)], after: t) == nil)
+        // An active standing with a grace date (not sent today) does not change by itself.
+        #expect(OrgBillingStanding.nextChange(of: [standing(.active, grace: t.addingTimeInterval(day))], after: t) == nil)
+    }
+
+    @Test func next_change_matches_grants_business() {
+        let end = t.addingTimeInterval(day)
+        let s = standing(.canceled, grace: end)
+        let next = OrgBillingStanding.nextChange(of: [s], after: t)
+        #expect(next == end)
+        #expect(s.grantsBusiness(now: end.addingTimeInterval(-1)))
+        #expect(!s.grantsBusiness(now: end))
+    }
 }

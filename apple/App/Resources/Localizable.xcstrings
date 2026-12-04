@@ -66199,6 +66199,23 @@
         }
       }
     },
+    "org.create.badLink" : {
+      "comment" : "Create an organisation: the link from the Business welcome page could not be used (malformed, or another server).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link can't create an organisation in this app. Write to Cleon support."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce lien ne peut pas créer d'organisation dans cette app. Écris au support de Cleon."
+          }
+        }
+      }
+    },
     "org.create.footer" : {
       "comment" : "Create an organisation: footer, why a second owner matters.",
       "localizations" : {

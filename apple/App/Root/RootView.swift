@@ -134,6 +134,10 @@ struct RootView: View {
                     model.handle(.orgJoin(url.absoluteString))
                 } else if let create = OrgCreateLink(url: url, hosted: MailboxEndpoints.hosted()) {
                     model.handle(.orgCreate(create))
+                } else if OrgCreateLink.isCreateLink(url) {
+                    // A create link this build refuses (malformed code, another server): said,
+                    // not silently dropped. The link itself is never logged.
+                    model.showToast(String(localized: "org.create.badLink"), kind: .error)
                 } else if let link = OnePassLink(url: url) {
                     model.open(link)
                 } else if OtpLink.handles(url) {

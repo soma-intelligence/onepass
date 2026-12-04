@@ -50,6 +50,11 @@ final class AppModel {
     /// The billing standing of each managed organisation, by org mailbox id (`refreshOrgBilling`).
     /// Observed: the entitlement recomputes when one changes.
     var orgBilling: [String: OrgBillingStanding] = [:]
+    /// Bumped when a grace period ends (`scheduleGraceRecompute`): observed, so the entitlement
+    /// recomputes on a long-running app although no standing changed.
+    var orgBillingEpoch = 0
+    /// Sleeps until the earliest grace end of `orgBilling`, then bumps `orgBillingEpoch`.
+    @ObservationIgnored var orgBillingGraceTimer: Task<Void, Never>?
     /// Managed slots whose org session a background load is reading (`loadOtherOrgSessions`).
     @ObservationIgnored var orgLoading: Set<String> = []
     #if DEBUG

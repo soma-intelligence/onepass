@@ -44,6 +44,16 @@ public struct OrgBillingStanding: Codable, Equatable, Sendable {
         }
     }
 
+    /// The next instant after `now` at which one of `standings` stops granting Business on its own,
+    /// with no new answer from the server: the grace end of a canceled organization still in its
+    /// grace. nil when none will change by itself. The app recomputes the entitlement then.
+    public static func nextChange(of standings: some Sequence<OrgBillingStanding>, after now: Date) -> Date? {
+        standings.compactMap { standing -> Date? in
+            guard standing.status == .canceled, let end = standing.graceUntil, end > now else { return nil }
+            return end
+        }.min()
+    }
+
     /// Decodes the server body.
     public static func decode(_ data: Data) throws -> OrgBillingStanding {
         try JSONDecoder().decode(OrgBillingStanding.self, from: data)

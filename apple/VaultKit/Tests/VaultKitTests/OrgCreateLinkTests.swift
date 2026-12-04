@@ -41,4 +41,26 @@ struct OrgCreateLinkTests {
         let url = link("onepass://org/join?invite=\(Self.invite)&server=\(Self.encoded)")
         #expect(OrgCreateLink(url: url, hosted: Self.hosted) == nil)
     }
+
+    /// A refused create link is still recognised as one, so the app says so (toast) instead of
+    /// dropping it; other links are not.
+    @Test func refused_create_link_still_recognised() {
+        let other = "https%3A%2F%2Fmailbox.somalabs.me%2Ffunctions%2Fv1%2Fmailbox%2Fextra"
+        let refused = [
+            link("onepass://org/create?invite=\(Self.invite)&server=\(other)"),
+            link("onepass://org/create?invite=bad&server=\(Self.encoded)"),
+            link("onepass://org/create"),
+            link("ONEPASS://ORG/create/"),
+        ]
+        for url in refused {
+            #expect(OrgCreateLink(url: url, hosted: Self.hosted) == nil)
+            #expect(OrgCreateLink.isCreateLink(url))
+        }
+        for url in [
+            link("onepass://org/join?invite=\(Self.invite)"), link("onepass://item/create"),
+            link("https://org/create"), link("onepass://org/created"),
+        ] {
+            #expect(!OrgCreateLink.isCreateLink(url))
+        }
+    }
 }

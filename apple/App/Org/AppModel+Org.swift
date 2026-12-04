@@ -176,6 +176,9 @@ extension AppModel {
             throw missing
         }
         guard let state = org.state else { throw missing }
+        // The organisation's billing, read now (a never checked organisation is due at once):
+        // Business does not wait for a relaunch.
+        Task { await refreshOrgBilling() }
         return state
     }
 
@@ -254,6 +257,8 @@ extension AppModel {
         }
         await runManagedMailboxSetup(slot, secretKey: secretKey, quiet: false)
         guard case .join = onboarding.route, let org = orgSession(for: slot) else { return }
+        // The account now exists: its organisation's billing is read with it.
+        Task { await refreshOrgBilling() }
         guard let password else {
             await ManagedAccountResume.run(
                 settings: settings, org: org, credentials: credentials, displayName: settings.displayName)
@@ -301,6 +306,8 @@ extension AppModel {
                 draft, endpoint: FfiMailboxEndpoint(baseUrl: serverURL, extraCaPem: nil), serverInvite: serverInvite,
                 keys: pair, name: name, stateDir: Self.orgStateDirectory(vault).path, credentials: credentials)
             settings.orgMailboxID = created.mailboxId
+            // The new organisation's billing, read now: Business does not wait for a relaunch.
+            Task { await refreshOrgBilling() }
             orgDraft = nil
             // The unfinished org made before the publish: remade on the org mailbox.
             orgSessions[slot] = nil

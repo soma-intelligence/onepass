@@ -62,6 +62,15 @@ extension AppModel {
     /// pass does nothing on an unsettled plan and waits for the plan to hold still.
     func trackEntitlement() {
         Task { await refreshOrgBilling() }
+        // A long-running app (a Mac kept in front for days) reads the standing again every hour,
+        // the most the spec allows; the cache keeps it to one request per organisation an hour.
+        Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3_600))
+                guard let self else { return }
+                await self.refreshOrgBilling()
+            }
+        }
         loadOtherOrgSessions()
         observeEntitlement()
         Task { await downgrade.enforce() }
@@ -88,6 +97,8 @@ extension AppModel {
     /// membership across all the managed accounts wins, not only the shown one. Nil without any
     /// organisation.
     private var orgStanding: OrgStanding? {
+        // Read so a grace that ends while the app runs recomputes the plan (`scheduleGraceRecompute`).
+        _ = orgBillingEpoch
         let standings = managedOrgSlots.compactMap { slot, org -> OrgStanding? in
             guard let me = org.me else { return nil }
             let mailboxID = orgMailboxID(for: slot)
@@ -140,5 +151,22 @@ extension AppModel {
     private func setOrgBilling(_ standing: OrgBillingStanding?, for mailboxID: String) {
         guard orgBilling[mailboxID] != standing else { return }
         orgBilling[mailboxID] = standing
+        scheduleGraceRecompute()
+    }
+
+    /// Wakes when the earliest grace of a canceled organization ends and bumps `orgBillingEpoch`, so
+    /// Business goes on a long-running app without a relaunch or a trip to the background.
+    private func scheduleGraceRecompute() {
+        orgBillingGraceTimer?.cancel()
+        orgBillingGraceTimer = nil
+        guard let end = OrgBillingStanding.nextChange(of: orgBilling.values, after: .now) else { return }
+        orgBillingGraceTimer = Task { @MainActor [weak self] in
+            // One second past the end: `grantsBusiness` is true strictly before it.
+            let delay = end.timeIntervalSinceNow + 1
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            guard !Task.isCancelled, let self else { return }
+            self.orgBillingEpoch &+= 1
+            self.scheduleGraceRecompute()
+        }
     }
 }
