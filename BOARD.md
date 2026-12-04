@@ -26,6 +26,7 @@
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
   Reste : sur main (GitHub d546f1d84), flag CLEON_STORE_BUILD éteint. Décisions 2026-12-04 : SSH/MCP passent en Pro pour tous (pas de maintien gratuit), soumission App Store après Stripe (Business compris), publier somalabs.me/onepass/business avant, test sandbox sur iPhone avant. Prochaine étape : Stripe (étape 5).
 - OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni) `since:2026-12-04`
+  Reste : PR #31 (feat/privacy-suite) ouverte, non fusionnée ; build iOS et essai sur appareil à faire ; à Quentin : clé HIBP Core 1, fournisseur mail (SPF/DKIM/DMARC), secrets + migration + déploiement de la fonction privacy + cron tick, clé de signature du pack courtiers (OP-9), relecture juridique avant le mode B, réponses App Privacy, page politique (texte dans docs/privacy-suite-policy.md)
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
