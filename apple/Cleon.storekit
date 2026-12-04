@@ -131,9 +131,68 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "3.99",
+          "displayPrice": "9.99",
           "familyShareable": false,
           "groupNumber": 2,
+          "internalID": "6700021",
+          "localizations": [
+            {
+              "description": "Every Soma Labs app: monthly",
+              "displayName": "Soma One",
+              "locale": "en_US"
+            },
+            {
+              "description": "Toutes les apps Soma Labs : monthly",
+              "displayName": "Soma One",
+              "locale": "fr_FR"
+            }
+          ],
+          "productID": "me.somalabs.onepass.one.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Soma One mensuel",
+          "subscriptionGroupID": "21700001",
+          "type": "RecurringSubscription",
+          "winbackOffers": [],
+          "introductoryOffer": null
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "89.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6700022",
+          "introductoryOffer": {
+            "internalID": "67000220",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P2W",
+            "type": "Introductory"
+          },
+          "localizations": [
+            {
+              "description": "Every Soma Labs app: annual",
+              "displayName": "Soma One",
+              "locale": "en_US"
+            },
+            {
+              "description": "Toutes les apps Soma Labs : annual",
+              "displayName": "Soma One",
+              "locale": "fr_FR"
+            }
+          ],
+          "productID": "me.somalabs.onepass.one.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Soma One annuel",
+          "subscriptionGroupID": "21700001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "3.99",
+          "familyShareable": false,
+          "groupNumber": 3,
           "internalID": "6700013",
           "introductoryOffer": null,
           "localizations": [
@@ -160,7 +219,7 @@
           "codeOffers": [],
           "displayPrice": "34.99",
           "familyShareable": false,
-          "groupNumber": 2,
+          "groupNumber": 3,
           "internalID": "6700014",
           "introductoryOffer": {
             "internalID": "67000140",

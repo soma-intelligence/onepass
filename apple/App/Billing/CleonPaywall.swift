@@ -24,8 +24,12 @@ struct CleonPaywall: View {
 
     private var store: CleonStore { model.store }
 
-    /// What the store lets this person buy: products above what they own.
-    private var offered: [CleonProduct] { CleonProduct.offered(above: store.ownedProduct) }
+    /// What the store lets this person buy: products above what they own. Soma One (bought here or
+    /// in another app) already covers Pro, so only Famille is left then.
+    private var offered: [CleonProduct] {
+        let somaOne = store.somaOneOwned || model.somaOneAccount.grantsSomaOne
+        return CleonProduct.offered(above: CleonProduct.offerFloor(owned: store.ownedProduct, somaOne: somaOne))
+    }
 
     /// The plans with something to buy. Both while the person owns nothing; one once they own Pro.
     private var offeredTiers: [PlanTier] { [PlanTier.pro, .family].filter { t in offered.contains { $0.tier == t } } }

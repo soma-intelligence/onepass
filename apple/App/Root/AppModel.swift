@@ -275,6 +275,8 @@ final class AppModel {
 
     /// The StoreKit client of Cléon Pro and Famille (started in `start()`).
     let store = CleonStore()
+    /// Soma One bought in another Soma Labs app (inert until `SomaOne.serverLive`).
+    let somaOneAccount = SomaOneAccount()
     /// The paywall sheet, attached once at the root (`ProGate.swift`). Nil while closed.
     var paywall: PaywallRequest?
     /// Views that can present the paywall, oldest first: only the last one does (`PaywallHost`).
@@ -614,6 +616,11 @@ final class AppModel {
         }
         #endif
         tasks.append(Task { [weak self] in await self?.refreshAutoFillStatus() })
+        if somaOneAccount.available {
+            store.appAccountToken = { [weak self] in self?.somaOneAccount.appAccountToken }
+            store.onVerifiedTransaction = { [weak self] jws in await self?.somaOneAccount.forward(jws: jws) }
+            tasks.append(Task { [weak self] in await self?.somaOneAccount.refresh() })
+        }
         tasks.append(Task { [weak self] in await self?.store.start() })
         trackEntitlement()
         // A recovery asked by an organizer shows at launch, locked or not (sharing spec 11.5).
@@ -847,6 +854,7 @@ final class AppModel {
             iconEpoch &+= 1
             // A subscription that ran out while the app was away.
             Task { await store.refresh() }
+            Task { await somaOneAccount.refresh() }
             biometricAutoPrompt.scenePhaseChanged(.active)
             accounts.scenePhaseChanged(.active)
             // A lock asked by a Control while the app was in the background or not notified.
