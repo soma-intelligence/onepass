@@ -33,11 +33,21 @@ pub enum Sensitivity {
 pub fn sensitivity(role: FieldRole) -> Option<Sensitivity> {
     use FieldRole::*;
     Some(match role {
-        PassportNumber | PassportIssueDate | PassportExpiry | PassportIssuingCountry
-        | LicenseNumber | LicenseIssueDate | LicenseExpiry | LicenseIssuingCountry | Bday
-        | BirthPlace | BirthCountry | Nationality | CcNumber | VatNumber | CompanyId => {
-            Sensitivity::High
-        }
+        PassportNumber
+        | PassportIssueDate
+        | PassportExpiry
+        | PassportIssuingCountry
+        | LicenseNumber
+        | LicenseIssueDate
+        | LicenseExpiry
+        | LicenseIssuingCountry
+        | Bday
+        | BirthPlace
+        | BirthCountry
+        | Nationality
+        | CcNumber
+        | VatNumber
+        | CompanyId => Sensitivity::High,
         AddressLine1 | AddressLine2 | City | PostalCode | Region | Country | Tel | Sex
         | BirthName | CcExp | CcExpMonth | CcExpYear | CcName => Sensitivity::Medium,
         GivenName | FamilyName | FullName | AdditionalName | HonorificPrefix | Email
@@ -147,7 +157,7 @@ impl SharedStore {
                 count: 1,
             }),
         }
-        entries.sort_by(|a, b| b.last_at.cmp(&a.last_at));
+        entries.sort_by_key(|e| std::cmp::Reverse(e.last_at));
         entries.truncate(MAX_ITEMS_PER_SITE);
         self.prune(at);
         true
@@ -172,13 +182,16 @@ impl SharedStore {
             }
         }
         let sites = &self.sites;
-        self.dismissed
-            .retain(|d| d.split_once(' ').is_some_and(|(s, _)| sites.contains_key(s)));
+        self.dismissed.retain(|d| {
+            d.split_once(' ')
+                .is_some_and(|(s, _)| sites.contains_key(s))
+        });
     }
 
     pub fn forget(&mut self, site: &str) -> bool {
         let site = site_of(site);
-        self.dismissed.retain(|d| !d.starts_with(&format!("{site} ")));
+        self.dismissed
+            .retain(|d| !d.starts_with(&format!("{site} ")));
         self.sites.remove(&site).is_some()
     }
 
@@ -245,8 +258,10 @@ pub fn report(store: &SharedStore, items: &[Item]) -> Vec<SiteReport> {
         .iter()
         .filter_map(|(site, entries)| {
             let accounts = logins.get(site)?.clone();
-            let intents: BTreeSet<String> =
-                entries.iter().flat_map(|e| e.intents.iter().cloned()).collect();
+            let intents: BTreeSet<String> = entries
+                .iter()
+                .flat_map(|e| e.intents.iter().cloned())
+                .collect();
             let names: BTreeSet<&String> = entries.iter().flat_map(|e| e.roles.iter()).collect();
             let mut roles: Vec<RoleShare> = names
                 .into_iter()

@@ -191,7 +191,9 @@ pub fn parse(pack: &[u8]) -> Result<BrokerPack> {
         return Err(bad("broker pack too large"));
     }
     let root: Value = serde_json::from_slice(pack).map_err(|_| bad("broker pack is not JSON"))?;
-    let root = root.as_object().ok_or(bad("broker pack is not an object"))?;
+    let root = root
+        .as_object()
+        .ok_or(bad("broker pack is not an object"))?;
     if root.get("format").and_then(Value::as_u64) != Some(FORMAT) {
         return Err(bad("broker pack format is not 1"));
     }

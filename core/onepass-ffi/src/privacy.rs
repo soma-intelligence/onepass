@@ -3,6 +3,7 @@
 //! broker catalog, letters and legal deadlines, the request tracker, the managed mandate and
 //! the over-sharing view. No network here: VaultKit sends what these functions prepare.
 
+use onepass_core::crypto::random_array;
 use onepass_core::fill_plan::context::FieldRole;
 use onepass_core::privacy::breaches::{self, CheckAnswer, Severity};
 use onepass_core::privacy::brokers::{self, Category, Method, Region};
@@ -12,7 +13,6 @@ use onepass_core::privacy::key::{mandate_message, seal_to};
 use onepass_core::privacy::letters::{self, LetterInput, Template};
 use onepass_core::privacy::oversharing::{self, Sensitivity};
 use onepass_core::privacy::requests::{Channel, Mode, PrivacyRequest, Status, Tracker};
-use onepass_core::crypto::random_array;
 use onepass_core::{Error, IntegrityError};
 use time::{Date, Month, OffsetDateTime};
 

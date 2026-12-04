@@ -10,7 +10,9 @@ use common::*;
 use data_encoding::{BASE64, HEXLOWER};
 use onepass_core::fill_plan::context::FieldRole;
 use onepass_core::fill_plan::intent::Intent;
-use onepass_core::model::{FieldValue, ItemType, ItemUrl, LoginMethod, MatchRule, Provider, new_item};
+use onepass_core::model::{
+    FieldValue, ItemType, ItemUrl, LoginMethod, MatchRule, Provider, new_item,
+};
 use onepass_core::privacy::breaches::{CheckAnswer, Severity, parse_answer, report};
 use onepass_core::privacy::brokers::{self, Category, Method, Region};
 use onepass_core::privacy::deadlines::{
@@ -50,10 +52,21 @@ fn email_login(vault: Id, user: &str, email: &str, url: &str) -> Item {
 
 #[test]
 fn normalize_keeps_plain_addresses_only() {
-    assert_eq!(normalize("  Ann@Example.COM ").as_deref(), Some("ann@example.com"));
-    for bad in ["", "ann", "ann@", "@example.com", "ann@example", "a b@example.com",
-        "ann@@example.com", "<ann@example.com>", "ann@-example.com"]
-    {
+    assert_eq!(
+        normalize("  Ann@Example.COM ").as_deref(),
+        Some("ann@example.com")
+    );
+    for bad in [
+        "",
+        "ann",
+        "ann@",
+        "@example.com",
+        "ann@example",
+        "a b@example.com",
+        "ann@@example.com",
+        "<ann@example.com>",
+        "ann@-example.com",
+    ] {
         assert_eq!(normalize(bad), None, "{bad}");
     }
 }
@@ -76,8 +89,10 @@ fn vault_emails_are_distinct_counted_and_skip_trash_and_hidden() {
     let mut identity = new_item(ItemType::Identity, v, "Me");
     identity.field_mut("email").unwrap().value = FieldValue::Email("me@perso.fr".into());
     let out = vault_emails(&[a, b, trashed, relay, hidden, identity]);
-    let list: Vec<(&str, u32, bool)> =
-        out.iter().map(|e| (e.address.as_str(), e.items, e.relay)).collect();
+    let list: Vec<(&str, u32, bool)> = out
+        .iter()
+        .map(|e| (e.address.as_str(), e.items, e.relay))
+        .collect();
     assert_eq!(
         list,
         vec![
@@ -103,7 +118,11 @@ fn privacy_key_is_the_same_on_every_device_and_differs_per_account() {
 
 #[test]
 fn signed_request_verifies_with_the_public_key() {
-    let seed: [u8; 32] = HEXLOWER.decode(SEED.as_bytes()).unwrap().try_into().unwrap();
+    let seed: [u8; 32] = HEXLOWER
+        .decode(SEED.as_bytes())
+        .unwrap()
+        .try_into()
+        .unwrap();
     let key = PrivacyKey::from_seed(&seed).unwrap();
     assert_eq!(HEXLOWER.encode(&key.public_key()), PUBLIC);
     let h = key
@@ -122,7 +141,12 @@ fn signed_request_verifies_with_the_public_key() {
         },
     )
     .unwrap();
-    let sig_b64 = h.signature.strip_prefix("sig1=:").unwrap().strip_suffix(':').unwrap();
+    let sig_b64 = h
+        .signature
+        .strip_prefix("sig1=:")
+        .unwrap()
+        .strip_suffix(':')
+        .unwrap();
     let sig = BASE64.decode(sig_b64.as_bytes()).unwrap();
     aws_lc_rs::signature::UnparsedPublicKey::new(&aws_lc_rs::signature::ED25519, key.public_key())
         .verify(&base, &sig)
@@ -133,34 +157,52 @@ fn signed_request_verifies_with_the_public_key() {
 #[test]
 fn sealed_profile_opens_with_the_service_key_only() {
     let service = [9u8; 32];
-    let private = aws_lc_rs::agreement::PrivateKey::from_private_key(
-        &aws_lc_rs::agreement::X25519,
-        &service,
-    )
-    .unwrap();
-    let public: [u8; 32] = private.compute_public_key().unwrap().as_ref().try_into().unwrap();
+    let private =
+        aws_lc_rs::agreement::PrivateKey::from_private_key(&aws_lc_rs::agreement::X25519, &service)
+            .unwrap();
+    let public: [u8; 32] = private
+        .compute_public_key()
+        .unwrap()
+        .as_ref()
+        .try_into()
+        .unwrap();
     let blob = seal_to(&public, b"{\"full_name\":\"Ann\"}").unwrap();
     assert_eq!(blob[0], 1);
     assert!(!String::from_utf8_lossy(&blob).contains("Ann"));
-    assert_eq!(&open_sealed(&service, &blob).unwrap()[..], b"{\"full_name\":\"Ann\"}");
+    assert_eq!(
+        &open_sealed(&service, &blob).unwrap()[..],
+        b"{\"full_name\":\"Ann\"}"
+    );
     assert!(open_sealed(&[8u8; 32], &blob).is_err());
     let mut tampered = blob.clone();
     *tampered.last_mut().unwrap() ^= 1;
     assert!(open_sealed(&service, &tampered).is_err());
     // Two seals of the same text differ (ephemeral key, nonce).
-    assert_ne!(seal_to(&public, b"x").unwrap(), seal_to(&public, b"x").unwrap());
+    assert_ne!(
+        seal_to(&public, b"x").unwrap(),
+        seal_to(&public, b"x").unwrap()
+    );
 }
 
 #[test]
 fn mandate_message_binds_text_dates_profile_and_brokers() {
-    let m = mandate_message("text", "2026-12-04", "2027-12-03", b"sealed", &["a".into(), "b".into()]);
+    let m = mandate_message(
+        "text",
+        "2026-12-04",
+        "2027-12-03",
+        b"sealed",
+        &["a".into(), "b".into()],
+    );
     let s = String::from_utf8(m.clone()).unwrap();
     let lines: Vec<&str> = s.lines().collect();
     assert_eq!(lines[0], "cleon-privacy-mandate-v1");
     assert_eq!(lines[1], HEXLOWER.encode(digest(&SHA256, b"text").as_ref()));
     assert_eq!(lines[2..4], ["2026-12-04", "2027-12-03"]);
     assert_eq!(lines[5], HEXLOWER.encode(digest(&SHA256, b"a\nb").as_ref()));
-    assert_ne!(m, mandate_message("text", "2026-12-04", "2027-12-03", b"sealed", &["a".into()]));
+    assert_ne!(
+        m,
+        mandate_message("text", "2026-12-04", "2027-12-03", b"sealed", &["a".into()])
+    );
 }
 
 // ---------------------------------------------------------------- breaches
@@ -168,7 +210,12 @@ fn mandate_message_binds_text_dates_profile_and_brokers() {
 #[test]
 fn breach_answer_parses_and_report_matches_the_site_items() {
     let v = Id::new();
-    let shop = email_login(v, "ann", "ann@example.com", "https://www.shop.example.co.uk/login");
+    let shop = email_login(
+        v,
+        "ann",
+        "ann@example.com",
+        "https://www.shop.example.co.uk/login",
+    );
     let other = email_login(v, "ann", "ann@example.com", "https://other.com");
     let answer = json!({
         "status": "ok", "checked_at": 1_800_000_000,
@@ -182,18 +229,26 @@ fn breach_answer_parses_and_report_matches_the_site_items() {
              "data_classes": ["Credit cards"]}
         ]
     });
-    let CheckAnswer::Ok { checked_at, breaches } =
-        parse_answer(answer.to_string().as_bytes()).unwrap()
+    let CheckAnswer::Ok {
+        checked_at,
+        breaches,
+    } = parse_answer(answer.to_string().as_bytes()).unwrap()
     else {
         panic!("not ok");
     };
     assert_eq!(checked_at, 1_800_000_000);
     let r = report(&breaches, &[shop.clone(), other]);
-    let names: Vec<(&str, Severity)> =
-        r.iter().map(|f| (f.breach.name.as_str(), f.severity)).collect();
+    let names: Vec<(&str, Severity)> = r
+        .iter()
+        .map(|f| (f.breach.name.as_str(), f.severity))
+        .collect();
     assert_eq!(
         names,
-        vec![("Shop", Severity::High), ("Cards", Severity::Medium), ("Spammy", Severity::Low)]
+        vec![
+            ("Shop", Severity::High),
+            ("Cards", Severity::Medium),
+            ("Spammy", Severity::Low)
+        ]
     );
     assert!(r[0].change_password);
     assert_eq!(r[0].items, vec![(shop.vault_id, shop.id)]);
@@ -213,7 +268,9 @@ fn breach_answer_pending_and_garbage() {
 // ------------------------------------------------------------------ brokers
 
 fn pack_json(version: u64, brokers: serde_json::Value) -> Vec<u8> {
-    json!({"format": 1, "version": version, "brokers": brokers}).to_string().into_bytes()
+    json!({"format": 1, "version": version, "brokers": brokers})
+        .to_string()
+        .into_bytes()
 }
 
 fn good_broker(id: &str) -> serde_json::Value {
@@ -245,7 +302,10 @@ fn broker_pack_skips_bad_brokers_and_keeps_good_ones() {
     assert_eq!(acme.category, Category::PeopleSearch);
     assert_eq!(acme.method, Method::EmailAndForm);
     assert!(acme.drop && acme.email_is_registry_contact);
-    let eu: Vec<&str> = brokers::for_region(&p, Region::Eu).iter().map(|b| b.id.as_str()).collect();
+    let eu: Vec<&str> = brokers::for_region(&p, Region::Eu)
+        .iter()
+        .map(|b| b.id.as_str())
+        .collect();
     assert_eq!(eu, ["eu-co", "postal"]);
     assert!(brokers::parse(br#"{"format":2,"version":1,"brokers":[]}"#).is_err());
     assert!(brokers::parse(br#"{"format":1,"brokers":[]}"#).is_err());
@@ -303,8 +363,14 @@ fn deadlines_follow_each_law() {
     assert_eq!(add_months(date!(2026 - 11 - 30), 3), date!(2027 - 02 - 28));
     assert_eq!(add_months(date!(2027 - 12 - 15), 1), date!(2028 - 01 - 15));
     // Friday + 1 business day = Monday.
-    assert_eq!(add_business_days(date!(2026 - 12 - 04), 1), date!(2026 - 12 - 07));
-    assert_eq!(add_business_days(date!(2026 - 12 - 04), 15), date!(2026 - 12 - 25));
+    assert_eq!(
+        add_business_days(date!(2026 - 12 - 04), 1),
+        date!(2026 - 12 - 07)
+    );
+    assert_eq!(
+        add_business_days(date!(2026 - 12 - 04), 15),
+        date!(2026 - 12 - 25)
+    );
     let gdpr = schedule(Law::Gdpr, date!(2026 - 12 - 04));
     assert_eq!(
         gdpr.iter().map(|d| (d.kind, d.due)).collect::<Vec<_>>(),
@@ -322,9 +388,20 @@ fn deadlines_follow_each_law() {
             (DeadlineKind::OuterLimit, date!(2027 - 03 - 04)),
         ]
     );
-    assert_eq!(schedule(Law::Iowa, date!(2026 - 12 - 04))[0].due, date!(2027 - 03 - 04));
-    assert!(!overdue(Law::Gdpr, date!(2026 - 12 - 04), date!(2027 - 01 - 04)));
-    assert!(overdue(Law::Gdpr, date!(2026 - 12 - 04), date!(2027 - 01 - 05)));
+    assert_eq!(
+        schedule(Law::Iowa, date!(2026 - 12 - 04))[0].due,
+        date!(2027 - 03 - 04)
+    );
+    assert!(!overdue(
+        Law::Gdpr,
+        date!(2026 - 12 - 04),
+        date!(2027 - 01 - 04)
+    ));
+    assert!(overdue(
+        Law::Gdpr,
+        date!(2026 - 12 - 04),
+        date!(2027 - 01 - 05)
+    ));
     assert_eq!(Law::from_id(Law::UsState.id()), Some(Law::UsState));
 }
 
@@ -344,9 +421,15 @@ fn input() -> LetterInput {
 
 #[test]
 fn letters_render_every_template_without_placeholders_or_em_dash() {
-    for t in [Template::GdprFr, Template::GdprEn, Template::CcpaEn, Template::CcpaFr,
-        Template::FollowupGdprFr, Template::FollowupGdprEn, Template::FollowupCcpaEn]
-    {
+    for t in [
+        Template::GdprFr,
+        Template::GdprEn,
+        Template::CcpaEn,
+        Template::CcpaFr,
+        Template::FollowupGdprFr,
+        Template::FollowupGdprEn,
+        Template::FollowupCcpaEn,
+    ] {
         let mut i = input();
         i.first_sent = Some(date!(2026 - 11 - 01));
         let l = render(t, &i).unwrap();
@@ -429,7 +512,10 @@ fn tracker_lives_in_a_hidden_item_that_syncs_and_is_never_listed() {
     done.note = "confirmed".into();
     let t = dev.repo().save_privacy_request(done, at(T0 + 10)).unwrap();
     assert_eq!(
-        t.requests.iter().map(|r| (r.id.as_str(), r.status)).collect::<Vec<_>>(),
+        t.requests
+            .iter()
+            .map(|r| (r.id.as_str(), r.status))
+            .collect::<Vec<_>>(),
         vec![
             (format!("{:032x}", 1).as_str(), Status::Completed),
             (format!("{:032x}", 2).as_str(), Status::Draft),
@@ -449,7 +535,8 @@ fn tracker_lives_in_a_hidden_item_that_syncs_and_is_never_listed() {
         .delete_privacy_request(&format!("{:032x}", 2), at(T0 + 20))
         .unwrap();
     assert!(matches!(
-        dev.repo().delete_privacy_request(&format!("{:032x}", 2), at(T0 + 21)),
+        dev.repo()
+            .delete_privacy_request(&format!("{:032x}", 2), at(T0 + 21)),
         Err(Error::NotFound)
     ));
     assert_eq!(dev.repo().privacy_tracker().unwrap().requests.len(), 1);
@@ -473,7 +560,11 @@ fn tracker_refuses_bad_requests() {
 fn tracker_cap_drops_oldest_closed_first() {
     let mut t = onepass_core::privacy::requests::Tracker::default();
     for i in 0..1001u32 {
-        let mut r = request(0, if i == 0 { Status::Closed } else { Status::Sent }, T0 + i as i64);
+        let mut r = request(
+            0,
+            if i == 0 { Status::Closed } else { Status::Sent },
+            T0 + i as i64,
+        );
         r.id = format!("{i:032x}");
         t.upsert(r).unwrap();
     }
@@ -498,51 +589,84 @@ fn oversharing_records_roles_only_for_sites_with_an_account() {
         FieldRole::NewPassword,
         FieldRole::CcNumber,
     ];
-    assert!(dev
-        .repo()
-        .record_shared_fields("www.shop.com", identity, &roles, Intent::Signup, at(T0))
-        .unwrap());
+    assert!(
+        dev.repo()
+            .record_shared_fields("www.shop.com", identity, &roles, Intent::Signup, at(T0))
+            .unwrap()
+    );
     // A site without a login in the vault is not reported.
     dev.repo()
         .record_shared_fields("nologin.com", identity, &roles, Intent::Signup, at(T0))
         .unwrap();
     // Only roles: nothing to record.
-    assert!(!dev
-        .repo()
-        .record_shared_fields("shop.com", identity, &[FieldRole::Otp], Intent::Otp, at(T0))
-        .unwrap());
+    assert!(
+        !dev.repo()
+            .record_shared_fields("shop.com", identity, &[FieldRole::Otp], Intent::Otp, at(T0))
+            .unwrap()
+    );
     let r = dev.repo().oversharing_report(at(T0 + 60)).unwrap();
     assert_eq!(r.len(), 1);
     let site = &r[0];
     assert_eq!(site.site, "shop.com");
     assert_eq!(site.accounts, vec![(v.id, shop.id)]);
     assert_eq!(site.filled_by, vec![identity]);
-    let flagged: Vec<FieldRole> = site.roles.iter().filter(|x| x.flagged).map(|x| x.role).collect();
+    let flagged: Vec<FieldRole> = site
+        .roles
+        .iter()
+        .filter(|x| x.flagged)
+        .map(|x| x.role)
+        .collect();
     assert_eq!(flagged.len(), 3); // bday, passport, card on a signup
     assert!(flagged.contains(&FieldRole::CcNumber));
     assert!(site.roles.iter().all(|x| x.role != FieldRole::NewPassword));
-    let addr = site.roles.iter().find(|x| x.role == FieldRole::AddressLine1).unwrap();
+    let addr = site
+        .roles
+        .iter()
+        .find(|x| x.role == FieldRole::AddressLine1)
+        .unwrap();
     assert_eq!(addr.sensitivity, Sensitivity::Medium);
     assert!(!addr.flagged);
 
     // A checkout justifies the card; a dismissal silences the birth date.
     dev.repo()
-        .record_shared_fields("shop.com", identity, &[FieldRole::CcNumber], Intent::Checkout, at(T0 + 5))
+        .record_shared_fields(
+            "shop.com",
+            identity,
+            &[FieldRole::CcNumber],
+            Intent::Checkout,
+            at(T0 + 5),
+        )
         .unwrap();
-    dev.repo().dismiss_shared_role("shop.com", FieldRole::Bday).unwrap();
+    dev.repo()
+        .dismiss_shared_role("shop.com", FieldRole::Bday)
+        .unwrap();
     let r = dev.repo().oversharing_report(at(T0 + 60)).unwrap();
-    let flagged: Vec<FieldRole> = r[0].roles.iter().filter(|x| x.flagged).map(|x| x.role).collect();
+    let flagged: Vec<FieldRole> = r[0]
+        .roles
+        .iter()
+        .filter(|x| x.flagged)
+        .map(|x| x.role)
+        .collect();
     assert_eq!(flagged, vec![FieldRole::PassportNumber]);
 
     // Sealed on disk.
     let conn = rusqlite::Connection::open(&dev.path).unwrap();
     let blob: Vec<u8> = conn
-        .query_row("SELECT value FROM meta WHERE key LIKE '%shared_fields%'", [], |r| r.get(0))
+        .query_row(
+            "SELECT value FROM meta WHERE key LIKE '%shared_fields%'",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert!(!String::from_utf8_lossy(&blob).contains("shop.com"));
 
     assert!(dev.repo().forget_shared_site("shop.com").unwrap());
-    assert!(dev.repo().oversharing_report(at(T0 + 60)).unwrap().is_empty());
+    assert!(
+        dev.repo()
+            .oversharing_report(at(T0 + 60))
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]
@@ -558,8 +682,9 @@ fn oversharing_follows_the_history_switch() {
         .unwrap();
     dev.repo().set_autofill_history_enabled(false).unwrap();
     assert!(dev.repo().oversharing_report(at(T0)).unwrap().is_empty());
-    assert!(!dev
-        .repo()
-        .record_shared_fields("shop.com", id, &[FieldRole::Bday], Intent::Signup, at(T0))
-        .unwrap());
+    assert!(
+        !dev.repo()
+            .record_shared_fields("shop.com", id, &[FieldRole::Bday], Intent::Signup, at(T0))
+            .unwrap()
+    );
 }

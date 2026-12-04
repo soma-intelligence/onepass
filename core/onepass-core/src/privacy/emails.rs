@@ -37,9 +37,9 @@ pub fn normalize(raw: &str) -> Option<String> {
     }
     let labels: Vec<&str> = domain.split('.').collect();
     if labels.len() < 2
-        || labels.iter().any(|l| {
-            l.is_empty() || l.len() > 63 || l.starts_with('-') || l.ends_with('-')
-        })
+        || labels
+            .iter()
+            .any(|l| l.is_empty() || l.len() > 63 || l.starts_with('-') || l.ends_with('-'))
     {
         return None;
     }
@@ -98,6 +98,10 @@ pub fn vault_emails(items: &[Item]) -> Vec<VaultEmail> {
             relay,
         })
         .collect();
-    out.sort_by(|a, b| b.items.cmp(&a.items).then_with(|| a.address.cmp(&b.address)));
+    out.sort_by(|a, b| {
+        b.items
+            .cmp(&a.items)
+            .then_with(|| a.address.cmp(&b.address))
+    });
     out
 }

@@ -7,9 +7,7 @@
 use time::OffsetDateTime;
 
 use super::Repository;
-use crate::model::{
-    Field, FieldType, FieldValue, Item, ItemType, PRIVACY_TAG, Section, new_item,
-};
+use crate::model::{Field, FieldType, FieldValue, Item, ItemType, PRIVACY_TAG, Section, new_item};
 use crate::privacy::key::PrivacyKey;
 use crate::privacy::requests::{PrivacyRequest, Tracker};
 use crate::store::RecordStore;
