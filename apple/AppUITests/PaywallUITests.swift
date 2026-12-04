@@ -21,14 +21,14 @@ final class PaywallUITests: XCTestCase {
     private func launch(
         _ storeArguments: [String], opening openingArguments: [String] = ["-OnePassDemoSettings", "YES", "-OnePassDemoSettingsPage", "travel"],
         ready: String = "settings.travel.enter", rx: Bool = false, reset: Bool = true,
-        openingSidebar: Bool = false
+        openingSidebar: Bool = false, storeBuild: Bool = true
     ) {
         app = XCUIApplication()
         app.launchArguments += [
             "-OnePassTestIsolation", "YES", "-OnePassUITestReset", reset ? "YES" : "NO", "-OnePassDemoData", "YES", "-OnePassRX", rx ? "YES" : "NO",
             "-OnePassDemoBiometrics", "NO", "-OnePassDemoCrypto", "NO",
-            "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR", "-CleonStoreBuild", "YES",
-        ] + openingArguments + storeArguments
+            "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR",
+        ] + (storeBuild ? ["-CleonStoreBuild", "YES"] : []) + openingArguments + storeArguments
         app.launch()
         // The demo opens Réglages on Travel Mode by itself. A lock screen (the demo auto-locks
         // when idle) takes the demo password.
@@ -297,6 +297,38 @@ final class PaywallUITests: XCTestCase {
         openSidebar()
         XCTAssertTrue(element("autofill.tip").waitForExistence(timeout: Self.uiTimeout), "the sidebar did not open")
         XCTAssertFalse(element("pro.offer").waitForExistence(timeout: 8), "the card shows on the first day")
+    }
+
+    // MARK: - Source build
+
+    /// No `-CleonStoreBuild`: an AGPL build from source has every feature unlocked, so there is no
+    /// plan card in Réglages, no Pro badge, no Home offer card (despite `-CleonFirstUse` months
+    /// back) and Travel Mode turns on with no paywall.
+    func testSourceBuildShowsNoPaywall() throws {
+        let sources = ["-CleonStoreFake", "YES", "-CleonFirstUse", "2026-01-01"]
+        // Réglages root: no plan card.
+        launch(sources, opening: Self.rootArguments, ready: "settings.general", storeBuild: false)
+        XCTAssertFalse(element("settings.plan").waitForExistence(timeout: 3), "a plan card in a source build")
+        shot("task-9-source-settings")
+        app.terminate()
+        // Travel Mode page: no badge, Activer goes straight through.
+        launch(sources, storeBuild: false)
+        XCTAssertFalse(element("pro.badge.travelMode").exists, "a Pro badge in a source build")
+        shot("task-9-source-travel")
+        tapTurnOnTravel()
+        XCTAssertTrue(element("settings.travel.confirm").waitForExistence(timeout: Self.uiTimeout), "no travel confirmation")
+        XCTAssertFalse(element("pro.paywall").exists, "a paywall in a source build")
+        app.terminate()
+        // Home: no offer card.
+        launch(sources, opening: [], ready: "autofill.tip", openingSidebar: true, storeBuild: false)
+        XCTAssertFalse(element("pro.offer").waitForExistence(timeout: 8), "the Home card shows in a source build")
+        shot("task-9-source-home")
+    }
+
+    /// Writes a screenshot to `$CLEON_SHOT_DIR/<name>.png` when that variable is set.
+    private func shot(_ name: String) {
+        guard let dir = ProcessInfo.processInfo.environment["CLEON_SHOT_DIR"] else { return }
+        try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
     }
 
     private func unlockIfNeeded() {
