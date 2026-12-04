@@ -10,7 +10,7 @@ use crate::port::{VaultInfo, VaultPort};
 use crate::protocol::ClientInfo;
 use onepass_core::fill_plan::origin::{self as rules, Scheme, UrlMatch, UrlParts};
 use onepass_core::model::checks::{CardBrand, card_brand};
-use onepass_core::model::{FieldValue, Item, ItemType, KeyUseAction, MatchRule};
+use onepass_core::model::{AgentTool, FieldValue, Item, ItemType, KeyUseAction, MatchRule};
 use onepass_guard::Target;
 use serde_json::{Map, Value, json};
 use zeroize::Zeroizing;
@@ -327,6 +327,16 @@ impl<P: VaultPort> McpTools<P> {
             }
         }
 
+        // The item's agent policy, on the page the agent named (the tab is
+        // checked again once probed).
+        self.item_policy_gate(
+            AgentTool::FillInBrowser,
+            &[&item],
+            None,
+            Some(page.host.as_str()),
+            call,
+        )?;
+
         let client_id = self.client.client_id.clone();
         if self.browser.is_none() {
             return Err(browser_refusal(BrowserError::NoBrowser).into());
@@ -419,6 +429,13 @@ impl<P: VaultPort> McpTools<P> {
             FillKind::Card => None,
         };
         call.destination = Some(tab.origin());
+        self.item_policy_gate(
+            AgentTool::FillInBrowser,
+            &[item],
+            None,
+            Some(tab.host.as_str()),
+            call,
+        )?;
         let action = kind.action();
         let mut details = Vec::new();
         push_detail(&mut details, "site", site);
@@ -842,6 +859,52 @@ mod tests {
             ToolOutcome::Refused(m) => panic!("refused: {m}"),
             ToolOutcome::InvalidParams(m) => panic!("invalid params: {m}"),
         }
+    }
+
+    /// Sets the agent policy of the GitHub login of `Agents`.
+    fn set_github_policy(f: &mut Fx, p: onepass_core::model::AgentPolicy) {
+        let (vault, id) = (f.agents.id, f.github.id);
+        for i in f.tools.port_mut().items.get_mut(&vault).unwrap() {
+            if i.id == id {
+                i.agent_policy = onepass_core::model::AgentPolicySlot::Set(p.clone());
+            }
+        }
+    }
+
+    #[test]
+    fn the_item_policy_binds_the_site_and_the_tool() {
+        use onepass_core::model::{AgentPolicy, AgentTool};
+        let mut f = fx(vec![Decision::AllowOnce]);
+        set_github_policy(
+            &mut f,
+            AgentPolicy {
+                hosts: vec!["gitlab.com".into()],
+                ..AgentPolicy::default()
+            },
+        );
+        let m = refused(f.call(login_args(&f.github.clone())));
+        assert_eq!(m, "agent_policy: host by the item's agent policy");
+        set_github_policy(
+            &mut f,
+            AgentPolicy {
+                tools: vec![AgentTool::RevealSecret],
+                ..AgentPolicy::default()
+            },
+        );
+        let m = refused(f.call(login_args(&f.github.clone())));
+        assert!(m.starts_with("agent_policy: tool"), "{m}");
+        assert!(f.approver.calls().is_empty());
+        assert!(f.log.lock().unwrap().probes.is_empty());
+        set_github_policy(
+            &mut f,
+            AgentPolicy {
+                hosts: vec!["github.com".into()],
+                tools: vec![AgentTool::FillInBrowser],
+                ..AgentPolicy::default()
+            },
+        );
+        ok(f.call(login_args(&f.github.clone())));
+        assert_eq!(f.approver.calls().len(), 1);
     }
 
     #[test]
