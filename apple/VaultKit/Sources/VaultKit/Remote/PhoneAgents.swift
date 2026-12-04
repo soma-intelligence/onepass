@@ -41,6 +41,9 @@ public final class PhoneAgents {
     public private(set) var macs: [Mac] = []
     /// This phone is a phone approver of the account (its approval keys are in the signed list).
     public private(set) var isEnabled = false
+    /// A lapsed plan turned the approval off on this phone (`suspendForPlan`): refresh keeps it off
+    /// until `enable()` runs again. Not persisted; the launch pass of the plan sets it again.
+    @ObservationIgnored private var suspendedByPlan = false
     public private(set) var log: [LogLine] = []
     /// "Mes agents": the last signed roster of each Mac (agent identity spec 4.1), newest first.
     public private(set) var rosters: [FfiAgentRoster] = []
@@ -161,7 +164,7 @@ public final class PhoneAgents {
         }.value
         guard let (approvers, me) = try? await vault.read({ core in (try core.approvers(), core.thisDeviceId()) })
         else { return }
-        isEnabled = hasKeys && approvers.contains { $0.deviceId == me && $0.role == .phone }
+        isEnabled = hasKeys && !suspendedByPlan && approvers.contains { $0.deviceId == me && $0.role == .phone }
         let now = Date()
         windows = windows.filter { $0.value > now }
         macs = approvers.filter { $0.role == .mac }.map {
@@ -179,6 +182,7 @@ public final class PhoneAgents {
     /// Makes this iPhone an approver (spec 4): its approval keys (this device only) join the signed
     /// list, the Face ID item every answer reads is written, and the CloudKit push is subscribed.
     public func enable() async throws {
+        suspendedByPlan = false
         let approverKeys = self.approverKeys
         let keyring = self.keyring
         let keys = try await Task.detached { () throws -> FfiApproverKeys in
@@ -197,6 +201,13 @@ public final class PhoneAgents {
         #endif
         await sessionChanged()
         await refresh()
+    }
+
+    /// The plan no longer includes agents: this phone stops approving. Keys and enrollments stay,
+    /// so enabling again after a new purchase needs no new pairing.
+    public func suspendForPlan() {
+        suspendedByPlan = true
+        isEnabled = false
     }
 
     // MARK: - Answers

@@ -277,8 +277,6 @@ final class AppModel {
     var paywall: PaywallRequest?
     /// Views that can present the paywall, oldest first: only the last one does (`PaywallHost`).
     var paywallHosts: [UUID] = []
-    /// The entitlement last seen, to tell a downgrade from a first read (`trackEntitlement`).
-    @ObservationIgnored var knownEntitlement: Entitlement?
     /// Switches off what a dropped plan no longer includes (`DowngradeController`).
     @ObservationIgnored lazy var downgrade = DowngradeController(model: self)
 

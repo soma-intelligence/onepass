@@ -22,6 +22,9 @@ final class CleonStore {
     /// The highest plan among live purchases (free when none, or before the first check).
     private(set) var storeTier: PlanTier = .free
     private(set) var purchasing = false
+    /// True once the first check of what is owned finished this launch. Until then `storeTier` is
+    /// only the cache, and nothing may be switched off because of it.
+    private(set) var firstCheckDone = false
     /// What went wrong, for the paywall to word in the user's language. The raw error is logged.
     private(set) var lastError: Failure?
 
@@ -89,6 +92,7 @@ final class CleonStore {
         #if DEBUG
         if fake {
             observeDebugExpiry()
+            firstCheckDone = true
             return
         }
         #endif
@@ -249,5 +253,6 @@ final class CleonStore {
         ownedProduct = CleonProduct.ownedProduct(owned, now: now)
         familySharedBy = shared && storeTier == .family
         cache.write(storeTier, checkedAt: now)
+        firstCheckDone = true
     }
 }

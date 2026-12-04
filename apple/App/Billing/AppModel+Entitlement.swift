@@ -9,30 +9,45 @@ extension AppModel {
             storeTier: store.storeTier, org: orgStanding, storeBuild: CleonProduct.isStoreBuild)
     }
 
-    /// Watches the entitlement for the life of the model: when it changes, the downgrade controller
-    /// switches off what the new plan lacks. The first value is only remembered (a launch seeded
-    /// from the cache is not a change), so a plan that merely loads never stops anything.
+    /// Whether the plan can be trusted to switch things off: the store finished its first check this
+    /// launch (before that the tier is only the cache), and a managed account's organisation session
+    /// has loaded (while it loads, Business reads as free).
+    var planSettled: Bool {
+        guard store.firstCheckDone else { return false }
+        guard case .managed? = accounts.activeProfile?.kind else { return true }
+        switch shownOrgSession?.phase {
+        case .ready?, .notJoined?, .unfinishedCreation?: return true
+        default: return false
+        }
+    }
+
+    /// Whether this account syncs through the Cleon server (not iCloud, a self-hosted server or an
+    /// organisation server): the sync backend is the hosted endpoint of this build.
+    var onCleonServer: Bool {
+        mailbox != nil && syncBackendName == MailboxEndpoints.hostedName
+    }
+
+    /// Watches the plan for the life of the model. Every change of the entitlement, of whether it is
+    /// settled, or of the active account runs one enforcement pass (`DowngradeController`): state
+    /// against the current plan, so a lapse found at launch is handled as a lapse seen live. The
+    /// pass does nothing on an unsettled plan and waits for the plan to hold still.
     func trackEntitlement() {
-        knownEntitlement = entitlement
         observeEntitlement()
+        Task { await downgrade.enforce() }
     }
 
     private func observeEntitlement() {
         withObservationTracking {
             _ = entitlement
+            _ = planSettled
+            _ = accounts.activeSlot
         } onChange: { [weak self] in
             // Called before the change: the new plan is read on the next main actor turn.
             Task { @MainActor in
                 guard let self else { return }
-                // A change that lands while the switches run is handled in the same turn.
-                var new = self.entitlement
-                while let old = self.knownEntitlement, old != new {
-                    self.knownEntitlement = new
-                    await self.downgrade.apply(from: old, to: new)
-                    new = self.entitlement
-                }
-                self.knownEntitlement = new
+                // Registered again first, so a change during the pass starts the next one.
                 self.observeEntitlement()
+                await self.downgrade.enforce()
             }
         }
     }

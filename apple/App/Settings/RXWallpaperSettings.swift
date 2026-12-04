@@ -256,7 +256,6 @@ struct WallpaperSection: View {
         #endif
     }()
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(AppModel.self) private var model
 
     private typealias RX = Theme.RX
     /// The row's thumbnail: a small screen, as tall as two lines of a row.
@@ -270,7 +269,6 @@ struct WallpaperSection: View {
     private var section: some View {
         Section {
             Button {
-                guard model.unlock(.appearance) else { return }
                 picking = true
             } label: {
                 HStack(spacing: RX.Space.m) {
@@ -314,6 +312,7 @@ struct RXWallpaperPicker: View {
     @AppStorage(RXWallpaper.liveKey, store: AppModel.browseDefaults) private var live = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(AppModel.self) private var model
     @State private var group: RXWallpaper.Group
     /// The theme shown in Dégradés.
     @State private var theme: String
@@ -388,6 +387,7 @@ struct RXWallpaperPicker: View {
                         .accessibilityIdentifier("rx.wallpaper.close")
                 }
             }
+            .paywallHost()
             .photosPicker(isPresented: $choosingPhoto, selection: $photoItem, matching: .images)
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
@@ -605,6 +605,8 @@ struct RXWallpaperPicker: View {
         // A button plus `.photosPicker`, not `PhotosPicker { label }`: that label closure is
         // nonisolated and cannot build this main actor tile.
         Button {
+            // Your own photo is never the default wallpaper.
+            guard model.unlock(.appearance) else { return }
             choosingPhoto = true
         } label: {
             VStack(spacing: RX.Space.s) {
@@ -646,6 +648,8 @@ struct RXWallpaperPicker: View {
 
     private func tile(id: String, isSelected: Bool, image: Image, label: Text, showsCaption: Bool) -> some View {
         Button {
+            // Choosing the default back is always free; any other picture is Pro.
+            if !RXWallpaper.isDefault(id), !model.unlock(.appearance) { return }
             selection = id
         } label: {
             VStack(spacing: RX.Space.s) {

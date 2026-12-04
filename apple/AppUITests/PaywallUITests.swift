@@ -217,6 +217,23 @@ final class PaywallUITests: XCTestCase {
         XCTAssertFalse(element("pro.paywall").exists, "a paywall opened on its own")
     }
 
+    /// Free plan: the picker opens, the default wallpaper is free to pick, any other one opens the
+    /// paywall over the picker (the picker is a sheet with its own host).
+    func testFreePlanPicksDefaultWallpaperButNotOthers() throws {
+        launch(["-CleonStoreFake", "YES"], opening: Self.generalArguments, ready: "settings.wallpaper", rx: true)
+        element("settings.wallpaper").tap()
+        let other = element("rx.wallpaper.wp-soma-2")
+        XCTAssertTrue(other.waitForExistence(timeout: Self.uiTimeout), "the picker did not open on the free plan")
+        element("rx.wallpaper.auto").tap()
+        XCTAssertFalse(element("pro.paywall").waitForExistence(timeout: 2), "the default wallpaper opened the paywall")
+        other.tap()
+        waitForPaywall()
+        element("pro.paywall.close").tap()
+        XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout))
+        element("rx.wallpaper.close").tap()
+        XCTAssertEqual(element("settings.wallpaper").value as? String, "auto")
+    }
+
     private func waitForValue(of element: XCUIElement, _ expected: String) -> Bool {
         let deadline = Date().addingTimeInterval(Self.uiTimeout)
         while Date() < deadline {

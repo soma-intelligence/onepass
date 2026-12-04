@@ -34,12 +34,24 @@ struct CleonPaywall: View {
             ScrollView {
                 VStack(spacing: 20) {
                     header
-                    planPicker
-                    VStack(spacing: 10) {
-                        ForEach([CleonProduct.Kind.annual, .monthly, .lifetime], id: \.self) { card(Self.product(tier, $0)) }
+                    if isBusiness {
+                        // Organisations are not sold in the app: the team line and the link out.
+                        Text("pro.paywall.business.line")
+                            .font(.callout)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("pro.paywall.business.line")
+                        Link("pro.paywall.team", destination: Self.teamURL)
+                            .font(.headline)
+                            .accessibilityIdentifier("pro.paywall.team")
+                    } else {
+                        planPicker
+                        VStack(spacing: 10) {
+                            ForEach([CleonProduct.Kind.annual, .monthly, .lifetime], id: \.self) { card(Self.product(tier, $0)) }
+                        }
+                        perks
                     }
-                    perks
-                    if store.available.isEmpty {
+                    if !isBusiness, store.available.isEmpty {
                         Text("pro.paywall.unavailable")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -53,7 +65,7 @@ struct CleonPaywall: View {
                             .multilineTextAlignment(.center)
                             .accessibilityIdentifier("pro.paywall.error")
                     }
-                    footer
+                    if !isBusiness { footer }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -61,7 +73,7 @@ struct CleonPaywall: View {
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { buyBar }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if !isBusiness { buyBar } }
             #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -101,7 +113,11 @@ struct CleonPaywall: View {
         }
     }
 
+    /// A request for organisations: Business is sold to teams, never here.
+    private var isBusiness: Bool { request.feature == .organizations }
+
     private var contextLine: String {
+        if isBusiness { return String(localized: "pro.paywall.context.business") }
         guard let feature = request.feature else { return String(localized: "pro.paywall.context.default") }
         if feature.minimumTier >= .family { return String(localized: "pro.paywall.context.family") }
         return String(localized: "pro.paywall.context.feature \(feature.paywallName)")

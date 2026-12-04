@@ -126192,6 +126192,102 @@
           }
         }
       }
+    },
+    "pro.paywall.context.business" : {
+      "comment" : "Paywall Cleon Pro: context line for organisations",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Organisationen gehören zu Cleon für Teams."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Organizations are part of Cleon for teams."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las organizaciones forman parte de Cleon para equipos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les organisations font partie de Cleon pour les équipes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le organizzazioni fanno parte di Cleon per i team."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "조직은 팀용 Cleon에 포함되어 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "组织功能包含在团队版 Cleon 中。"
+          }
+        }
+      }
+    },
+    "pro.paywall.business.line" : {
+      "comment" : "Paywall Cleon Pro: organisations are not sold in the app",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cleon für Teams richtest du mit deinem Team auf der Website ein. Hier gibt es nichts zu kaufen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon for teams is set up with your team, on the website. Nothing to buy here."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon para equipos se contrata con tu equipo, en el sitio web. No hay nada que comprar aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon pour les équipes se prend avec ton équipe, sur le site. Pas besoin d'achat ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon per i team si attiva con il tuo team, sul sito web. Qui non c'è nulla da acquistare."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "팀용 Cleon은 웹사이트에서 팀과 함께 설정해요. 여기서 구매할 것은 없어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "团队版 Cleon 请与你的团队在网站上开通。这里无需购买。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -52,3 +52,68 @@ struct DowngradeTests {
                 == [.stopSSH, .stopMCP, .disableAgents, .resetAppearance, .offerICloudMigration])
     }
 }
+
+@MainActor
+private final class FakeEffects: DowngradeEffects {
+    var sshOn = true, mcpOn = true, agentsOn = true, customAppearance = true, onCleonServer = true
+    var calls: [String] = []
+    func stopSSH() async { calls.append("ssh") }
+    func stopMCP() async { calls.append("mcp") }
+    func disableAgents() async { calls.append("agents") }
+    func resetAppearance() async { calls.append("look") }
+    func offerMigration() async { calls.append("offer") }
+}
+
+@MainActor
+struct DowngradeRunnerTests {
+    private let pro = Entitlement(tier: .pro, storeBuild: true)
+    private let free = Entitlement(tier: .free, storeBuild: true)
+
+    @Test func everyActionCallsItsEffect() async {
+        let fx = FakeEffects()
+        let ran = await DowngradeRunner.apply(from: pro, to: free, settled: { true }, current: { free }, effects: fx)
+        #expect(ran == [.stopSSH, .stopMCP, .disableAgents, .resetAppearance, .offerICloudMigration])
+        #expect(fx.calls == ["ssh", "mcp", "agents", "look", "offer"])
+    }
+
+    @Test func nothingRunsOnAnUnsettledPlan() async {
+        let fx = FakeEffects()
+        let ran = await DowngradeRunner.apply(from: pro, to: free, settled: { false }, current: { free }, effects: fx)
+        #expect(ran.isEmpty)
+        #expect(fx.calls.isEmpty)
+        let launch = await DowngradeRunner.enforce(settled: { false }, current: { free }, effects: fx)
+        #expect(launch.isEmpty)
+        #expect(fx.calls.isEmpty)
+    }
+
+    @Test func aTransientFreeReadStopsNothing() async {
+        let fx = FakeEffects()
+        var reads = 0
+        // Free at the first read, back to Pro after the delay.
+        let ran = await DowngradeRunner.apply(
+            from: pro, to: free, settled: { true },
+            current: { reads += 1; return reads == 1 ? free : pro }, delay: .milliseconds(1), effects: fx)
+        #expect(ran.isEmpty)
+        #expect(fx.calls.isEmpty)
+    }
+
+    @Test func launchEnforcesWithoutAnObservedChange() async {
+        let fx = FakeEffects()
+        fx.agentsOn = false
+        fx.customAppearance = false
+        fx.onCleonServer = false
+        let ran = await DowngradeRunner.enforce(settled: { true }, current: { free }, effects: fx)
+        #expect(ran == [.stopSSH, .stopMCP])
+        #expect(fx.calls == ["ssh", "mcp"])
+    }
+
+    @Test func launchOnAPaidPlanOrASourceBuildDoesNothing() async {
+        let fx = FakeEffects()
+        let paid = await DowngradeRunner.enforce(settled: { true }, current: { pro }, effects: fx)
+        #expect(paid.isEmpty)
+        let source = Entitlement(tier: .free, storeBuild: false)
+        let built = await DowngradeRunner.enforce(settled: { true }, current: { source }, effects: fx)
+        #expect(built.isEmpty)
+        #expect(fx.calls.isEmpty)
+    }
+}

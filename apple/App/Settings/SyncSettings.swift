@@ -42,7 +42,7 @@ struct SyncSettings: View {
     var body: some View {
         Form {
             Group {
-            if model.mailbox != nil, !model.entitlement.allows(.cleonServerSync) {
+            if model.onCleonServer, !model.entitlement.allows(.cleonServerSync) {
                 // The plan lapsed while this account syncs through the Cleon server: sync keeps
                 // running, nothing switches on its own.
                 Section {
