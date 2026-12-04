@@ -188,6 +188,13 @@ select onepass_test.ok(
     onepass_mailbox.billing_event_seen('evt_1') = false and onepass_mailbox.billing_event_seen('evt_1') = true
     and onepass_mailbox.billing_event_seen('evt_2') = false,
     'event_seen_once');
+-- Separate statements: billing_event_known is stable, it sees the snapshot of
+-- its statement.
+select onepass_test.ok(
+    onepass_mailbox.billing_event_known('evt_k') = false and onepass_mailbox.billing_event_known('evt_k') = false,
+    'event_known_does_not_insert');
+select onepass_test.ok(onepass_mailbox.billing_event_seen('evt_k') = false, 'event_known_then_seen');
+select onepass_test.ok(onepass_mailbox.billing_event_known('evt_k') = true, 'event_known_after_seen');
 
 -- Claim states.
 select onepass_test.ok(
@@ -219,6 +226,7 @@ select onepass_test.ok(
 -- no other role reads the tables or runs a billing function.
 set local role onepass_mailbox_billing;
 select onepass_test.ok(onepass_mailbox.billing_event_seen('evt_3') = false, 'billing_role_runs_entry_points');
+select onepass_test.ok(onepass_mailbox.billing_event_known('evt_3') = true, 'billing_role_runs_event_known');
 select onepass_test.throws($$select * from onepass_mailbox.org_billing$$, '42501', 'billing_role_cannot_read_org_billing');
 select onepass_test.throws($$select * from onepass_mailbox.stripe_events$$, '42501', 'billing_role_cannot_read_stripe_events');
 select onepass_test.throws($$select onepass_mailbox.org_seat_count('\x00112233445566778899aabbccddeeff')$$, '42501', 'billing_role_cannot_run_seat_count');
@@ -233,6 +241,7 @@ begin
         perform onepass_test.throws($t$select * from onepass_mailbox.org_billing$t$, '42501', r || '_cannot_read_org_billing');
         perform onepass_test.throws($t$select * from onepass_mailbox.stripe_events$t$, '42501', r || '_cannot_read_stripe_events');
         perform onepass_test.throws($t$select onepass_mailbox.billing_event_seen('x')$t$, '42501', r || '_cannot_run_billing_event_seen');
+        perform onepass_test.throws($t$select onepass_mailbox.billing_event_known('x')$t$, '42501', r || '_cannot_run_billing_event_known');
         perform onepass_test.throws($t$select * from onepass_mailbox.billing_claim('cs_a')$t$, '42501', r || '_cannot_run_billing_claim');
         perform onepass_test.throws($t$select * from onepass_mailbox.billing_seat_jobs()$t$, '42501', r || '_cannot_run_billing_seat_jobs');
         reset role;

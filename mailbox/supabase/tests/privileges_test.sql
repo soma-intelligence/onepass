@@ -41,6 +41,7 @@ insert into t_allow (role, signature) values
     ('onepass_mailbox_billing', 'onepass_mailbox.billing_record_checkout(text,text,text,text,integer,timestamp with time zone,bytea,bytea)'),
     ('onepass_mailbox_billing', 'onepass_mailbox.billing_apply_subscription(text,text,integer,timestamp with time zone,timestamp with time zone)'),
     ('onepass_mailbox_billing', 'onepass_mailbox.billing_event_seen(text)'),
+    ('onepass_mailbox_billing', 'onepass_mailbox.billing_event_known(text)'),
     ('onepass_mailbox_billing', 'onepass_mailbox.billing_claim(text)'),
     ('onepass_mailbox_billing', 'onepass_mailbox.billing_standing(bytea)'),
     ('onepass_mailbox_billing', 'onepass_mailbox.billing_seat_jobs()'),
