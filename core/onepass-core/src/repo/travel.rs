@@ -273,7 +273,7 @@ impl<S: RecordStore> Repository<S> {
         for (blob, r) in &loaded.records {
             let item = vault.open_item(r)?;
             guarded |= item.travel_guarded();
-            if !item.travel_hidden() || item.is_profile() {
+            if !item.travel_hidden() || item.is_hidden_system() {
                 continue;
             }
             let mut required = vec![

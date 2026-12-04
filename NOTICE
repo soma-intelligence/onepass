@@ -56,6 +56,16 @@ QR decoder of the browser extension (extension/src/setup/qr-decode.ts)
   copyright line unfilled; the holders are the contributors its package.json names).
   Apache-2.0.
 
+Data broker catalog of the privacy suite (data/brokers/brokers.json, apple/PrivacyPack,
+built by scripts/broker_pack.py, data/brokers/README.md)
+
+- California Privacy Protection Agency, Data Broker Registry,
+  https://cppa.ca.gov/data_broker_registry/registry.csv. Public record of the State of
+  California; facts as self-reported by each registrant (name, website, contact email, opt-out
+  page). Reduced to the fields the app needs.
+- Facts read on brokers' own privacy pages, each listed in the record's `source_urls`.
+- No record from a list under a non-commercial licence is included.
+
 Word lists used by the core keep their own licenses: core/onepass-core/data/LICENSES.md.
 
 Inter typeface (android/app/src/main/assets/fonts)

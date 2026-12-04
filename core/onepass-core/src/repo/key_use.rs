@@ -328,7 +328,7 @@ impl<S: RecordStore> Repository<S> {
         let loaded = self.served(vault, Use::Write)?;
         let (_, rec) = loaded.listed(item_id).ok_or(Error::NotFound)?;
         let item = vault.open_item(rec)?;
-        if item.is_profile() {
+        if item.is_hidden_system() {
             return Err(Error::NotFound);
         }
         Ok(item)

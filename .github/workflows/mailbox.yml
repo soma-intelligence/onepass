@@ -115,7 +115,7 @@ jobs:
         working-directory: mailbox/supabase/functions
         run: |
           deno fmt --check --line-width=120 _shared/*.ts
-          for f in mailbox mailbox-push mailbox-gc; do
+          for f in mailbox mailbox-push mailbox-gc privacy; do
             echo "::group::$f"
             (cd "$f" && deno fmt --check && deno lint && deno check ./*.ts && deno test --allow-read --allow-env)
             echo "::endgroup::"

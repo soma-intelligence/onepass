@@ -7,6 +7,7 @@ public enum ProFeature: String, CaseIterable, Sendable {
     case continuousWatchtower, cleonServerSync, appearance
     case familyVault, familyRecovery
     case organizations
+    case privacySuite
 
     /// The lowest plan that unlocks this feature. Every case is listed: a new feature does not
     /// compile until someone chooses its plan.
@@ -22,6 +23,8 @@ public enum ProFeature: String, CaseIterable, Sendable {
             .family
         case .organizations:
             .business
+        case .privacySuite:
+            .pro
         }
     }
 }

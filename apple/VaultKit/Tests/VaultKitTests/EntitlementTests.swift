@@ -18,7 +18,8 @@ struct EntitlementTests {
         #expect(ProFeature.organizations.minimumTier == .business)
         #expect(ProFeature.sharing.minimumTier == .pro)
         #expect(ProFeature.appearance.minimumTier == .pro)
-        #expect(ProFeature.allCases.count == 12)
+        #expect(ProFeature.privacySuite.minimumTier == .pro)
+        #expect(ProFeature.allCases.count == 13)
     }
 
     /// The whole table, spelled out: a feature moving plan must change this test too.
@@ -27,6 +28,7 @@ struct EntitlementTests {
             .sharing: .pro, .shareLink: .pro, .travelMode: .pro, .attachments: .pro, .maskedEmail: .pro,
             .developerTools: .pro, .continuousWatchtower: .pro, .cleonServerSync: .pro, .appearance: .pro,
             .familyVault: .family, .familyRecovery: .family, .organizations: .business,
+            .privacySuite: .pro,
         ]
         #expect(table.count == ProFeature.allCases.count)
         for feature in ProFeature.allCases { #expect(feature.minimumTier == table[feature], "\(feature)") }
