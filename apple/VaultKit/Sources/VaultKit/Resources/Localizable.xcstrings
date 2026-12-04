@@ -1081,6 +1081,54 @@
         }
       }
     },
+    "biometrics.watchNotFound" : {
+      "comment" : "Mac lock screen: the Apple Watch did not answer the unlock (away, locked or off the wrist) and there is no Touch ID.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Apple Watch nicht gefunden. Trag sie entsperrt am Handgelenk in der Nähe des Mac oder gib dein Master-Passwort ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch not found. Keep it on your wrist, unlocked and near the Mac, or enter your master password."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encuentra el Apple Watch: llévalo en la muñeca, desbloqueado y cerca del Mac, o introduce tu contraseña maestra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch introuvable : garde-la au poignet, déverrouillée et près du Mac, ou saisis ton mot de passe maître."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch non trovato: tienilo al polso, sbloccato e vicino al Mac, oppure inserisci la password principale."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Apple Watch를 찾을 수 없어요. 잠금 해제된 상태로 손목에 차고 Mac 가까이에 두거나 마스터 암호를 입력해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "找不到 Apple Watch：请将其戴在手腕上、保持解锁并靠近 Mac，或输入你的主密码。"
+          }
+        }
+      }
+    },
     "bridge.fillProtectedItem" : {
       "extractionState" : "manual",
       "localizations" : {

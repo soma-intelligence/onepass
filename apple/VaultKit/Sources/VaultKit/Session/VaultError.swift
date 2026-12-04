@@ -102,6 +102,7 @@ public enum VaultError: Error, Equatable, Sendable {
             case .cancelled, .interrupted: self = .other(ErrorText.cancelled(VaultKitStrings.bundle))
             case .biometryLockout: self = .other(PasswordReason.lockedOut.message)
             case .keyInvalidated: self = .other(PasswordReason.invalidated.message)
+            case .companionUnavailable: self = .other(PasswordReason.companionUnavailable.message)
             case .failed(let code): self = .other(ErrorText.keychain(code).text)
             }
         default:

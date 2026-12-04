@@ -10,23 +10,51 @@ public struct SecureEnclaveKeyring: EnclaveKeyring {
     private static let algorithm = SecKeyAlgorithm.eciesEncryptionCofactorVariableIVX963SHA256AESGCM
 
     public let accessGroup: String?
-    /// macOS: availability also accepts an Apple Watch (`allowWatchUnlock` setting).
-    public let allowWatch: Bool
+    /// Read at every check (the `allowWatchUnlock` setting), so turning the Watch on or off in
+    /// Réglages applies without relaunching the app.
+    private let allowWatchSetting: @Sendable () -> Bool
 
-    public init(accessGroup: String?, allowWatch: Bool = false) {
+    /// macOS: availability also accepts a paired Apple Watch (`allowWatchUnlock` setting).
+    public var allowWatch: Bool { allowWatchSetting() }
+
+    public init(accessGroup: String?, allowWatch: @escaping @Sendable () -> Bool = { false }) {
         self.accessGroup = accessGroup
-        self.allowWatch = allowWatch
+        self.allowWatchSetting = allowWatch
+    }
+
+    public init(accessGroup: String?, allowWatch: Bool) {
+        self.init(accessGroup: accessGroup, allowWatch: { allowWatch })
+    }
+
+    /// A Secure Enclave and either an enrolled biometry, or (Watch allowed) an Apple Watch paired for
+    /// unlocking. The Watch counts when paired even if it is away right now: the unlock then says the
+    /// Watch was not found (`companionUnavailable`) rather than hiding the button (OP-41).
+    static func isAvailable(secureEnclave: Bool, biometry: Bool, allowWatch: Bool, watchPaired: Bool) -> Bool {
+        secureEnclave && (biometry || (allowWatch && watchPaired))
     }
 
     public var isAvailable: Bool {
-        guard SecureEnclave.isAvailable else { return false }
         var error: NSError?
+        let biometry = LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        let allowWatch = allowWatch
+        return Self.isAvailable(
+            secureEnclave: SecureEnclave.isAvailable, biometry: biometry, allowWatch: allowWatch,
+            watchPaired: allowWatch && watchPaired)
+    }
+
+    /// macOS: an Apple Watch is paired with this Mac for unlocking (`LADomainState`, no prompt; it
+    /// may be away or locked right now). Always false elsewhere.
+    public var watchPaired: Bool {
         #if os(macOS)
-        if allowWatch {
-            return LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometricsOrCompanion, error: &error)
-        }
+        let context = LAContext()
+        var error: NSError?
+        // Evaluating the policy fills `domainState`; the answer itself does not matter here (a
+        // Watch that is away fails the check but stays listed as paired).
+        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometricsOrCompanion, error: &error)
+        return context.domainState.companion.availableCompanionTypes.contains(.watch)
+        #else
+        return false
         #endif
-        return LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
     }
 
     /// Probed once per access group and process: whether the keychain takes items from this build.
@@ -155,6 +183,10 @@ public struct SecureEnclaveKeyring: EnclaveKeyring {
 
     private static let log = Logger(subsystem: "me.somalabs.onepass", category: "biometrics")
 
+    /// `kLAErrorCompanionNotAvailable` (= `kLAErrorWatchNotAvailable`): no paired Watch nearby,
+    /// Watch locked or off the wrist.
+    static let companionNotAvailableCode = -11
+
     /// `TKErrorDomain` (CryptoTokenKit), where Secure Enclave key operations report most refusals.
     static let tokenErrorDomain = "CryptoTokenKit"
 
@@ -190,6 +222,8 @@ public struct SecureEnclaveKeyring: EnclaveKeyring {
     private static func classifyOne(_ ns: NSError) -> EnclaveError? {
         switch ns.domain {
         case LAError.errorDomain:
+            // `kLAErrorCompanionNotAvailable`, by value: the Swift case is macOS only.
+            if ns.code == Self.companionNotAvailableCode { return .companionUnavailable }
             switch LAError.Code(rawValue: ns.code) {
             case .userCancel: return .cancelled
             case .appCancel, .systemCancel, .notInteractive: return .interrupted

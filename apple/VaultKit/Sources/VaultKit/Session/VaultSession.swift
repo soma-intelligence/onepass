@@ -999,6 +999,10 @@ public final class VaultSession {
         } catch {
             biometricsRevision += 1
             if gen == generation { state = .locked }
+            // The Mac's Apple Watch did not answer: say so, instead of the generic password line (OP-41).
+            if case BiometricError.passwordRequired(reason: .companionUnavailable) = error {
+                throw fail(.other(PasswordReason.companionUnavailable.message))
+            }
             throw fail(.passwordRequired)
         }
         defer { key.wipe() }

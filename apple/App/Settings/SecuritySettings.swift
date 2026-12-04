@@ -133,7 +133,9 @@ struct SecuritySettings: View {
                 .disabled(!hardwareAvailable)
                 .accessibilityIdentifier("settings.biometrics")
             }
-            if personal, hardwareAvailable {
+            // A Mac without Touch ID (Mac mini, closed MacBook) shows it too when a Watch is paired:
+            // turning the Watch on is what makes the unlock above possible there (OP-41).
+            if personal, hardwareAvailable || session.environment.biometrics.canOfferWatch {
                 #if os(macOS)
                 Toggle("Apple Watch", isOn: Binding(
                     get: { settings.allowWatchUnlock },
