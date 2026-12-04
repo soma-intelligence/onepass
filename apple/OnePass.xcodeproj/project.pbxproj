@@ -39,6 +39,7 @@
 		116889BCA47AF3D26B09A0BB /* EditorAccessibilityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35781A6DB2B93CD30228A712 /* EditorAccessibilityUITests.swift */; };
 		13C8E7A53B120D156D57F73C /* FillLabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85849B22B4B3CEA9CE1AE971 /* FillLabApp.swift */; };
 		1477CD379703B78BDAF940D8 /* DesignKit in Frameworks */ = {isa = PBXBuildFile; productRef = A0A01364B1DB7E9E76CB8258 /* DesignKit */; };
+		14CB1023D594C51FAF7C93C6 /* DowngradeController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05AA91765DBCF176F55F049D /* DowngradeController.swift */; };
 		15FB8F91DBC0162C7EBD40AC /* ReceivedItemsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C620AB29D8AD99FA48847C5 /* ReceivedItemsView.swift */; };
 		167746F3C029FF29F71A6152 /* CryptoWalletWatchCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83445BEBCAE9923380128647 /* CryptoWalletWatchCard.swift */; };
 		171119C2FFE2DAC378FDDFA6 /* FillTestLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9702B4EBCA06783CC202E694 /* FillTestLog.swift */; };
@@ -90,6 +91,7 @@
 		3BA390E406586A30AE2B1F1A /* SafeExitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D01023E7F8B52E18C675B84F /* SafeExitViews.swift */; };
 		3DA9195F5E3C77FBE22E96EE /* HomeTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E5A4B3BD06C13AC7742D5DB /* HomeTab.swift */; };
 		3DE3CD55A4E8F4D47BBB186A /* TotpFieldView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30039937E6F1542ACCE29B1D /* TotpFieldView.swift */; };
+		40E80294CFC9BF9009C94460 /* ProBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 007F0444AE653966B6EEB2C0 /* ProBadge.swift */; };
 		42700330B6EEC92BE7F45846 /* site-pack-manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = B6C0F7A8465CB2F22FBD375B /* site-pack-manifest.json */; };
 		4399475D3738EE8A726DE3BF /* OpenItemIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = E82760DEA71118ECB0D50446 /* OpenItemIntent.swift */; };
 		4465F72DEE3CAF7791B626F7 /* AccountChangeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDEA14A7E048E4F8837BDCA3 /* AccountChangeViews.swift */; };
@@ -481,6 +483,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		007F0444AE653966B6EEB2C0 /* ProBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProBadge.swift; sourceTree = "<group>"; };
 		00BC03949B08CD6FDA2A46D1 /* WifiAutoController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WifiAutoController.swift; sourceTree = "<group>"; };
 		013A476F2676DCA4286E22C9 /* VaultKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = VaultKit; path = VaultKit; sourceTree = SOURCE_ROOT; };
 		0151B9E949BF8C50E53F3176 /* BarcodeEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarcodeEditor.swift; sourceTree = "<group>"; };
@@ -489,6 +492,7 @@
 		037576E4AD4A7540DDE67DFA /* KnownBrowsers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnownBrowsers.swift; sourceTree = "<group>"; };
 		047E43789BA4E8B2FE6C15B1 /* TravelDetection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TravelDetection.swift; sourceTree = "<group>"; };
 		0535F8E6C7385339E4582FDA /* RXSplash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RXSplash.swift; sourceTree = "<group>"; };
+		05AA91765DBCF176F55F049D /* DowngradeController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DowngradeController.swift; sourceTree = "<group>"; };
 		0629736662C4143CF229997B /* TagEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagEditor.swift; sourceTree = "<group>"; };
 		063D005E39A84279670853E7 /* RXWallpaperSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RXWallpaperSettings.swift; sourceTree = "<group>"; };
 		0678ACD447C474D9C9FA95CA /* AppModel+Accounts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Accounts.swift"; sourceTree = "<group>"; };
@@ -1358,9 +1362,11 @@
 				1DEBEB6DE9EBBF17336629EC /* AppModel+Entitlement.swift */,
 				14FDB13AFCE1B7990F120701 /* CleonPaywall.swift */,
 				739F33A20EA4D7BE518D9B30 /* CleonStore.swift */,
+				05AA91765DBCF176F55F049D /* DowngradeController.swift */,
 				E1853FD8C25798971487CA6C /* ManageSubscriptionButton.swift */,
 				8CC78EDAE48048EEF9EEAAE9 /* PaywallFeatureLine.swift */,
 				265568B9D1473D3931924509 /* PlanSummary.swift */,
+				007F0444AE653966B6EEB2C0 /* ProBadge.swift */,
 				323135CCBC416CB0BFD85D56 /* ProGate.swift */,
 			);
 			path = Billing;
@@ -2498,6 +2504,7 @@
 				37B4C8CCA1F02D66CB98C113 /* DeveloperPage.swift in Sources */,
 				C64221C5F075E676EF1D3240 /* DeveloperSettingsPage.swift in Sources */,
 				0141A0BF06A24A339D7AA619 /* DevicesSettings.swift in Sources */,
+				14CB1023D594C51FAF7C93C6 /* DowngradeController.swift in Sources */,
 				4B8A205E0EBDF2102163DD5F /* DuplicatesViews.swift in Sources */,
 				A699402F974EEC07AAC1106B /* EditorButtonStyles.swift in Sources */,
 				7AEA699FF3A88E00762246B2 /* EditorFieldRow.swift in Sources */,
@@ -2582,6 +2589,7 @@
 				B19D7967A80446677BDC9032 /* PhoneTabsView.swift in Sources */,
 				B1CD82ADF579C501345C82CA /* PlanSummary.swift in Sources */,
 				608A23FFF1AF64C0A8871372 /* PrivacyShield.swift in Sources */,
+				40E80294CFC9BF9009C94460 /* ProBadge.swift in Sources */,
 				94491E81698A1932ECDC7719 /* ProGate.swift in Sources */,
 				18744CB02F3B648F6B5BCC40 /* ProfileView.swift in Sources */,
 				0792B9A17998C8FFA5C457A9 /* PublicSessionMonitor.swift in Sources */,

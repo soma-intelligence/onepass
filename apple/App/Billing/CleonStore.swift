@@ -3,6 +3,9 @@ import GlanceKit
 import Observation
 import StoreKit
 import os
+#if DEBUG
+import notify
+#endif
 #if os(visionOS)
 import UIKit
 #endif
@@ -50,6 +53,12 @@ final class CleonStore {
             let fakeDefaults = UserDefaults(suiteName: suite) ?? .standard
             fakeDefaults.removePersistentDomain(forName: suite)
             cache = EntitlementCache(defaults: fakeDefaults)
+            // `-CleonStoreFakeTier pro|family` starts with that plan owned (annual).
+            switch UserDefaults.standard.string(forKey: "CleonStoreFakeTier") {
+            case "pro": storeTier = .pro; ownedProduct = .proAnnual
+            case "family": storeTier = .family; ownedProduct = .familyAnnual
+            default: break
+            }
             return
         }
         #endif
@@ -78,7 +87,10 @@ final class CleonStore {
         cache.writeStoreBuild(CleonProduct.isStoreBuild)
         #endif
         #if DEBUG
-        if fake { return }
+        if fake {
+            observeDebugExpiry()
+            return
+        }
         #endif
         listener = Task { [weak self] in
             for await update in Transaction.updates {
@@ -166,6 +178,25 @@ final class CleonStore {
         if let price = products[product]?.displayPrice { return price }
         return product.fallbackPrice.formatted(.currency(code: "USD").locale(locale))
     }
+
+    #if DEBUG
+    /// The Darwin notification a UI test posts to end the fake plan while the app runs: the store
+    /// reports free, as when a subscription expires or is refunded.
+    static let debugExpiryNotification = "me.somalabs.onepass.debug.expireFakeStore"
+
+    @ObservationIgnored private var expiryToken: Int32 = 0
+
+    private func observeDebugExpiry() {
+        notify_register_dispatch(Self.debugExpiryNotification, &expiryToken, .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.storeTier = .free
+                self.ownedProduct = nil
+                self.cache.write(.free, checkedAt: .now)
+            }
+        }
+    }
+    #endif
 
     // MARK: - Private
 

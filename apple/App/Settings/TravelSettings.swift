@@ -170,7 +170,10 @@ struct TravelSettings: View {
             NavigationLink {
                 TravelTripEditor(trip: nil)
             } label: {
-                Label("settings.travel.addTrip", systemImage: "plus")
+                HStack(spacing: 8) {
+                    Label("settings.travel.addTrip", systemImage: "plus")
+                    ProBadge(.travelMode)
+                }
             }
             .accessibilityIdentifier("settings.travel.addTrip")
         } header: {
@@ -262,6 +265,7 @@ struct TravelSettings: View {
             } label: {
                 HStack {
                     Text("settings.turnOnTravelMode")
+                    ProBadge(.travelMode)
                     if working { Spacer(); ProgressView().controlSize(.small) }
                 }
             }
@@ -274,6 +278,8 @@ struct TravelSettings: View {
         Binding {
             vault.meta.travelSafe
         } set: { safe in
+            // Marking a vault travel-safe is Travel Mode setup; un-marking is never gated.
+            if safe, !model.unlock(.travelMode) { return }
             var meta = vault.meta
             meta.travelSafe = safe
             Task {

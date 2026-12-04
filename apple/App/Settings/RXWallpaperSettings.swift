@@ -36,6 +36,11 @@ enum RXWallpaper {
     /// The picture behind "auto": the first Soma wallpaper.
     static let automaticArt = "wp-soma-1"
 
+    /// The default wallpaper of the platform, free on every plan; any other one is Pro.
+    static func isDefault(_ name: String) -> Bool {
+        name == automatic || name == automaticArt || name == platformDefault
+    }
+
     /// The tones of a theme: its own colours, a low key one and a high key one (generate.py `tone`).
     enum Tone: String, CaseIterable, Identifiable {
         case natural, noir, clair
@@ -251,6 +256,7 @@ struct WallpaperSection: View {
         #endif
     }()
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(AppModel.self) private var model
 
     private typealias RX = Theme.RX
     /// The row's thumbnail: a small screen, as tall as two lines of a row.
@@ -264,6 +270,7 @@ struct WallpaperSection: View {
     private var section: some View {
         Section {
             Button {
+                guard model.unlock(.appearance) else { return }
                 picking = true
             } label: {
                 HStack(spacing: RX.Space.m) {
@@ -279,6 +286,7 @@ struct WallpaperSection: View {
                         .accessibilityHidden(true)
                     Text("rx.wallpaper.title")
                         .foregroundStyle(.primary)
+                    ProBadge(.appearance)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
@@ -288,6 +296,7 @@ struct WallpaperSection: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .accessibilityValue(Text(verbatim: selection))
             .accessibilityIdentifier("settings.wallpaper")
         }
         .sheet(isPresented: $picking) {
@@ -717,6 +726,7 @@ struct RXWallpaperPicker: View {
 /// the theme's pictures as landscape tiles (the hero's shape); a click applies at once.
 struct MacWallpaperSection: View {
     @AppStorage(RXWallpaper.storageKey, store: AppModel.browseDefaults) private var selection = RXWallpaper.platformDefault
+    @Environment(AppModel.self) private var model
     @State private var category: String
     @State private var tone: RXWallpaper.Tone
 
@@ -770,7 +780,10 @@ struct MacWallpaperSection: View {
                     .foregroundStyle(RX.Palette.textSecondary.color)
             }
         } header: {
-            SettingsHeader("rx.wallpaper.title")
+            HStack(spacing: RX.Space.s) {
+                SettingsHeader("rx.wallpaper.title")
+                ProBadge(.appearance)
+            }
         }
         // A new tone applies at once to the picture chosen in this theme.
         .onChange(of: tone) { _, tone in
@@ -807,6 +820,7 @@ struct MacWallpaperSection: View {
         let selected = selection == name
         let shape = RoundedRectangle(cornerRadius: Self.tileRadius, style: .continuous)
         return Button {
+            if !RXWallpaper.isDefault(name), !model.unlock(.appearance) { return }
             selection = name
         } label: {
             Color.clear

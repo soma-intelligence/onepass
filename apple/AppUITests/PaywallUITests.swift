@@ -1,4 +1,5 @@
 import XCTest
+import notify
 
 /// The Cleon Pro paywall, reached from the first gate (Réglages > Travel Mode > Activer), on the
 /// demo account in a store build (`-CleonStoreBuild YES`). StoreKit is not driven: `-CleonStoreFake YES`
@@ -166,5 +167,62 @@ final class PaywallUITests: XCTestCase {
         paid.tap()
         XCTAssertTrue(element("rx.plan").waitForExistence(timeout: Self.uiTimeout), "plan page not pushed")
         XCTAssertTrue(element("rx.plan.manage").waitForExistence(timeout: Self.uiTimeout), "no manage row on the plan page")
+    }
+
+    // MARK: - Badges and downgrade
+
+    private static let generalArguments = ["-OnePassDemoSettings", "YES", "-OnePassDemoSettingsPage", "general"]
+
+    /// Free plan: gated rows carry the "Pro" badge, the ungated ones do not.
+    func testFreePlanShowsProBadgesOnGatedRows() throws {
+        launch(["-CleonStoreFake", "YES"])
+        XCTAssertTrue(element("pro.badge.travelMode").firstMatch.waitForExistence(timeout: Self.uiTimeout), "no Pro badge on Travel Mode")
+        XCTAssertEqual(element("pro.badge.travelMode").firstMatch.label, "Pro")
+        if let path = ProcessInfo.processInfo.environment["CLEON_BADGE_SHOT"] {
+            try app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: path))
+        }
+    }
+
+    /// Pro plan: no badge, and the gated row opens the picker instead of the paywall.
+    func testProPlanShowsNoBadges() throws {
+        launch(["-CleonStoreFake", "YES", "-CleonStoreFakeTier", "pro"])
+        XCTAssertFalse(element("pro.badge.travelMode").exists, "a Pro badge on a Pro plan")
+        tapTurnOnTravel()
+        XCTAssertTrue(element("settings.travel.confirm").waitForExistence(timeout: Self.uiTimeout), "no travel confirmation on Pro")
+        XCTAssertFalse(element("pro.paywall").exists)
+    }
+
+    /// Pro plan, a custom wallpaper, then the plan expires while the app runs: the wallpaper goes
+    /// back to the default and the vault stays open (no lock screen, Réglages still up).
+    /// MCP and the SSH agent only exist on the Mac (Réglages > Développeur), so the iPad run
+    /// proves the controller on the appearance switch; the MCP and SSH decisions are covered by
+    /// VaultKit `DowngradeTests`.
+    func testPlanExpiryResetsWallpaperAndKeepsVaultOpen() throws {
+        launch(
+            ["-CleonStoreFake", "YES", "-CleonStoreFakeTier", "pro"], opening: Self.generalArguments, ready: "settings.wallpaper",
+            rx: true)
+        let row = element("settings.wallpaper")
+        XCTAssertEqual(row.value as? String, "auto")
+        row.tap()
+        let tile = element("rx.wallpaper.wp-soma-2")
+        XCTAssertTrue(tile.waitForExistence(timeout: Self.uiTimeout), "no wallpaper tile")
+        tile.tap()
+        element("rx.wallpaper.close").tap()
+        XCTAssertTrue(waitForValue(of: row, "wp-soma-2"), "wallpaper not applied: \(String(describing: row.value))")
+        // The plan ends.
+        notify_post("me.somalabs.onepass.debug.expireFakeStore")
+        XCTAssertTrue(waitForValue(of: row, "auto"), "wallpaper not reset: \(String(describing: row.value))")
+        XCTAssertTrue(row.exists, "Réglages closed")
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists, "the vault locked")
+        XCTAssertFalse(element("pro.paywall").exists, "a paywall opened on its own")
+    }
+
+    private func waitForValue(of element: XCUIElement, _ expected: String) -> Bool {
+        let deadline = Date().addingTimeInterval(Self.uiTimeout)
+        while Date() < deadline {
+            if element.value as? String == expected { return true }
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        return false
     }
 }

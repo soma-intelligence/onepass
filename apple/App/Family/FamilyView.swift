@@ -57,8 +57,14 @@ struct FamilyView: View {
             } else {
                 Section {
                     Text("family.empty").foregroundStyle(.secondary)
-                    Button("family.create") {
+                    Button {
+                        guard model.unlock(.familyVault) else { return }
                         act { _ = try await model.session.createFamily(vaultName: String(localized: "family.vaultName")) }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text("family.create")
+                            ProBadge(.familyVault)
+                        }
                     }
                     .accessibilityIdentifier("family.create")
                 }
@@ -85,8 +91,16 @@ struct FamilyView: View {
             if let enrollment = sharing.recoveryEnrollment {
                 LabeledContent("recovery.enrolledWith", value: enrollment.organizerNameLocal)
             } else if !family.iAmOrganizer {
-                Button("recovery.enroll.title") { enrolling = true }
-                    .accessibilityIdentifier("recovery.enroll")
+                Button {
+                    guard model.unlock(.familyRecovery) else { return }
+                    enrolling = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("recovery.enroll.title")
+                        ProBadge(.familyRecovery)
+                    }
+                }
+                .accessibilityIdentifier("recovery.enroll")
             }
         } header: {
             Text("recovery.section")

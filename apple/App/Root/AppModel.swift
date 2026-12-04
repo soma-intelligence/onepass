@@ -277,6 +277,10 @@ final class AppModel {
     var paywall: PaywallRequest?
     /// Views that can present the paywall, oldest first: only the last one does (`PaywallHost`).
     var paywallHosts: [UUID] = []
+    /// The entitlement last seen, to tell a downgrade from a first read (`trackEntitlement`).
+    @ObservationIgnored var knownEntitlement: Entitlement?
+    /// Switches off what a dropped plan no longer includes (`DowngradeController`).
+    @ObservationIgnored lazy var downgrade = DowngradeController(model: self)
 
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var started = false
@@ -611,6 +615,7 @@ final class AppModel {
         #endif
         tasks.append(Task { [weak self] in await self?.refreshAutoFillStatus() })
         tasks.append(Task { [weak self] in await self?.store.start() })
+        trackEntitlement()
         // A recovery asked by an organizer shows at launch, locked or not (sharing spec 11.5).
         tasks.append(Task { [weak self] in await self?.primarySession.refreshRecoveryAlerts() })
         guard let router else { return }

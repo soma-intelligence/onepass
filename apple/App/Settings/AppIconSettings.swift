@@ -36,6 +36,7 @@ struct AppIconChoice: Identifiable, Hashable {
 /// Réglages > Général: the home screen icon, as a grid of the sixteen icons. The system shows its own
 /// alert once the icon changes; a refused change puts the previous selection back.
 struct AppIconSection: View {
+    @Environment(AppModel.self) private var model
     @State private var current = AppIconChoice.choice(for: UIApplication.shared.alternateIconName)
     @State private var changing = false
 
@@ -62,13 +63,18 @@ struct AppIconSection: View {
                 .padding(.vertical, Theme.Space.s)
                 .sensoryFeedback(.selection, trigger: current)
             } header: {
-                SettingsHeader("settings.appIcon")
+                HStack(spacing: Theme.Space.s) {
+                    SettingsHeader("settings.appIcon")
+                    ProBadge(.appearance)
+                }
             }
         }
     }
 
     private func select(_ choice: AppIconChoice) {
         guard choice != current, !changing else { return }
+        // The primary icon is the free default, and going back to it is never gated.
+        if choice.assetName != nil, !model.unlock(.appearance) { return }
         let before = current
         current = choice
         changing = true

@@ -29,7 +29,10 @@ struct MembersView: View {
                         Button {
                             adding = true
                         } label: {
-                            Label("sharing.vault.addMember", systemImage: "person.badge.plus")
+                            HStack(spacing: 8) {
+                                Label("sharing.vault.addMember", systemImage: "person.badge.plus")
+                                ProBadge(.sharing)
+                            }
                         }
                         .accessibilityIdentifier("sharing.members.add")
                     }

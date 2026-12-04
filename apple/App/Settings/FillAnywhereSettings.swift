@@ -304,10 +304,19 @@ private struct FillAnywhereForm: View {
 
     private var mainSection: some View {
         Section {
-            Toggle("fillAnywhere.toggle", isOn: Binding(
+            Toggle(isOn: Binding(
                 get: { state.isOn },
-                set: { on in Task { await state.setOn(on, bridge: model.browserBridge) } }
-            ))
+                set: { on in
+                    // Turning Remplir partout on is Pro; turning it off never is.
+                    if on, !model.unlock(.developerTools) { return }
+                    Task { await state.setOn(on, bridge: model.browserBridge) }
+                }
+            )) {
+                HStack(spacing: 8) {
+                    Text("fillAnywhere.toggle")
+                    ProBadge(.developerTools)
+                }
+            }
             .disabled(state.busy)
             .accessibilityIdentifier("fillAnywhere.enabled")
             if state.status == .requiresApproval {

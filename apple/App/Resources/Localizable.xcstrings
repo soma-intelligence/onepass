@@ -126048,6 +126048,150 @@
           }
         }
       }
+    },
+    "pro.sync.serverBanner.title" : {
+      "comment" : "Paywall Cleon Pro: Réglages > Sync banner when the plan lost the Cleon server",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Cleon-Server ist nicht mehr in deinem Plan enthalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Cleon server is no longer part of your plan"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor de Cleon ya no forma parte de tu plan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur Cleon n'est plus inclus dans ton plan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il server Cleon non fa più parte del tuo piano"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cleon 서버가 더 이상 내 플랜에 포함되어 있지 않아요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cleon 服务器不再包含在你的方案中"
+          }
+        }
+      }
+    },
+    "pro.sync.serverBanner.detail" : {
+      "comment" : "Paywall Cleon Pro: Réglages > Sync banner detail",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Synchronisierung läuft weiter, nichts geht verloren. Hol dir Cleon Pro zurück, um diesen Server zu behalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync keeps working and nothing is lost. Get Cleon Pro back to keep this server."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización sigue funcionando y no se pierde nada. Recupera Cleon Pro para conservar este servidor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La synchro continue, rien n'est perdu. Reprends Cleon Pro pour garder ce serveur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronizzazione continua e non si perde nulla. Riprendi Cleon Pro per tenere questo server."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "동기화는 계속되고 아무것도 사라지지 않아요. 이 서버를 계속 쓰려면 Cleon Pro를 다시 시작하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同步仍会继续，不会丢失任何内容。重新订阅 Cleon Pro 即可继续使用此服务器。"
+          }
+        }
+      }
+    },
+    "pro.sync.serverBanner.action" : {
+      "comment" : "Paywall Cleon Pro: Réglages > Sync banner button",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pläne ansehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See plans"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver planes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir les offres"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vedi i piani"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "플랜 보기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "查看方案"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

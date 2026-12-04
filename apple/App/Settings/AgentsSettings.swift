@@ -54,11 +54,17 @@ struct AgentsSettings: View {
                 }
                 .accessibilityIdentifier("agents.pending")
             } else {
-                Button("settings.approveRequestsOnIphone") {
+                Button {
+                    guard model.unlock(.developerTools) else { return }
                     run {
                         try await agents.enable()
                         // The alert of a request (time sensitive, no action in it).
                         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+                    }
+                } label: {
+                    HStack(spacing: Theme.Space.s) {
+                        Text("settings.approveRequestsOnIphone")
+                        ProBadge(.developerTools)
                     }
                 }
                 .accessibilityIdentifier("agents.enable")

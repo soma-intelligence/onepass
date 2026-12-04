@@ -77,10 +77,13 @@ struct ShareVaultSheet: View {
                 }
             }
         }
+        .paywallHost()
     }
 
     private func share() {
         guard let contactID else { return }
+        // A contact added by link is the link share; every other member is a plain share.
+        guard model.unlock(chosen?.level == .link ? .shareLink : .sharing) else { return }
         busy = true
         Task {
             defer { busy = false }
