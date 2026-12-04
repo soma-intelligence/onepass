@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:36 -->
+<!-- board v1 prefix:OP next:37 -->
 
 ## Roadmap
 
@@ -7,7 +7,7 @@
 - OP-1 P1 Remplir partout (helper Mac OnePass Fill) `since:2026-11-23`
   Reste : Fusionné dans main via la PR #16 le 2026-11-27 ; restent les vérifs à la main (Accessibilité, tests UI Mac).
 - OP-2 P1 Refonte accueil et abonnement Soma One `since:2026-11-25`
-  Reste : feat/home-redesign (PR #16 mergée) mais spec Soma One non commitée, serveur d'abonnement (Sign in with Apple, App Store Server Notifications v2) pas commencé.
+  Reste : Spec Soma One dans Soma_Backend main (19cd654) avec section d'amendements, plus spec Cléon (docs/superpowers/specs/2026-12-04-soma-one-design.md). Code fait des deux côtés. PR Soma_Backend #9 (serveur) et onepass #29 (app) ouvertes, pas fusionnées. `SomaOne.serverLive = false` : l'app ne parle pas encore au serveur. Dans Cléon, Soma One débloque seulement Pro.
 - OP-3 P2 Configuration 2FA et passkeys par site (vague 2, pack de sites) `since:2026-11-15`
   Reste : plan vague 2 écrit (10 tâches), code du site pack, parseur core et recettes non faits ; vagues 0 et 1 sur main locale non poussée.
 - OP-4 P2 OnePass Business E0 + E1 (organisations) `since:2026-11-13`
@@ -38,14 +38,14 @@
   Question : Quentin signe le CLA sur la PR #7 et dit oui au push de la main locale (key usage log, travel auto, 2FA) et de feat/business-e0-e1.
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
   Reste : agent « decide and do » lancé pour OP-7 à OP-11, pas de résultat reçu à la fin de la session.
-- OP-7 P0 Nom Cleon : recherche de marque et domaine `since:2026-12-04`
-  Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
-  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
-  Reste : agent « decide and do » lancé pour OP-7 à OP-11, pas de résultat reçu à la fin de la session.
 - OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
   Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
-  Reste : spec écrite (docs/superpowers/specs/2026-12-03-cleon-pro-design.md, non suivie par git) ; plan écrit (docs/superpowers/plans/2026-12-03-cleon-pro.md, ignoré par git), relecture et choix d'exécution par Quentin ; état d'exécution à vérifier (onepass-pro/.superpowers/sdd/2026-12-03-cleon-pro/progress.md) ; collecte maximale décidée par Quentin (utilisateur, navigateur, etc.), allègement pour les formules payantes plus tard ; PNG cleon-home-hero-*.png à la racine (non suivis) à ranger ou supprimer.
+  Reste : spec écrite (docs/superpowers/specs/2026-12-03-cleon-pro-design.md, non suivie par git) ; plan écrit (docs/superpowers/plans/2026-12-03-cleon-pro.md, ignoré par git), relecture et choix d'exécution par Quentin ; état d'exécution à vérifier (onepass-pro/.superpowers/sdd/2026-12-03-cleon-pro/progress.md) ; onboarding Pro modifié (WelcomeScreen.swift, OnboardingFlow.swift) à vérifier puis committer ; collecte maximale décidée par Quentin (utilisateur, navigateur, etc.), allègement pour les formules payantes plus tard ; PNG cleon-home-hero-*.png à la racine (non suivis) à ranger ou supprimer.
+- OP-26 P1 Rotation automatique des clés API (GitHub, Azure, Stripe, OpenAI...) et alertes d'expiration `since:2026-11-29`
+  Reste : PR #21 (feat/key-rotation) mise à jour avec main, conflits résolus (commandes rotate et approve gardées), 5 traductions de, ko, zh-Hans corrigées, 126 tests Rust OK ; commit b156a3b7b poussé. CI pas verte (environ 56 vérifications encore en cours), PR pas fusionnée. Rapport : cleon-fanout/key-rotation-report.md. Reste à faire : test réel à la main avec tes jetons chez chaque fournisseur (scripts/rotation-manual-test.md), choix Stripe et portée MCP, puis merge.
+- OP-36 P1 Cleon : code à usage unique, refonte `since:2026-12-04`
+  Reste : PR #28 ouverte, pas fusionnée ; commit f93a04218 poussé. Vérifié sur simulateur iPhone seulement ; build Mac pas lancé (make -C apple build-mac).
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -57,6 +57,11 @@
   Reste : PR #25 à relire et fusionner. Rien déployé, aucune ressource cloud créée.
 - OP-35 P2 Collecte de données iOS (utilisateur, navigateur, etc.) pour la recommandation `since:2026-12-04`
   Bloqué : cadrage légal (RGPD, consentement, ATT Apple, règles App Store) à valider par Quentin avant toute collecte. Décision prise : collecter au max pour tous, avec ou sans compte, réduire plus tard pour les formules payantes.
+- OP-7 P0 Nom Cleon : recherche de marque et domaine `since:2026-12-04`
+  Bloqué : confirmer directement avec Quentin. Le « oui » reçu via une autre session n'est pas une confirmation ; pas de merge ni de push externe sans elle. PR #27 tient OP-7 ; PR #28 ouverte pour OP-36.
+  Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
+  Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
+  Reste : rien fusionné. Après confirmation de Quentin : renommer App Store Connect, la page /onepass et le dépôt.
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
@@ -74,8 +79,6 @@
 ## Done
 - OP-31 P2 Nouvelle icône Cléon : pavé soft (iOS, Mac, Watch) `since:2026-11-30` `done:2026-11-30`
 - OP-27 P1 Gestionnaire d'identité des agents : droits limités dans le temps, vue Mes agents sur iPhone, coupure à distance `since:2026-11-29` `done:2026-11-29`
-- OP-26 P1 Rotation automatique des clés API (GitHub, Azure, Stripe, OpenAI...) et alertes d'expiration `since:2026-11-29` `done:2026-11-29`
-  Reste : test réel avec de vrais jetons fournisseurs, revue des traductions de, ko, zh-Hans, choix de Quentin sur Stripe et la portée MCP. Code sur feat/key-rotation (onepass-work/key-rotation, 31a69ce14, non poussé).
 - OP-14 P2 Documents NFC : passeport (P1) `done:2026-11-27`
   Spec réglée le 2026-11-21, plan écrit (nfc-documents-p1-passport), code pas commencé.
 - OP-20 P1 Renommage de l'app en Cleon (nom affiché uniquement) `done:2026-11-26` `7ce3f12e1`
