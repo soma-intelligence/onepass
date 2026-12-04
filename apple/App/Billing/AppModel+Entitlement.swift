@@ -1,4 +1,5 @@
 import Foundation
+import GlanceKit
 import VaultKit
 
 extension AppModel {
@@ -60,6 +61,7 @@ extension AppModel {
     /// against the current plan, so a lapse found at launch is handled as a lapse seen live. The
     /// pass does nothing on an unsettled plan and waits for the plan to hold still.
     func trackEntitlement() {
+        Task { await refreshOrgBilling() }
         loadOtherOrgSessions()
         observeEntitlement()
         Task { await downgrade.enforce() }
@@ -86,14 +88,57 @@ extension AppModel {
     /// membership across all the managed accounts wins, not only the shown one. Nil without any
     /// organisation.
     private var orgStanding: OrgStanding? {
-        var sessions: [OrgSession] = []
-        if let shown = shownOrgSession { sessions.append(shown) }
-        sessions += otherManagedSlots.compactMap { orgSession(for: $0) }
-        let standings = sessions.compactMap { org in
-            org.me.map {
-                OrgStanding(memberActive: $0.state == .active, billingActive: false)  // Task 6 wires the fetched standing here
-            }
+        let standings = managedOrgSlots.compactMap { slot, org -> OrgStanding? in
+            guard let me = org.me else { return nil }
+            let mailboxID = orgMailboxID(for: slot)
+            let paid = mailboxID.flatMap { orgBilling[$0] }?.grantsBusiness(now: .now) ?? false
+            return OrgStanding(memberActive: me.state == .active, billingActive: paid)
         }
         return OrgStanding.best(of: standings)
+    }
+
+    /// The org sessions of the shown account (when managed) and of the other managed accounts.
+    private var managedOrgSlots: [(slot: String, org: OrgSession)] {
+        var pairs: [(slot: String, org: OrgSession)] = []
+        if let shown = shownOrgSession { pairs.append((accounts.activeSlot, shown)) }
+        pairs += otherManagedSlots.compactMap { slot in orgSession(for: slot).map { (slot, $0) } }
+        return pairs
+    }
+
+    /// The org mailbox id of a managed slot, once its org mailbox is set up.
+    private func orgMailboxID(for slot: String) -> String? {
+        accounts.session(for: slot)?.environment.settings.orgMailboxID
+    }
+
+    /// The server of a managed slot.
+    private func managedServerURL(for slot: String) -> URL? {
+        guard case .managed(let serverURL, _)? = accounts.profile(slot)?.kind else { return nil }
+        return URL(string: serverURL)
+    }
+
+    /// Reads the billing standing of every managed organisation of the device: Business follows it
+    /// (spec D1, hosted server only). Remembered standings show at once; the server is asked at
+    /// most once an hour per organisation, and an unreachable server keeps the last answer.
+    func refreshOrgBilling() async {
+        let defaults = UserDefaults(suiteName: AppGroup.identifier) ?? .standard
+        let client = OrgBillingClient()
+        let refresher = OrgBillingRefresher(
+            cache: OrgBillingCache(defaults: defaults), hosted: MailboxEndpoints.hosted(),
+            fetch: { try await client.standing(at: $0) })
+        var targets: [(serverURL: URL, mailboxID: String)] = []
+        for slot in accounts.profiles.filter(\.isManaged).map(\.slot) {
+            guard let serverURL = managedServerURL(for: slot), let mailboxID = orgMailboxID(for: slot) else { continue }
+            targets.append((serverURL, mailboxID))
+            setOrgBilling(refresher.cached(serverURL: serverURL, orgMailboxID: mailboxID), for: mailboxID)
+        }
+        for target in targets {
+            let standing = await refresher.standing(serverURL: target.serverURL, orgMailboxID: target.mailboxID, now: .now)
+            setOrgBilling(standing, for: target.mailboxID)
+        }
+    }
+
+    private func setOrgBilling(_ standing: OrgBillingStanding?, for mailboxID: String) {
+        guard orgBilling[mailboxID] != standing else { return }
+        orgBilling[mailboxID] = standing
     }
 }

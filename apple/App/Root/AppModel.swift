@@ -47,6 +47,9 @@ final class AppModel {
     @ObservationIgnored var orgSessions: [String: OrgSession] = [:]
     /// The org client of each managed slot, under its org session.
     @ObservationIgnored var orgBackends: [String: any OrgBackend] = [:]
+    /// The billing standing of each managed organisation, by org mailbox id (`refreshOrgBilling`).
+    /// Observed: the entitlement recomputes when one changes.
+    var orgBilling: [String: OrgBillingStanding] = [:]
     /// Managed slots whose org session a background load is reading (`loadOtherOrgSessions`).
     @ObservationIgnored var orgLoading: Set<String> = []
     #if DEBUG
@@ -847,6 +850,8 @@ final class AppModel {
             iconEpoch &+= 1
             // A subscription that ran out while the app was away.
             Task { await store.refresh() }
+            // An organisation that paid or lapsed while the app was away (at most once an hour).
+            Task { await refreshOrgBilling() }
             biometricAutoPrompt.scenePhaseChanged(.active)
             accounts.scenePhaseChanged(.active)
             // A lock asked by a Control while the app was in the background or not notified.
