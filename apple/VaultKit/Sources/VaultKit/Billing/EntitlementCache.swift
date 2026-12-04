@@ -19,14 +19,17 @@ public struct EntitlementCache {
         defaults.set(checkedAt, forKey: Self.checkedAtKey)
     }
 
-    /// Never writes. A check date in the future (clock set back, bad sync) counts from `now`,
-    /// so a wrong clock cannot stretch the grace period.
+    /// Repairs a check date in the future by rewriting it as `now`, then counts the 30 days from
+    /// there. A clock set ahead when the tier was written must not extend the grace forever.
     public func read(now: Date) -> PlanTier {
         guard let raw = defaults.object(forKey: Self.tierKey) as? Int,
             let tier = PlanTier(rawValue: raw),
             let checkedAt = defaults.object(forKey: Self.checkedAtKey) as? Date
         else { return .free }
-        let age = now.timeIntervalSince(min(checkedAt, now))
-        return age < Self.grace ? tier : .free
+        if checkedAt > now {
+            defaults.set(now, forKey: Self.checkedAtKey)
+            return tier
+        }
+        return now.timeIntervalSince(checkedAt) < Self.grace ? tier : .free
     }
 }

@@ -70,7 +70,6 @@ struct EntitlementTests {
         let cache = freshCache()
         cache.write(.pro, checkedAt: t.addingTimeInterval(400 * day))
         #expect(cache.read(now: t) == .pro)
-        // read is stateless and never writes, so a future check date always counts as "just now".
-        #expect(cache.read(now: t.addingTimeInterval(30 * day)) == .pro)
+        #expect(cache.read(now: t.addingTimeInterval(30 * day)) == .free)
     }
 }
