@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:33 -->
+<!-- board v1 prefix:OP next:35 -->
 
 ## Roadmap
 
@@ -21,6 +21,10 @@
   Reste : fusionné dans le main local le 2026-12-01 (889d6fed8), non poussé ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents
 - OP-32 P1 Missions et provenance pour le remplissage agent, cible navigateur intégré de Claude `since:2026-12-01`
   Reste : spec + essai sur docs/agent-fill-missions (non poussée) ; dépendances sur main local (agent-identity fusionnée 889d6fed8, fill-anywhere déjà là) ; plan à écrire
+- OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
+  Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
+- OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
+  Reste : spec écrite (docs/superpowers/specs/2026-12-03-cleon-pro-design.md, branche docs/cleon-pro), relecture du fondateur puis plan
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
