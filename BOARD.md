@@ -11,7 +11,7 @@
 - OP-3 P2 Configuration 2FA et passkeys par site (vague 2, pack de sites) `since:2026-11-15`
   Reste : plan vague 2 écrit (10 tâches), code du site pack, parseur core et recettes non faits ; vagues 0 et 1 sur main locale non poussée.
 - OP-4 P2 OnePass Business E0 + E1 (organisations) `since:2026-11-13`
-  Reste : branche feat/business-e0-e1 non poussée, migrations non appliquées, pas de deno check, CI org_e2e en échec (wasm proto à recommiter), clé d'appareil à lier au roster (E2).
+  Reste : E0/E1 sur main, CI verte. En cours (feat/business-e2-sso) : credential mailbox dans le roster (E2), SSO OIDC adhesion + session (E5a), spec 2026-12-04-business-e2-sso-design.md.
 - OP-5 P2 Guarded Kit : serveur de realms `since:2026-11-20`
   Reste : client complet sur la PR #12 ; serveur HTTP des 3 realms (Azure, AWS, GCP) à construire, pinned_realms() vide ; Quentin doit valider le coût des 3 realms avant déploiement.
 - OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27`
