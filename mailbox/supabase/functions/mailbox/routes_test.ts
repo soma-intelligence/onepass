@@ -3,7 +3,16 @@ import * as proto from "./proto.ts";
 import { type Code, CODES } from "./errors.ts";
 import type { Arg, Db, Fn, Row, Tx } from "./db.ts";
 import type { Signer } from "./storage.ts";
-import { type Deps, DROP_MAX, handler as makeHandler, mapBounded, SIGN_PARALLEL, SMALL_BODY } from "./routes.ts";
+import {
+  type Deps,
+  DROP_MAX,
+  handler as makeHandler,
+  LINK_HEADER,
+  LINK_MAX,
+  mapBounded,
+  SIGN_PARALLEL,
+  SMALL_BODY,
+} from "./routes.ts";
 import { DEFAULT_IP_SOURCE, FALLBACK_ADDRESS, ipKey } from "./ip.ts";
 
 /**
@@ -687,6 +696,108 @@ Deno.test("drops: conflict 409, read 200 raw or 204, delete 204, slot 4 has no r
   );
   assertEquals(limited.status, 429);
   assertEquals(limited.headers.get("retry-after"), "9");
+});
+
+// ------------------------------------------------------- temporary share links
+
+function linkBody(dataLen: number, ttl = 3600, maxOpens = 1): Uint8Array<ArrayBuffer> {
+  const b = new Uint8Array(LINK_HEADER + dataLen);
+  b.fill(0xaa, 0, 32);
+  new DataView(b.buffer).setUint32(32, ttl);
+  b[36] = maxOpens;
+  b.fill(0x55, LINK_HEADER);
+  return b;
+}
+
+Deno.test("link_put: header parsed, body over the cap 413 without SQL, short body malformed", async () => {
+  const db = new FakeDb(() => [ok()]);
+  const h = handler(deps(db));
+  await assertError(
+    await h(new Request(url(`/v1/links/${MHEX}`), { method: "PUT", body: linkBody(LINK_MAX + 1) }), IP),
+    "too_large",
+  );
+  await assertError(
+    await h(new Request(url(`/v1/links/${MHEX}`), { method: "PUT", body: new Uint8Array(LINK_HEADER) }), IP),
+    "malformed",
+  );
+  assertEquals(db.calls.length, 0);
+  const r = await h(new Request(url(`/v1/links/${MHEX}`), { method: "PUT", body: linkBody(LINK_MAX, 86400, 3) }), IP);
+  assertEquals(r.status, 204);
+  assertEquals(db.calls[0].fn, "link_put");
+  assertEquals((db.calls[0].args[1].value as Uint8Array).length, 32);
+  assertEquals((db.calls[0].args[2].value as Uint8Array).length, LINK_MAX);
+  assertEquals(db.calls[0].args[3].value, 86400);
+  assertEquals(db.calls[0].args[4].value, 3);
+  const c = await handler(deps(new FakeDb(() => [{ status: "conflict", retry_after: null }])))(
+    new Request(url(`/v1/links/${MHEX}`), { method: "PUT", body: linkBody(4) }),
+    IP,
+  );
+  assertEquals(c.status, 409);
+});
+
+Deno.test("link_open: 200 raw with counts, 404 when dead, a body is malformed", async () => {
+  const g = await handler(deps(new FakeDb(() => [ok({ data: new Uint8Array([7, 8]), opens: 1, max_opens: 3 })])))(
+    new Request(url(`/v1/links/${MHEX}/open`), { method: "POST" }),
+    IP,
+  );
+  assertEquals(g.status, 200);
+  assertEquals(new Uint8Array(await g.arrayBuffer()), new Uint8Array([7, 8]));
+  assertEquals(g.headers.get("x-onepass-opens"), "1");
+  assertEquals(g.headers.get("x-onepass-max-opens"), "3");
+  assertEquals(g.headers.get("cache-control"), "no-store");
+  const n = await handler(deps(new FakeDb(() => [{ status: "not_found", retry_after: null, data: null }])))(
+    new Request(url(`/v1/links/${MHEX}/open`), { method: "POST" }),
+    IP,
+  );
+  await assertError(n, "not_found");
+  const db = new FakeDb(() => [ok()]);
+  await assertError(
+    await handler(deps(db))(
+      new Request(url(`/v1/links/${MHEX}/open`), { method: "POST", body: new Uint8Array(1) }),
+      IP,
+    ),
+    "malformed",
+  );
+  assertEquals(db.calls.length, 0);
+  // GET has no route: a link preview robot cannot count an open.
+  const get = await handler(deps(new FakeDb()))(new Request(url(`/v1/links/${MHEX}/open`)), IP);
+  assertEquals(get.status, 404);
+});
+
+Deno.test("link_status and link_revoke: 32 byte token, binary status, 404 for a wrong token", async () => {
+  const expires = new Date(1_800_000_000_000);
+  const s = await handler(
+    deps(new FakeDb(() => [ok({ opens: 2, max_opens: 5, expires_at: expires, state: "used_up" })])),
+  )(new Request(url(`/v1/links/${MHEX}/status`), { method: "POST", body: new Uint8Array(32) }), IP);
+  assertEquals(s.status, 200);
+  const body = new Uint8Array(await s.arrayBuffer());
+  assertEquals(body.length, 11);
+  const view = new DataView(body.buffer);
+  assertEquals(view.getUint8(0), 2);
+  assertEquals(view.getUint8(1), 5);
+  assertEquals(view.getBigInt64(2), 1_800_000_000n);
+  assertEquals(view.getUint8(10), 2);
+  const db = new FakeDb(() => [ok()]);
+  await assertError(
+    await handler(deps(db))(
+      new Request(url(`/v1/links/${MHEX}/status`), { method: "POST", body: new Uint8Array(31) }),
+      IP,
+    ),
+    "malformed",
+  );
+  assertEquals(db.calls.length, 0);
+  const wrong = await handler(deps(new FakeDb(() => [{ status: "not_found", retry_after: null }])))(
+    new Request(url(`/v1/links/${MHEX}/revoke`), { method: "POST", body: new Uint8Array(32) }),
+    IP,
+  );
+  await assertError(wrong, "not_found");
+  const rdb = new FakeDb(() => [ok()]);
+  const r = await handler(deps(rdb))(
+    new Request(url(`/v1/links/${MHEX}/revoke`), { method: "POST", body: new Uint8Array(32) }),
+    IP,
+  );
+  assertEquals(r.status, 204);
+  assertEquals(rdb.calls[0].fn, "link_revoke");
 });
 
 // ---------------------------------------------------------- signed routes

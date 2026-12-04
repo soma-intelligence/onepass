@@ -58,6 +58,10 @@ export const FUNCTIONS = [
   "drop_put",
   "drop_get",
   "drop_delete",
+  "link_put",
+  "link_open",
+  "link_status",
+  "link_revoke",
 ] as const;
 
 export type Fn = (typeof FUNCTIONS)[number];
