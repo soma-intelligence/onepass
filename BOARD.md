@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:40 -->
+<!-- board v1 prefix:OP next:41 -->
 
 ## Roadmap
 
@@ -11,7 +11,7 @@
 - OP-3 P2 Configuration 2FA et passkeys par site (vague 2, pack de sites) `since:2026-11-15`
   Reste : plan vague 2 écrit (10 tâches), code du site pack, parseur core et recettes non faits ; vagues 0 et 1 sur main locale non poussée.
 - OP-4 P2 OnePass Business E0 + E1 (organisations) `since:2026-11-13`
-  Reste : branche feat/business-e0-e1 non poussée, migrations non appliquées, pas de deno check, CI org_e2e en échec (wasm proto à recommiter), clé d'appareil à lier au roster (E2).
+  Reste : branche feat/business-e0-e1 non poussée, migrations non appliquées, pas de deno check, CI org_e2e en échec (wasm proto à recommiter), clé d'appareil à lier au roster (E2). Build lancé par l'agent, pas de résultat en fin de session.
 - OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27`
   Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
   Reste : PR #19 (fix/mcp-relay-survives-lock) en CI ; après fusion, reconstruire l'app Mac (update-onepass.sh) pour livrer le nouvel onepass-mcp.
@@ -49,9 +49,15 @@
 - OP-37 P1 Règle d'usage des secrets pour les agents IA (session OP-38) `since:2026-12-04`
   Reste : codé, PR #32 ouverte, pas fusionnée. Compilation Swift (noyau puis app Mac) lancée, résultat non vu ; tests serveur MCP, couche FFI et clippy à confirmer. Relire la PR avant fusion.
 - OP-38 P2 Papiers prêts à présenter, rappels d'expiration et lien voyages (session OP-39) `since:2026-12-04`
-  Reste : codé, PR #33 ouverte, pas fusionnée. Relire la PR, vérifier les tests et les textes i18n dans les 4 langues (FR, EN, ES, IT).
+  Reste : codé, PR #33 ouverte, pas fusionnée. Relire la PR, vérifier les tests et les textes i18n dans les 4 langues (FR, EN, ES, IT). Écran Présenter pas encore vu dans l'app.
 - OP-39 P2 Apple Watch : déverrouillage et présence (session OP-41/42) `since:2026-12-04`
-  Reste : build Mac lancé, pas de résultat en fin de session. Récupérer le résultat avant tout commit.
+  Reste : PR #34 ouverte, pas fusionnée. OP-41 surtout déjà sur main ; l'agent a comblé trois manques. OP-42 (déverrouillage par proximité sans geste) non fait : risque de refus App Store. Relire la PR #34 avant fusion.
+- OP-17 P3 Coffre haute sécurité verrouillé par YubiKey `since:2026-12-04`
+  Reste : pas de résultat en fin de session ; l'agent attend la fin des tests de non-régression.
+- OP-18 P3 Transfert sans fil vers un appareil hors Apple `since:2026-12-04`
+  Reste : pas de résultat en fin de session ; même agent et même attente que OP-17.
+- OP-40 P2 Détecter les sites non post-quantiques, bouton « Changer pour moi » `since:2026-12-04`
+  Reste : session « Cléon : détecter les sites non post-quantiques » (46d269d9) lancée, spec et plan en cours, pas de code avant ta validation. Elle attend tes réponses à ses questions.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -63,6 +69,7 @@
   Reste : PR #25 à relire et fusionner. Rien déployé, aucune ressource cloud créée.
 - OP-35 P2 Collecte de données iOS (utilisateur, navigateur, etc.) pour la recommandation `since:2026-12-04`
   Bloqué : cadrage légal (RGPD, consentement, ATT Apple, règles App Store) à valider par Quentin avant toute collecte. Décision prise : collecter au max pour tous, avec ou sans compte, réduire plus tard pour les formules payantes.
+  Reste : partie 1 du design de collecte attend ta validation.
 - OP-7 P0 Nom Cleon : recherche de marque et domaine `since:2026-12-04`
   Bloqué : confirmer directement avec Quentin. Le « oui » reçu via une autre session n'est pas une confirmation ; pas de merge ni de push externe sans elle. PR #27 tient OP-7 ; PR #28 ouverte pour OP-36.
   Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
@@ -78,8 +85,6 @@
   Reste : suite complète 1231 tests, 144 échecs (sync, unlock distant, délais), lancés pendant le build Mac, pas comparés à main. Test éditeur `preparedForSaveDropsEmptyAndRel...` échoué une fois, à revérifier isolé.
 
 ## Later
-- OP-17 P3 Coffre haute sécurité verrouillé par YubiKey
-- OP-18 P3 Transfert sans fil vers un appareil hors Apple
 - OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni)
 
 ## Done
