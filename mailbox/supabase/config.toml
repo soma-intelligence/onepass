@@ -92,3 +92,8 @@ verify_jwt = false
 
 [functions.mailbox-gc]
 verify_jwt = false
+
+# Privacy service (OP-19): signed with the account's privacy key, plus two bearer-key routes
+# (agent tick for pg_cron, operator status). No Supabase JWT.
+[functions.privacy]
+verify_jwt = false
