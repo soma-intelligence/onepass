@@ -9,7 +9,7 @@
 - OP-2 P1 Refonte accueil et abonnement Soma One `since:2026-11-25`
   Reste : feat/home-redesign (PR #16 mergée) mais spec Soma One non commitée, serveur d'abonnement (Sign in with Apple, App Store Server Notifications v2) pas commencé.
 - OP-3 P2 Configuration 2FA et passkeys par site (vague 2, pack de sites) `since:2026-11-15`
-  Reste : plan vague 2 écrit (10 tâches), code du site pack, parseur core et recettes non faits ; vagues 0 et 1 sur main locale non poussée.
+  Reste : Tâches 1-8 et 10 en place (pack, parseur, FFI, store, bandeaux, 14 sites en brouillon non vérifiés). Reste : clé de signature (OP-9), captures pour Quentin (tâche 9), vérifier les URLs et poser verified, 6 sites sans URL (discord, x, reddit, notion, openai, aws).
 - OP-4 P2 OnePass Business E0 + E1 (organisations) `since:2026-11-13`
   Reste : branche feat/business-e0-e1 non poussée, migrations non appliquées, pas de deno check, CI org_e2e en échec (wasm proto à recommiter), clé d'appareil à lier au roster (E2).
 - OP-5 P2 Guarded Kit : serveur de realms `since:2026-11-20`
