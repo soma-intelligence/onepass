@@ -16,7 +16,7 @@ use time::format_description::well_known::Rfc3339;
 use zeroize::Zeroizing;
 
 use crate::error::{Error, Result};
-use crate::model::{FieldValue, ItemType, PasskeyCredential};
+use crate::model::{ItemType, PasskeyCredential};
 
 use super::build::{Draft, otpauth_from_parts};
 use super::json::{Lenient, Slots};
@@ -135,6 +135,8 @@ struct Cred {
     #[serde(rename = "userHandle")]
     user_handle: F,
     key: F,
+    #[serde(rename = "fido2Extensions", deserialize_with = "lenient_obj")]
+    fido2_extensions: Fido2Extensions,
     // wifi
     ssid: F,
     #[serde(rename = "networkSecurityType")]
@@ -154,6 +156,33 @@ struct Cred {
     pin: F,
     #[serde(rename = "expiryDate")]
     expiry_date: F,
+}
+
+/// The FIDO2 extensions of a CXF passkey. Only their presence is read: the
+/// model has no slot for an hmac-secret (PRF) or a large blob, so they are
+/// dropped with a `passkey_extension_dropped` warning.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct Fido2Extensions {
+    #[serde(rename = "hmacCredentials")]
+    hmac_credentials: Value,
+    #[serde(rename = "largeBlob")]
+    large_blob: Value,
+    #[serde(rename = "credBlob")]
+    cred_blob: Value,
+}
+
+impl Fido2Extensions {
+    fn carries_secrets(&self) -> bool {
+        let present = |v: &Value| match v {
+            Value::Null => false,
+            Value::String(s) => !s.is_empty(),
+            Value::Object(m) => !m.is_empty(),
+            Value::Array(a) => !a.is_empty(),
+            _ => true,
+        };
+        present(&self.hmac_credentials) || present(&self.large_blob) || present(&self.cred_blob)
+    }
 }
 
 /// Base64url or base64, with or without padding.
@@ -245,17 +274,27 @@ fn passkey(d: &mut Draft, c: &Cred, created: Option<OffsetDateTime>, entry: u32,
     };
     let key = b64(c.key.get()).filter(|v| !v.is_empty());
     match (credential_id, user_handle, key) {
-        (Some(credential_id), Some(user_handle), Some(key)) => d.set_value(
-            "passkeys",
-            FieldValue::Passkey(PasskeyCredential {
-                rp_id: c.rp_id.get().to_owned(),
-                user_name: c.username.get().to_owned(),
-                user_handle,
-                credential_id,
-                private_key: Zeroizing::new(key),
-                created_at: created.unwrap_or(OffsetDateTime::UNIX_EPOCH),
-            }),
-        ),
+        (Some(credential_id), Some(user_handle), Some(key)) => {
+            let stored = super::passkey::place(
+                d,
+                PasskeyCredential {
+                    rp_id: c.rp_id.get().to_owned(),
+                    user_name: c.username.get().to_owned(),
+                    user_handle,
+                    credential_id,
+                    private_key: Zeroizing::new(key),
+                    created_at: created.unwrap_or(OffsetDateTime::UNIX_EPOCH),
+                },
+                entry,
+                out,
+            );
+            if stored && c.fido2_extensions.carries_secrets() {
+                out.warnings.push(Warning {
+                    entry,
+                    code: "passkey_extension_dropped",
+                });
+            }
+        }
         _ => {
             let label = format!("Passkey {}", c.rp_id.get());
             let value = if c.key.get().trim().is_empty() {
@@ -470,7 +509,7 @@ pub(crate) fn parse_cxf(b: &[u8]) -> Result<Import> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Item, ItemType, validate};
+    use crate::model::{FieldValue, Item, ItemType, validate};
     use crate::totp::parse_otpauth;
 
     const CXF: &[u8] = include_bytes!("../../tests/fixtures/import/cxf.json");
@@ -521,7 +560,10 @@ mod tests {
         assert_eq!(p.user_name, "alice");
         assert_eq!(p.credential_id, [1, 2, 3, 4]);
         assert_eq!(p.user_handle, b"user1");
-        assert_eq!(&p.private_key[..], b"keyblo");
+        assert_eq!(
+            p.private_key.as_slice(),
+            b64(super::super::passkey::TEST_KEY_B64).unwrap()
+        );
         for i in &imp.items {
             validate(&i.item).unwrap();
             assert_eq!(i.item.vault_id.0, [0; 16]);
@@ -683,7 +725,7 @@ mod tests {
     #[test]
     fn cxf_apple_credential_exchange_passkey() {
         let json = br#"{"accounts":[{"collections":[],"email":"","id":"AQ","items":[{"creationAt":1700000000,
-            "credentials":[{"credentialId":"AQID-g","key":"MIGH","rpId":"webauthn.io","type":"passkey",
+            "credentials":[{"credentialId":"AQID-g","key":"MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgpCI7ScB6Q0aGhvV2LRZyqsyjSMSulOD0bZzTPCDLoduhRANCAARRuxaauY6DfxjDPU3_MV-VnzsXtfU7zSsFmbbP6khJ4MWJXACddTC9k53AZeRS_Dwq92y4HgadJ7NKHEuf3fI1","rpId":"webauthn.io","type":"passkey",
             "userDisplayName":"Quentin","userHandle":"CQgH","username":"quentin"},
             {"password":{"fieldType":"concealed-string","value":"pw"},"type":"basic-auth",
             "username":{"fieldType":"string","value":"q@x.io"}}],
@@ -703,7 +745,10 @@ mod tests {
         assert_eq!(p.user_name, "quentin");
         assert_eq!(p.credential_id, [1, 2, 3, 250]);
         assert_eq!(p.user_handle, [9, 8, 7]);
-        assert_eq!(p.private_key.as_slice(), [0x30, 0x81, 0x87]);
+        assert_eq!(
+            p.private_key.as_slice(),
+            b64(super::super::passkey::TEST_KEY_B64).unwrap()
+        );
         assert_eq!(p.created_at.unix_timestamp(), 1_700_000_000);
     }
 
@@ -714,7 +759,7 @@ mod tests {
         let json = br#"{"accounts":[{"items":[{"title":"GitHub","creationAt":1760000000,
             "scope":{"urls":["https://github.com"]},
             "credentials":[{"type":"passkey","credentialId":"AQID","rpId":"github.com",
-            "username":"camille","userDisplayName":"Camille","userHandle":"CQgH","key":"MIGH"}]}]}]}"#;
+            "username":"camille","userDisplayName":"Camille","userHandle":"CQgH","key":"MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgpCI7ScB6Q0aGhvV2LRZyqsyjSMSulOD0bZzTPCDLoduhRANCAARRuxaauY6DfxjDPU3_MV-VnzsXtfU7zSsFmbbP6khJ4MWJXACddTC9k53AZeRS_Dwq92y4HgadJ7NKHEuf3fI1"}]}]}]}"#;
         let out = parse_cxf(json).unwrap();
         assert!(
             out.warnings.is_empty(),
@@ -737,7 +782,7 @@ mod tests {
     fn cxf_passkey_and_password_keep_both_methods() {
         let json = br#"{"accounts":[{"items":[{"title":"WebAuthn",
             "credentials":[{"type":"passkey","credentialId":"AQID","rpId":"webauthn.io",
-            "username":"camille","userHandle":"CQgH","key":"MIGH"},
+            "username":"camille","userHandle":"CQgH","key":"MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgpCI7ScB6Q0aGhvV2LRZyqsyjSMSulOD0bZzTPCDLoduhRANCAARRuxaauY6DfxjDPU3_MV-VnzsXtfU7zSsFmbbP6khJ4MWJXACddTC9k53AZeRS_Dwq92y4HgadJ7NKHEuf3fI1"},
             {"type":"basic-auth","username":"c@example.com","password":"fictif"}]}]}]}"#;
         let item = &parse_cxf(json).unwrap().items[0].item;
         assert_eq!(item.item_type, ItemType::Login);
@@ -749,6 +794,65 @@ mod tests {
                 crate::model::LoginMethod::Passkey
             ]
         );
+    }
+
+    /// A key that decodes but does not sign (another algorithm, a truncated export): never a
+    /// passkey AutoFill would offer, kept hidden with its own warning; the login stays.
+    #[test]
+    fn cxf_passkey_with_unusable_key_is_unsupported() {
+        let imp = parse(
+            r#"{"accounts":[{"items":[{"title":"K","credentials":[
+            {"type":"basic-auth","username":"u","password":"p"},
+            {"type":"passkey","credentialId":"AQID","rpId":"example.com","userHandle":"CQgH","key":"bm90IGEga2V5"}]}]}]}"#,
+        );
+        assert_eq!(imp.items.len(), 1);
+        let item = &imp.items[0].item;
+        assert!(
+            item.field("passkeys")
+                .is_none_or(|f| !matches!(f.value, FieldValue::Passkey(_)))
+        );
+        assert!(
+            imported_labels(item)
+                .iter()
+                .any(|l| l == "Passkey example.com")
+        );
+        assert_eq!(
+            imp.warnings,
+            [Warning {
+                entry: 0,
+                code: "passkey_unsupported"
+            }]
+        );
+    }
+
+    /// PRF (hmac-secret) and large blob secrets have no slot: the passkey comes, with a warning.
+    #[test]
+    fn cxf_passkey_extensions_are_dropped_with_a_warning() {
+        let json = format!(
+            r#"{{"accounts":[{{"items":[{{"title":"P","credentials":[
+            {{"type":"passkey","credentialId":"AQID","rpId":"example.com","username":"u",
+            "userHandle":"CQgH","key":"{}",
+            "fido2Extensions":{{"hmacCredentials":{{"algorithm":"sha256","credWithUV":"AAAA","credWithoutUV":"AQEB"}}}}}}]}}]}}]}}"#,
+            super::super::passkey::TEST_KEY_B64
+        );
+        let imp = parse(&json);
+        assert!(matches!(
+            imp.items[0].item.field("passkeys").map(|f| &f.value),
+            Some(FieldValue::Passkey(_))
+        ));
+        assert_eq!(
+            imp.warnings,
+            [Warning {
+                entry: 0,
+                code: "passkey_extension_dropped"
+            }]
+        );
+        // Empty or null extensions say nothing.
+        let quiet = json.replace(
+            r#"{"hmacCredentials":{"algorithm":"sha256","credWithUV":"AAAA","credWithoutUV":"AQEB"}}"#,
+            r#"{"hmacCredentials":null,"largeBlob":{}}"#,
+        );
+        assert!(parse(&quiet).warnings.is_empty());
     }
 
     #[test]

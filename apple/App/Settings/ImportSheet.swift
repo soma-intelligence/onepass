@@ -91,6 +91,24 @@ struct ImportSource: Identifiable, Hashable {
             hint: String(localized: "settings.passwordListPrintedTo")),
     ]
 
+    /// Whether, and how, this source's passkeys come over (OP-37): in the export file with their
+    /// private keys, only through the system's Credential Exchange (iOS and macOS 26), or not at
+    /// all. Nil for sources that never hold passkeys (codes, Wi-Fi, PDF, Cleon's own CSV).
+    static func passkeyNote(for id: String) -> String? {
+        switch id {
+        case "bitwarden", "keepass", "cxf":
+            String(localized: "import.passkeys.inFile")
+        case "apple", "safari", "1password":
+            String(localized: "import.passkeys.viaExchange")
+        case "dashlane", "protonpass":
+            String(localized: "import.passkeys.exchangeIfOffered")
+        case "nordpass", "lastpass", "keeper", "enpass", "roboform",
+             "chrome", "edge", "brave", "opera", "arc", "vivaldi", "firefox":
+            String(localized: "import.passkeys.none")
+        default: nil
+        }
+    }
+
     /// Display name of a core format, for the preview.
     static func name(ofFormat format: String) -> String {
         switch format {
@@ -466,6 +484,16 @@ struct ImportSheet: View {
                     }
                 }
             }
+            if let note = ImportSource.passkeyNote(for: s.id) {
+                Label {
+                    Text(note).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "person.badge.key")
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("import.passkeys.note")
+            }
             HStack {
                 Spacer()
                 Button {
@@ -807,7 +835,8 @@ struct ImportSheet: View {
     @ViewBuilder private func contentSection(_ p: FfiImportSummary, done: Bool = false) -> some View {
         // After the import, the passkeys left in 1Password have their own callout (`passkeyCallout`).
         let notes: [(symbol: String, text: String)] =
-            p.warnings.filter { !done || $0.code != PasskeyMigration.warningCode }
+            (p.passkeys > 0 ? [("person.badge.key", Self.passkeysLine(p.passkeys))] : [])
+            + p.warnings.filter { !done || $0.code != PasskeyMigration.warningCode }
                 .map { ("info.circle", Self.warningLine($0)) }
             + (p.skipped > 0 ? [("arrow.uturn.right", Self.skippedLine(p.skipped))] : [])
         VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -1169,6 +1198,8 @@ struct ImportSheet: View {
         case "unsupported_entry": String(localized: "settings.entriesOfUnsupportedType \(n)")
         case "bad_date": String(localized: "settings.unreadableDatesKeptAs \(n)")
         case "passkey_needs_cxf": String(localized: "settings.passkeysNeedCredentialExchange \(n)")
+        case "passkey_unsupported": String(localized: "settings.passkeysUnsupported \(n)")
+        case "passkey_extension_dropped": String(localized: "settings.passkeysExtensionsDropped \(n)")
         // A warning this version does not know yet: counted, never shown as its raw code.
         default: String(localized: "settings.itemsImportedWithNote \(n)")
         }
@@ -1209,6 +1240,10 @@ struct ImportSheet: View {
         case .locked: String(localized: "settings.pdfPasswordProtectedOpen")
         case .noText: String(localized: "settings.pdfHasNoReadable")
         }
+    }
+
+    private static func passkeysLine(_ n: UInt32) -> String {
+        String(localized: "settings.passkeysImported \(Int(n))")
     }
 
     private static func skippedLine(_ n: UInt32) -> String {

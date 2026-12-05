@@ -17,7 +17,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::Error;
 use crate::error::Result;
-use crate::model::ItemType;
+use crate::model::{ItemType, PasskeyCredential};
 
 use super::build::Draft;
 use super::limits::{MAX_INPUT, MAX_RECORDS, XML_MAX_DEPTH};
@@ -336,7 +336,7 @@ impl State {
     }
 
     fn finish_entry(&mut self) -> Result<()> {
-        let Some(acc) = self.entry.take() else {
+        let Some(mut acc) = self.entry.take() else {
             return Ok(());
         };
         let index = u32::try_from(self.count).unwrap_or(u32::MAX);
@@ -360,8 +360,19 @@ impl State {
             d.set("totp", &acc.otp);
             d.extra("TimeOtp-Secret-Base32", &acc.otp_b32, true);
         }
+        let passkey = take_passkey(&mut acc);
+        if acc.extras.iter().any(|(k, _, _)| k == KPEX_KEY) {
+            // A KeePassXC passkey that does not decode stays in `imported`.
+            self.out.warnings.push(Warning {
+                entry: index,
+                code: "field_moved",
+            });
+        }
         for (key, value, protected) in &acc.extras {
-            d.extra(key, value, *protected);
+            d.extra(key, value, *protected || key == KPEX_KEY);
+        }
+        if let Some(p) = passkey {
+            super::passkey::place(&mut d, p, index, &mut self.out);
         }
         for tag in acc.tags.split([',', ';']) {
             d.tag(tag);
@@ -432,6 +443,59 @@ impl Acc {
     }
 }
 
+/// KeePassXC (and Strongbox) passkey attributes of an entry.
+const KPEX_KEY: &str = "KPEX_PASSKEY_PRIVATE_KEY_PEM";
+const KPEX_CREDENTIAL_ID: &str = "KPEX_PASSKEY_CREDENTIAL_ID";
+const KPEX_RP: &str = "KPEX_PASSKEY_RELYING_PARTY";
+const KPEX_USER: &str = "KPEX_PASSKEY_USERNAME";
+const KPEX_USER_HANDLE: &str = "KPEX_PASSKEY_USER_HANDLE";
+/// KeePassXC 2.7.7 wrote the user handle under this name.
+const KPEX_LEGACY_USER_HANDLE: &str = "KPEX_PASSKEY_GENERATED_USER_ID";
+
+/// The entry's KeePassXC passkey, its attributes taken out of the extras so
+/// the private key is not copied into `imported` as well. `None`, extras
+/// untouched, when the credential id or the PEM key does not decode.
+fn take_passkey(acc: &mut Acc) -> Option<PasskeyCredential> {
+    let get = |acc: &Acc, k: &str| {
+        acc.extras
+            .iter()
+            .find(|(key, _, _)| key == k)
+            .map(|(_, v, _)| v.trim().to_owned())
+    };
+    let pem = acc
+        .extras
+        .iter()
+        .find(|(key, _, _)| key == KPEX_KEY)
+        .map(|(_, v, _)| v)?;
+    let private_key = super::passkey::pem_der(pem)?;
+    let credential_id =
+        super::cxf::b64(&get(acc, KPEX_CREDENTIAL_ID)?).filter(|v| !v.is_empty())?;
+    let user_handle = match get(acc, KPEX_USER_HANDLE).or_else(|| get(acc, KPEX_LEGACY_USER_HANDLE))
+    {
+        None => Vec::new(),
+        Some(h) if h.is_empty() => Vec::new(),
+        Some(h) => super::cxf::b64(&h)?,
+    };
+    let p = PasskeyCredential {
+        rp_id: get(acc, KPEX_RP).unwrap_or_default(),
+        user_name: get(acc, KPEX_USER).unwrap_or_default(),
+        user_handle,
+        credential_id,
+        private_key,
+        created_at: rfc3339(&acc.created).unwrap_or(OffsetDateTime::UNIX_EPOCH),
+    };
+    let used = [
+        KPEX_KEY,
+        KPEX_CREDENTIAL_ID,
+        KPEX_RP,
+        KPEX_USER,
+        KPEX_USER_HANDLE,
+        KPEX_LEGACY_USER_HANDLE,
+    ];
+    acc.extras.retain(|(k, _, _)| !used.contains(&k.as_str()));
+    Some(p)
+}
+
 fn rfc3339(s: &str) -> Option<OffsetDateTime> {
     OffsetDateTime::parse(s.trim(), &Rfc3339).ok()
 }
@@ -466,6 +530,79 @@ mod tests {
             .iter()
             .find(|i| i.item.title == title)
             .expect("item present")
+    }
+
+    fn kpex_entry(pem: &str, credential_id: &str) -> Vec<u8> {
+        let s = |k: &str, v: &str| format!("<String><Key>{k}</Key><Value>{v}</Value></String>");
+        wrap(&format!(
+            "<Entry><Times><CreationTime>2025-03-04T05:06:07Z</CreationTime></Times>{}{}{}{}{}{}{}{}</Entry>",
+            s("Title", "GitHub"),
+            s("URL", "https://github.com"),
+            s("KPEX_PASSKEY_USERNAME", "camille"),
+            s("KPEX_PASSKEY_RELYING_PARTY", "github.com"),
+            s("KPEX_PASSKEY_CREDENTIAL_ID", credential_id),
+            s("KPEX_PASSKEY_USER_HANDLE", "CQgH"),
+            s("KPEX_PASSKEY_PRIVATE_KEY_PEM", pem),
+            s("KPEX_PASSKEY_FLAG_BE", "1"),
+        ))
+    }
+
+    fn test_pem() -> String {
+        let body = super::super::passkey::TEST_KEY_B64
+            .replace('-', "+")
+            .replace('_', "/");
+        format!("-----BEGIN PRIVATE KEY-----\n{body}\n-----END PRIVATE KEY-----")
+    }
+
+    #[test]
+    fn keepassxc_passkey_becomes_a_passkey() {
+        let imp = parse_keepass_xml(&kpex_entry(&test_pem(), "AQID-g")).unwrap();
+        assert!(imp.warnings.is_empty(), "{:?}", imp.warnings);
+        let item = &imp.items[0].item;
+        assert_eq!(item.item_type, ItemType::Login);
+        assert_eq!(text(item, "username"), "camille");
+        let Some(FieldValue::Passkey(p)) = item.field("passkeys").map(|f| &f.value) else {
+            panic!("passkey")
+        };
+        assert_eq!(p.rp_id, "github.com");
+        assert_eq!(p.user_name, "camille");
+        assert_eq!(p.credential_id, [1, 2, 3, 250]);
+        assert_eq!(p.user_handle, [9, 8, 7]);
+        assert_eq!(
+            p.private_key.as_slice(),
+            super::super::cxf::b64(super::super::passkey::TEST_KEY_B64).unwrap()
+        );
+        assert_eq!(p.created_at.unix_timestamp(), 1_741_064_767);
+        // The used attributes are gone from `imported`; the others stay.
+        let labels: Vec<String> = imported(item).into_iter().map(|(l, _)| l).collect();
+        assert_eq!(labels, ["KPEX_PASSKEY_FLAG_BE"]);
+        crate::model::validate(item).unwrap();
+    }
+
+    #[test]
+    fn keepassxc_passkey_that_does_not_decode_stays_hidden() {
+        let imp = parse_keepass_xml(&kpex_entry("garbage!!", "AQID")).unwrap();
+        let item = &imp.items[0].item;
+        assert!(
+            item.field("passkeys")
+                .is_none_or(|f| !matches!(f.value, FieldValue::Passkey(_)))
+        );
+        let extras = imported(item);
+        assert!(
+            extras
+                .iter()
+                .any(|(l, v)| l == "KPEX_PASSKEY_PRIVATE_KEY_PEM"
+                    && matches!(v, FieldValue::Concealed(_)))
+        );
+        assert!(imp.warnings.iter().any(|w| w.code == "field_moved"));
+    }
+
+    #[test]
+    fn keepassxc_passkey_with_a_foreign_key_is_unsupported() {
+        let pem = "-----BEGIN PRIVATE KEY-----\nbm90IGEga2V5\n-----END PRIVATE KEY-----";
+        let imp = parse_keepass_xml(&kpex_entry(pem, "AQID")).unwrap();
+        assert!(imp.warnings.iter().any(|w| w.code == "passkey_unsupported"));
+        assert_eq!(imp.items.len(), 1);
     }
 
     fn wrap(entries: &str) -> Vec<u8> {

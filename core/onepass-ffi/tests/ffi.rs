@@ -2794,3 +2794,26 @@ mod key_use {
         );
     }
 }
+
+/// The preview counts the passkeys that come with a usable private key; a
+/// key that cannot sign is counted under `passkey_unsupported`, never as a
+/// passkey (OP-37). The key below is a throwaway P-256 test key.
+#[test]
+fn preview_counts_usable_passkeys_only() {
+    const KEY: &str = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgpCI7ScB6Q0aGhvV2LRZyqsyjSMSulOD0bZzTPCDLoduhRANCAARRuxaauY6DfxjDPU3_MV-VnzsXtfU7zSsFmbbP6khJ4MWJXACddTC9k53AZeRS_Dwq92y4HgadJ7NKHEuf3fI1";
+    let json = format!(
+        r#"{{"accounts":[{{"items":[
+        {{"title":"A","credentials":[{{"type":"passkey","credentialId":"AQID","rpId":"a.example","username":"u","userHandle":"CQgH","key":"{KEY}"}}]}},
+        {{"title":"B","credentials":[{{"type":"basic-auth","username":"u","password":"p"}},
+          {{"type":"passkey","credentialId":"AQIE","rpId":"b.example","username":"u","userHandle":"CQgH","key":"bm90IGEga2V5"}}]}}]}}]}}"#
+    );
+    let preview = preview_import("cxf".into(), json.into_bytes()).unwrap();
+    assert_eq!(preview.items, 2);
+    assert_eq!(preview.passkeys, 1);
+    assert!(
+        preview
+            .warnings
+            .iter()
+            .any(|w| w.code == "passkey_unsupported" && w.count == 1)
+    );
+}
