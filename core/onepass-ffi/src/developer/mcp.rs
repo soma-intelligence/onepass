@@ -880,6 +880,10 @@ fn serve_session(
             Box::new(move || session.agent_window().is_some())
         },
     }));
+    // `rotate_secret` (OP-26) calls the providers over HTTPS.
+    if let Ok(http) = crate::secret_rotation::AppHttp::new() {
+        tools = tools.with_rotation_http(Box::new(http));
+    }
     let input = ChannelReader {
         rx: mcp_rx,
         buf: held.replay,

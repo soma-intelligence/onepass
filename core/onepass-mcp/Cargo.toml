@@ -21,4 +21,4 @@ tempfile = "3"
 [dev-dependencies]
 # dev-fast-kdf: the integration tests unlock an account made with fast KDF
 # parameters (debug builds only).
-onepass-core = { path = "../onepass-core", features = ["dev-fast-kdf"] }
+onepass-core = { path = "../onepass-core", features = ["dev-fast-kdf", "testing"] }

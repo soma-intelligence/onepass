@@ -163,6 +163,14 @@ pub(crate) fn all() -> Vec<ToolSpec> {
             ),
         },
         ToolSpec {
+            name: "rotate_secret",
+            description: "Rotate an API key that has a rotation policy with an automatic provider (OpenAI, Azure, GitHub App): issue a new key at the provider, verify it, store it, revoke the old one now or after the grace period. Needs the write scope and the user's approval on every call. Returns dates and the reference of the key, never the value: use run_with_secrets to use the new key.",
+            input_schema: object(
+                json!({"reference": ref_arg("onepass:// reference of the rotated field (for example onepass://vault/item/key).")}),
+                &["reference"],
+            ),
+        },
+        ToolSpec {
             name: "generate_password",
             description: "Generate a password that is stored nowhere: random characters (length, default 24), a passphrase (words) or a PIN (pin_digits), at most one of the three.",
             input_schema: object(

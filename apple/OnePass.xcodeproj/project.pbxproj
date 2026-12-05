@@ -208,6 +208,7 @@
 		9F12A8CA59C3C016AD6098EA /* SafetyNumberView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1CFFAEB23B34F56116FCABF /* SafetyNumberView.swift */; };
 		A01A958E22C1E8ABA30D30A9 /* GlanceKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3FCA6BEE85156D42B867CBF8 /* GlanceKit */; };
 		A28F82424D365F83B772B85C /* ReadOnlyFieldView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CBA904F1F157D072B427852 /* ReadOnlyFieldView.swift */; };
+		A2DF9AC6D4F1828A9E316C31 /* SecretRotationReminderCenter+System.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F14BD1F64751FAD22BCD361 /* SecretRotationReminderCenter+System.swift */; };
 		A4381FA9F265F6360D1A4C49 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7E7BF144A8111B507F90B1D7 /* PrivacyInfo.xcprivacy */; };
 		A44DBA37E311FC25A3D56F2C /* OrgCreateSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22D05EF0D636B20D9A8FD08D /* OrgCreateSheet.swift */; };
 		A47CF462E52EB1ED8E010791 /* FreeSectionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A418328ADE7FDF7BC6942E /* FreeSectionCard.swift */; };
@@ -272,6 +273,7 @@
 		CE1A294285A89599FB6323B3 /* AddAccountSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AA46BB707E6DFF25141F358 /* AddAccountSheet.swift */; };
 		CEA2C838B6D1EA13CFFB72E2 /* HotKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = A08BF33705BE0B102855D9E9 /* HotKey.swift */; };
 		CF053700F315CA00546962B2 /* ProfileUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 598C991D4D92485187F7DEBE /* ProfileUITests.swift */; };
+		CF73FB2BBE079C9B233D5544 /* SecretRotationSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D411F9AABD054E0030F26F20 /* SecretRotationSection.swift */; };
 		D09283BD32DDA65DBC4BD2BE /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 17FDCEFF95D8CB4ED8362F26 /* AppShortcuts.xcstrings */; };
 		D0DF1CC20B088C7C36E85415 /* IconLibraryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 422181E1C469D47ED766E877 /* IconLibraryUITests.swift */; };
 		D18C0E463A40804B41C67332 /* BridgeLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77DE6568258CC7B70B348D12 /* BridgeLink.swift */; };
@@ -652,6 +654,7 @@
 		7DF00A918490262C6DD72678 /* Pill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pill.swift; sourceTree = "<group>"; };
 		7E2696615474BD4D50D1B25C /* ApproveDeviceSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApproveDeviceSheet.swift; sourceTree = "<group>"; };
 		7E7BF144A8111B507F90B1D7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		7F14BD1F64751FAD22BCD361 /* SecretRotationReminderCenter+System.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SecretRotationReminderCenter+System.swift"; sourceTree = "<group>"; };
 		7FE4F3CB0CFA4BB2988A5A3B /* DesignKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DesignKit; path = DesignKit; sourceTree = SOURCE_ROOT; };
 		815AF1A53D95850ADA3D7263 /* BrowserBridgeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserBridgeViews.swift; sourceTree = "<group>"; };
 		82139C419F351C3FDA076EE8 /* UnlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnlockView.swift; sourceTree = "<group>"; };
@@ -750,6 +753,7 @@
 		D289240B5C3A4D53B9BEFA50 /* ItemHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemHeader.swift; sourceTree = "<group>"; };
 		D2D650964A40E7825DC800DC /* IconMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconMenu.swift; sourceTree = "<group>"; };
 		D35E9918D3804788E46D2EB5 /* FamilyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyView.swift; sourceTree = "<group>"; };
+		D411F9AABD054E0030F26F20 /* SecretRotationSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretRotationSection.swift; sourceTree = "<group>"; };
 		D45B0A2E7E89981FFB0AA858 /* OnePassWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnePassWidgetsBundle.swift; sourceTree = "<group>"; };
 		D51DD280F66567FADAA93DDD /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		D53F785E56AE55B95035986B /* CompanionKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CompanionKit; path = CompanionKit; sourceTree = SOURCE_ROOT; };
@@ -1306,6 +1310,7 @@
 				0535F8E6C7385339E4582FDA /* RXSplash.swift */,
 				D01023E7F8B52E18C675B84F /* SafeExitViews.swift */,
 				863713D1483535E8956E5D18 /* SecretInputField.swift */,
+				7F14BD1F64751FAD22BCD361 /* SecretRotationReminderCenter+System.swift */,
 				DA59281B681069BA80A59493 /* Snapshot.swift */,
 				047E43789BA4E8B2FE6C15B1 /* TravelDetection.swift */,
 				A9CD2D4CA386C947DB696B2C /* TravelReminderCenter+System.swift */,
@@ -1620,6 +1625,7 @@
 				9BB92BE3E9E8375BED286C3D /* KeyUseSection.swift */,
 				2F6BE31F836D55C599C46C49 /* MoveToVaultMenu.swift */,
 				63A4EEE56330F9F390B44838 /* PasswordHistoryView.swift */,
+				D411F9AABD054E0030F26F20 /* SecretRotationSection.swift */,
 				D838BBE555FF15937D141DE6 /* SiteSetupBanner.swift */,
 				0629736662C4143CF229997B /* TagEditor.swift */,
 				30039937E6F1542ACCE29B1D /* TotpFieldView.swift */,
@@ -2629,6 +2635,8 @@
 				FF01FB2E2A790E88B00A0CCA /* SecretInputField.swift in Sources */,
 				EF47D8E4525E8080B7D4779A /* SecretKeyCaptureGuard.swift in Sources */,
 				727572DCA29C624F6444CEEA /* SecretKeyScanner.swift in Sources */,
+				A2DF9AC6D4F1828A9E316C31 /* SecretRotationReminderCenter+System.swift in Sources */,
+				CF73FB2BBE079C9B233D5544 /* SecretRotationSection.swift in Sources */,
 				4D11257A2AB715CC77BA22C1 /* SecuritySettings.swift in Sources */,
 				4D18C9E35394FE4B518B4CBE /* SettingsView.swift in Sources */,
 				4B2BB397EE779CE4ED8CD028 /* ShareInvitesView.swift in Sources */,

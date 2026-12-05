@@ -115,6 +115,10 @@ enum Command {
     /// Emergency Kit is not enough to guess the password offline.
     #[command(subcommand)]
     Guard(commands::guard::GuardCmd),
+    /// Rotate API keys and other third-party secrets (GitHub, OpenAI,
+    /// Stripe, Azure, manual): one item, everything due (--due), or the
+    /// policy (set, status, clear, revoked). Never prints a value.
+    Rotate(commands::rotate::RotateArgs),
     /// Ask the owner to approve an action outside the vault on their Mac or
     /// iPhone (hooks: git pre-push, Claude Code). Runs Cleon's relay:
     /// --action <text> [--detail L=V]... [--reason <text>] [--timeout <s>].
@@ -203,6 +207,7 @@ fn run(cli: Cli) -> Result<(), CliError> {
         Command::Travel(c) => commands::travel::run(&ctx, c),
         Command::Wifi(c) => commands::wifi::run(&ctx, c),
         Command::Guard(c) => commands::guard::run(&ctx, c),
+        Command::Rotate(a) => commands::rotate::run(&ctx, a),
         Command::Generate(_) | Command::Approve { .. } => unreachable!("handled above"),
     }
 }

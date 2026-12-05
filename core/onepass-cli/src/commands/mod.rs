@@ -10,6 +10,7 @@ pub mod import;
 pub mod item;
 pub mod mcp;
 pub mod read;
+pub mod rotate;
 pub mod ssh_agent;
 pub mod ssh_key;
 pub mod totp;
