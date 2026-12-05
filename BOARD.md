@@ -24,7 +24,9 @@
 - OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
   Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
-  Reste : fusionnée dans main local (b795bf686), N2 corrigé, flag CLEON_STORE_BUILD toujours éteint. Avant de l'activer : décisions fondateur (gratuits actuels SSH/MCP, organisations sans Stripe, page somalabs.me/onepass/business), produits ASC, test sandbox sur appareil. Puis Stripe (étape 5).
+  Reste : sur main (GitHub d546f1d84), flag CLEON_STORE_BUILD éteint. Décisions 2026-12-04 : SSH/MCP passent en Pro pour tous (pas de maintien gratuit), soumission App Store après Stripe (Business compris), publier somalabs.me/onepass/business avant, test sandbox sur iPhone avant. Prochaine étape : Stripe (étape 5).
+- OP-18 P3 Transfert sans fil vers un appareil hors Apple `since:2026-12-04`
+  Reste : Phase 1 (frames QR chiffrées, page web/transfer, onepass transfer open, FFI + VaultKit) sur feat/wireless-transfer, PR ouverte ; restent l'écran d'envoi SwiftUI, l'hébergement de web/transfer sur somalabs.me/t/ (Quentin), le transfert du coffre complet
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -59,7 +61,6 @@
 
 ## Later
 - OP-17 P3 Coffre haute sécurité verrouillé par YubiKey
-- OP-18 P3 Transfert sans fil vers un appareil hors Apple
 - OP-19 P3 Effacement de données courtier et vérification de fuite (type Incogni)
 
 ## Done

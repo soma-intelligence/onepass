@@ -34,6 +34,7 @@ mod sharing;
 #[cfg(feature = "dev-fast-kdf")]
 mod test_mailbox;
 pub mod timeline;
+mod transfer;
 mod travel;
 mod types;
 mod wallet_watch;
