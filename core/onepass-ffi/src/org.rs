@@ -6,6 +6,7 @@
 mod invite;
 mod join;
 mod pinstore;
+mod sso;
 #[cfg(feature = "dev-fast-kdf")]
 mod testing;
 
@@ -51,6 +52,10 @@ use pinstore::{
 };
 
 pub use invite::{org_invite_encode, org_invite_parse};
+pub use sso::{
+    FfiSsoConfig, FfiSsoIdentity, FfiSsoProvider, FfiSsoSessionRequest, FfiSsoSettings,
+    org_sso_issuer, org_verify_id_token,
+};
 #[cfg(feature = "dev-fast-kdf")]
 pub use testing::TestOrgServer;
 /// The largest join request an org client keeps (tests only).
@@ -728,6 +733,9 @@ impl std::fmt::Debug for FfiInviteLink {
 #[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
 pub struct FfiJoinPosted {
     pub code_words: Vec<String>,
+    /// The OIDC nonce binding an SSO proof to this request (E5a): run the
+    /// IdP flow with it, then `attach_join_sso_proof`.
+    pub sso_nonce: String,
 }
 
 /// A verified join request waiting for the admin.
@@ -744,6 +752,8 @@ pub struct FfiJoinRequest {
     pub invite_label: Option<String>,
     /// Always false from `join_requests` (Invited members only).
     pub in_roster: bool,
+    /// The request carries an SSO proof (`verify_join_sso` checks it).
+    pub has_sso_proof: bool,
 }
 
 /// `Write` on join requests only, for the invite credential (A2).
@@ -826,6 +836,11 @@ pub struct OrgClient {
     server_url: String,
     /// The join requests read so far (R2).
     joins: Mutex<JoinCache>,
+    /// The join request this client last posted (its SSO proof is added
+    /// after the OIDC flow, whose nonce hashes the body).
+    last_join: Mutex<Option<onepass_core::org::SignedJoinRequest>>,
+    /// Join proofs this client verified, by account (E5a).
+    sso_verified: Mutex<HashMap<[u8; 16], onepass_core::org::VerifiedIdentity>>,
 }
 
 #[uniffi::export]
@@ -1128,8 +1143,11 @@ impl OrgClient {
         let signed = sign_join_request(body, &signer.keys)?;
         let code = join_code_of(&signed, Wordlist::EffEnglish)?;
         store.put_join_request(account.0, signed.encode())?;
+        let sso_nonce = onepass_core::org::sso_join_nonce(&signed.body.encode());
+        *lock(&self.last_join) = Some(signed);
         Ok(FfiJoinPosted {
             code_words: code.into_iter().collect(),
+            sso_nonce,
         })
     }
 
@@ -1197,6 +1215,7 @@ impl OrgClient {
                             issued_here: local.is_some(),
                             invite_label: local.map(|i| i.label.clone()),
                             in_roster: false,
+                            has_sso_proof: joined.has_sso_proof(),
                         },
                     ))
                 }
@@ -1239,6 +1258,8 @@ impl OrgClient {
             state_dir,
             server_url,
             joins: Mutex::new(JoinCache::new()),
+            last_join: Mutex::new(None),
+            sso_verified: Mutex::new(HashMap::new()),
         })
     }
 
@@ -1611,6 +1632,10 @@ fn follow_access(
         else {
             return Access::default();
         };
+        // E2: the activation bound this key in the signed roster.
+        if m.mailbox_credential != [0; 32] && m.mailbox_credential != key {
+            return Access::default();
+        }
         let taken = bound
             .iter()
             .any(|a| a.account_id != account && a.key == key);
@@ -1621,6 +1646,35 @@ fn follow_access(
         };
         let saved = save(key, b);
         return granted(b, saved);
+    }
+    // E2: a key the signed roster binds is the member's, whatever this
+    // device recorded or a stored request says; the local record only
+    // tells what this device saw the server do with that same key.
+    if m.mailbox_credential != [0; 32] {
+        let key = m.mailbox_credential;
+        let state = bound
+            .iter()
+            .find(|a| a.account_id == account && a.key == key)
+            .map(|a| a.bound);
+        let id = CredentialKey::from_bytes(key).id();
+        return match target {
+            None => Access {
+                updated: matches!(
+                    mailbox.revoke(id),
+                    Ok(()) | Err(MailboxError::Server(ErrorCode::NotFound))
+                ),
+                granted: false,
+            },
+            Some((role, kinds)) => match mailbox.set_role(id, role, kinds) {
+                Ok(()) => done,
+                Err(MailboxError::Server(ErrorCode::NotFound)) => {
+                    let b = grant(key, role, kinds);
+                    let saved = state == Some(b) || save(key, b);
+                    granted(b, saved)
+                }
+                Err(_) => Access::default(),
+            },
+        };
     }
     let (key, state) = match bound.iter().find(|a| a.account_id == account) {
         Some(a) => (a.key, Some(a.bound)),
@@ -1773,6 +1827,9 @@ impl OrgClient {
         // A feed read failure keeps the requests read so far.
         let _ = self.poll_joins(&mut **store);
         let joined = lock(&self.joins).verified(&pin, &account.0);
+        if matches!(edit, FfiRosterEdit::Accept { .. }) {
+            self.check_join_sso(account.0)?;
+        }
         let (pin, (), over) = self.signed_edit_over(&mut **store, &signer, |prev| {
             Ok((
                 next_roster(prev, &edit, signer.account, joined.as_ref(), now)?,
@@ -1786,11 +1843,14 @@ impl OrgClient {
             .member(account)
             .is_some_and(|m| m.state == MemberState::Invited);
         let mailbox = store.mailbox();
-        let access = pin
-            .roster()
-            .and_then(|r| r.member(account))
+        let member = pin.roster().and_then(|r| r.member(account));
+        let access = member
             .map(|m| follow_access(mailbox, &self.state_dir, m, joined.as_ref(), was_invited))
             .unwrap_or_default();
+        if let Some(m) = member {
+            // Best effort: `apply_sso_gates` retries.
+            self.follow_sso_gate(mailbox, m);
+        }
         if access.granted || matches!(edit, FfiRosterEdit::Remove { .. }) {
             self.revoke_links(mailbox, account);
         }
@@ -1822,6 +1882,7 @@ impl OrgClient {
         let joined = lock(&self.joins).verified(&pin, &account.0);
         let mailbox = store.mailbox();
         let access = follow_access(mailbox, &self.state_dir, &m, joined.as_ref(), false);
+        self.follow_sso_gate(mailbox, &m);
         if access.granted || matches!(m.state, MemberState::Removed { .. }) {
             self.revoke_links(mailbox, account);
         }

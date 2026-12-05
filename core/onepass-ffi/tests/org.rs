@@ -1398,6 +1398,7 @@ mod lifecycle {
                 issued_here: true,
                 invite_label: Some("Marie".into()),
                 in_roster: false,
+                has_sso_proof: false,
             }]
         );
         assert_eq!(got[0].devices.len(), 1);
@@ -2713,6 +2714,16 @@ mod lifecycle {
         assert!(org.credential_count() <= credentials);
     }
 
+    /// E2: the roster binds each member credential, and a non-zero key is
+    /// unique in it. A copy of X's key can never be accepted, whichever
+    /// device signs, so no later edit can move X's credential.
+    fn held_twice(r: Result<FfiEditOutcome, OnePassError>) -> bool {
+        matches!(
+            r,
+            Err(OnePassError::InvalidInput { what }) if what == "roster credential held twice"
+        )
+    }
+
     #[test]
     fn a_copied_credential_is_never_moved_by_the_copier_s_edits() {
         let org = publish(&FakeMailbox::org());
@@ -2725,11 +2736,16 @@ mod lifecycle {
         let credentials = org.credential_count();
         let account_id = m.account();
         let (_, second) = org.second_device();
-        let edits = [
-            FfiRosterEdit::Accept {
-                account_id: account_id.clone(),
-                roles: vec![],
-            },
+        // A device that never bound X's key still reads it in the roster.
+        let accept = FfiRosterEdit::Accept {
+            account_id: account_id.clone(),
+            roles: vec![],
+        };
+        assert!(held_twice(org.edit_by(&second, accept)));
+        assert!(x.manages(&org));
+        // Mallory is not an active member: an edit either fails or only
+        // records her as invited, and X's credential never moves.
+        for edit in [
             FfiRosterEdit::SetRoles {
                 account_id: account_id.clone(),
                 roles: vec![FfiOrgRole::Auditor],
@@ -2737,37 +2753,14 @@ mod lifecycle {
             FfiRosterEdit::Suspend {
                 account_id: account_id.clone(),
             },
-            FfiRosterEdit::Reactivate {
+            FfiRosterEdit::Remove {
                 account_id: account_id.clone(),
             },
-        ];
-        // Accepted by a device that never bound X's key: the server already
-        // knows it, so the grant fails and nothing is moved from there on.
-        for edit in edits {
-            let out = org.edit_by(&second, edit).unwrap();
-            assert!(!out.server_access_updated);
+        ] {
+            let _ = org.edit_by(&second, edit);
             assert!(x.manages(&org));
-            assert!(!second.update_member_access(account_id.clone()).unwrap());
         }
-        // The device that accepted X knows that key is X's.
-        let out = org
-            .edit(FfiRosterEdit::SetRoles {
-                account_id: account_id.clone(),
-                roles: vec![],
-            })
-            .unwrap();
-        assert!(!out.server_access_updated);
-        assert!(x.manages(&org));
-        let out = org
-            .edit_by(
-                &second,
-                FfiRosterEdit::Remove {
-                    account_id: account_id.clone(),
-                },
-            )
-            .unwrap();
-        assert!(!out.server_access_updated);
-        assert!(!org.creator().update_member_access(account_id).unwrap());
+        assert!(!second.update_member_access(account_id).unwrap());
         assert!(x.manages(&org));
         // Nothing granted (the link's credential may be gone).
         assert!(org.credential_count() <= credentials);
@@ -2781,19 +2774,12 @@ mod lifecycle {
         x.own_store(&org).delete_join_request(x_account).unwrap();
         let m = org.copycat("Mallory", &x);
         let credentials = org.credential_count();
-        let out = org.accept(&m, vec![]).unwrap();
-        assert!(!out.server_access_updated);
-        for edit in [
-            FfiRosterEdit::Suspend {
-                account_id: m.account(),
-            },
-            FfiRosterEdit::Remove {
-                account_id: m.account(),
-            },
-        ] {
-            assert!(!org.edit(edit).unwrap().server_access_updated);
-            assert!(x.manages(&org));
-        }
+        let accept = FfiRosterEdit::Accept {
+            account_id: m.account(),
+            roles: vec![],
+        };
+        assert!(held_twice(org.edit(accept)));
+        assert!(x.manages(&org));
         // Nothing granted (the link's credential may be gone).
         assert!(org.credential_count() <= credentials);
     }
@@ -2836,10 +2822,11 @@ mod lifecycle {
     /// Accepted on a second device (which issued no link, so the link
     /// credential survives), the member reposts a well formed request
     /// naming a fresh key with the link (its first writer). The owner's
-    /// device, which never bound a key, removes it: the revoke of the new
-    /// key finds nothing, which is not success (R42).
+    /// device, which never bound a key, removes it: since E2 the signed
+    /// roster names the accepted key, so the revoke hits that key, not the
+    /// rewritten request's.
     #[test]
-    fn removal_after_a_rewrite_on_a_device_that_never_accepted_is_not_updated() {
+    fn removal_after_a_rewrite_revokes_the_key_the_roster_binds() {
         let org = publish(&FakeMailbox::org());
         let mut m = org.member(MARIE, vec![]);
         let (_, second) = org.second_device();
@@ -2862,21 +2849,20 @@ mod lifecycle {
                 account_id: m.account(),
             })
             .unwrap();
-        assert!(!out.server_access_updated);
+        assert!(out.server_access_updated);
         m.joiner.own_seed = first;
-        assert!(m.manages(&org), "the bound key is still granted");
-        // A retry from the same device still cannot tell.
-        assert!(!org.creator().update_member_access(m.account()).unwrap());
-        // The device that bound the key revokes it.
+        assert!(!m.reads(&org), "the roster's key is revoked");
+        // Retries from either device stay done.
+        assert!(org.creator().update_member_access(m.account()).unwrap());
         assert!(second.update_member_access(m.account()).unwrap());
-        assert!(!m.reads(&org));
     }
 
     /// An accept whose grant failed leaves the key Pending; removing the
-    /// member then revokes nothing the server knows, which is reported as
-    /// not updated so the app warns (R42).
+    /// member then revokes nothing the server knows. Since E2 that key is
+    /// the one the signed roster binds (the member signed it), so a server
+    /// that never knew it is done.
     #[test]
-    fn removal_of_a_pending_key_is_not_updated() {
+    fn removal_of_a_pending_key_is_done() {
         let org = publish(&FakeMailbox::org());
         let m = org.member(MARIE, vec![]);
         let client = org.open(
@@ -2904,7 +2890,7 @@ mod lifecycle {
                 },
             )
             .unwrap();
-        assert!(!out.server_access_updated);
+        assert!(out.server_access_updated);
         assert!(!m.reads(&org));
     }
 
@@ -3050,5 +3036,216 @@ mod lifecycle {
             fixed + onepass_core::org::MAX_JOIN_GENESIS_BYTES <= onepass_ffi::ORG_JOIN_REQUEST_MAX,
             "fixed part {fixed}"
         );
+    }
+
+    // ---- Business E5a: organisation SSO ------------------------------------------------
+
+    mod sso {
+        use super::*;
+        use aws_lc_rs::rand::SystemRandom;
+        use aws_lc_rs::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair};
+        use data_encoding::BASE64URL_NOPAD as B64;
+        use onepass_core::org::sso_session_nonce;
+        use onepass_ffi::{FfiOrgRole, FfiRosterEdit, FfiSsoProvider, FfiSsoSettings};
+        use std::sync::OnceLock;
+
+        const IDP: &str = "https://idp.acme.com";
+
+        fn settings(join_required: bool, session_hours: u16) -> FfiSsoSettings {
+            FfiSsoSettings {
+                provider: FfiSsoProvider::Generic,
+                issuer: IDP.into(),
+                client_id: "cleon".into(),
+                domains: vec!["Acme.com".into()],
+                join_required,
+                session_hours,
+            }
+        }
+
+        fn key() -> &'static EcdsaKeyPair {
+            static CELL: OnceLock<EcdsaKeyPair> = OnceLock::new();
+            CELL.get_or_init(|| EcdsaKeyPair::generate(&ECDSA_P256_SHA256_FIXED_SIGNING).unwrap())
+        }
+
+        fn jwks() -> Vec<u8> {
+            let pt = key().public_key().as_ref();
+            format!(
+                r#"{{"keys":[{{"kty":"EC","kid":"k","crv":"P-256","x":"{}","y":"{}"}}]}}"#,
+                B64.encode(&pt[1..33]),
+                B64.encode(&pt[33..65])
+            )
+            .into_bytes()
+        }
+
+        fn token(nonce: &str, email: &str) -> String {
+            let h = B64.encode(br#"{"alg":"ES256","kid":"k"}"#);
+            let c = B64.encode(
+                format!(
+                    r#"{{"iss":"{IDP}","aud":"cleon","sub":"u1","iat":{NOW},"exp":{},"nonce":"{nonce}","email":"{email}","email_verified":true}}"#,
+                    NOW + 300
+                )
+                .as_bytes(),
+            );
+            let input = format!("{h}.{c}");
+            let sig = key().sign(&SystemRandom::new(), input.as_bytes()).unwrap();
+            format!("{input}.{}", B64.encode(sig.as_ref()))
+        }
+
+        impl Org {
+            fn publish_sso(
+                &self,
+                client: &OrgClient,
+                s: FfiSsoSettings,
+            ) -> Result<onepass_ffi::FfiSsoConfig, OnePassError> {
+                client.publish_sso(
+                    self.owner.session.clone(),
+                    self.owner.keys.classical.clone(),
+                    self.owner.keys.half(),
+                    s,
+                    NOW,
+                )
+            }
+        }
+
+        fn own_id(m: &Member) -> CredentialId {
+            Credential::from_seed(&m.joiner.own_seed).unwrap().id()
+        }
+
+        #[test]
+        fn an_owner_publishes_and_other_devices_accept_it() {
+            let org = publish(&FakeMailbox::org());
+            let creator = org.creator();
+            assert_eq!(creator.sso_config().unwrap(), None);
+            let c = org.publish_sso(&creator, settings(true, 8)).unwrap();
+            assert_eq!(c.seq, 1);
+            assert_eq!(c.settings.domains, vec!["acme.com".to_string()]);
+            assert_eq!(creator.sso_config().unwrap(), Some(c.clone()));
+            // The server's gate copy follows the signed body.
+            let mailbox: MailboxId = unhex(&org.created.mailbox_id);
+            let server = org.fake.org_sso_config(mailbox).unwrap();
+            assert_eq!(server.issuer, IDP);
+            assert_eq!(server.session_hours, 8);
+            // A second device reads and accepts it; the next one chains.
+            let (_, second) = org.second_device();
+            assert_eq!(second.refresh_sso().unwrap(), Some(c));
+            let c2 = org.publish_sso(&creator, settings(false, 0)).unwrap();
+            assert_eq!(c2.seq, 2);
+            assert_eq!(second.refresh_sso().unwrap().unwrap().seq, 2);
+        }
+
+        #[test]
+        fn a_member_without_a_manager_role_cannot_publish() {
+            let org = publish(&FakeMailbox::org());
+            let m = org.accepted("Marie", vec![FfiOrgRole::Auditor]);
+            let client = m.own_client(&org);
+            let j = &m.joiner;
+            let out = client.publish_sso(
+                j.session.clone(),
+                j.keys.classical.clone(),
+                j.keys.half(),
+                settings(false, 0),
+                NOW,
+            );
+            assert_eq!(out, Err(integrity("org_role_denied")));
+            assert_eq!(org.creator().refresh_sso().unwrap(), None);
+        }
+
+        #[test]
+        fn a_required_proof_gates_the_accept() {
+            let org = publish(&FakeMailbox::org());
+            let creator = org.creator();
+            org.publish_sso(&creator, settings(true, 0)).unwrap();
+            let m = org.member("Marie", vec![]);
+            assert_eq!(org.accept(&m, vec![]), Err(integrity("org_sso_required")));
+            // No proof attached yet.
+            assert_eq!(
+                creator.verify_join_sso(m.account(), jwks()),
+                Err(integrity("org_sso_required"))
+            );
+            // A token for another nonce is refused.
+            let joiner = &m.joiner.client;
+            joiner
+                .attach_join_sso_proof(token("not-the-nonce", "marie@acme.com"))
+                .unwrap();
+            assert_eq!(
+                creator.verify_join_sso(m.account(), jwks()),
+                Err(integrity("org_sso_token"))
+            );
+            // An address outside the org's domains is refused.
+            let nonce = joiner.join_sso_nonce().unwrap();
+            joiner
+                .attach_join_sso_proof(token(&nonce, "marie@gmail.com"))
+                .unwrap();
+            assert_eq!(
+                creator.verify_join_sso(m.account(), jwks()),
+                Err(integrity("org_sso_token"))
+            );
+            assert_eq!(creator.join_sso_identity(m.account()).unwrap(), None);
+            // The right one verifies and unlocks the accept.
+            joiner
+                .attach_join_sso_proof(token(&nonce, "Marie@acme.com"))
+                .unwrap();
+            let id = creator.verify_join_sso(m.account(), jwks()).unwrap();
+            assert_eq!(id.email, "marie@acme.com");
+            assert_eq!(id.issuer, IDP);
+            assert_eq!(
+                creator
+                    .join_sso_identity(m.account())
+                    .unwrap()
+                    .unwrap()
+                    .email,
+                "marie@acme.com"
+            );
+            // The identity lives in the client that verified it: a fresh
+            // client of the same device has to verify again.
+            assert_eq!(org.accept(&m, vec![]), Err(integrity("org_sso_required")));
+            let accept = FfiRosterEdit::Accept {
+                account_id: m.account(),
+                roles: vec![],
+            };
+            let out = org.edit_by(&creator, accept).unwrap();
+            assert!(out.server_access_updated);
+            assert!(m.reads(&org));
+        }
+
+        #[test]
+        fn the_gate_follows_the_roles() {
+            let org = publish(&FakeMailbox::org());
+            let creator = org.creator();
+            // Accepted before sessions: no gate.
+            let early = org.accepted("Paul", vec![]);
+            assert!(!org.fake.sso_gated(own_id(&early)));
+            org.publish_sso(&creator, settings(false, 8)).unwrap();
+            // Publishing gates the members already in.
+            assert!(org.fake.sso_gated(own_id(&early)));
+            let m = org.accepted("Marie", vec![]);
+            assert!(org.fake.sso_gated(own_id(&m)));
+            // A manager is never gated.
+            org.edit(FfiRosterEdit::SetRoles {
+                account_id: m.account(),
+                roles: vec![FfiOrgRole::Admin],
+            })
+            .unwrap();
+            assert!(!org.fake.sso_gated(own_id(&m)));
+            assert!(m.manages(&org));
+            org.edit(FfiRosterEdit::SetRoles {
+                account_id: m.account(),
+                roles: vec![],
+            })
+            .unwrap();
+            assert!(org.fake.sso_gated(own_id(&m)));
+            assert_eq!(creator.apply_sso_gates().unwrap(), 0);
+        }
+
+        #[test]
+        fn a_session_request_binds_this_credential() {
+            let org = publish(&FakeMailbox::org());
+            let m = org.accepted("Marie", vec![]);
+            let r = m.own_client(&org).sso_session_request().unwrap();
+            let challenge: [u8; 16] = r.challenge.clone().try_into().unwrap();
+            assert_eq!(r.nonce, sso_session_nonce(&own_id(&m), &challenge));
+            let r2 = m.own_client(&org).sso_session_request().unwrap();
+            assert_ne!(r.challenge, r2.challenge);
+        }
     }
 }

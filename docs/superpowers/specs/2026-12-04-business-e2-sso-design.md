@@ -48,6 +48,13 @@ Ruling B2: store the public key, not a hash - granting needs the key itself,
 32 bytes, no secret - cost if wrong: none (a hash would hide nothing the
 server does not already hold).
 
+Ruling B3: lower `MAX_ROSTER_MEMBERS` from 2000 to 1900 so the worst-case
+roster (every member with 8 devices, all roles, the new 32-byte key) stays
+under the 900 KiB record cap - the cap is enforced by the server schema
+(921600 bytes in several migrations) and raising it would touch every blob
+check, while no organisation is near 1900 members - cost if wrong: a
+company above 1900 members needs a roster split or a larger cap later.
+
 ## 3. SSO membership (E5a)
 
 ### 3.1 What SSO does and does not do

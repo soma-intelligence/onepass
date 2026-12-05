@@ -195,6 +195,9 @@ pub(crate) fn integrity_kind(e: IntegrityError) -> &'static str {
         IntegrityError::OrgRosterFork => "org_roster_fork",
         IntegrityError::OrgRoleDenied => "org_role_denied",
         IntegrityError::OrgPinMismatch => "org_pin_mismatch",
+        IntegrityError::OrgSsoToken => "org_sso_token",
+        IntegrityError::OrgSsoRollback => "org_sso_rollback",
+        IntegrityError::OrgSsoRequired => "org_sso_required",
     }
 }
 
@@ -333,6 +336,9 @@ mod tests {
             (IntegrityError::OrgRosterRollback, "org_roster_rollback"),
             (IntegrityError::OrgRosterFork, "org_roster_fork"),
             (IntegrityError::OrgRoleDenied, "org_role_denied"),
+            (IntegrityError::OrgSsoToken, "org_sso_token"),
+            (IntegrityError::OrgSsoRollback, "org_sso_rollback"),
+            (IntegrityError::OrgSsoRequired, "org_sso_required"),
         ] {
             assert_eq!(
                 OnePassError::from(Error::Integrity(e)),

@@ -65,7 +65,13 @@ fn join(x: &OrgMember, y: &OrgMember, b: Option<&OrgMember>) -> OrgMember {
     if x == y {
         return x.clone();
     }
-    let keys = |m: &OrgMember| (m.account_identity_pub.clone(), m.account_kem_hash);
+    let keys = |m: &OrgMember| {
+        (
+            m.account_identity_pub.clone(),
+            m.account_kem_hash,
+            m.mailbox_credential,
+        )
+    };
     // A removal wins, copied from the side that removed, except the keys:
     // when only the other side's keys moved off the base (an activation
     // the removal did not see), they come from that side with its
@@ -79,6 +85,7 @@ fn join(x: &OrgMember, y: &OrgMember, b: Option<&OrgMember>) -> OrgMember {
         {
             out.account_identity_pub = o.account_identity_pub.clone();
             out.account_kem_hash = o.account_kem_hash;
+            out.mailbox_credential = o.mailbox_credential;
             out.scim_id_hash = o.scim_id_hash;
             out.invite_commit = o.invite_commit;
         }
@@ -146,6 +153,7 @@ fn join(x: &OrgMember, y: &OrgMember, b: Option<&OrgMember>) -> OrgMember {
         roles,
         state,
         devices,
+        mailbox_credential: from.mailbox_credential,
     }
 }
 

@@ -46,6 +46,7 @@ fn active(account: u8, devices: Vec<DeviceFpr>, roles: RoleSet) -> OrgMember {
         roles,
         state: MemberState::Active,
         devices,
+        mailbox_credential: [0; 32],
     }
 }
 
@@ -59,6 +60,7 @@ fn invited(account: u8) -> OrgMember {
         roles: RoleSet::of(&[Role::Auditor]),
         state: MemberState::Invited,
         devices: vec![],
+        mailbox_credential: [0; 32],
     }
 }
 
@@ -75,6 +77,7 @@ fn removed(account: u8) -> OrgMember {
             by: Id([1; 16]),
         },
         devices: vec![],
+        mailbox_credential: [0; 32],
     }
 }
 
@@ -150,6 +153,7 @@ fn big_body(n: usize, devices: u8, roles: RoleSet) -> RosterBody {
                 roles,
                 state: MemberState::Active,
                 devices: fprs,
+                mailbox_credential: [0; 32],
             }
         })
         .collect();
@@ -377,16 +381,16 @@ fn roster_member_cap_refused() {
     assert!(invalid(sign_roster(over, &signer().public, &signer().keys)));
     let at = big_body(MAX_ROSTER_MEMBERS, 1, roles);
     let rec = sign_roster(at, &signer().public, &signer().keys).unwrap();
-    assert_eq!(rec.body.members.len(), 2000);
+    assert_eq!(rec.body.members.len(), MAX_ROSTER_MEMBERS);
     assert!(SignedRoster::decode(&rec.encode()).is_ok());
 }
 
 #[test]
-fn roster_2000_members_3_devices_fits() {
-    let body = big_body(2000, 3, RoleSet::of(&[Role::UserManager]));
+fn roster_full_members_3_devices_fits() {
+    let body = big_body(MAX_ROSTER_MEMBERS, 3, RoleSet::of(&[Role::UserManager]));
     let rec = sign_roster(body, &signer().public, &signer().keys).unwrap();
     let len = rec.encode().len();
-    println!("2000 members x 3 devices: {len} bytes");
+    println!("{MAX_ROSTER_MEMBERS} members x 3 devices: {len} bytes");
     assert!(len < 900 * 1024);
     assert_eq!(SignedRoster::decode(&rec.encode()).unwrap(), rec);
 }
@@ -408,7 +412,7 @@ fn roster_worst_case_fits() {
     let rec = sign_roster(body, &signer().public, &signer().keys).unwrap();
     let enc = rec.encode();
     println!(
-        "worst case 2000 members x 8 devices: {} bytes (cap {MAX_ORG_RECORD_BYTES})",
+        "worst case {MAX_ROSTER_MEMBERS} members x 8 devices: {} bytes (cap {MAX_ORG_RECORD_BYTES})",
         enc.len()
     );
     assert!(enc.len() <= MAX_ORG_RECORD_BYTES);
@@ -545,6 +549,7 @@ fn invite(a: u8, roles: RoleSet) -> OrgMember {
         roles,
         state: MemberState::Invited,
         devices: vec![],
+        mailbox_credential: [0; 32],
     }
 }
 
@@ -846,6 +851,7 @@ fn founding_roster_signed_by_owner_accepted() {
             roles: RoleSet::of(&[Role::Owner]),
             state: MemberState::Active,
             devices: owner.devices.clone(),
+            mailbox_credential: [0; 32],
         }]
     );
     assert_eq!(&f, r(1));
@@ -2062,4 +2068,60 @@ fn rebase_twice_converges() {
         sign_roster(b.clone(), &d.public, &d.keys).unwrap()
     });
     assert_eq!(accept_roster_chain(l0(), base, &chain).unwrap(), a8);
+}
+
+// ------------------------------------------------ member credential (E2)
+
+/// `b` with account `a`'s org mailbox credential set to `key`.
+fn set_credential(b: &mut RosterBody, a: u8, key: [u8; 32]) {
+    entry(b, a).mailbox_credential = key;
+}
+
+#[test]
+fn credential_shape_rules() {
+    // Zero on any state is allowed (founding owners have none).
+    assert!(small_body().check().is_ok());
+    let mut with_key = small_body();
+    with_key.members[0].mailbox_credential = [0x11; 32];
+    with_key.members[3].mailbox_credential = [0x44; 32];
+    assert!(with_key.check().is_ok(), "Active and Removed keep a key");
+    refused_body("invited with a credential", |b| {
+        b.members[2].mailbox_credential = [0x33; 32]
+    });
+    refused_body("credential held twice", |b| {
+        b.members[0].mailbox_credential = [0x55; 32];
+        b.members[1].mailbox_credential = [0x55; 32];
+    });
+}
+
+#[test]
+fn credential_change_needs_grant_reach() {
+    // M holds no role: U may bind its credential.
+    let n = edit(base(), |b| set_credential(b, M, [0x51; 32]));
+    assert!(accept(base(), n, U).is_ok(), "U binds M's credential");
+    // P holds Provisioner, which U cannot grant.
+    let n = edit(base(), |b| set_credential(b, P, [0x41; 32]));
+    denied(accept(base(), n, U), "U binds P's credential");
+    let n = edit(base(), |b| set_credential(b, P, [0x41; 32]));
+    assert!(accept(base(), n, A).is_ok(), "A binds P's credential");
+    // An Admin never changes an Owner's entry; an Owner may.
+    let n = edit(base(), |b| set_credential(b, O, [0x01; 32]));
+    denied(accept(base(), n, A), "A binds O's credential");
+    let bound = accept(
+        base(),
+        edit(base(), |b| set_credential(b, M, [0x51; 32])),
+        O,
+    )
+    .unwrap();
+    // Nobody rebinds its own credential.
+    let n = edit(&bound, |b| set_credential(b, U, [0x31; 32]));
+    denied(accept(&bound, n, U), "U binds its own credential");
+    // A removed member keeps its key, frozen.
+    let removed = accept(&bound, edit(&bound, |b| removed_by(b, M, A)), A).unwrap();
+    assert_eq!(
+        removed.member(acct(M)).unwrap().mailbox_credential,
+        [0x51; 32]
+    );
+    let n = edit(&removed, |b| set_credential(b, M, [0x52; 32]));
+    denied(accept(&removed, n, O), "a removed member's key changes");
 }

@@ -139,6 +139,7 @@ fn forged_active(a: u8) -> OrgMember {
         roles: RoleSet::of(&[Role::Admin]),
         state: MemberState::Active,
         devices: vec![[0xF0; 32]],
+        mailbox_credential: [0; 32],
     }
 }
 

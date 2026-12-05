@@ -218,6 +218,7 @@ pub fn invited_member(org: OrgId, a: u8, roles: RoleSet) -> OrgMember {
         roles,
         state: MemberState::Invited,
         devices: vec![],
+        mailbox_credential: [0; 32],
     }
 }
 

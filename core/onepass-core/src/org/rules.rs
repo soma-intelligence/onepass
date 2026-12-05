@@ -73,6 +73,7 @@ fn owner_member(r: &MemberRef) -> OrgMember {
         roles: RoleSet::of(&[Role::Owner]),
         state: MemberState::Active,
         devices: r.devices.clone(),
+        mailbox_credential: [0; 32],
     }
 }
 
@@ -326,7 +327,9 @@ fn check_entry(
             // review minor 1): a UserManager does not suspend or reactivate
             // a member it could not grant.
             let activation = p.state == MemberState::Invited && e.state == MemberState::Active;
-            if (e.devices != p.devices || e.state != p.state)
+            if (e.devices != p.devices
+                || e.state != p.state
+                || e.mailbox_credential != p.mailbox_credential)
                 && !p_roles
                     .union(e.roles)
                     .without(Role::Owner)
