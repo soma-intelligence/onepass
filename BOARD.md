@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:35 -->
+<!-- board v1 prefix:OP next:44 -->
 
 ## Roadmap
 
@@ -25,6 +25,7 @@
   Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
   Reste : fusionnée dans main local (b795bf686), N2 corrigé, flag CLEON_STORE_BUILD toujours éteint. Avant de l'activer : décisions fondateur (gratuits actuels SSH/MCP, organisations sans Stripe, page somalabs.me/onepass/business), produits ASC, test sandbox sur appareil. Puis Stripe (étape 5).
+- OP-43 P1 Watchtower chiffrement post-quantique des sites et agent Changer pour moi `since:2026-12-04`
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
