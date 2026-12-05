@@ -105,6 +105,8 @@ public enum VaultError: Error, Equatable, Sendable {
             case .companionUnavailable: self = .other(PasswordReason.companionUnavailable.message)
             case .failed(let code): self = .other(ErrorText.keychain(code).text)
             }
+        case let error as WatchApprovalError:
+            self = .other(error.message)
         default:
             // A system error (file, keychain, network...) in words, never its bare code.
             self = .other(ErrorText.describe(error)?.text ?? Self.unexpectedMessage)

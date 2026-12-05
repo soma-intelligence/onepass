@@ -243,6 +243,7 @@
 		B79CBE1CA10296A11E15570C /* HotspotInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EFF1217DA8BF36DC3AA5A9E /* HotspotInstaller.swift */; };
 		B7F3697E193B5FBC9512F6E7 /* RXMacHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CEA79CED5F78AD09D00E380 /* RXMacHome.swift */; };
 		B847A67A6921D12461A050AB /* SafariSetupViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8660811BB0E8E7EE7B9DD2 /* SafariSetupViews.swift */; };
+		B979925B5E376DD4E82C5841 /* WatchApprovalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 400A48F7C62CC3F1B5BFC0BD /* WatchApprovalView.swift */; };
 		BB3901D1319A800CA20F27D9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 29816FC64123CECF0063156E /* PrivacyInfo.xcprivacy */; };
 		BBC3E1A185D560E13A3A4E45 /* MacSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C8FD690F6204EA4A4831C18 /* MacSettingsUITests.swift */; };
 		BBD33D1A14745D3CC8C23455 /* CryptoCoinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F98AB73D4EBAF2F2ABEB4135 /* CryptoCoinView.swift */; };
@@ -569,6 +570,7 @@
 		3E78CEADA75B86FE3106CA69 /* EditorButtonStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorButtonStyles.swift; sourceTree = "<group>"; };
 		3E7C87AC5BA6F2B579609522 /* SyncSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncSettings.swift; sourceTree = "<group>"; };
 		3FFB44CC51A27D430FC17378 /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
+		400A48F7C62CC3F1B5BFC0BD /* WatchApprovalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchApprovalView.swift; sourceTree = "<group>"; };
 		40A16278188C339AA5210876 /* IdentityChangeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentityChangeView.swift; sourceTree = "<group>"; };
 		422181E1C469D47ED766E877 /* IconLibraryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconLibraryUITests.swift; sourceTree = "<group>"; };
 		426C7E70D70010F31C18D606 /* RXArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RXArt.swift; sourceTree = "<group>"; };
@@ -1176,6 +1178,7 @@
 				70D198370DE24CFF6A929681 /* OnePassWatchApp.swift */,
 				A655F824DD0D172750F0A12C /* PrivacyInfo.xcprivacy */,
 				2276FC48964520BC441BFD23 /* TotpRing.swift */,
+				400A48F7C62CC3F1B5BFC0BD /* WatchApprovalView.swift */,
 				330D495CC522DCE23D31E82D /* WatchRootView.swift */,
 			);
 			path = Watch;
@@ -2411,6 +2414,7 @@
 				FE293B57FD1438D41BA37D51 /* EntryListView.swift in Sources */,
 				F9F1D47BCFAE40F3A44CC777 /* OnePassWatchApp.swift in Sources */,
 				B541812EDB3F1C6447F87E04 /* TotpRing.swift in Sources */,
+				B979925B5E376DD4E82C5841 /* WatchApprovalView.swift in Sources */,
 				5280793E24377FB837D7C938 /* WatchRootView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

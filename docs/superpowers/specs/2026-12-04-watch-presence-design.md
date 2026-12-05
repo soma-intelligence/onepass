@@ -144,10 +144,59 @@ Ruling: no key share in this branch - the protocol is ready to reuse, but withou
 ## 6. Left for later
 
 - A signal source: a "Watch tap" flow (open Cléon on the Watch, the Watch pushes a signal, the iPhone app stores it in the App Group for the AutoFill extension), or a future background API.
-- The Watch as a registered approver device (section 5), then the Réglages switch.
+- Silent presence fill (sections 4 and 5): still no signal source. The Watch tap of section 7 covers the gesture case.
+- The formal model and the fuzz target for `WatchPair` and `WatchUnlock`.
 - Bank-site logins: a login item for a bank website is `ordinary` by type. The user can mark it "always ask"; a site-based tier would need a bank domain list.
 
-## 7. Spike sources
+## 7. Watch tap to approve (OP-42, approved by Quentin)
+
+The deliberate gesture of 3.4 item 2, with the key share of section 5. When the iPhone needs to unlock the vault, the Watch shows the request (open the app, or fill a named site, and the device asking) and one tap approves. A decline, no answer in 60 s or any error falls back to Face ID, Touch ID or the password. Off by default; a switch in Réglages > Sécurité, with its explanation under it.
+
+### 7.1 Core: the Watch as an approver of its phone
+
+- `ApproverRole::Watch` (appended to the postcard enum). The Watch entry is listed in the signed approver list **under the host phone's device id**, with the Watch's own signing and KEM keys. `register_this_approver` retires only entries of the same kind, so the phone's own approver entry (agent approvals) and its Watch live side by side; `retire_this_watch_approver` removes only the Watch.
+- `RemoteKind::WatchPair` and `RemoteKind::WatchUnlock` (appended). Both go from the phone (`ApproverRole::Phone` keys as sender) to the Watch entry and expect an answer; `WatchUnlock` carries the request's ephemeral KEM key (`needs_unlock_key`), `WatchPair` carries the key share (`carries_transfer_key`). A Watch refuses the phone kinds and a phone refuses Watch answers signed by anything but its Watch entry (`open_watch_response`).
+- Enrollment (`Session.watch_approver_enroll(host_keys, watch_card, auk)`, vault open, master password checked by the app): registers the Watch entry, runs `remote_unlock::enroll(auk, me, me)` and returns `C_w` (kept by the phone) and a sealed `WatchPair` request whose body carries `K_w` sealed to the Watch's KEM key (`seal_to`). The Watch keeps `K_w` only after its own tap.
+- Unlock (`WatchUnlocker`, before any session: the approver list is read in clear and checked with the account public key): `begin(body)` seals a `WatchUnlock` request with a fresh ephemeral key; the Watch's approval returns `K_w` sealed to it; `finish(answer, C_w)` opens `C_w` into the AUK. A refusal is `Validation("watch_unlock","denied")`, an expired answer `Integrity("remote_expired")`, a `C_w` that no longer opens `RemoteUnlockStale`; a forged or misdirected answer is refused and the wait goes on; `cancel()` makes a late approval useless.
+- Watch side (`WatchApprover`, no store): pins the host id and card, `open(blob, replay_guard)` verifies and returns the prompt (kind, expiry, body, new replay guard), `accept_pair` returns `K_w`, `answer_unlock(approve, K_w)` signs the answer.
+
+Tests: `onepass-core` (`remote::tests` Watch kinds, `signed_lists::watch_approver_lives_beside_its_phone`), `onepass-ffi/tests/watch_approver.rs` (one tap unlocks, a decline unlocks nothing, a cancelled wait refuses a late approval, a forgotten Watch cannot be asked, another Watch cannot answer, a wrong share reports stale).
+
+### 7.2 Transport: what Apple allows
+
+The link is the existing WatchConnectivity session (`CompanionTransport`). New `CompanionMessage` cases carry the core's blobs only: `approverCard` (Watch to phone, on every Watch start), `watchPair`, `watchPairResult`, `watchRequest`, `watchAnswer`, `watchForget`. `sendNow` uses `sendMessage` when the other app is reachable and `transferUserInfo` otherwise (or when `sendMessage` fails). When the Watch app is not running, `transferUserInfo` wakes it in the background (`WKWatchConnectivityRefreshBackgroundTask`, `.backgroundTask(.watchConnectivity)` in SwiftUI); the Watch then posts a time-sensitive local notification with Approve (`authenticationRequired`) and Decline actions. In the foreground the request shows as a sheet. The Watch's answer goes back with `sendMessage` (which launches the iOS app in the background if needed) or `transferUserInfo`.
+
+### 7.3 Apps
+
+- iPhone (`WatchApprovalCoordinator`, VaultKit): `enroll(password, watchCard)`, `unlock(reason, device)`, `receive(answer)`, `cancel()`, `forget()`. `C_w` lives in `WatchUnlockKeyStore` (keychain, `WhenUnlockedThisDeviceOnly`, own service). `VaultSession.unlockWithWatch` waits for the AUK **without** entering `unlocking`, so the password field stays usable and an unlock meanwhile wins; it marks the session `unlockedByWatch`.
+- Lock screen: the automatic try asks the Watch first ("Approuve sur ton Apple Watch…"), then Face ID; a tap on the Face ID button cancels the Watch wait.
+- Sensitive items: after a Watch unlock, opening anything `PresenceTier` calls sensitive (cards, bank accounts, identity papers, seed phrases, every non-login type, and "always ask" items) asks Face ID, Touch ID or the password on the iPhone (`VaultSession.needsLocalAuthAfterWatch`, the item detail's existing reprompt gate).
+- Watch (`WatchApprovalModel`, CompanionLink): approval keys, host and `K_w` in `SystemWatchApproverStore` (keychain, `WhenPasscodeSetThisDeviceOnly`: unreadable while the Watch is locked, so a Watch off the wrist cannot approve). The link starts at launch, not only in the foreground.
+- Réglages > Sécurité (iPhone, personal mode): "Approuver avec l'Apple Watch", off by default, disabled with a hint until Cléon was opened once on the Watch; turning it on asks the master password, then the tap on the Watch; off removes the Watch entry, `C_w` and tells the Watch to forget.
+
+### 7.4 Rulings
+
+Ruling: the Watch entry shares its phone's device id instead of becoming a registered device - a device without its own chain entry would show as `pairing_incomplete` under trust v2, and revoking the phone must void its Watch anyway - cost if wrong: a device-chain entry and a formal model update to add later.
+
+Ruling: appended enum variants (`ApproverRole::Watch`, two `RemoteKind`s) - an older build cannot decode an approver list that holds a Watch entry; acceptable because the feature is off by default and builds update together - cost if wrong: older devices of the same account fail to read the approver list until updated.
+
+Ruling: the phone signs Watch requests with its `ApproverKeyStore` keys without registering itself as a Phone approver - turning on the Watch must not opt the phone into agent approvals - cost if wrong: none for security, the keys are this device's own.
+
+Ruling: the Watch pins the host card received over WatchConnectivity (trust on first use over Apple's paired, encrypted channel), and the pairing needs a tap on the Watch - the only party able to inject a card is one that already controls the paired link - cost if wrong: a re-pairing.
+
+Ruling: no throttle on Watch requests (the Mac remote unlock has one) - each request needs a tap on the wrist, and a decline never blocks Face ID - cost if wrong: a rate limit in `WatchApprovalCoordinator`.
+
+Ruling: on the Mac, the Watch tap is the system companion approval of OP-41 - a relay through CloudKit would lose Apple's proximity and wrist checks - cost if wrong: none, the Mac keeps the system flow.
+
+Ruling: the iPhone AutoFill extension keeps Face ID - WatchConnectivity only connects the iOS app, not its extensions, so the extension cannot reach the Watch - cost if wrong: a fill opens the app first.
+
+Ruling: request timeout 60 s, same as the Mac remote unlock - cost if wrong: one constant.
+
+Ruling: sensitive items ask Face ID after a Watch unlock even when they would not otherwise - the Watch tap proves the wrist, not the face holding the phone - cost if wrong: one extra Face ID on sensitive items.
+
+Ruling: not updated in this branch: the formal model (`formal/`) and the remote fuzz target for the two new kinds - cost if wrong: the model does not cover the Watch path until updated.
+
+## 8. Spike sources
 
 Type-checked on 2026-12-04 with Xcode's 27.2 SDKs (`swiftc -typecheck`): the watchOS file and the iOS file pass, the macOS LocalAuthentication file passes, the macOS NearbyInteraction file fails with "'NISession' has been explicitly marked unavailable here".
 

@@ -58,6 +58,17 @@ struct LockView: View {
     private var session: VaultSession { model.session }
     private var unlocking: Bool { session.state == .unlocking }
     private var biometrics: Bool { session.canUseBiometrics }
+    /// The Watch is being asked (OP-42): the password field stays usable meanwhile.
+    @State private var watchWaiting = false
+
+    /// "Watch tap to approve" when on and enrolled: iPhone only.
+    private var watchApproval: WatchApprovalCoordinator? {
+        #if os(iOS)
+        model.companion.watchApproval.flatMap { $0.isActive ? $0 : nil }
+        #else
+        nil
+        #endif
+    }
     /// Dynamic Type: the title, the password field (its text, height and glyphs) grow with the
     /// rest of the screen instead of staying at their design size.
     @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = Platform.isMac ? 22 : 26
@@ -113,7 +124,7 @@ struct LockView: View {
             #if DEBUG && os(iOS)
             if await playDemoVaultDoor() { return }
             #endif
-            if model.automaticBiometricAttemptDue, session.canUseBiometrics {
+            if model.automaticBiometricAttemptDue, session.canUseBiometrics || watchApproval != nil {
                 let settle = model.biometricAutoPrompt.settleDelay
                 if settle > .zero {
                     do {
@@ -122,7 +133,7 @@ struct LockView: View {
                         return
                     }
                 }
-                if model.takeAutomaticBiometricAttempt(), session.canUseBiometrics {
+                if model.takeAutomaticBiometricAttempt(), session.canUseBiometrics || watchApproval != nil {
                     // Not tied to this task: the prompt makes the scene inactive, which ends this
                     // task, and a cancelled task would dismiss the system sheet (`decrypt`).
                     automaticStarting = true
@@ -625,6 +636,12 @@ struct LockView: View {
     /// door's quarter turn where it stands, so nothing pauses between the two.
     private func unlockWithBiometrics(automatic: Bool) async {
         defer { if automatic { automaticStarting = false } }
+        // The automatic try asks the Watch first (OP-42); a tap on Face ID or Touch ID skips it.
+        if automatic {
+            if await askWatchFirst() { return }
+        } else {
+            watchApproval?.cancel()
+        }
         guard session.canUseBiometrics, !unlocking, !biometricCheck else {
             if automatic, !biometricCheck { fieldFocused = true }
             return
@@ -647,6 +664,25 @@ struct LockView: View {
             model.biometricPromptEnded()
             withAnimation(.linear(duration: 0.5)) { dialRefusals += 1 }
             fieldFocused = true
+        }
+    }
+}
+
+extension LockView {
+    /// One tap on the Watch unlocks. A decline, no answer in 60 s or any error says why and falls
+    /// back to Face ID, Touch ID or the password. Returns whether the vault is now open.
+    fileprivate func askWatchFirst() async -> Bool {
+        guard let approval = watchApproval, !unlocking, !watchWaiting else { return false }
+        watchWaiting = true
+        message = String(localized: "lock.approveOnWatch")
+        defer { watchWaiting = false }
+        do {
+            try await approval.unlock(device: VaultSession.currentDeviceName())
+            message = nil
+            return true
+        } catch {
+            message = session.state == .unlocked ? nil : VaultError(error).localizedMessage
+            return session.state == .unlocked
         }
     }
 }

@@ -23,4 +23,8 @@ public protocol CompanionTransport: AnyObject {
     func sendLatest(_ m: CompanionMessage) throws
     /// Queued and delivered in order, each one (`transferUserInfo`).
     func sendQueued(_ m: CompanionMessage)
+    /// Delivered at once when the other app is reachable (`sendMessage`), else queued like
+    /// `sendQueued` (`transferUserInfo`, which wakes the watch app in the background). The receiver
+    /// must accept a message twice (the core's replay guard refuses the second request).
+    func sendNow(_ m: CompanionMessage)
 }

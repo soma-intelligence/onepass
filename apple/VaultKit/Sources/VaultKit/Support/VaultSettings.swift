@@ -76,6 +76,7 @@ public final class VaultSettings: @unchecked Sendable {
         static let wanted = "onepass.biometricsWanted"
         static let allowWatch = "onepass.allowWatchUnlock"
         static let watchPresence = "onepass.watchPresence"
+        static let watchApproval = "onepass.watchApproval"
         static let secretKeyInICloud = "onepass.secretKeyInICloud"
         static let failed = "onepass.failedUnlocks"
         static let lockout = "onepass.lockoutUntil"
@@ -236,6 +237,14 @@ public final class VaultSettings: @unchecked Sendable {
     public var watchPresence: Bool {
         get { defaults.bool(forKey: Key.watchPresence) }
         set { defaults.set(newValue, forKey: Key.watchPresence) }
+    }
+
+    /// OP-42, "Watch tap to approve": an unlock of this iPhone asks the paired Apple Watch first, one
+    /// tap there approves, and a refusal or no answer falls back to Face ID, Touch ID or the password.
+    /// Off by default; set on by the enrollment in Réglages, off by its removal.
+    public var watchApproval: Bool {
+        get { defaults.bool(forKey: Key.watchApproval) }
+        set { defaults.set(newValue, forKey: Key.watchApproval) }
     }
 
     /// The user asked for biometric unlock (set by the app when enrolling). Independent of `BiometricUnlock`.

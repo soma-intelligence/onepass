@@ -1092,6 +1092,88 @@ public final class VaultSession {
         biometricsRevision += 1
     }
 
+    // MARK: - Watch tap to approve (OP-42)
+
+    /// Checks the master password and hands its AUK to `use` (the Watch enrollment seals it for the
+    /// Watch), then wipes it. Same lockout and failure count as `enrollBiometrics`.
+    func withVerifiedAuk<T>(password: SecretBytes, _ use: (Data) throws -> T) async throws -> T {
+        try checkLockout()
+        let (accountID, secretKey) = try loadSecretKey()
+        defer { secretKey.wipe() }
+        try beginPasswordCheck()
+        defer { passwordCheckInFlight = false }
+        let path = dbPath
+        let kept = keptGuard(accountID: accountID)
+        defer { kept?.wipe() }
+        let auk: SecretBytes
+        do {
+            auk = try await background {
+                try Self.verifyMaybeGuarded(dbPath: path, password: password, secretKey: secretKey, kept: kept)
+            }
+        } catch {
+            let failure = VaultError(error)
+            if failure.isWrongPassword { recordFailedUnlock() }
+            throw fail(failure)
+        }
+        defer { auk.wipe() }
+        settings.resetFailedUnlocks()
+        settings.lockoutUntil = nil
+        return try auk.withData { try use($0) }
+    }
+
+    /// Set while the session was opened by a tap on the Apple Watch: sensitive items (cards, bank,
+    /// identity, seed phrases) still ask Face ID, Touch ID or the password on this device.
+    public private(set) var unlockedByWatch = false
+
+    /// Unlocks with the AUK the Watch approval returned (`approve` asks the Watch and waits). A
+    /// refusal, a timeout or any error leaves the vault locked and rethrows, so the caller falls back
+    /// to Face ID, Touch ID or the password. An AUK the store rejects throws
+    /// `WatchApprovalError.stale` (the enrollment is out of date).
+    /// The wait for the Watch does not hold the vault in `unlocking`: the password field stays
+    /// usable, and an unlock meanwhile wins (the AUK is then dropped).
+    public func unlockWithWatch(approve: () async throws -> Data) async throws {
+        if state == .unlocked { return }
+        try checkStoreUsable()
+        var auk = try await approve()
+        let key = SecretBytes(taking: &auk)
+        defer { key.wipe() }
+        guard state == .locked else { return }
+        let gen = beginUnlocking()
+
+        let path = dbPath
+        let device = Self.deviceIdentity(mode: settings.deviceMode)
+        let opened: (session: Session, snapshot: Snapshot)
+        do {
+            opened = try await background {
+                let session = try key.withData { try unlockWithAuk(dbPath: path, auk: $0) }
+                do {
+                    return (session, try Self.load(session, purge: true, checkRevoked: true, register: device))
+                } catch {
+                    session.lock()
+                    throw error
+                }
+            }
+        } catch VaultError.deviceRevoked {
+            if gen == generation { lockRevokedDevice() }
+            throw fail(.deviceRevoked)
+        } catch {
+            let failure = VaultError(error)
+            if case .integrity = failure, gen == generation { throw enterFailed(failure) }
+            let rejected = (error as? OnePassError).map { $0 == .WrongPassword || $0 == .Crypto } ?? false
+            if gen == generation {
+                if rejected { state = .locked } else { evaluateStoredAccount() }
+            }
+            if rejected { throw WatchApprovalError.stale }
+            throw fail(failure)
+        }
+        guard gen == generation else {
+            release(opened.session)
+            return
+        }
+        install(opened.session, opened.snapshot)
+        unlockedByWatch = true
+    }
+
     /// Biometric unlock is enrolled, allowed by the device mode and possible on this hardware.
     public var canUseBiometrics: Bool {
         _ = biometricsRevision
@@ -1146,6 +1228,7 @@ public final class VaultSession {
     public func lock(publishPending: Bool = true, stampsAccountLock: Bool = true) {
         if stampsAccountLock { stampAccountLock() }
         generation &+= 1
+        unlockedByWatch = false
         // A profile edit still waiting stays `profilePending`: written at the next unlock.
         profileTask?.cancel()
         profileTask = nil
@@ -2314,6 +2397,8 @@ public final class VaultSession {
         // The owner unlocked for real: the full session replaces the agents-only one.
         endAgentWindow()
         self.session = session
+        // Only `unlockWithWatch` sets it again, right after.
+        unlockedByWatch = false
         apply(snapshot)
         passwordChangedElsewhere = false
         state = .unlocked

@@ -15268,6 +15268,246 @@
         }
       }
     },
+    "watchApproval.denied" : {
+      "comment" : "iPhone lock screen: the unlock was declined on the Apple Watch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Auf der Apple Watch abgelehnt. Nutze Face ID oder dein Master-Passwort."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Declined on Apple Watch. Use Face ID or your master password."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechazado en el Apple Watch. Usa Face ID o tu contraseña maestra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refusé sur l’Apple Watch. Utilise Face ID ou ton mot de passe maître."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rifiutato su Apple Watch. Usa Face ID o la password principale."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Apple Watch에서 거부했어요. Face ID 또는 마스터 암호를 사용해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已在 Apple Watch 上拒绝。请使用面容 ID 或你的主密码。"
+          }
+        }
+      }
+    },
+    "watchApproval.notEnrolled" : {
+      "comment" : "iPhone lock screen: Watch tap to approve is off or no Apple Watch is set up for it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Keine Apple Watch zum Bestätigen eingerichtet. Nutze Face ID oder dein Master-Passwort."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Apple Watch is set up to approve. Use Face ID or your master password."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún Apple Watch configurado para aprobar. Usa Face ID o tu contraseña maestra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune Apple Watch n’est configurée pour approuver. Utilise Face ID ou ton mot de passe maître."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun Apple Watch è configurato per approvare. Usa Face ID o la password principale."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "승인용으로 설정된 Apple Watch가 없어요. Face ID 또는 마스터 암호를 사용해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "没有设置用于批准的 Apple Watch。请使用面容 ID 或你的主密码。"
+          }
+        }
+      }
+    },
+    "watchApproval.stale" : {
+      "comment" : "iPhone lock screen: the master password changed since the Apple Watch was set up; set it up again in Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Master-Passwort hat sich geändert. Richte die Apple Watch in den Einstellungen neu ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your master password changed. Set up Apple Watch again in Settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu contraseña maestra ha cambiado: vuelve a configurar el Apple Watch en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton mot de passe maître a changé : configure à nouveau l’Apple Watch dans Réglages."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La password principale è cambiata: configura di nuovo Apple Watch in Impostazioni."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "마스터 암호가 변경되었어요. 설정에서 Apple Watch를 다시 설정해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的主密码已更改。请在设置中重新设置 Apple Watch。"
+          }
+        }
+      }
+    },
+    "watchApproval.timedOut" : {
+      "comment" : "iPhone lock screen: the Apple Watch did not answer the unlock request in time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Apple Watch hat nicht geantwortet. Nutze Face ID oder dein Master-Passwort."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch didn’t answer. Use Face ID or your master password."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Apple Watch no ha respondido. Usa Face ID o tu contraseña maestra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’Apple Watch n’a pas répondu. Utilise Face ID ou ton mot de passe maître."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch non ha risposto. Usa Face ID o la password principale."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Apple Watch가 응답하지 않았어요. Face ID 또는 마스터 암호를 사용해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Apple Watch 没有回应。请使用面容 ID 或你的主密码。"
+          }
+        }
+      }
+    },
+    "watchApproval.unavailable" : {
+      "comment" : "iPhone lock screen: the Apple Watch request could not be prepared on this device.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Apple Watch konnte nicht gefragt werden. Nutze Face ID oder dein Master-Passwort."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t ask Apple Watch. Use Face ID or your master password."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido preguntar al Apple Watch. Usa Face ID o tu contraseña maestra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de demander à l’Apple Watch. Utilise Face ID ou ton mot de passe maître."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile chiedere ad Apple Watch. Usa Face ID o la password principale."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Apple Watch에 요청할 수 없어요. Face ID 또는 마스터 암호를 사용해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "无法向 Apple Watch 发出请求。请使用面容 ID 或你的主密码。"
+          }
+        }
+      }
+    },
     "watchtower.filter.seenByFormerMember" : {
       "comment" : "Spec 9.3, Watchtower filter: items a removed member could read.",
       "localizations" : {

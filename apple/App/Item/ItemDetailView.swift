@@ -164,7 +164,13 @@ struct ItemDetailView: View {
         if editingHere { remoteVersion = stored } else { item = stored }
     }
 
-    private func locked(_ item: FfiItem) -> Bool { (item.reprompt || travelGuarded(item)) && !confirmed }
+    private func locked(_ item: FfiItem) -> Bool { guarded(item) && !confirmed }
+
+    /// Asks Face ID, Touch ID or the password before showing anything: "always ask" items, Travel
+    /// guarded items, and sensitive items once a Watch tap opened the vault (OP-42).
+    private func guarded(_ item: FfiItem) -> Bool {
+        item.reprompt || travelGuarded(item) || session.needsLocalAuthAfterWatch(item)
+    }
 
     /// Behind extra protection while travelling: the master password and, when the device has
     /// them, Face ID or Touch ID, both, every time the detail opens.
@@ -1030,7 +1036,7 @@ struct ItemDetailView: View {
             editAfterConfirm = false
         }
         await reload(ref)
-        if let item, item.reprompt || travelGuarded(item), !confirmed { await confirmPresence() }
+        if let item, guarded(item), !confirmed { await confirmPresence() }
         // Profil > "Modifier l'identité" or "Modifier la carte": the editor opens once loaded.
         if !standalone, model.editOnOpen == ref {
             model.editOnOpen = nil
