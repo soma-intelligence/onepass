@@ -384,7 +384,10 @@ mod tests {
         let (repo, _, gated, _) = setup();
         let mut next = unlock(repo.store.clone());
         assert!(!ids(&next).contains(&gated.id));
-        assert!(next.unlock_gate(gated.id, b"cred-a", &PRF_B).is_err());
+        assert_eq!(
+            next.unlock_gate(gated.id, b"cred-a", &PRF_B).err(),
+            Some(crate::hwgate::wrong_key())
+        );
         assert!(!ids(&next).contains(&gated.id));
         next.unlock_gate(gated.id, b"cred-a", &PRF_A).unwrap();
         let v = next

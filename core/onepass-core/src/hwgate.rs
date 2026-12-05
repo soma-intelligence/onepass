@@ -198,8 +198,19 @@ fn check_new_slot(slot: &NewSlot<'_>) -> Result<()> {
     Ok(())
 }
 
+/// A PRF output or recovery code that opens nothing: a user mistake (the
+/// wrong key, a typo), never reported as tampering, which would close the
+/// session. A damaged slot reads the same: the two cannot be told apart.
+pub fn wrong_key() -> Error {
+    crate::ValidationError {
+        field: "hardware key".into(),
+        reason: "wrong key or recovery code",
+    }
+    .into()
+}
+
 fn open_key(kek: &SymmetricKey, vault_id: Id, sealed: &[u8]) -> Result<GateKey> {
-    let plain = open(kek, BlobKind::HardwareGate, &aad(vault_id), sealed)?;
+    let plain = open(kek, BlobKind::HardwareGate, &aad(vault_id), sealed).map_err(|_| wrong_key())?;
     if plain.len() != 32 {
         return Err(BAD);
     }
@@ -451,7 +462,7 @@ mod tests {
         let v = Id::new();
         let out = prf(1);
         let (env, _, _) = gate(v, ENV, slot(b"cred-1", &out)).unwrap();
-        assert!(env.open_with_prf(b"cred-1", &prf(2)).is_err());
+        assert_eq!(env.open_with_prf(b"cred-1", &prf(2)).err(), Some(wrong_key()));
         assert_eq!(
             env.open_with_prf(b"cred-2", &out).err(),
             Some(Error::NotFound)
@@ -481,7 +492,7 @@ mod tests {
         let parsed = RecoveryCode::parse(&typed).unwrap();
         assert!(env.open_with_recovery(&parsed).unwrap().same_as(&g));
         let other = RecoveryCode::generate().unwrap();
-        assert!(env.open_with_recovery(&other).is_err());
+        assert_eq!(env.open_with_recovery(&other).err(), Some(wrong_key()));
         assert!(RecoveryCode::parse("ABCD").is_err());
         assert!(RecoveryCode::parse(&"0".repeat(32)).is_err());
     }
