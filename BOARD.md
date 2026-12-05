@@ -11,7 +11,7 @@
 - OP-3 P2 Configuration 2FA et passkeys par site (vague 2, pack de sites) `since:2026-11-15`
   Reste : plan vague 2 écrit (10 tâches), code du site pack, parseur core et recettes non faits ; vagues 0 et 1 sur main locale non poussée.
 - OP-4 P2 OnePass Business E0 + E1 (organisations) `since:2026-11-13`
-  Reste : Swift app and VaultKit Org tests not compiled or run yet (make -C apple core-test, swift test --filter Org); OAuth clients, migrations and edge function deploy wait on Quentin; E5b crypto unlock later
+  Reste : PR #36 open, not merged; OAuth clients, hosted migration and edge function deploy wait on Quentin; E5b crypto unlock and managed mailbox gating later
 - OP-5 P2 Guarded Kit : serveur de realms `since:2026-11-20`
   Reste : client complet sur la PR #12 ; serveur HTTP des 3 realms (Azure, AWS, GCP) à construire, pinned_realms() vide ; Quentin doit valider le coût des 3 realms avant déploiement.
 - OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27`
