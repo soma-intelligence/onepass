@@ -565,6 +565,8 @@ impl<S: RecordStore> Repository<S> {
             .checked_add(1)
             .ok_or(Error::InvalidFormat("lineage generation"))?;
 
+        // OP-17 ruling R9: a locked hardware-key vault cannot be re-keyed.
+        self.refuse_locked_gates()?;
         // R22: every live vault loads through the verified path.
         let vaults = self.personal_vaults()?;
         let mut loaded = Vec::with_capacity(vaults.len());
@@ -672,6 +674,10 @@ impl<S: RecordStore> Repository<S> {
                 .ok_or(Error::InvalidFormat("vault meta"))?;
             let (fresh, envelope, meta_blob) =
                 Vault::create_with_id(&account, vault.id, vault.meta.clone())?;
+            // OP-17: a gated vault keeps its gate over the new vault key.
+            let envelope = self
+                .regate_for_rotation(vault.id, &key_rec.data, &envelope)?
+                .unwrap_or(envelope);
             let r = self.reseal_vault(vault, &fresh, l)?;
             collect.extend(r.collect);
             resealed.extend(r.hashes.into_iter().map(|(i, h)| ((vault.id, i), h)));

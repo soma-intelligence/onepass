@@ -39,6 +39,8 @@ pub struct Vault {
     /// Where the vault's records live: `Zone::Private` for a personal
     /// vault, `Zone::Vault(id)` for a shared one (sharing plan 2).
     pub(crate) zone: Zone,
+    /// Opened through a hardware-key gate (`crate::hwgate`, OP-17).
+    pub(crate) gated: bool,
 }
 
 impl std::fmt::Debug for Vault {
@@ -213,6 +215,7 @@ impl Vault {
                 meta,
                 key,
                 zone: Zone::Private,
+                gated: false,
             },
             envelope,
             meta_blob,
@@ -228,6 +231,7 @@ impl Vault {
             meta,
             key: SymmetricKey::generate().unwrap(),
             zone: Zone::Private,
+            gated: false,
         }
     }
 
@@ -265,6 +269,7 @@ impl Vault {
             meta,
             key,
             zone: Zone::Private,
+            gated: false,
         })
     }
 
@@ -279,6 +284,7 @@ impl Vault {
                 meta,
                 key: key.duplicate(),
                 zone: Zone::Vault(id),
+                gated: false,
             },
             key,
             meta_blob,
@@ -298,6 +304,7 @@ impl Vault {
             meta,
             key,
             zone: Zone::Vault(id),
+            gated: false,
         })
     }
 
@@ -310,11 +317,17 @@ impl Vault {
             meta,
             key,
             zone,
+            gated: false,
         }
     }
 
     pub fn zone(&self) -> Zone {
         self.zone
+    }
+
+    /// Whether the vault opens only through a hardware key (OP-17).
+    pub fn is_gated(&self) -> bool {
+        self.gated
     }
 
     /// The sealed meta blob of this vault under its key.
@@ -325,6 +338,7 @@ impl Vault {
             meta,
             key: self.key.duplicate(),
             zone: self.zone,
+            gated: self.gated,
         })
     }
 
@@ -402,6 +416,12 @@ impl Vault {
         Ok(item)
     }
 
+    /// The item key of `rec`, for tests that compare keys across moves.
+    #[cfg(test)]
+    pub(crate) fn item_key_for_tests(&self, rec: &ItemRecord) -> [u8; 32] {
+        *self.unwrap_item_key(rec).unwrap().expose()
+    }
+
     /// Decrypt an item. Refuses a record whose inner version, item id or
     /// vault id differ from the record and this vault.
     pub fn open_item(&self, rec: &ItemRecord) -> Result<Item> {
@@ -425,6 +445,11 @@ impl Vault {
                 to: to.meta.name.clone(),
             },
         );
+        // Into a gated vault the item takes a fresh key: the old one may
+        // sit in older copies of the source vault (OP-17, ruling R1).
+        if to.gated {
+            return to.seal_with(&SymmetricKey::generate()?, &item, new_version);
+        }
         to.seal_with(&item_key, &item, new_version)
     }
 }

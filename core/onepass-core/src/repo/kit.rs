@@ -617,6 +617,7 @@ impl<S: RecordStore> Repository<S> {
             lineage_mark: None,
             lineage_lock: None,
             contact_alerts: Vec::new(),
+            gate_keys: Default::default(),
         };
 
         // At generation 0 the device list says who is listed (trust on

@@ -267,7 +267,8 @@ impl Session {
         let vaults = self.with(|repo| {
             let mut out = Vec::new();
             for v in repo.vaults()? {
-                if !wanted.is_empty() && !wanted.contains(&v.id) {
+                // OP-17 ruling R8: never a hardware-key vault in an archive.
+                if v.is_gated() || (!wanted.is_empty() && !wanted.contains(&v.id)) {
                     continue;
                 }
                 let items = repo

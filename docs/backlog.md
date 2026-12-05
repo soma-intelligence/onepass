@@ -29,7 +29,7 @@ Noté le 2026-10-26 (Task 3, C1). Pas commencé.
 
 ## Coffre haute sécurité verrouillé par YubiKey
 
-Noté le 2026-10-28, demandé par le fondateur. Pas commencé.
+Noté le 2026-10-28, demandé par le fondateur. Phase 1 (core, FFI, VaultKit) faite le 2026-12-04 : spec `docs/superpowers/specs/2026-12-04-hardware-key-vault-design.md` (OP-17).
 
 **Besoin.** Une section du coffre (un ou plusieurs vaults marqués "haute sécurité") ne s'ouvre qu'avec une clé matérielle (YubiKey ou toute clé FIDO2), en plus du déverrouillage normal. Le reste du coffre garde le mot de passe maître et Touch ID.
 
