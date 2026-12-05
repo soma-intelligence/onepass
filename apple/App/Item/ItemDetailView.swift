@@ -264,23 +264,7 @@ struct ItemDetailView: View {
                             setWatchtowerExclusion(check, excluded: excluded, item)
                         }
                     }
-                    KeyUseSection(
-                        uses: keyUses.itemID == item.id ? keyUses.uses : [],
-                        editable: item.trashedAt == nil && !standalone,
-                        reload: { await loadKeyUses(item) },
-                        clear: { await clearKeyUses(item) }
-                    )
-                    .id(item.id)
-                    if item.trashedAt == nil {
-                        AgentPolicySection(
-                            policy: agentPolicy.itemID == item.id ? agentPolicy.policy : nil,
-                            editable: !standalone,
-                            agents: model.developerAgents.agents,
-                            save: { await saveAgentPolicy($0, item) },
-                            revoke: { await revokeAgentAccess(item) }
-                        )
-                        .id("agentPolicy-\(item.id)")
-                    }
+                    usageSections(item)
                 }
                 footer(item)
             }
@@ -583,6 +567,39 @@ struct ItemDetailView: View {
         keyUses = (item.id, uses)
         let policy = try? await session.itemAgentPolicy(vaultID: item.vaultId, itemID: item.id)
         agentPolicy = (item.id, policy)
+    }
+
+    /// "Utilisation" (key-use log) and "Agents IA" (agent policy), split out of the body so the
+    /// type checker keeps up with it.
+    @ViewBuilder
+    private func usageSections(_ item: FfiItem) -> some View {
+        KeyUseSection(
+            uses: keyUses.itemID == item.id ? keyUses.uses : [],
+            editable: item.trashedAt == nil && !standalone,
+            reload: { await loadKeyUses(item) },
+            clear: { await clearKeyUses(item) }
+        )
+        .id(item.id)
+        if item.trashedAt == nil {
+            AgentPolicySection(
+                policy: agentPolicy.itemID == item.id ? agentPolicy.policy : nil,
+                editable: !standalone,
+                agents: pairedAgents,
+                save: { await saveAgentPolicy($0, item) },
+                revoke: { await revokeAgentAccess(item) }
+            )
+            .id("agentPolicy-\(item.id)")
+        }
+    }
+
+    /// Paired agents offered as picks in the agent policy editor: the Mac knows them, other
+    /// devices offer none (ids can still be typed).
+    private var pairedAgents: [FfiAgent] {
+        #if os(macOS)
+        model.developerAgents.agents
+        #else
+        []
+        #endif
     }
 
     private func saveAgentPolicy(_ policy: FfiAgentPolicy, _ item: FfiItem) async {
