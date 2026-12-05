@@ -674,3 +674,87 @@ fn approver_list_syncs_and_follows_device_revocation() {
     assert_eq!(active.len(), 1);
     assert_eq!(active[0].sign_pub, sa);
 }
+
+/// OP-42: a phone's Apple Watch is listed under the phone's device id with
+/// its own role. Enrolling one kind never retires the other, the Watch can
+/// be retired alone, and revoking the phone voids both.
+#[test]
+fn watch_approver_lives_beside_its_phone() {
+    use onepass_core::approvers::ApproverRole;
+    use onepass_core::crypto::HybridKemSecret;
+
+    fn keys() -> (
+        onepass_core::crypto::HybridVerifyingKey,
+        onepass_core::crypto::HybridKemPublic,
+    ) {
+        (
+            HybridSigningKey::generate()
+                .unwrap()
+                .verifying_key()
+                .unwrap(),
+            HybridKemSecret::generate().unwrap().public().unwrap(),
+        )
+    }
+    fn roles(dev: &mut Device) -> Vec<ApproverRole> {
+        let mut r: Vec<_> = dev
+            .repo()
+            .approvers()
+            .unwrap()
+            .into_iter()
+            .map(|e| e.role)
+            .collect();
+        r.sort();
+        r
+    }
+
+    let mut server = Server::default();
+    let (mut a, mut b) = two_devices(&mut server);
+    let (sp, kp) = keys();
+    b.repo()
+        .register_this_approver(sp, kp, ApproverRole::Phone)
+        .unwrap();
+    let (sw, kw) = keys();
+    b.repo()
+        .register_this_approver(sw, kw, ApproverRole::Watch)
+        .unwrap();
+    assert_eq!(
+        roles(&mut b),
+        vec![ApproverRole::Phone, ApproverRole::Watch]
+    );
+
+    // New phone keys keep the Watch; a new Watch keeps the phone.
+    let (sp2, kp2) = keys();
+    b.repo()
+        .register_this_approver(sp2.clone(), kp2, ApproverRole::Phone)
+        .unwrap();
+    let (sw2, kw2) = keys();
+    b.repo()
+        .register_this_approver(sw2.clone(), kw2, ApproverRole::Watch)
+        .unwrap();
+    let active = b.repo().approvers().unwrap();
+    assert_eq!(active.len(), 2);
+    assert!(
+        active
+            .iter()
+            .any(|e| e.sign_pub == sp2 && e.role == ApproverRole::Phone)
+    );
+    assert!(
+        active
+            .iter()
+            .any(|e| e.sign_pub == sw2 && e.role == ApproverRole::Watch)
+    );
+
+    // Forgetting the Watch leaves the phone approving.
+    b.repo().retire_this_watch_approver().unwrap();
+    assert_eq!(roles(&mut b), vec![ApproverRole::Phone]);
+    b.repo()
+        .register_this_approver(keys().0, keys().1, ApproverRole::Watch)
+        .unwrap();
+
+    // Revoking the phone voids its Watch too.
+    sync(&mut server, &mut b).unwrap();
+    pull(&server, &mut a);
+    let b_id = b.repo().this_device_id().unwrap();
+    a.repo().revoke_device(b_id).unwrap();
+    assert!(a.repo().approvers().unwrap().is_empty());
+}

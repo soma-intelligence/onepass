@@ -75,6 +75,12 @@ pub enum RemoteKind {
     /// Mac to phone: approve an action outside the vault (agent action
     /// approval spec 3). Answered `Denied` or `Once`, never a grant.
     ExternalAction,
+    /// Phone to its Apple Watch: the Watch's half of the unlock key
+    /// (`K_w`, carried in `transfer_key`), as `Pair` does for a phone (OP-42).
+    WatchPair,
+    /// Phone to its Apple Watch: "tap to approve" an unlock of the phone;
+    /// the Watch answers with `K_w` wrapped to `unlock_eph_pub` (OP-42).
+    WatchUnlock,
 }
 
 impl RemoteKind {
@@ -86,7 +92,9 @@ impl RemoteKind {
             RemoteKind::Lock
             | RemoteKind::ForgetUnlock
             | RemoteKind::RevokeAgent
-            | RemoteKind::StopAllAgents => ApproverRole::Phone,
+            | RemoteKind::StopAllAgents
+            | RemoteKind::WatchPair
+            | RemoteKind::WatchUnlock => ApproverRole::Phone,
             _ => ApproverRole::Mac,
         }
     }
@@ -101,6 +109,8 @@ impl RemoteKind {
                 | RemoteKind::ApproveAndUnlock
                 | RemoteKind::Pair
                 | RemoteKind::ExternalAction
+                | RemoteKind::WatchPair
+                | RemoteKind::WatchUnlock
         )
     }
 
@@ -112,16 +122,41 @@ impl RemoteKind {
         }
     }
 
-    /// Who receives this kind (the other role).
+    /// Who receives this kind: the phone's Apple Watch for the Watch kinds,
+    /// else the other role.
     pub fn recipient_role(self) -> ApproverRole {
+        if self.is_watch() {
+            return ApproverRole::Watch;
+        }
         match self.sender_role() {
             ApproverRole::Mac => ApproverRole::Phone,
-            ApproverRole::Phone => ApproverRole::Mac,
+            _ => ApproverRole::Mac,
+        }
+    }
+
+    /// The kinds between a phone and its Apple Watch.
+    pub fn is_watch(self) -> bool {
+        matches!(self, RemoteKind::WatchPair | RemoteKind::WatchUnlock)
+    }
+
+    /// Who answers this kind: the Watch for the Watch kinds, else the phone.
+    pub fn responder_role(self) -> ApproverRole {
+        if self.is_watch() {
+            ApproverRole::Watch
+        } else {
+            ApproverRole::Phone
         }
     }
 
     fn needs_unlock_key(self) -> bool {
-        matches!(self, RemoteKind::Unlock | RemoteKind::ApproveAndUnlock)
+        matches!(
+            self,
+            RemoteKind::Unlock | RemoteKind::ApproveAndUnlock | RemoteKind::WatchUnlock
+        )
+    }
+
+    fn carries_transfer_key(self) -> bool {
+        matches!(self, RemoteKind::Pair | RemoteKind::WatchPair)
     }
 }
 
@@ -417,7 +452,7 @@ fn check_body_shape(kind: RemoteKind, body: &RequestBody) -> Result<()> {
     if kind.needs_unlock_key() != body.unlock_eph_pub.is_some() {
         return Err(bad);
     }
-    if (kind == RemoteKind::Pair) != body.transfer_key.is_some() {
+    if kind.carries_transfer_key() != body.transfer_key.is_some() {
         return Err(bad);
     }
     match kind {
@@ -650,12 +685,35 @@ pub fn open_response(
     pending: &mut PendingRequests,
     now: i64,
 ) -> Result<RemoteResponse> {
+    open_response_from(bytes, me, approvers, pending, now, ApproverRole::Phone)
+}
+
+/// The phone side of a Watch answer (OP-42): `open_response`, signed by
+/// the active Watch entry of the phone's own device id instead of a phone.
+pub fn open_watch_response(
+    bytes: &[u8],
+    me: &ApproverIdentity,
+    approvers: &[ApproverEntry],
+    pending: &mut PendingRequests,
+    now: i64,
+) -> Result<RemoteResponse> {
+    open_response_from(bytes, me, approvers, pending, now, ApproverRole::Watch)
+}
+
+fn open_response_from(
+    bytes: &[u8],
+    me: &ApproverIdentity,
+    approvers: &[ApproverEntry],
+    pending: &mut PendingRequests,
+    now: i64,
+    responder: ApproverRole,
+) -> Result<RemoteResponse> {
     let (env, skip) = parse_envelope(bytes, TYPE_RESPONSE)?;
     let response: RemoteResponse = decode(&env.message[skip..], "remote response")?;
     if response.to != me.device_id {
         return Err(integrity(IntegrityError::RemoteWrongRecipient));
     }
-    verify_sender(&env, response.from, ApproverRole::Phone, approvers)?;
+    verify_sender(&env, response.from, responder, approvers)?;
 
     let unknown = || integrity(IntegrityError::RemoteUnknownRequest);
     let Some((phone, expires_at)) = pending
@@ -1587,5 +1645,202 @@ mod tests {
         let wire = sign_message(&mac.id.signing, message).unwrap();
         let mut seen = ReplayGuard::new();
         assert!(open_request(&wire, &phone.id, &list(&mac, &phone), T, &mut seen).is_err());
+    }
+
+    // ---- Apple Watch approver (OP-42): the Watch shares its host phone's
+    // device id and is told apart by its role.
+
+    /// The host phone (as the signer of requests to the Watch) and its
+    /// Watch, both under the device id 2.
+    fn host_and_watch() -> (Party, Party) {
+        let host = party(2, ApproverRole::Phone);
+        let mut watch = party(2, ApproverRole::Watch);
+        watch.entry.role = ApproverRole::Watch;
+        (host, watch)
+    }
+
+    fn watch_header(host: &Party, kind: RemoteKind) -> RequestHeader {
+        RequestHeader {
+            request_id: [7; 16],
+            from: host.id.device_id,
+            to: host.id.device_id,
+            created_at: T,
+            expires_at: T + REQUEST_TTL_SECS,
+            registry_seq: 1,
+            approver_list_seq: 1,
+            kind,
+        }
+    }
+
+    #[test]
+    fn watch_kinds_go_from_the_phone_to_the_watch() {
+        for kind in [RemoteKind::WatchPair, RemoteKind::WatchUnlock] {
+            assert_eq!(kind.sender_role(), ApproverRole::Phone);
+            assert_eq!(kind.recipient_role(), ApproverRole::Watch);
+            assert!(kind.expects_answer());
+        }
+        // The kinds of before keep their direction.
+        assert_eq!(RemoteKind::Approve.recipient_role(), ApproverRole::Phone);
+        assert_eq!(RemoteKind::Lock.recipient_role(), ApproverRole::Mac);
+    }
+
+    #[test]
+    fn watch_unlock_round_trip() {
+        let (host, watch) = host_and_watch();
+        let approvers = vec![host.entry.clone(), watch.entry.clone()];
+        let eph = HybridKemSecret::generate().unwrap();
+        let mut b = body();
+        b.client = "Cleon".into();
+        b.action = "unlock".into();
+        b.unlock_eph_pub = Some(eph.public().unwrap());
+        let h = watch_header(&host, RemoteKind::WatchUnlock);
+        let blob = seal_request(&host.id.signing, &watch.entry, h.clone(), &b).unwrap();
+
+        // The Watch opens it with its own keys.
+        let (req, opened) =
+            open_request(&blob, &watch.id, &approvers, T + 1, &mut ReplayGuard::new()).unwrap();
+        assert_eq!(req.kind, RemoteKind::WatchUnlock);
+        assert_eq!(opened.client, "Cleon");
+        // The phone's own keys cannot read it.
+        assert_eq!(
+            open_request(&blob, &host.id, &approvers, T + 1, &mut ReplayGuard::new()).unwrap_err(),
+            WRONG_KEY
+        );
+
+        let k_w = SymmetricKey::generate().unwrap();
+        let resp = seal_response(
+            &watch.id.signing,
+            &host.entry,
+            &req,
+            RemoteDecision::Once,
+            Some(&k_w),
+            opened.unlock_eph_pub.as_ref(),
+            T + 2,
+        )
+        .unwrap();
+        let mut pending = PendingRequests::new();
+        pending.insert_header(&h);
+        // A phone answer is expected from the phone role only: refused here.
+        let mut other = pending.clone();
+        assert_eq!(
+            open_response(&resp, &host.id, &approvers, &mut other, T + 3).unwrap_err(),
+            err(IntegrityError::RemoteSignature)
+        );
+        let got = open_watch_response(&resp, &host.id, &approvers, &mut pending, T + 3).unwrap();
+        assert_eq!(got.decision, RemoteDecision::Once);
+        assert_eq!(open_unlock(&got, &eph).unwrap().expose(), k_w.expose());
+    }
+
+    #[test]
+    fn a_watch_answer_needs_a_watch_key() {
+        let (host, watch) = host_and_watch();
+        let approvers = vec![host.entry.clone(), watch.entry.clone()];
+        let eph = HybridKemSecret::generate().unwrap();
+        let mut b = body();
+        b.unlock_eph_pub = Some(eph.public().unwrap());
+        let h = watch_header(&host, RemoteKind::WatchUnlock);
+        let blob = seal_request(&host.id.signing, &watch.entry, h.clone(), &b).unwrap();
+        let (req, _) =
+            open_request(&blob, &watch.id, &approvers, T + 1, &mut ReplayGuard::new()).unwrap();
+        // Signed with the phone's key: not the Watch.
+        let forged = seal_response(
+            &host.id.signing,
+            &host.entry,
+            &req,
+            RemoteDecision::Once,
+            None,
+            None,
+            T + 2,
+        )
+        .unwrap();
+        let mut pending = PendingRequests::new();
+        pending.insert_header(&h);
+        assert_eq!(
+            open_watch_response(&forged, &host.id, &approvers, &mut pending, T + 3).unwrap_err(),
+            err(IntegrityError::RemoteSignature)
+        );
+        // A retired Watch entry answers nothing.
+        let mut retired = watch.entry.clone();
+        retired.retired_at = Some(T);
+        let resp = seal_response(
+            &watch.id.signing,
+            &host.entry,
+            &req,
+            RemoteDecision::Once,
+            None,
+            None,
+            T + 2,
+        )
+        .unwrap();
+        assert_eq!(
+            open_watch_response(
+                &resp,
+                &host.id,
+                &[host.entry.clone(), retired],
+                &mut pending,
+                T + 3
+            )
+            .unwrap_err(),
+            err(IntegrityError::RemoteUnknownDevice)
+        );
+    }
+
+    #[test]
+    fn watch_pair_carries_the_key_share() {
+        let (host, watch) = host_and_watch();
+        let approvers = vec![host.entry.clone(), watch.entry.clone()];
+        let mut b = body();
+        b.transfer_key = Some(Zeroizing::new([5; 32]));
+        let h = watch_header(&host, RemoteKind::WatchPair);
+        let blob = seal_request(&host.id.signing, &watch.entry, h.clone(), &b).unwrap();
+        let (_, opened) =
+            open_request(&blob, &watch.id, &approvers, T + 1, &mut ReplayGuard::new()).unwrap();
+        assert_eq!(*opened.transfer_key.unwrap(), [5; 32]);
+        // Without the key share, or with an unlock key, the shape is refused.
+        assert!(seal_request(&host.id.signing, &watch.entry, h.clone(), &body()).is_err());
+        let mut wrong = body();
+        wrong.unlock_eph_pub = Some(HybridKemSecret::generate().unwrap().public().unwrap());
+        assert!(
+            seal_request(
+                &host.id.signing,
+                &watch.entry,
+                watch_header(&host, RemoteKind::WatchUnlock),
+                &body()
+            )
+            .is_err()
+        );
+        let _ = wrong;
+        // Addressed to the phone role, a Watch kind is refused at sealing.
+        assert_eq!(
+            seal_request(&host.id.signing, &host.entry, h, &b).unwrap_err(),
+            err(IntegrityError::RemoteWrongRecipient)
+        );
+    }
+
+    /// A Watch never takes a Mac's request meant for the phone, even with
+    /// the phone's device id.
+    #[test]
+    fn a_watch_refuses_the_phone_kinds() {
+        let mac = party(1, ApproverRole::Mac);
+        let (host, watch) = host_and_watch();
+        let approvers = vec![mac.entry.clone(), host.entry.clone(), watch.entry.clone()];
+        let blob = sealed(&mac, &host);
+        let watch_only = vec![mac.entry.clone(), watch.entry.clone()];
+        assert_eq!(
+            open_request(
+                &blob,
+                &watch.id,
+                &watch_only,
+                T + 1,
+                &mut ReplayGuard::new()
+            )
+            .unwrap_err(),
+            err(IntegrityError::RemoteWrongRecipient)
+        );
+        // With the phone listed too, the body is still sealed to the phone.
+        assert_eq!(
+            open_request(&blob, &watch.id, &approvers, T + 1, &mut ReplayGuard::new()).unwrap_err(),
+            WRONG_KEY
+        );
     }
 }
