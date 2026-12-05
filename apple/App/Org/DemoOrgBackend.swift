@@ -30,7 +30,7 @@ actor DemoOrgBackend: OrgBackend {
         session: Session, keys: DeviceKeyPair, invite: FfiOrgInvite, displayName: String, credentialSeed: Data,
         now: Int64
     ) async throws -> FfiJoinPosted {
-        FfiJoinPosted(codeWords: Self.joinCode)
+        FfiJoinPosted(codeWords: Self.joinCode, ssoNonce: "")
     }
 
     func revokeOwnCredential() async throws {}
@@ -104,7 +104,7 @@ actor DemoOrgBackend: OrgBackend {
         accountId: String(repeating: "5", count: 32), displayName: "Noah Petit",
         devices: [FfiOrgDevice(fingerprint: hex("9f3a"), name: "iPhone de Noah")],
         codeWords: ["maple", "drift", "copper", "lantern", "quiver"], issuedHere: true,
-        inviteLabel: "Noah, design", inRoster: false)
+        inviteLabel: "Noah, design", inRoster: false, hasSsoProof: false)
 
     /// What an edit does to its member: (account id, roles after, state after).
     private static func target(of edit: FfiRosterEdit) -> (String, (roles: [FfiOrgRole]?, state: FfiMemberState?)) {
