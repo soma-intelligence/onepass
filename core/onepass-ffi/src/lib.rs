@@ -37,6 +37,7 @@ pub mod timeline;
 mod travel;
 mod types;
 mod wallet_watch;
+mod watch;
 pub mod watchtower;
 mod wifi;
 mod zones;
@@ -83,6 +84,7 @@ pub use sharing::*;
 pub use travel::{FfiTravelItemEntry, FfiTravelItemPlan, FfiTravelPlanEntry, FfiTravelStatus};
 pub use types::*;
 pub use wallet_watch::*;
+pub use watch::*;
 pub use zones::*;
 
 uniffi::setup_scaffolding!();

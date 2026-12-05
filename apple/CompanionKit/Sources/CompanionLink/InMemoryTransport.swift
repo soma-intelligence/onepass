@@ -36,6 +36,10 @@ public final class InMemoryTransport: CompanionTransport {
         deliver(m)
     }
 
+    public func sendNow(_ m: CompanionMessage) {
+        deliver(m)
+    }
+
     private func deliver(_ m: CompanionMessage) {
         sent.append(m)
         peer?.onMessage?(m)

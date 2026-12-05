@@ -34,6 +34,9 @@ use crate::{Error, Id, Result, ValidationError};
 pub enum ApproverRole {
     Mac,
     Phone,
+    /// A phone's Apple Watch (OP-42): listed under the phone's device id, so
+    /// revoking the phone voids it. Appended: postcard encodes the index.
+    Watch,
 }
 
 /// One approval key pair (public halves) of a device. Dates are Unix
@@ -181,20 +184,33 @@ impl<S: RecordStore> Repository<S> {
             };
         }
         let at = wanted.added_at;
-        for e in entries
-            .iter_mut()
-            .filter(|e| e.device_id == device_id && e.is_active())
-        {
+        // A Watch entry and the device's own entry live side by side: each
+        // enrollment retires only the earlier keys of its own kind.
+        let watch = role == ApproverRole::Watch;
+        for e in entries.iter_mut().filter(|e| {
+            e.device_id == device_id && e.is_active() && (e.role == ApproverRole::Watch) == watch
+        }) {
             e.retired_at = Some(at);
         }
         entries.push(wanted);
         self.write_list(current.as_ref(), entries)
     }
 
+    /// Retire the Apple Watch keys listed under this device (OP-42): the
+    /// Watch stops approving, the device's own keys stay. Nothing to retire
+    /// writes nothing.
+    pub fn retire_this_watch_approver(&mut self) -> Result<()> {
+        self.retire_where(|e| e.role == ApproverRole::Watch)
+    }
+
     /// Retire this device's approval keys (it stops approving). Nothing to
     /// retire writes nothing. Refused like `register_this_approver` without
     /// a device id or on a revoked device.
     pub fn retire_this_approver(&mut self) -> Result<()> {
+        self.retire_where(|_| true)
+    }
+
+    fn retire_where(&mut self, pick: impl Fn(&ApproverEntry) -> bool) -> Result<()> {
         let device_id = self.approver_device()?;
         let Some(current) = self.read_list::<ApproverEntry>()? else {
             return Ok(());
@@ -204,7 +220,7 @@ impl<S: RecordStore> Repository<S> {
         let mut changed = false;
         for e in entries
             .iter_mut()
-            .filter(|e| e.device_id == device_id && e.is_active())
+            .filter(|e| e.device_id == device_id && e.is_active() && pick(e))
         {
             e.retired_at = Some(at);
             changed = true;

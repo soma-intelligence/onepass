@@ -23,6 +23,7 @@ public final class PhoneCompanion {
         static let generation = "companion.generation"
         static let lastSent = "companion.lastSent"
         static let wipedKey = "companion.wipedKey"
+        static let approverCard = "companion.approverCard"
     }
 
     /// The "Apple Watch" setting (on by default).
@@ -30,6 +31,10 @@ public final class PhoneCompanion {
         didSet { defaults.set(isEnabled, forKey: Key.enabled) }
     }
     public private(set) var watchPublicKey: Data?
+    /// The Watch's public approver card (OP-42), what Réglages enrolls. Public keys only.
+    public private(set) var watchApproverCard: Data?
+    /// The approval messages from the Watch (pairing result, answers), for the approval coordinator.
+    @ObservationIgnored public var onApprovalMessage: ((CompanionMessage) -> Void)?
     public private(set) var generation: UInt64
     public private(set) var lastSent: Date?
     public private(set) var lastError: CompanionIssue?
@@ -56,6 +61,7 @@ public final class PhoneCompanion {
         self.seal = seal
         isEnabled = defaults.object(forKey: Key.enabled) as? Bool ?? true
         watchPublicKey = defaults.data(forKey: Key.watchKey)
+        watchApproverCard = defaults.data(forKey: Key.approverCard)
         generation = (defaults.object(forKey: Key.generation) as? NSNumber)?.uint64Value ?? 0
         lastSent = defaults.object(forKey: Key.lastSent) as? Date
     }
@@ -63,6 +69,12 @@ public final class PhoneCompanion {
     public func start() {
         transport.onMessage = { [weak self] message in self?.receive(message) }
         transport.activate()
+    }
+
+    /// Sends an approval message to the Watch (OP-42): at once when the Watch app is reachable,
+    /// else queued (`transferUserInfo` wakes the Watch app in the background).
+    public func sendApproval(_ m: CompanionMessage) {
+        transport.sendNow(m)
     }
 
     /// Seals and sends the current vault. Nothing happens while the setting is off, before the
@@ -121,7 +133,14 @@ public final class PhoneCompanion {
             scheduleSend()
         case .refreshRequest:
             scheduleSend()
-        case .payload, .wipe:
+        case .approverCard(let card):
+            // Public signing and KEM keys, postcard-encoded: a few kilobytes at most.
+            guard !card.isEmpty, card.count < 16_384, card != watchApproverCard else { return }
+            watchApproverCard = card
+            defaults.set(card, forKey: Key.approverCard)
+        case .watchPairResult, .watchAnswer:
+            onApprovalMessage?(message)
+        case .payload, .wipe, .watchPair, .watchRequest, .watchForget:
             break
         }
     }

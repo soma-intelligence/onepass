@@ -16,6 +16,9 @@ public enum EnclaveError: Error, Equatable, Sendable {
     case biometryNotEnrolled
     case biometryLockout
     case unavailable
+    /// macOS: no paired Apple Watch answered (not nearby, locked, off the wrist) and no Touch ID
+    /// either. Says nothing about the key.
+    case companionUnavailable
     case failed(code: Int32)
 }
 
@@ -26,6 +29,9 @@ public protocol EnclaveKeyring: Sendable {
     /// The keychain accepts Secure Enclave keys from this build. False for an unsigned or ad hoc
     /// signed build: without an application identifier the keychain refuses every key (`-34018`).
     var canStoreKeys: Bool { get }
+    /// An Apple Watch is paired with this Mac for unlocking (it may be away right now). Always false
+    /// off macOS.
+    var watchPaired: Bool { get }
     func createKey(tag: String, allowWatch: Bool) throws
     func encrypt(_ data: Data, tag: String) throws -> Data
     func decrypt(_ data: Data, tag: String, prompt: String) async throws -> Data
@@ -34,6 +40,7 @@ public protocol EnclaveKeyring: Sendable {
 
 extension EnclaveKeyring {
     public var canStoreKeys: Bool { true }
+    public var watchPaired: Bool { false }
 }
 
 /// Why biometric unlock can or cannot be offered on this device and build.
@@ -70,6 +77,10 @@ public final class BiometricUnlock: Sendable {
 
     /// Enrollment and biometric unlock can work: hardware, biometry set up and a usable keychain.
     public var isAvailable: Bool { availability == .available }
+
+    /// The Apple Watch row of Réglages can show: a Watch is paired and this build keeps keys (OP-41).
+    /// True on a Mac without Touch ID too: turning the Watch on is what makes the unlock possible there.
+    public var canOfferWatch: Bool { keyring.watchPaired && keyring.canStoreKeys }
 
     static func tag(_ accountID: String) -> String { "me.somalabs.onepass.auk.\(accountID)" }
     static func storeKey(_ accountID: String) -> String { "biometric.enrollment.\(accountID)" }
@@ -184,6 +195,9 @@ public final class BiometricUnlock: Sendable {
         } catch let error as EnclaveError {
             switch error {
             case .cancelled: throw BiometricError.cancelled
+            case .companionUnavailable:
+                // The Watch is away, locked or off the wrist: the key is fine, no refresh.
+                throw BiometricError.passwordRequired(reason: .companionUnavailable)
             case .biometryNotEnrolled, .keyInvalidated:
                 disable(accountID: accountID, reason: "invalidated")
                 throw BiometricError.passwordRequired(reason: .invalidated)

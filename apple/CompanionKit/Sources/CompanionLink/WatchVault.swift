@@ -30,6 +30,8 @@ public final class WatchVault: WatchEntriesModel {
     public private(set) var entries: [FfiCompanionEntry] = []
     public private(set) var state: WatchVaultState = .closed
 
+    /// The approval messages from the iPhone (OP-42), handed to the approval model.
+    @ObservationIgnored public var onApprovalMessage: ((CompanionMessage) -> Void)?
     @ObservationIgnored private let transport: any CompanionTransport
     @ObservationIgnored private let keys: any WatchKeyStore
     @ObservationIgnored private let payloadURL: URL
@@ -82,11 +84,7 @@ public final class WatchVault: WatchEntriesModel {
     /// Loads (or creates) the key pair, sends the public key to the iPhone and opens the stored
     /// payload.
     public func start() {
-        if !transportStarted {
-            transportStarted = true
-            transport.onMessage = { [weak self] message in self?.receive(message) }
-            transport.activate()
-        }
+        startLink()
         refreshPending = false
         if pendingWipe {
             guard finishWipe() else {
@@ -110,6 +108,15 @@ public final class WatchVault: WatchEntriesModel {
         if state == .needsPasscode { state = .closed }
         transport.sendQueued(.watchKey(publicKey))
         activate()
+    }
+
+    /// Activates the link without touching any key: at launch, so a background wake (an approval
+    /// request, OP-42) is received before the app is ever in the foreground.
+    public func startLink() {
+        guard !transportStarted else { return }
+        transportStarted = true
+        transport.onMessage = { [weak self] message in self?.receive(message) }
+        transport.activate()
     }
 
     /// Foreground: reads the key and the file and opens the vault.
@@ -162,7 +169,8 @@ public final class WatchVault: WatchEntriesModel {
         switch message {
         case .payload(let sealed): accept(sealed)
         case .wipe: wipe()
-        case .watchKey, .refreshRequest: break
+        case .watchKey, .refreshRequest, .approverCard, .watchPairResult, .watchAnswer: break
+        case .watchPair, .watchRequest, .watchForget: onApprovalMessage?(message)
         }
     }
 

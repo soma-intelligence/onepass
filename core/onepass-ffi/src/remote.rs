@@ -55,7 +55,7 @@ static META: Mutex<()> = Mutex::new(());
 /// Most Macs whose last `seq` values a phone remembers.
 const MAX_PEERS: usize = 256;
 
-fn unix_now() -> i64 {
+pub(crate) fn unix_now() -> i64 {
     time::OffsetDateTime::now_utc().unix_timestamp()
 }
 
@@ -63,7 +63,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn integrity(e: IntegrityError) -> OnePassError {
+pub(crate) fn integrity(e: IntegrityError) -> OnePassError {
     Error::Integrity(e).into()
 }
 
@@ -95,6 +95,8 @@ pub struct FfiApproverKeys {
 pub enum FfiApproverRole {
     Mac,
     Phone,
+    /// A phone's Apple Watch, listed under the phone's device id (OP-42).
+    Watch,
 }
 
 impl From<FfiApproverRole> for ApproverRole {
@@ -102,6 +104,7 @@ impl From<FfiApproverRole> for ApproverRole {
         match r {
             FfiApproverRole::Mac => ApproverRole::Mac,
             FfiApproverRole::Phone => ApproverRole::Phone,
+            FfiApproverRole::Watch => ApproverRole::Watch,
         }
     }
 }
@@ -111,6 +114,7 @@ impl From<ApproverRole> for FfiApproverRole {
         match r {
             ApproverRole::Mac => FfiApproverRole::Mac,
             ApproverRole::Phone => FfiApproverRole::Phone,
+            ApproverRole::Watch => FfiApproverRole::Watch,
         }
     }
 }
@@ -137,6 +141,8 @@ pub enum FfiRemoteKind {
     RevokeAgent,
     StopAllAgents,
     ExternalAction,
+    WatchPair,
+    WatchUnlock,
 }
 
 impl From<FfiRemoteKind> for RemoteKind {
@@ -152,6 +158,8 @@ impl From<FfiRemoteKind> for RemoteKind {
             FfiRemoteKind::RevokeAgent => RemoteKind::RevokeAgent,
             FfiRemoteKind::StopAllAgents => RemoteKind::StopAllAgents,
             FfiRemoteKind::ExternalAction => RemoteKind::ExternalAction,
+            FfiRemoteKind::WatchPair => RemoteKind::WatchPair,
+            FfiRemoteKind::WatchUnlock => RemoteKind::WatchUnlock,
         }
     }
 }
@@ -169,6 +177,8 @@ impl From<RemoteKind> for FfiRemoteKind {
             RemoteKind::RevokeAgent => FfiRemoteKind::RevokeAgent,
             RemoteKind::StopAllAgents => FfiRemoteKind::StopAllAgents,
             RemoteKind::ExternalAction => FfiRemoteKind::ExternalAction,
+            RemoteKind::WatchPair => FfiRemoteKind::WatchPair,
+            RemoteKind::WatchUnlock => FfiRemoteKind::WatchUnlock,
         }
     }
 }
@@ -324,7 +334,7 @@ pub(crate) fn identity(
     })
 }
 
-fn body_to_core(
+pub(crate) fn body_to_core(
     b: FfiRequestBody,
     unlock_eph_pub: Option<HybridKemPublic>,
     transfer_key: Option<Zeroizing<[u8; 32]>>,
@@ -345,7 +355,7 @@ fn body_to_core(
     }
 }
 
-fn body_to_ffi(b: &RequestBody) -> FfiRequestBody {
+pub(crate) fn body_to_ffi(b: &RequestBody) -> FfiRequestBody {
     FfiRequestBody {
         client: b.client.clone(),
         client_verified: b.client_verified,
@@ -366,7 +376,7 @@ fn body_to_ffi(b: &RequestBody) -> FfiRequestBody {
     }
 }
 
-fn sealed(header: &RequestHeader, blob: Vec<u8>) -> FfiSealedRequest {
+pub(crate) fn sealed(header: &RequestHeader, blob: Vec<u8>) -> FfiSealedRequest {
     FfiSealedRequest {
         request_id: header.request_id.to_vec(),
         to: id_hex(header.to),
@@ -375,7 +385,7 @@ fn sealed(header: &RequestHeader, blob: Vec<u8>) -> FfiSealedRequest {
     }
 }
 
-fn header(
+pub(crate) fn header(
     from: Id,
     to: Id,
     kind: RemoteKind,
@@ -396,7 +406,7 @@ fn header(
 }
 
 /// The active entry of `device` with `role`, or `NotFound`.
-fn entry_of(
+pub(crate) fn entry_of(
     approvers: &[ApproverEntry],
     device: Id,
     role: ApproverRole,
@@ -408,7 +418,7 @@ fn entry_of(
 }
 
 /// Two letters for a pairing, drawn without modulo bias.
-fn confirm_code() -> Result<String, OnePassError> {
+pub(crate) fn confirm_code() -> Result<String, OnePassError> {
     let mut out = String::new();
     while out.len() < 2 {
         let [b] = random_array::<1>()?;
@@ -548,6 +558,28 @@ pub fn throttle_state(db_path: String) -> Result<FfiUnlockThrottleState, OnePass
 }
 
 // ---- session side
+
+/// An AUK that does not open this account would enroll a `C` that never
+/// unlocks: checked before any enrollment.
+pub(crate) fn auk_opens_account(repo: &mut Repo, auk: &Auk) -> Result<(), OnePassError> {
+    let account = repo.account().params.account_id;
+    let params = repo
+        .store()
+        .get(RecordKind::AccountParams, account)?
+        .ok_or(OnePassError::NotFound)?;
+    let keyset = repo
+        .store()
+        .get(RecordKind::Keyset, account)?
+        .ok_or(OnePassError::NotFound)?;
+    Account::unlock_with_auk_at(
+        auk,
+        &params.data,
+        &keyset.data,
+        repo.device_state().pinned.as_ref(),
+        repo.chain().params_epoch,
+    )?;
+    Ok(())
+}
 
 pub(crate) fn this_device(repo: &Repo) -> Result<Id, OnePassError> {
     repo.this_device_id().ok_or_else(unregistered)
@@ -841,24 +873,7 @@ impl Session {
         let me = identity(keys, me)?;
         let code = confirm_code()?;
         self.with(|repo| {
-            // An AUK that does not open this account would enroll a `C`
-            // that never unlocks.
-            let account = repo.account().params.account_id;
-            let params = repo
-                .store()
-                .get(RecordKind::AccountParams, account)?
-                .ok_or(OnePassError::NotFound)?;
-            let keyset = repo
-                .store()
-                .get(RecordKind::Keyset, account)?
-                .ok_or(OnePassError::NotFound)?;
-            Account::unlock_with_auk_at(
-                &auk,
-                &params.data,
-                &keyset.data,
-                repo.device_state().pinned.as_ref(),
-                repo.chain().params_epoch,
-            )?;
+            auk_opens_account(repo, &auk)?;
             let (c, k_r) = remote_unlock::enroll(&auk, me.device_id, phone)?;
             let body = RequestBody {
                 client: "OnePass".into(),
@@ -1157,7 +1172,7 @@ impl RemoteUnlocker {
     }
 }
 
-fn locked_approvers(
+pub(crate) fn locked_approvers(
     store: &SyncStore,
 ) -> Result<onepass_core::approvers::LockedApprovers, OnePassError> {
     Ok(approvers_without_unlock(

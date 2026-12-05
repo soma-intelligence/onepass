@@ -1,3 +1,4 @@
+import CompanionLink
 import SwiftUI
 import VaultKit
 
@@ -13,11 +14,14 @@ struct SecuritySettings: View {
     private enum Prompt: Identifiable, Equatable {
         case enableBiometrics
         case watch(Bool)
+        /// "Watch tap to approve" on (OP-42): the AUK is sealed for the Watch.
+        case watchApproval
 
         var id: String {
             switch self {
             case .enableBiometrics: "biometrics"
             case .watch(let on): "watch.\(on)"
+            case .watchApproval: "watchApproval"
             }
         }
     }
@@ -133,7 +137,9 @@ struct SecuritySettings: View {
                 .disabled(!hardwareAvailable)
                 .accessibilityIdentifier("settings.biometrics")
             }
-            if personal, hardwareAvailable {
+            // A Mac without Touch ID (Mac mini, closed MacBook) shows it too when a Watch is paired:
+            // turning the Watch on is what makes the unlock above possible there (OP-41).
+            if personal, hardwareAvailable || session.environment.biometrics.canOfferWatch {
                 #if os(macOS)
                 Toggle("Apple Watch", isOn: Binding(
                     get: { settings.allowWatchUnlock },
@@ -149,6 +155,9 @@ struct SecuritySettings: View {
                 .accessibilityIdentifier("settings.watch")
                 #endif
             }
+            #if os(iOS)
+            if personal { watchApprovalRow }
+            #endif
             // Every row of the card carries a symbol, so the titles share one leading edge.
             LabeledContent {
                 Text("settings.security.passwordReminder")
@@ -228,6 +237,7 @@ struct SecuritySettings: View {
         switch prompt {
         case .enableBiometrics: "Activer \(biometry)"
         case .watch(let on): on ? "Activer l'Apple Watch" : "Désactiver l'Apple Watch"
+        case .watchApproval: "settings.watchApproval"
         }
     }
 
@@ -235,6 +245,7 @@ struct SecuritySettings: View {
         switch prompt {
         case .enableBiometrics: "Saisis ton mot de passe maître, puis confirme avec \(biometry)."
         case .watch: "Le mot de passe maître est demandé pour changer ce réglage."
+        case .watchApproval: "settings.watchApproval.promptFooter"
         }
     }
 
@@ -252,9 +263,45 @@ struct SecuritySettings: View {
                 model.updateSettings { $0.allowWatchUnlock = previous }
                 throw error
             }
+        case .watchApproval:
+            guard let approval = model.companion.watchApproval,
+                let card = model.companion.phone?.watchApproverCard
+            else { return }
+            try await approval.enroll(password: password, watchCard: card)
         }
         model.settingsChanged()
     }
+
+    #if os(iOS)
+    /// "Watch tap to approve" (OP-42), off by default. Shown on every iPhone with a watch link, with
+    /// what it does; disabled until the Watch app has sent its card (opened once on the Watch).
+    @ViewBuilder private var watchApprovalRow: some View {
+        if let approval = model.companion.watchApproval {
+            let card = model.companion.phone?.watchApproverCard
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle(isOn: Binding(
+                    get: { approval.isActive },
+                    set: { on in
+                        errorMessage = nil
+                        if on {
+                            prompt = .watchApproval
+                        } else {
+                            approval.forget()
+                            model.settingsChanged()
+                        }
+                    }
+                )) {
+                    Label("settings.watchApproval", systemImage: "applewatch")
+                }
+                .disabled(card == nil && !approval.isActive)
+                .accessibilityIdentifier("settings.watchApproval")
+                Text(card == nil && !approval.isActive ? "settings.watchApproval.needsWatchApp" : "settings.watchApproval.footer")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+    #endif
 
     /// Scrolls to the section another screen asked for (Profil > Mode d'appareil), once.
     private func focus(_ proxy: ScrollViewProxy) {

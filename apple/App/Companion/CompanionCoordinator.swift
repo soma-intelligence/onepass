@@ -20,6 +20,8 @@ final class CompanionCoordinator {
     let session: VaultSession
     /// The watch link (Task 8). Nil until wired.
     var phone: PhoneCompanion?
+    /// "Watch tap to approve" (OP-42): iPhone only, nil without a watch link.
+    private(set) var watchApproval: WatchApprovalCoordinator?
     /// Nil without the App Group (unsigned builds): nothing is published.
     private let glanceStore: GlanceStore?
     private var pending: Task<Void, Never>?
@@ -31,6 +33,28 @@ final class CompanionCoordinator {
         self.session = session
         self.glanceStore = glanceStore
         self.phone = phone
+        if let phone {
+            let approval = WatchApprovalCoordinator(vault: session)
+            approval.send = { [weak phone] outbound in
+                phone?.sendApproval(Self.message(outbound))
+            }
+            phone.onApprovalMessage = { [weak approval] message in
+                switch message {
+                case .watchAnswer(let blob): approval?.receive(answer: blob)
+                case .watchPairResult(let accepted): if !accepted { approval?.pairingDeclined() }
+                default: break
+                }
+            }
+            watchApproval = approval
+        }
+    }
+
+    static func message(_ outbound: WatchApprovalOutbound) -> CompanionMessage {
+        switch outbound {
+        case .pair(let hostID, let hostCard, let blob): .watchPair(hostID: hostID, hostCard: hostCard, blob: blob)
+        case .request(let blob): .watchRequest(blob)
+        case .forget: .watchForget
+        }
     }
 
     /// The watch link of this device: iPhone only (macOS and visionOS have no paired watch).
