@@ -13,6 +13,7 @@ pub mod read;
 pub mod ssh_agent;
 pub mod ssh_key;
 pub mod totp;
+pub mod transfer;
 pub mod travel;
 pub mod vault;
 pub mod watchtower;
