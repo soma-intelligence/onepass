@@ -200,10 +200,12 @@ fn okta_rs256_and_es256_accepted() {
     assert!(check(&t, &c).is_ok());
 }
 
+type ClaimEdit = Box<dyn Fn(&mut serde_json::Map<String, Value>)>;
+
 #[test]
 fn every_claim_refused_one_at_a_time() {
     let c = config(SsoProvider::Okta);
-    let cases: Vec<(&str, Box<dyn Fn(&mut serde_json::Map<String, Value>)>)> = vec![
+    let cases: Vec<(&str, ClaimEdit)> = vec![
         (
             "issuer",
             Box::new(|m| {

@@ -120,12 +120,12 @@ impl SsoConfigBody {
             SsoProvider::Google if self.issuer != GOOGLE_ISSUER => {
                 return Err(bad("sso config issuer"));
             }
-            SsoProvider::Entra { tenant } => {
+            SsoProvider::Entra { tenant }
                 if !is_tenant(tenant)
-                    || self.issuer != format!("https://login.microsoftonline.com/{tenant}/v2.0")
-                {
-                    return Err(bad("sso config issuer"));
-                }
+                    || self.issuer
+                        != format!("https://login.microsoftonline.com/{tenant}/v2.0") =>
+            {
+                return Err(bad("sso config issuer"));
             }
             _ => {}
         }
