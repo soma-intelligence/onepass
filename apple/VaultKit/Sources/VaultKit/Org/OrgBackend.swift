@@ -28,6 +28,44 @@ public protocol OrgBackend: Sendable {
     ) async throws -> FfiInviteLink
     func ownerKeysAvailable(session: Session, keys: DeviceKeyPair) async throws -> Bool
     func setOwners(session: Session, keys: DeviceKeyPair, owners: [String], now: Int64) async throws -> FfiOrgState
+
+    // MARK: SSO (Business E5a). SSO proves membership; none of these calls touches a vault key.
+
+    /// Reads the org's signed SSO configuration from the server and accepts it after the stored one.
+    func refreshSso() async throws -> FfiSsoConfig?
+    /// Signs `settings` as the next SSO configuration and sends it with the gate's copy (Owner, Admin).
+    func publishSso(session: Session, keys: DeviceKeyPair, settings: FfiSsoSettings, now: Int64) async throws
+        -> FfiSsoConfig
+    /// Verifies `accountID`'s join proof with `jwks`, the IdP key set this app fetched itself.
+    func verifyJoinSso(accountID: String, jwks: Data) async throws -> FfiSsoIdentity
+    func joinSsoIdentity(accountID: String) async throws -> FfiSsoIdentity?
+    /// The OIDC nonce of the join request this device last posted.
+    func joinSsoNonce() async -> String?
+    func attachJoinSsoProof(idToken: String) async throws
+    func ssoSessionRequest() async throws -> FfiSsoSessionRequest
+    /// Opens this credential's SSO session; returns its end (seconds since the epoch).
+    func openSsoSession(idToken: String, challenge: Data) async throws -> Int64
+    /// Gates every member's credential as the configuration says; how many the server missed.
+    func applySsoGates() async throws -> UInt32
+}
+
+/// Fakes and demos without SSO: no configuration, nothing to verify.
+extension OrgBackend {
+    public func refreshSso() async throws -> FfiSsoConfig? { nil }
+    public func publishSso(session: Session, keys: DeviceKeyPair, settings: FfiSsoSettings, now: Int64) async throws
+        -> FfiSsoConfig
+    {
+        throw OnePassError.NotFound
+    }
+    public func verifyJoinSso(accountID: String, jwks: Data) async throws -> FfiSsoIdentity {
+        throw OnePassError.NotFound
+    }
+    public func joinSsoIdentity(accountID: String) async throws -> FfiSsoIdentity? { nil }
+    public func joinSsoNonce() async -> String? { nil }
+    public func attachJoinSsoProof(idToken: String) async throws { throw OnePassError.NotFound }
+    public func ssoSessionRequest() async throws -> FfiSsoSessionRequest { throw OnePassError.NotFound }
+    public func openSsoSession(idToken: String, challenge: Data) async throws -> Int64 { throw OnePassError.NotFound }
+    public func applySsoGates() async throws -> UInt32 { 0 }
 }
 
 /// `OrgBackend` over the FFI's `OrgClient`, each call on the core thread (it blocks on the network).
@@ -120,5 +158,45 @@ public struct FfiOrgBackend: OrgBackend {
         try await CoreThread.run { [client] in
             try client.setOwners(session: session, classical: keys.classical, pq: keys.pq, owners: owners, now: now)
         }
+    }
+
+    public func refreshSso() async throws -> FfiSsoConfig? {
+        try await CoreThread.run { [client] in try client.refreshSso() }
+    }
+
+    public func publishSso(
+        session: Session, keys: DeviceKeyPair, settings: FfiSsoSettings, now: Int64
+    ) async throws -> FfiSsoConfig {
+        try await CoreThread.run { [client] in
+            try client.publishSso(session: session, classical: keys.classical, pq: keys.pq, settings: settings, now: now)
+        }
+    }
+
+    public func verifyJoinSso(accountID: String, jwks: Data) async throws -> FfiSsoIdentity {
+        try await CoreThread.run { [client] in try client.verifyJoinSso(accountId: accountID, jwks: jwks) }
+    }
+
+    public func joinSsoIdentity(accountID: String) async throws -> FfiSsoIdentity? {
+        try await CoreThread.run { [client] in try client.joinSsoIdentity(accountId: accountID) }
+    }
+
+    public func joinSsoNonce() async -> String? {
+        (try? await CoreThread.run { [client] in client.joinSsoNonce() }) ?? nil
+    }
+
+    public func attachJoinSsoProof(idToken: String) async throws {
+        try await CoreThread.run { [client] in try client.attachJoinSsoProof(idToken: idToken) }
+    }
+
+    public func ssoSessionRequest() async throws -> FfiSsoSessionRequest {
+        try await CoreThread.run { [client] in try client.ssoSessionRequest() }
+    }
+
+    public func openSsoSession(idToken: String, challenge: Data) async throws -> Int64 {
+        try await CoreThread.run { [client] in try client.openSsoSession(idToken: idToken, challenge: challenge) }
+    }
+
+    public func applySsoGates() async throws -> UInt32 {
+        try await CoreThread.run { [client] in try client.applySsoGates() }
     }
 }

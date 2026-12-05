@@ -11,7 +11,7 @@
 - OP-3 P2 Configuration 2FA et passkeys par site (vague 2, pack de sites) `since:2026-11-15`
   Reste : plan vague 2 écrit (10 tâches), code du site pack, parseur core et recettes non faits ; vagues 0 et 1 sur main locale non poussée.
 - OP-4 P2 OnePass Business E0 + E1 (organisations) `since:2026-11-13`
-  Reste : branche feat/business-e0-e1 non poussée, migrations non appliquées, pas de deno check, CI org_e2e en échec (wasm proto à recommiter), clé d'appareil à lier au roster (E2).
+  Reste : PR #36 open, not merged; OAuth clients, hosted migration and edge function deploy wait on Quentin; E5b crypto unlock and managed mailbox gating later
 - OP-5 P2 Guarded Kit : serveur de realms `since:2026-11-20`
   Reste : client complet sur la PR #12 ; serveur HTTP des 3 realms (Azure, AWS, GCP) à construire, pinned_realms() vide ; Quentin doit valider le coût des 3 realms avant déploiement.
 - OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27`
@@ -24,7 +24,7 @@
 - OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
   Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
-  Reste : fusionnée dans main local (b795bf686), N2 corrigé, flag CLEON_STORE_BUILD toujours éteint. Avant de l'activer : décisions fondateur (gratuits actuels SSH/MCP, organisations sans Stripe, page somalabs.me/onepass/business), produits ASC, test sandbox sur appareil. Puis Stripe (étape 5).
+  Reste : sur main (GitHub d546f1d84), flag CLEON_STORE_BUILD éteint. Décisions 2026-12-04 : SSH/MCP passent en Pro pour tous (pas de maintien gratuit), soumission App Store après Stripe (Business compris), publier somalabs.me/onepass/business avant, test sandbox sur iPhone avant. Prochaine étape : Stripe (étape 5).
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France

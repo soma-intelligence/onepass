@@ -100,6 +100,7 @@ pub fn invite_member(
         roles,
         state: MemberState::Invited,
         devices: Vec::new(),
+        mailbox_credential: [0; 32],
     };
     match next
         .members
@@ -172,6 +173,12 @@ pub struct SignedJoinRequest {
     pub body: JoinRequestBody,
     /// By `body.devices[0]` under `ORG_JOIN_DOMAIN` over `postcard(body)`.
     pub device_sig: HybridSignature,
+    /// An OIDC ID token (compact form, UTF-8) whose nonce is
+    /// `sso_join_nonce(postcard(body))`, or empty. Outside the signature:
+    /// the IdP's own signature and the nonce bind it to this body (spec
+    /// 2026-12-04 3.4, ruling S6). At most `MAX_ID_TOKEN_BYTES`.
+    #[serde(with = "serde_bytes")]
+    pub sso_proof: Vec<u8>,
 }
 
 impl SignedJoinRequest {
@@ -189,6 +196,11 @@ impl SignedJoinRequest {
         }
         let req: SignedJoinRequest = decode_strict_with(b, bad("join request"))?;
         req.body.check()?;
+        if req.sso_proof.len() > super::MAX_ID_TOKEN_BYTES
+            || std::str::from_utf8(&req.sso_proof).is_err()
+        {
+            return Err(bad("join request sso proof"));
+        }
         check_hybrid_sig(&req.device_sig)?;
         Ok(req)
     }
@@ -204,7 +216,11 @@ pub fn sign_join_request(body: JoinRequestBody, keys: &DeviceKeys) -> Result<Sig
         .sign_pub
         .verify(ORG_JOIN_DOMAIN, &msg, &device_sig)
         .map_err(|_| invalid("join request signer", "keys do not match devices[0]"))?;
-    Ok(SignedJoinRequest { body, device_sig })
+    Ok(SignedJoinRequest {
+        body,
+        device_sig,
+        sso_proof: Vec::new(),
+    })
 }
 
 /// A verified join request, what `activate_member` writes into the roster:
@@ -220,9 +236,41 @@ pub struct VerifiedJoin {
     display_name: String,
     mailbox_credential: [u8; 32],
     account_kem_pub: HybridKemPublic,
+    /// The request's encoded body (what the SSO nonce hashes), its issue
+    /// time and its unverified SSO proof.
+    body_bytes: Vec<u8>,
+    issued_at: i64,
+    sso_proof: Vec<u8>,
 }
 
 impl VerifiedJoin {
+    /// Verifies the request's SSO proof against `config` and the IdP's
+    /// `jwks`, judged at the request's `issued_at` (ruling S7). No proof is
+    /// `Integrity(OrgSsoRequired)`; a bad one `Integrity(OrgSsoToken)`.
+    pub fn verify_sso(
+        &self,
+        jwks: &[u8],
+        config: &super::SsoConfigBody,
+    ) -> Result<super::VerifiedIdentity> {
+        if self.sso_proof.is_empty() {
+            return Err(crate::IntegrityError::OrgSsoRequired.into());
+        }
+        let token = std::str::from_utf8(&self.sso_proof)
+            .map_err(|_| crate::Error::from(crate::IntegrityError::OrgSsoToken))?;
+        super::verify_id_token(
+            token,
+            jwks,
+            config,
+            &super::sso_join_nonce(&self.body_bytes),
+            self.issued_at,
+        )
+    }
+
+    /// The request carries an SSO proof (not verified by this).
+    pub fn has_sso_proof(&self) -> bool {
+        !self.sso_proof.is_empty()
+    }
+
     pub fn account_id(&self) -> Id {
         self.account_id
     }
@@ -338,6 +386,9 @@ pub fn verify_join_request(
         display_name: body.display_name.clone(),
         mailbox_credential: body.mailbox_credential,
         account_kem_pub: body.account_kem_pub.clone(),
+        body_bytes: body.encode(),
+        issued_at: body.issued_at,
+        sso_proof: req.sso_proof.clone(),
     })
 }
 
@@ -363,6 +414,7 @@ pub fn activate_member(prev: &RosterBody, joined: &VerifiedJoin) -> Result<Roste
     m.account_identity_pub = Some(joined.account_identity_pub.clone());
     m.devices = devices;
     m.account_kem_hash = member_kem_hash(&joined.account_kem_pub);
+    m.mailbox_credential = joined.mailbox_credential;
     m.state = MemberState::Active;
     next.check()?;
     Ok(next)

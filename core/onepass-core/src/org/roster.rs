@@ -130,6 +130,10 @@ pub struct OrgMember {
     pub state: MemberState,
     /// `DevicePublic::fingerprint()` of the member's devices, sorted, unique.
     pub devices: Vec<DeviceFpr>,
+    /// Ed25519 public key of the member's org mailbox credential (E2): zero
+    /// while Invited and for an owner without one; unique when non-zero;
+    /// kept on Removed so any admin device knows what to revoke.
+    pub mailbox_credential: [u8; 32],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -209,6 +213,16 @@ impl RosterBody {
         if all.windows(2).any(|w| w[0] == w[1]) {
             return Err(bad("roster device held twice"));
         }
+        let mut keys: Vec<&[u8; 32]> = self
+            .members
+            .iter()
+            .map(|m| &m.mailbox_credential)
+            .filter(|k| **k != [0; 32])
+            .collect();
+        keys.sort_unstable();
+        if keys.windows(2).any(|w| w[0] == w[1]) {
+            return Err(bad("roster credential held twice"));
+        }
         Ok(())
     }
 }
@@ -244,6 +258,7 @@ fn check_member(m: &OrgMember) -> Result<()> {
             if m.account_identity_pub.is_some()
                 || !m.devices.is_empty()
                 || m.account_kem_hash != [0; 32]
+                || m.mailbox_credential != [0; 32]
                 || m.invite_commit == [0; 32]
             {
                 return Err(bad("invited member shape"));

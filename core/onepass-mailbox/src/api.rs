@@ -97,6 +97,33 @@ pub trait MailboxApi: Send {
     /// one again changes nothing. Another mailbox may hold it too.
     fn set_locator(&self, locator: [u8; 16]) -> Result<(), MailboxError>;
 
+    /// `GET /v1/mailboxes/{m}/org-sso` (Business E5a): the org's signed
+    /// SSO configuration, `None` when it has none. A target without the
+    /// route answers `Malformed`.
+    fn org_sso(&self) -> Result<Option<Vec<u8>>, MailboxError> {
+        Err(MailboxError::Malformed("org sso unsupported"))
+    }
+
+    /// `PUT /v1/mailboxes/{m}/org-sso` (manager).
+    fn set_org_sso(
+        &self,
+        _signed: &[u8],
+        _config: &crate::OrgSsoServerConfig,
+    ) -> Result<(), MailboxError> {
+        Err(MailboxError::Malformed("org sso unsupported"))
+    }
+
+    /// `POST /v1/mailboxes/{m}/org-sso/session`: the session's end.
+    fn open_sso_session(&self, _id_token: &str, _challenge: [u8; 16]) -> Result<i64, MailboxError> {
+        Err(MailboxError::Malformed("org sso unsupported"))
+    }
+
+    /// `PUT /v1/mailboxes/{m}/org-sso/gate/{c}` (manager): gate or ungate a
+    /// member credential on the org's SSO session.
+    fn set_sso_gate(&self, _credential: CredentialId, _gated: bool) -> Result<(), MailboxError> {
+        Err(MailboxError::Malformed("org sso unsupported"))
+    }
+
     /// `DELETE /v1/mailboxes/{m}`. A child mailbox: its owner deletes it at
     /// any time (stop sharing, the end of a transfer, sharing spec 13.8).
     /// An account mailbox: the credential that created it, still a
@@ -245,6 +272,26 @@ impl MailboxApi for MailboxClient {
         MailboxClient::set_locator(self, locator)
     }
 
+    fn org_sso(&self) -> Result<Option<Vec<u8>>, MailboxError> {
+        MailboxClient::org_sso(self)
+    }
+
+    fn set_org_sso(
+        &self,
+        signed: &[u8],
+        config: &crate::OrgSsoServerConfig,
+    ) -> Result<(), MailboxError> {
+        MailboxClient::set_org_sso(self, signed, config)
+    }
+
+    fn open_sso_session(&self, id_token: &str, challenge: [u8; 16]) -> Result<i64, MailboxError> {
+        MailboxClient::open_sso_session(self, id_token, challenge)
+    }
+
+    fn set_sso_gate(&self, credential: CredentialId, gated: bool) -> Result<(), MailboxError> {
+        MailboxClient::set_sso_gate(self, credential, gated)
+    }
+
     fn abandon(&self) -> Result<(), MailboxError> {
         MailboxClient::abandon(self)
     }
@@ -366,6 +413,26 @@ impl<T: MailboxApi + ?Sized> MailboxApi for Box<T> {
 
     fn set_locator(&self, locator: [u8; 16]) -> Result<(), MailboxError> {
         (**self).set_locator(locator)
+    }
+
+    fn org_sso(&self) -> Result<Option<Vec<u8>>, MailboxError> {
+        (**self).org_sso()
+    }
+
+    fn set_org_sso(
+        &self,
+        signed: &[u8],
+        config: &crate::OrgSsoServerConfig,
+    ) -> Result<(), MailboxError> {
+        (**self).set_org_sso(signed, config)
+    }
+
+    fn open_sso_session(&self, id_token: &str, challenge: [u8; 16]) -> Result<i64, MailboxError> {
+        (**self).open_sso_session(id_token, challenge)
+    }
+
+    fn set_sso_gate(&self, credential: CredentialId, gated: bool) -> Result<(), MailboxError> {
+        (**self).set_sso_gate(credential, gated)
     }
 
     fn abandon(&self) -> Result<(), MailboxError> {

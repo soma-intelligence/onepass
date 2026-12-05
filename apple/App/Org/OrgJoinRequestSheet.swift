@@ -26,6 +26,9 @@ struct OrgJoinRequestSheet: View {
                 } footer: {
                     Text("org.request.code")
                 }
+                if let sso = org.sso, sso.settings.joinRequired || request.hasSsoProof {
+                    ssoSection(sso)
+                }
                 Section {
                     ForEach(request.devices, id: \.fingerprint) { OrgDeviceRow(device: $0) }
                 } header: {
@@ -60,6 +63,47 @@ struct OrgJoinRequestSheet: View {
         .frame(minWidth: 440, minHeight: 460)
         #endif
         .sheet(item: $confirmation) { OrgConfirmSheet(confirmation: $0, completed: { dismiss() }) }
+    }
+
+    /// The IdP identity behind the request: verified on this device with keys it fetched itself.
+    @ViewBuilder private func ssoSection(_ sso: FfiSsoConfig) -> some View {
+        let provider = OrgSso.displayName(sso.settings)
+        Section {
+            if let identity = org.ssoIdentities[request.accountId] {
+                Label(String(localized: "org.request.ssoVerified \(provider) \(identity.email)"), systemImage: "checkmark.seal.fill")
+                    .foregroundStyle(.green)
+                    .accessibilityIdentifier("org.request.ssoVerified")
+            } else if request.hasSsoProof {
+                Button {
+                    verifySso()
+                } label: {
+                    Label(String(localized: "org.request.ssoVerify \(provider)"), systemImage: "person.badge.key")
+                }
+                .disabled(preparing)
+                .accessibilityIdentifier("org.request.ssoVerify")
+            } else {
+                Label("org.request.ssoMissing", systemImage: "exclamationmark.circle")
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("org.request.ssoMissing")
+            }
+        } header: {
+            Text("org.sso.title")
+        } footer: {
+            if sso.settings.joinRequired { Text("org.request.ssoRequired") }
+        }
+    }
+
+    private func verifySso() {
+        preparing = true
+        errorMessage = nil
+        Task {
+            defer { preparing = false }
+            do {
+                _ = try await org.verifySsoProof(request)
+            } catch {
+                errorMessage = OrgActionError(error).message
+            }
+        }
     }
 
     /// Active with no extra role; roles are changed afterwards from the member's page.

@@ -78,6 +78,7 @@ fn fx() -> &'static Fx {
             roles: RoleSet::of(&[Role::UserManager]),
             state: MemberState::Invited,
             devices: vec![],
+            mailbox_credential: [0; 32],
         });
         r2.members.sort_by_key(|m| m.account_id);
         let mut r3 = r2.next().unwrap();
@@ -227,6 +228,8 @@ fn join_round_trip() {
     assert_eq!(m.account_identity_pub.as_ref(), Some(&f.joiner.identity));
     assert_eq!(m.devices, vec![f.joiner.device.fingerprint()]);
     assert_eq!(m.roles, RoleSet::of(&[Role::UserManager]));
+    // E2: the request's org mailbox credential is bound in the roster.
+    assert_eq!(m.mailbox_credential, *joined.mailbox_credential());
     // Everything else kept.
     let mut rest = r5.clone();
     rest.members
@@ -324,6 +327,7 @@ fn join_signed_by_other_device_refused() {
     let forged = SignedJoinRequest {
         device_sig: d.keys.sign(ORG_JOIN_DOMAIN, &msg).unwrap(),
         body: b,
+        sso_proof: Vec::new(),
     };
     integrity(verify(&forged), IntegrityError::Signature, "other device");
     // A signature under another domain fails too.
@@ -335,6 +339,7 @@ fn join_signed_by_other_device_refused() {
             .sign(b"onepass/org-roster/v1", &msg)
             .unwrap(),
         body: body(),
+        sso_proof: Vec::new(),
     };
     integrity(
         verify(&wrong_domain),
@@ -1493,4 +1498,120 @@ fn frontier_roster_without_checkpoint_not_committed() {
     let moved = pin.advance(&lineage, &list).unwrap();
     assert_eq!(moved.roster_seq(), Some(7));
     assert_eq!(moved.roster().unwrap().hash(), f.r7_g0.body.hash());
+}
+
+// ------------------------------------------------------ SSO proof (E5a)
+
+mod sso_proof {
+    use super::*;
+    use aws_lc_rs::rand::SystemRandom;
+    use aws_lc_rs::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair};
+    use data_encoding::BASE64URL_NOPAD as B64;
+    use onepass_core::org::{SsoConfigBody, SsoJoin, SsoProvider, sso_join_nonce};
+    use serde_json::json;
+
+    fn config() -> SsoConfigBody {
+        SsoConfigBody {
+            format: 1,
+            org_id: ORG,
+            seq: 1,
+            prev_hash: [0; 32],
+            provider: SsoProvider::Generic,
+            issuer: "https://idp.acme.com".into(),
+            client_id: "cleon".into(),
+            domains: vec!["acme.com".into()],
+            join: SsoJoin::Required,
+            session_hours: 0,
+            issued_at: 0,
+        }
+    }
+
+    fn key() -> &'static EcdsaKeyPair {
+        static CELL: OnceLock<EcdsaKeyPair> = OnceLock::new();
+        CELL.get_or_init(|| EcdsaKeyPair::generate(&ECDSA_P256_SHA256_FIXED_SIGNING).unwrap())
+    }
+
+    fn jwks() -> Vec<u8> {
+        let pt = key().public_key().as_ref();
+        serde_json::to_vec(&json!({ "keys": [{ "kty": "EC", "kid": "k", "crv": "P-256",
+            "x": B64.encode(&pt[1..33]), "y": B64.encode(&pt[33..65]) }] }))
+        .unwrap()
+    }
+
+    fn token(nonce: &str, iat: i64) -> Vec<u8> {
+        let h = B64.encode(br#"{"alg":"ES256","kid":"k"}"#);
+        let c = B64.encode(
+            &serde_json::to_vec(&json!({
+                "iss": "https://idp.acme.com", "aud": "cleon", "sub": "u1",
+                "iat": iat, "exp": iat + 300, "nonce": nonce,
+                "email": "camille@acme.com", "email_verified": true,
+            }))
+            .unwrap(),
+        );
+        let input = format!("{h}.{c}");
+        let sig = key().sign(&SystemRandom::new(), input.as_bytes()).unwrap();
+        format!("{input}.{}", B64.encode(sig.as_ref())).into_bytes()
+    }
+
+    fn with_proof(proof: Vec<u8>) -> SignedJoinRequest {
+        SignedJoinRequest {
+            sso_proof: proof,
+            ..request().clone()
+        }
+    }
+
+    #[test]
+    fn proof_bound_to_the_request_verifies() {
+        let req = request();
+        let nonce = sso_join_nonce(&req.body.encode());
+        let joined = verify(&with_proof(token(&nonce, req.body.issued_at))).unwrap();
+        assert!(joined.has_sso_proof());
+        let id = joined.verify_sso(&jwks(), &config()).unwrap();
+        assert_eq!(id.email, "camille@acme.com");
+        assert_eq!(id.subject, "u1");
+        // The wire keeps it.
+        let wire = with_proof(token(&nonce, req.body.issued_at)).encode();
+        assert!(
+            !SignedJoinRequest::decode(&wire)
+                .unwrap()
+                .sso_proof
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn missing_or_foreign_proof_refused() {
+        let req = request();
+        let joined = verify(req).unwrap();
+        assert!(!joined.has_sso_proof());
+        integrity(
+            joined.verify_sso(&jwks(), &config()),
+            IntegrityError::OrgSsoRequired,
+            "no proof",
+        );
+        // A token minted for another request (other nonce).
+        let other = sso_join_nonce(b"another body");
+        let joined = verify(&with_proof(token(&other, req.body.issued_at))).unwrap();
+        integrity(
+            joined.verify_sso(&jwks(), &config()),
+            IntegrityError::OrgSsoToken,
+            "other nonce",
+        );
+        // A token that had expired when the request was issued.
+        let nonce = sso_join_nonce(&req.body.encode());
+        let joined = verify(&with_proof(token(&nonce, req.body.issued_at - 3600))).unwrap();
+        integrity(
+            joined.verify_sso(&jwks(), &config()),
+            IntegrityError::OrgSsoToken,
+            "stale",
+        );
+    }
+
+    #[test]
+    fn proof_shape_refused_on_decode() {
+        let big = with_proof(vec![b'a'; 8 * 1024 + 1]).encode();
+        assert!(SignedJoinRequest::decode(&big).is_err());
+        let binary = with_proof(vec![0xFF, 0xFE]).encode();
+        assert!(SignedJoinRequest::decode(&binary).is_err());
+    }
 }
