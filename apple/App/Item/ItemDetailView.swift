@@ -57,6 +57,8 @@ struct ItemDetailView: View {
     /// Key-use log of the "Utilisation" section, tagged with its item so a switch never shows the
     /// previous item's log (newest first; labels, clients and devices only, never a value).
     @State private var keyUses: (itemID: String, uses: [FfiKeyUse]) = ("", [])
+    /// The item's agent policy ("Agents IA"), loaded with the key-use log.
+    @State private var agentPolicy: (itemID: String, policy: FfiAgentPolicy?) = ("", nil)
     /// "Copier en JSON" asks first: the JSON holds every secret of the item.
     @State private var confirmCopyJSON = false
     /// The identity color of the item shown (iPhone and iPad), computed once when the header
@@ -262,13 +264,7 @@ struct ItemDetailView: View {
                             setWatchtowerExclusion(check, excluded: excluded, item)
                         }
                     }
-                    KeyUseSection(
-                        uses: keyUses.itemID == item.id ? keyUses.uses : [],
-                        editable: item.trashedAt == nil && !standalone,
-                        reload: { await loadKeyUses(item) },
-                        clear: { await clearKeyUses(item) }
-                    )
-                    .id(item.id)
+                    usageSections(item)
                 }
                 footer(item)
             }
@@ -569,6 +565,59 @@ struct ItemDetailView: View {
         guard !locked(item) else { return }
         let uses = (try? await session.itemKeyUses(vaultID: item.vaultId, itemID: item.id)) ?? []
         keyUses = (item.id, uses)
+        let policy = try? await session.itemAgentPolicy(vaultID: item.vaultId, itemID: item.id)
+        agentPolicy = (item.id, policy)
+    }
+
+    /// "Utilisation" (key-use log) and "Agents IA" (agent policy), split out of the body so the
+    /// type checker keeps up with it.
+    @ViewBuilder
+    private func usageSections(_ item: FfiItem) -> some View {
+        KeyUseSection(
+            uses: keyUses.itemID == item.id ? keyUses.uses : [],
+            editable: item.trashedAt == nil && !standalone,
+            reload: { await loadKeyUses(item) },
+            clear: { await clearKeyUses(item) }
+        )
+        .id(item.id)
+        if item.trashedAt == nil {
+            AgentPolicySection(
+                policy: agentPolicy.itemID == item.id ? agentPolicy.policy : nil,
+                editable: !standalone,
+                agents: pairedAgents,
+                save: { await saveAgentPolicy($0, item) },
+                revoke: { await revokeAgentAccess(item) }
+            )
+            .id("agentPolicy-\(item.id)")
+        }
+    }
+
+    /// Paired agents offered as picks in the agent policy editor: the Mac knows them, other
+    /// devices offer none (ids can still be typed).
+    private var pairedAgents: [FfiAgent] {
+        #if os(macOS)
+        model.developerAgents.agents
+        #else
+        []
+        #endif
+    }
+
+    private func saveAgentPolicy(_ policy: FfiAgentPolicy, _ item: FfiItem) async {
+        do {
+            let saved = try await session.setItemAgentPolicy(vaultID: item.vaultId, itemID: item.id, policy: policy)
+            agentPolicy = (item.id, saved)
+        } catch {
+            showToast(VaultError(error).localizedMessage)
+        }
+    }
+
+    private func revokeAgentAccess(_ item: FfiItem) async {
+        do {
+            let saved = try await session.revokeItemAgentAccess(vaultID: item.vaultId, itemID: item.id)
+            agentPolicy = (item.id, saved)
+        } catch {
+            showToast(VaultError(error).localizedMessage)
+        }
     }
 
     private func clearKeyUses(_ item: FfiItem) async {

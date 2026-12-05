@@ -4,12 +4,13 @@
 //! (`allow_generate`).
 //!
 //! Order of the checks, always: arguments, pairing, visibility, scope,
-//! then [`McpTools::approve`] (audit log usable, rate limits, grants,
-//! prompt), strong authentication for `reveal_secret` and `totp_code`,
-//! action. Every reference is located (vault, live item, field) before
+//! the items' agent policies, then [`McpTools::approve`] (audit log
+//! usable, rate limits, grants, prompt), strong authentication for
+//! `reveal_secret` and `totp_code`, action. Every reference is located (vault, live item, field) before
 //! anyone is asked, and no value is read before the user approves: a
 //! request the policy refuses never reaches the approver.
 
+use super::item_policy::{GrantUse, OUTCOME_GRANT_RATE_CAPPED};
 use super::{Call, CallResult, McpTools, Refusal};
 use crate::mask::mask;
 use crate::policy::Scope;
@@ -23,8 +24,8 @@ use onepass_core::generator::{
     CharsetOptions, PassphraseOptions, Recipe, Wordlist, entropy_bits, generate,
 };
 use onepass_core::model::{
-    Field, FieldType, FieldValue, Item, ItemType, ItemUrl, KeyUseAction, MatchRule, new_item,
-    validate,
+    AgentTool, Field, FieldType, FieldValue, Item, ItemType, ItemUrl, KeyUseAction, MatchRule,
+    new_item, validate,
 };
 use onepass_core::reference::{SecretRef, otp_field_of};
 use onepass_core::totp::{
@@ -406,6 +407,9 @@ impl<P: VaultPort> McpTools<P> {
         if self.audit.ready().is_err() {
             return Err(Refusal::AuditUnusable);
         }
+        // An item whose agent policy asks every use leaves no grant behind
+        // (agent policy spec 2026-12-04).
+        let remember_allowed = remember_allowed && call.grant_shape.remember;
         let key = key.filter(|_| remember_allowed).map(|k| self.grant_key(&k));
         if let Some(k) = &key {
             let check = self.grants.lock().unwrap_or_else(|e| e.into_inner()).check(
@@ -417,10 +421,18 @@ impl<P: VaultPort> McpTools<P> {
                 k,
             );
             match check {
-                GrantCheck::Valid(_) => {
-                    call.decision = "remembered";
-                    return Ok(());
-                }
+                // The items' policies may still void, exhaust or cap it.
+                GrantCheck::Valid(g) => match self.use_grant(&g, call) {
+                    GrantUse::Covers => {
+                        call.decision = "remembered";
+                        return Ok(());
+                    }
+                    GrantUse::Revoked => self.record(client, action, call, OUTCOME_GRANT_REVOKED),
+                    GrantUse::Expired => self.record(client, action, call, OUTCOME_GRANT_EXPIRED),
+                    GrantUse::RateCapped => {
+                        self.record(client, action, call, OUTCOME_GRANT_RATE_CAPPED)
+                    }
+                },
                 GrantCheck::Expired => self.record(client, action, call, OUTCOME_GRANT_EXPIRED),
                 GrantCheck::Revoked => self.record(client, action, call, OUTCOME_GRANT_REVOKED),
                 GrantCheck::None => {}
@@ -488,6 +500,11 @@ impl<P: VaultPort> McpTools<P> {
             }
             Decision::AllowFor(d) if key.is_some() => {
                 let d = d.min(MAX_GRANT_TTL);
+                // The items' policies may shorten the grant further.
+                let d = match call.grant_shape.ttl_secs {
+                    Some(t) => d.min(Duration::from_secs(u64::from(t))),
+                    None => d,
+                };
                 call.decision = label(decision_label(&Decision::AllowFor(d)));
                 let req = GrantRequest {
                     client_id: self.client.client_id.clone(),
@@ -503,9 +520,13 @@ impl<P: VaultPort> McpTools<P> {
                     d,
                 );
                 // The user allowed this request: it goes ahead even if the
-                // grant could not be stored (the next one asks again).
-                if let Err(err) = added {
-                    eprintln!("onepass mcp: grant not recorded: {err}");
+                // grant could not be stored (the next one asks again). The
+                // approved use counts toward the items' caps.
+                match added {
+                    Ok(g) => {
+                        let _ = self.count_use(&g.id, call);
+                    }
+                    Err(err) => eprintln!("onepass mcp: grant not recorded: {err}"),
                 }
                 Ok(())
             }
@@ -635,6 +656,15 @@ impl<P: VaultPort> McpTools<P> {
                 })
         });
 
+        let items: Vec<&Item> = located.iter().map(|l| &l.item).collect();
+        self.item_policy_gate(
+            AgentTool::RunWithSecrets,
+            &items,
+            identity.as_ref().map(|id| id.path.as_str()),
+            None,
+            call,
+        )?;
+
         let mut details = Vec::new();
         push_detail(&mut details, "command", &shown);
         if let Some(id) = &identity {
@@ -743,6 +773,8 @@ impl<P: VaultPort> McpTools<P> {
         }
 
         let located = self.locate_for_use(refs.iter().map(|(_, r)| r.as_str()), call)?;
+        let items: Vec<&Item> = located.iter().map(|l| &l.item).collect();
+        self.item_policy_gate(AgentTool::FillTemplate, &items, None, None, call)?;
 
         let mut details = Vec::new();
         push_detail(&mut details, "template", template_path);
@@ -934,6 +966,7 @@ impl<P: VaultPort> McpTools<P> {
         // base32) is refused here, never after the user said yes.
         let cfg =
             otp_config(&field.value).ok_or_else(|| invalid("unsupported one-time password"))?;
+        self.item_policy_gate(AgentTool::TotpCode, &[&l.item], None, None, call)?;
         self.approve(
             client,
             "totp_code",
@@ -966,6 +999,7 @@ impl<P: VaultPort> McpTools<P> {
         let l = self.locate(str_arg(args, "reference").unwrap_or_default(), call)?;
         self.require(&l.vault, Scope::Reveal)?;
         self.require_seed_scope(&l)?;
+        self.item_policy_gate(AgentTool::RevealSecret, &[&l.item], None, None, call)?;
         self.approve(
             client,
             "reveal_secret",

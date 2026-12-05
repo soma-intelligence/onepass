@@ -75,6 +75,7 @@ impl<S: RecordStore> Repository<S> {
         item.usage.clear();
         item.usage_forgotten.clear();
         item.key_uses = Default::default();
+        item.agent_policy = Default::default();
         item.attachments.clear();
         item.custom_icon = None;
         let plain = zeroize::Zeroizing::new(

@@ -53,8 +53,8 @@ pub use control::{
 };
 pub use display::sanitize_for_display;
 pub use grants::{
-    DEFAULT_GRANT_TTL, GRANTS_DOMAIN, Grant, GrantCheck, GrantRequest, GrantStore, MAX_GRANT_TTL,
-    Revoke, RevokeOutcome, RevokedGrant,
+    DEFAULT_GRANT_TTL, GRANTS_DOMAIN, Grant, GrantCheck, GrantRequest, GrantStore, MAX_GRANT_ITEMS,
+    MAX_GRANT_TTL, MAX_USE_TIMES, Revoke, RevokeOutcome, RevokedGrant, USE_WINDOW_SECS,
 };
 pub use limits::{Admit, Gated, Kind, LIMIT_ENV_VARS, Limits, PromptGate, Throttle};
 pub use signed::{open_config, seal_config};

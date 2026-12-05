@@ -12,6 +12,7 @@ use crate::account::Account;
 use crate::crypto::{
     Aad, BlobKind, HybridKemSecret, SymmetricKey, open, seal, unwrap_key, wrap_key,
 };
+use crate::model::agent_policy::{AgentPolicySlot, AgentPolicyTrailer};
 use crate::model::events::{EventKind, ItemTrailer};
 use crate::model::key_use::KeyUseTrailer;
 use crate::model::usage::UsageTrailer;
@@ -98,19 +99,30 @@ fn item_aad(item_id: Id, vault_id: Id) -> Aad {
 /// no reallocation leaves copies of the plaintext behind. An item with
 /// events gets them after, as an `ItemTrailer` (see `model::events`), an
 /// item with usage gets an `ItemTrailer` (even empty) then a `UsageTrailer`
-/// (see `model::usage`), and an item with a key-use log gets both of those
-/// (even empty) then a `KeyUseTrailer` (see `model::key_use`): an item
-/// without any of them is written exactly as before events existed.
+/// (see `model::usage`), an item with a key-use log gets both of those
+/// (even empty) then a `KeyUseTrailer` (see `model::key_use`), and an item
+/// with an agent policy gets all three (even empty) then an
+/// `AgentPolicyTrailer` (see `model::agent_policy`), or the bytes of one this
+/// build could not read, unchanged: an item without any of them is written
+/// exactly as before events existed.
 fn encode_item(version: u64, item: &Item) -> Result<Zeroizing<Vec<u8>>> {
     const BAD: Error = Error::InvalidFormat("item");
     let value = (version, item);
-    let has_key_uses = !item.key_uses.is_empty();
+    let has_policy = !item.agent_policy.is_none();
+    let has_key_uses = !item.key_uses.is_empty() || has_policy;
     let has_usage = !item.usage.is_empty() || !item.usage_forgotten.is_empty() || has_key_uses;
     let trailer = (!item.events.is_empty() || has_usage).then(|| ItemTrailer {
         events: item.events.clone(),
     });
     let usage = has_usage.then(|| item.usage_trailer());
     let key_uses = has_key_uses.then(|| item.key_use_trailer());
+    let policy: Option<Zeroizing<Vec<u8>>> = match &item.agent_policy {
+        AgentPolicySlot::None => None,
+        AgentPolicySlot::Set(p) => Some(Zeroizing::new(
+            postcard::to_allocvec(&AgentPolicyTrailer::V1(p.clone())).map_err(|_| BAD)?,
+        )),
+        AgentPolicySlot::Unreadable(bytes) => Some(Zeroizing::new(bytes.clone())),
+    };
     let head = postcard::experimental::serialized_size(&value).map_err(|_| BAD)?;
     let mid = match &trailer {
         Some(t) => postcard::experimental::serialized_size(t).map_err(|_| BAD)?,
@@ -124,10 +136,12 @@ fn encode_item(version: u64, item: &Item) -> Result<Zeroizing<Vec<u8>>> {
         Some(k) => postcard::experimental::serialized_size(k).map_err(|_| BAD)?,
         None => 0,
     };
-    let mut buf = Zeroizing::new(vec![0u8; head + mid + tail + last]);
+    let extra = policy.as_ref().map_or(0, |p| p.len());
+    let mut buf = Zeroizing::new(vec![0u8; head + mid + tail + last + extra]);
     let (first, rest) = buf.split_at_mut(head);
     let (second, rest) = rest.split_at_mut(mid);
-    let (third, fourth) = rest.split_at_mut(tail);
+    let (third, rest) = rest.split_at_mut(tail);
+    let (fourth, fifth) = rest.split_at_mut(last);
     postcard::to_slice(&value, first).map_err(|_| BAD)?;
     if let Some(t) = &trailer {
         postcard::to_slice(t, second).map_err(|_| BAD)?;
@@ -138,18 +152,24 @@ fn encode_item(version: u64, item: &Item) -> Result<Zeroizing<Vec<u8>>> {
     if let Some(k) = &key_uses {
         postcard::to_slice(k, fourth).map_err(|_| BAD)?;
     }
+    if let Some(p) = &policy {
+        fifth.copy_from_slice(p);
+    }
     Ok(buf)
 }
 
 /// `(version, item)` then, when bytes remain, an `ItemTrailer`, a
-/// `UsageTrailer` and a `KeyUseTrailer`. The item itself is strict. The
+/// `UsageTrailer`, a `KeyUseTrailer` and an `AgentPolicyTrailer`. The item itself is strict. The
 /// trailers are history, fill memory and the key-use log only: one this
 /// build cannot read (a variant added later, a further trailer, damage, more
 /// than `MAX_EVENTS` events, `MAX_SITES` sites or tombstones, or
 /// `MAX_KEY_USES` key uses)
 /// leaves the item without it instead of locking it, and with it the whole
 /// vault listing, out. An unreadable `ItemTrailer` hides the later ones too,
-/// and an unreadable `UsageTrailer` hides the key uses: their end is unknown. The bytes stay inside the sealed blob, so nobody without
+/// an unreadable `UsageTrailer` hides the key uses and an unreadable
+/// `KeyUseTrailer` the agent policy: their end is unknown. Bytes past the key
+/// uses that are no policy this build reads are kept as
+/// `AgentPolicySlot::Unreadable` (agents refused, written back unchanged). The bytes stay inside the sealed blob, so nobody without
 /// the item key can put anything there.
 fn decode_item(plain: &[u8]) -> Result<(u64, Item)> {
     const BAD: Error = Error::InvalidFormat("item");
@@ -168,10 +188,19 @@ fn decode_item(plain: &[u8]) -> Result<(u64, Item)> {
         {
             item.set_usage_trailer(usage);
             if !beyond.is_empty()
-                && let Ok((keys, _rest)) = postcard::take_from_bytes::<KeyUseTrailer>(beyond)
-                && keys.entries.len() <= crate::model::key_use::MAX_KEY_USES
+                && let Ok((keys, after)) = postcard::take_from_bytes::<KeyUseTrailer>(beyond)
             {
-                item.set_key_use_trailer(keys);
+                if keys.entries.len() <= crate::model::key_use::MAX_KEY_USES {
+                    item.set_key_use_trailer(keys);
+                }
+                if !after.is_empty() {
+                    // Bytes past the key uses this build cannot read are a
+                    // newer policy: kept, and agents refused on the item.
+                    item.agent_policy = match postcard::take_from_bytes(after) {
+                        Ok((AgentPolicyTrailer::V1(p), _)) => AgentPolicySlot::Set(p),
+                        Err(_) => AgentPolicySlot::Unreadable(after.to_vec()),
+                    };
+                }
             }
         }
     }
@@ -740,6 +769,100 @@ mod tests {
         };
         over.extend(postcard::to_allocvec(&many).unwrap());
         assert_eq!(decode_item(&over).unwrap(), (1, item));
+    }
+
+    fn with_policy(mut item: Item) -> Item {
+        use crate::model::{AgentPolicy, AgentPolicySlot, AgentTool};
+        item.agent_policy = AgentPolicySlot::Set(AgentPolicy {
+            every_use: true,
+            tools: vec![AgentTool::RunWithSecrets],
+            programs: vec!["stripe".into()],
+            revoked_at: Some(item.created_at),
+            updated_at: item.created_at,
+            ..AgentPolicy::default()
+        });
+        item
+    }
+
+    #[test]
+    fn agent_policy_round_trips_and_forces_earlier_trailers() {
+        use crate::model::AgentPolicyTrailer;
+        let (v, _, _) = vault("A");
+        let item = with_policy(login(&v));
+        let plain = encode_item(1, &item).unwrap();
+        let (_, rest): ((u64, Item), &[u8]) = postcard::take_from_bytes(&plain).unwrap();
+        let (_, rest): (ItemTrailer, &[u8]) = postcard::take_from_bytes(rest).unwrap();
+        let (_, rest): (UsageTrailer, &[u8]) = postcard::take_from_bytes(rest).unwrap();
+        let (keys, rest): (KeyUseTrailer, &[u8]) = postcard::take_from_bytes(rest).unwrap();
+        assert!(keys.is_empty());
+        let (policy, rest): (AgentPolicyTrailer, &[u8]) = postcard::take_from_bytes(rest).unwrap();
+        assert!(rest.is_empty());
+        assert_eq!(
+            policy,
+            AgentPolicyTrailer::V1(item.agent_policy.policy().unwrap().clone())
+        );
+        let opened = v.open_item(&v.seal_item(&item, 1).unwrap()).unwrap();
+        assert_eq!(opened, item);
+        // With every other trailer too.
+        let mut full = with_policy(with_key_uses(with_usage(login(&v))));
+        full.record(full.created_at, EventKind::Created);
+        let opened = v.open_item(&v.seal_item(&full, 2).unwrap()).unwrap();
+        assert_eq!(opened, full);
+    }
+
+    #[test]
+    fn item_without_agent_policy_encodes_as_before() {
+        let (v, _, _) = vault("A");
+        let item = with_key_uses(with_usage(login(&v)));
+        let mut expected = postcard::to_allocvec(&(3u64, &item)).unwrap();
+        expected.extend(postcard::to_allocvec(&ItemTrailer { events: vec![] }).unwrap());
+        expected.extend(postcard::to_allocvec(&item.usage_trailer()).unwrap());
+        expected.extend(postcard::to_allocvec(&item.key_use_trailer()).unwrap());
+        assert_eq!(&encode_item(3, &item).unwrap()[..], &expected[..]);
+        let bare = login(&v);
+        assert_eq!(
+            &encode_item(3, &bare).unwrap()[..],
+            &postcard::to_allocvec(&(3u64, &bare)).unwrap()[..]
+        );
+    }
+
+    #[test]
+    fn unreadable_agent_policy_is_kept_and_written_back() {
+        use crate::model::AgentPolicySlot;
+        let (v, _, _) = vault("A");
+        let item = with_usage(login(&v));
+        let mut plain = encode_item(1, &with_key_uses(item.clone()))
+            .unwrap()
+            .to_vec();
+        // A later variant (index 1) this build cannot read.
+        let newer = [1u8, 4, 2, 0, 0, 9];
+        plain.extend(newer);
+        let (_, opened) = decode_item(&plain).unwrap();
+        assert_eq!(
+            opened.agent_policy,
+            AgentPolicySlot::Unreadable(newer.to_vec())
+        );
+        assert_eq!(opened.key_uses.entries.len(), 3);
+        // Saved again by this build: the bytes come back unchanged.
+        let again = encode_item(1, &opened).unwrap();
+        assert_eq!(&again[..], &plain[..]);
+        // Damage after the key uses is unreadable too, never "no policy".
+        let mut cut = encode_item(1, &with_policy(item.clone())).unwrap().to_vec();
+        cut.truncate(cut.len() - 1);
+        let (_, opened) = decode_item(&cut).unwrap();
+        assert!(matches!(
+            opened.agent_policy,
+            AgentPolicySlot::Unreadable(_)
+        ));
+    }
+
+    #[test]
+    fn agent_policy_not_in_item_serde_json() {
+        let (v, _, _) = vault("A");
+        let item = with_policy(login(&v));
+        let json = serde_json::to_string(&item).unwrap();
+        assert!(!json.contains("stripe"));
+        assert!(!json.contains("agent_policy"));
     }
 
     #[test]

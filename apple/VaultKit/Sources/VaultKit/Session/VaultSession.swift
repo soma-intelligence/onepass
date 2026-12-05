@@ -1641,6 +1641,34 @@ public final class VaultSession {
         if written { notifySync { await $0.localChangesWritten() } }
     }
 
+    /// The item's agent policy (spec 2026-12-04): how AI agents may use it through the MCP
+    /// server. `state == .unset` when the item has none (the vault's rules apply).
+    public func itemAgentPolicy(vaultID: String, itemID: String) async throws -> FfiAgentPolicy {
+        try await read { try $0.itemAgentPolicy(vaultId: vaultID, itemId: itemID) }
+    }
+
+    /// Saves the item's agent policy (`state == .unset` clears it); a revocation on record is
+    /// kept. Out-of-range values are refused. The sync layer is told.
+    @discardableResult
+    public func setItemAgentPolicy(
+        vaultID: String, itemID: String, policy: FfiAgentPolicy
+    ) async throws -> FfiAgentPolicy {
+        let saved = try await read {
+            try $0.setItemAgentPolicy(vaultId: vaultID, itemId: itemID, policy: policy)
+        }
+        notifySync { await $0.localChangesWritten() }
+        return saved
+    }
+
+    /// "Révoquer l'accès des agents": every grant on the item made up to now is void, on every
+    /// Mac at the agent's next call once synced. The sync layer is told.
+    @discardableResult
+    public func revokeItemAgentAccess(vaultID: String, itemID: String) async throws -> FfiAgentPolicy {
+        let saved = try await read { try $0.revokeItemAgentAccess(vaultId: vaultID, itemId: itemID) }
+        notifySync { await $0.localChangesWritten() }
+        return saved
+    }
+
     /// Empties the item's key-use log on every device once synced ("Clear log"); its
     /// `updated_at` is unchanged. The sync layer is told.
     public func clearKeyUses(vaultID: String, itemID: String) async throws {

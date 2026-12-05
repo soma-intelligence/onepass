@@ -15,6 +15,7 @@
 
 mod approval;
 mod fill;
+mod item_policy;
 mod meta;
 pub(crate) mod schema;
 mod secrets;
@@ -26,7 +27,7 @@ use crate::port::{PortError, VaultInfo, VaultPort};
 use crate::protocol::{CallContext, ClientInfo, ToolHost, ToolOutcome, ToolSpec};
 use crate::workspace::{LocalWorkspace, Workspace, WorkspaceRefusal};
 use onepass_core::Id;
-use onepass_core::model::{Item, KeyUseAction};
+use onepass_core::model::{GrantShape, Item, KeyUseAction};
 use onepass_core::reference::{SecretRef, parse_ref};
 use onepass_guard::{
     Answer, ApprovalRequest, Approver, AuditEntry, AuditSink, Clock, GrantStore, LocalSigner,
@@ -272,6 +273,12 @@ pub(crate) struct Call<'n> {
     pub(crate) action: Option<&'static str>,
     /// Where to announce a pending approval, if the client can be told.
     pub(crate) notice: Option<Notice<'n>>,
+    /// What the items' agent policies let an approval leave behind
+    /// (agent policy spec 2026-12-04); the usual behaviour by default.
+    pub(crate) grant_shape: GrantShape,
+    /// Ids of the items whose policy admitted the call, for the use counts
+    /// of their grants.
+    pub(crate) policy_items: Vec<String>,
 }
 
 impl Default for Call<'_> {
@@ -286,6 +293,8 @@ impl Default for Call<'_> {
             destination: None,
             action: None,
             notice: None,
+            grant_shape: GrantShape::default(),
+            policy_items: Vec::new(),
         }
     }
 }

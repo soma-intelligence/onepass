@@ -60,7 +60,30 @@ pub struct Grant {
     pub created_at: i64,
     /// Expiry time, seconds since the Unix epoch.
     pub expires_at: i64,
+    /// Uses the grant covered, the approving one included (agent policy
+    /// spec 2026-12-04). Omitted while zero: a file without counts reads
+    /// and writes as before.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub uses: u32,
+    /// Item ids the counted uses touched (at most [`MAX_GRANT_ITEMS`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<String>,
+    /// Times of the counted uses within the last hour (at most
+    /// [`MAX_USE_TIMES`]), for the items' hourly caps.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub use_times: Vec<i64>,
 }
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// Most item ids one grant records.
+pub const MAX_GRANT_ITEMS: usize = 64;
+/// Most use times one grant keeps.
+pub const MAX_USE_TIMES: usize = 1000;
+/// How far back use times are kept, in seconds.
+pub const USE_WINDOW_SECS: i64 = 3600;
 
 /// What a new grant covers; the store sets the id and the times.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -367,12 +390,90 @@ impl GrantStore {
             created_at: now,
             // `secs` is at most 3600: the cast cannot truncate.
             expires_at: now.saturating_add(secs as i64),
+            uses: 0,
+            items: Vec::new(),
+            use_times: Vec::new(),
         };
         file.grants.push(grant.clone());
         self.write(signer, file)?;
         self.issued
             .insert(grant.id.clone(), mono + Duration::from_secs(secs));
         Ok(grant)
+    }
+
+    /// Counts one use of the live grant `id` on `items` (agent policy spec
+    /// 2026-12-04): `uses + 1`, the items added, the time kept for an hour.
+    /// Returns the grant as written. A grant that is gone, expired or
+    /// revoked is an error: the caller then asks the user instead.
+    pub fn consume(
+        &mut self,
+        signer: &dyn LocalSigner,
+        clock: &dyn Clock,
+        id: &str,
+        items: &[String],
+    ) -> Result<Grant, GuardError> {
+        let _lock = self.lock(true)?;
+        let (mut file, healed) = self.load_for_write(signer)?;
+        if healed {
+            return Err(GuardError::Tampered(
+                "grants file older than one already seen",
+            ));
+        }
+        let now = clock.now_unix();
+        self.prune_pushed(now);
+        let revoked: HashSet<String> = file.revoked.iter().map(|t| t.id.clone()).collect();
+        let pos = file
+            .grants
+            .iter()
+            .position(|g| g.id == id)
+            .ok_or(GuardError::Format("grant not found"))?;
+        let state = {
+            let set: HashSet<&str> = revoked.iter().map(String::as_str).collect();
+            self.state(&file.grants[pos], &set, clock)
+        };
+        if state != State::Live {
+            return Err(GuardError::Format("grant no longer live"));
+        }
+        let g = &mut file.grants[pos];
+        g.uses = g.uses.saturating_add(1);
+        for item in items {
+            if !g.items.contains(item) && g.items.len() < MAX_GRANT_ITEMS {
+                g.items.push(item.clone());
+            }
+        }
+        g.use_times
+            .retain(|t| now.saturating_sub(*t) < USE_WINDOW_SECS);
+        g.use_times.push(now);
+        let excess = g.use_times.len().saturating_sub(MAX_USE_TIMES);
+        g.use_times.drain(..excess);
+        let out = g.clone();
+        file.prune(now);
+        self.write(signer, file)?;
+        Ok(out)
+    }
+
+    /// Counted uses touching `item` since `since` (Unix seconds), across
+    /// every grant of the file. A file that cannot be trusted is an error:
+    /// the caller then asks the user instead.
+    pub fn item_uses_since(
+        &mut self,
+        signer: &dyn LocalSigner,
+        item: &str,
+        since: i64,
+    ) -> Result<u32, GuardError> {
+        let file = {
+            let _lock = self.lock(false)?;
+            self.read_checked(signer)?
+        };
+        self.generation_seen = self.generation_seen.max(file.generation);
+        let n = file
+            .grants
+            .iter()
+            .filter(|g| g.items.iter().any(|i| i == item))
+            .flat_map(|g| g.use_times.iter())
+            .filter(|t| **t >= since)
+            .count();
+        Ok(u32::try_from(n).unwrap_or(u32::MAX))
     }
 
     /// Looks for a grant covering exactly (`client_id`, `surface`, `action`,
@@ -670,6 +771,91 @@ mod tests {
             GrantCheck::Valid(g.clone())
         );
         assert_eq!(st.list(&s, &c).unwrap(), vec![g]);
+    }
+
+    #[test]
+    fn consume_counts_uses_items_and_times() {
+        let (_d, path, s, c) = setup();
+        let mut st = GrantStore::open(&path, "acc");
+        let g = st
+            .add(&s, &c, req("platform:a", "k1"), DEFAULT_GRANT_TTL)
+            .unwrap();
+        // A grant without counts is written without the new fields.
+        let p = payload(&path, &s);
+        assert!(p["grants"][0].get("uses").is_none(), "{p}");
+        assert!(p["grants"][0].get("items").is_none());
+        let items = vec!["item-1".to_owned(), "item-2".to_owned()];
+        let one = st.consume(&s, &c, &g.id, &items).unwrap();
+        assert_eq!(one.uses, 1);
+        assert_eq!(one.items, items);
+        assert_eq!(one.use_times, vec![T0]);
+        c.advance(MIN);
+        let two = st.consume(&s, &c, &g.id, &items[..1]).unwrap();
+        assert_eq!(two.uses, 2);
+        assert_eq!(two.items, items);
+        // Another process sees the counts, and `check` returns them.
+        let mut other = GrantStore::open(&path, "acc");
+        match check(&mut other, &s, &c, "platform:a", "k1") {
+            GrantCheck::Valid(v) => assert_eq!(v.uses, 2),
+            o => panic!("{o:?}"),
+        }
+        assert_eq!(other.item_uses_since(&s, "item-1", T0).unwrap(), 2);
+        assert_eq!(other.item_uses_since(&s, "item-2", T0 + 1).unwrap(), 1);
+        assert_eq!(other.item_uses_since(&s, "item-3", 0).unwrap(), 0);
+    }
+
+    #[test]
+    fn consume_refuses_a_grant_that_is_not_live() {
+        let (_d, path, s, c) = setup();
+        let mut st = GrantStore::open(&path, "acc");
+        let g = st
+            .add(&s, &c, req("platform:a", "k1"), DEFAULT_GRANT_TTL)
+            .unwrap();
+        assert!(st.consume(&s, &c, "0000000000000000", &[]).is_err());
+        st.revoke(&s, &c, Revoke::Id(g.id.clone())).unwrap();
+        assert!(st.consume(&s, &c, &g.id, &[]).is_err());
+        let g = st
+            .add(&s, &c, req("platform:a", "k2"), DEFAULT_GRANT_TTL)
+            .unwrap();
+        c.advance(DEFAULT_GRANT_TTL);
+        assert!(st.consume(&s, &c, &g.id, &[]).is_err());
+    }
+
+    #[test]
+    fn use_times_keep_one_hour() {
+        let (_d, path, s, c) = setup();
+        let mut st = GrantStore::open(&path, "acc");
+        let g = st
+            .add(&s, &c, req("platform:a", "k1"), MAX_GRANT_TTL)
+            .unwrap();
+        let item = vec!["i".to_owned()];
+        st.consume(&s, &c, &g.id, &item).unwrap();
+        c.advance(Duration::from_secs(3599));
+        let out = st.consume(&s, &c, &g.id, &item).unwrap();
+        assert_eq!(out.use_times.len(), 2);
+        assert_eq!(out.uses, 2);
+    }
+
+    #[test]
+    fn a_file_written_before_counts_still_reads() {
+        let (_d, path, s, c) = setup();
+        let old = serde_json::json!({
+            "account_id": "acc",
+            "generation": 1,
+            "grants": [{
+                "id": "00aa00aa00aa00aa", "client_id": "platform:a", "surface": "mcp",
+                "action": "use", "key": "k1", "vault_id": null,
+                "created_at": T0, "expires_at": T0 + 300
+            }],
+            "revoked": []
+        });
+        let sealed = seal_config(&s, GRANTS_DOMAIN, &old.to_string()).unwrap();
+        fs::write(&path, sealed).unwrap();
+        let mut st = GrantStore::open(&path, "acc");
+        match check(&mut st, &s, &c, "platform:a", "k1") {
+            GrantCheck::Valid(g) => assert_eq!((g.uses, g.items.len()), (0, 0)),
+            o => panic!("{o:?}"),
+        }
     }
 
     #[test]
@@ -1198,6 +1384,9 @@ mod tests {
             vault_id: None,
             created_at: 100,
             expires_at: 400,
+            uses: 0,
+            items: Vec::new(),
+            use_times: Vec::new(),
         };
         assert!(RevokeSelector::for_revoke(&Revoke::Id("00aa".into()), 0).matches(&g));
         assert!(!RevokeSelector::for_revoke(&Revoke::Id("00bb".into()), 0).matches(&g));
