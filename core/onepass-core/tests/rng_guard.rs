@@ -59,6 +59,17 @@ const ALLOWED: &[(&str, usize, &str)] = &[
          hedged with the key and digest",
     ),
     (
+        "core/onepass-core/src/secret_rotation/providers.rs",
+        2,
+        "SystemRandom passed to the RS256 sign of a GitHub App JWT: aws-lc ignores it and \
+         draws inside the operation; the JWT is short lived and signed with a key the user owns",
+    ),
+    (
+        "core/onepass-core/src/secret_rotation/engine/tests.rs",
+        1,
+        "a throwaway RSA test key for the GitHub App JWT test; never leaves the test",
+    ),
+    (
         "core/onepass-ssh-agent/src/keys.rs",
         4,
         "SystemRandom passed to ECDSA/RSA sign (aws-lc ignores it and draws inside the \
