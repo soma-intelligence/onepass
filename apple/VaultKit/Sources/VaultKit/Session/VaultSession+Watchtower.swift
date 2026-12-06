@@ -19,7 +19,7 @@ extension VaultSession {
     /// lookups off; an empty array runs the offline pass that lists the prefixes to fetch.
     /// `sitePack` (`SitePackStore.pack()`) runs the 2FA and passkey checks, whatever `ranges` is.
     public func watchtowerReport(
-        ranges: [FfiRangeResponse]?, sitePack: Data?, breachCatalog: Data? = nil
+        ranges: [FfiRangeResponse]?, sitePack: Data?, breachCatalog: Data? = nil, transportHistory: Data? = nil
     ) async throws -> FfiWatchtowerReport {
         let options = FfiWatchtowerOptions(
             expiryWarningDays: Self.watchtowerExpiryWarningDays,
@@ -27,7 +27,8 @@ extension VaultSession {
             ranges: ranges,
             excludedVaultIds: hiddenVaultIDs.sorted(),
             breachCatalog: breachCatalog,
-            sitePack: sitePack)
+            sitePack: sitePack,
+            transportHistory: transportHistory)
         return try await read { try $0.watchtowerReport(options: options) }
     }
 
