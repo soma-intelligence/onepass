@@ -65,6 +65,7 @@ private struct OrgPage: View {
     @State private var actionError: String?
     /// Bumped after a change of the slot's settings (they are not observable).
     @State private var settingsTick = 0
+    @State private var confirmation: OrgConfirmation?
 
     enum MemberFilter: Hashable, CaseIterable {
         case all, active, suspended, removed
@@ -125,6 +126,7 @@ private struct OrgPage: View {
         .task { await refresh() }
         .refreshable { await refresh() }
         .sheet(isPresented: $inviting) { OrgInviteSheet(org: org, settings: settings) }
+        .sheet(item: $confirmation) { OrgConfirmSheet(confirmation: $0) }
         .sheet(item: $request) { OrgJoinRequestSheet(org: org, request: $0) }
         .sheet(isPresented: $sendingJoin, onDismiss: { settingsTick += 1 }) {
             PasswordPromptSheet(title: "org.join.send", footer: "settings.confirmWithMasterPassword") { password in
@@ -257,7 +259,35 @@ private struct OrgPage: View {
                 if !org.myRoles.isDisjoint(with: [.owner, .admin]) { dnsRecord(state) }
                 #endif
             }
+            secretKeyCopyPolicy(state)
         }
+    }
+
+    /// "Secret Key dans le trousseau iCloud" for every member (OP-43): on by default, so a member's
+    /// new Apple device opens the account with the master password only. The owner turns it off;
+    /// the others read it.
+    private func secretKeyCopyPolicy(_ state: FfiOrgState) -> some View {
+        Section {
+            Toggle(isOn: Binding(
+                get: { state.secretKeyIcloudCopy },
+                set: { allow in confirmPolicy(allow) })
+            ) {
+                Label("org.policy.secretKeyCopy", systemImage: "key.icloud")
+            }
+            .disabled(!org.isOwner)
+            .accessibilityIdentifier("org.policy.secretKeyCopy")
+        } header: {
+            Text("org.policy.title")
+        } footer: {
+            Text(org.isOwner ? "org.policy.secretKeyCopy.footer" : "org.policy.secretKeyCopy.memberFooter")
+        }
+    }
+
+    private func confirmPolicy(_ allow: Bool) {
+        confirmation = OrgConfirmation(
+            title: String(localized: allow ? "org.policy.secretKeyCopy.turnOn" : "org.policy.secretKeyCopy.turnOff"),
+            note: String(localized: allow ? "org.policy.secretKeyCopy.onNote" : "org.policy.secretKeyCopy.offNote"),
+            perform: { password in try await org.setSecretKeyCopyPolicy(allow: allow, password: password) })
     }
 
     @ViewBuilder private func header(_ state: FfiOrgState) -> some View {
