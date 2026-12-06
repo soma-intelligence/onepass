@@ -7,6 +7,7 @@
   "scripts": {
     "build": "node build.mjs",
     "build:chromium": "node build.mjs chromium",
+    "build:change-agent": "node scripts/build-change-agent.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test -c e2e/playwright.config.ts",
