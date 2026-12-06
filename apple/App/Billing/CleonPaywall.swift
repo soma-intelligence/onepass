@@ -1,3 +1,4 @@
+import DesignBridgeKit
 import DesignKit
 import SwiftUI
 import VaultKit
@@ -16,6 +17,17 @@ struct CleonPaywall: View {
     @State private var kind: CleonProduct.Kind = .annual
     /// The annual products the store still offers the free trial on.
     @State private var trials: Set<CleonProduct> = []
+    /// The plan asked for is now owned: the buy button turns into a check for a moment, then the
+    /// sheet closes, so the purchase visibly lands before the screen goes.
+    @State private var unlocked = false
+    /// "Signaler le problème" of the error card: the message form, preset to a bug.
+    @State private var reportingProblem = false
+    /// "Restaurer mes achats" is asking the App Store: a spinner beside it, the button off.
+    @State private var restoring = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// How long the check stays on the buy button before the sheet closes.
+    private static let unlockedHold: Duration = .milliseconds(900)
 
     init(request: PaywallRequest) {
         self.request = request
@@ -92,11 +104,11 @@ struct CleonPaywall: View {
                             .accessibilityIdentifier("pro.paywall.unavailable")
                     }
                     if let failure = store.lastError {
-                        Text(Self.message(for: failure))
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                            .multilineTextAlignment(.center)
-                            .accessibilityIdentifier("pro.paywall.error")
+                        problemCard(failure)
+                            .transition(.opacity)
+                    } else if let outcome = store.restoreOutcome, !unlocked {
+                        restoreLine(outcome)
+                            .transition(.opacity)
                     }
                     if !isBusiness { footer }
                 }
@@ -124,8 +136,21 @@ struct CleonPaywall: View {
         .accessibilityIdentifier("pro.paywall")
         .task(id: store.available) { await loadTrials() }
         .onChange(of: store.storeTier) { _, new in
-            if new >= (request.feature?.minimumTier ?? .pro) { dismiss() }
+            guard new >= (request.feature?.minimumTier ?? .pro), !unlocked else { return }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0.2)) {
+                unlocked = true
+            }
+            Task {
+                try? await Task.sleep(for: Self.unlockedHold)
+                dismiss()
+            }
         }
+        .animation(.easeOut(duration: 0.2), value: store.lastError)
+        .animation(.easeOut(duration: 0.2), value: store.restoreOutcome)
+        // One haptic per outcome of a tap: the plan unlocked, or the store refused.
+        .dbHaptic(trigger: unlocked) { _, now in now ? .success : nil }
+        .dbHaptic(trigger: store.lastError) { _, new in new != nil ? .error : nil }
+        .sheet(isPresented: $reportingProblem) { FeatureRequestSheet(kind: .bug) }
     }
 
     // MARK: - Sections
@@ -274,15 +299,26 @@ struct CleonPaywall: View {
             Button {
                 if let selected { Task { await store.buy(selected) } }
             } label: {
-                HStack {
-                    if store.purchasing { ProgressView().controlSize(.small) }
-                    Text(ctaTitle).font(.headline)
+                ZStack {
+                    if unlocked {
+                        // The button morphs into a check: the purchase landed.
+                        Label("pro.paywall.unlocked", systemImage: "checkmark")
+                            .font(.headline)
+                            .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+                    } else {
+                        HStack {
+                            if store.purchasing { ProgressView().controlSize(.small) }
+                            Text(ctaTitle).font(.headline)
+                        }
+                        .transition(.opacity)
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: 28)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(!canBuy)
+            .disabled(!canBuy && !unlocked)
+            .allowsHitTesting(!unlocked)
             .accessibilityIdentifier("pro.paywall.buy")
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
@@ -293,9 +329,20 @@ struct CleonPaywall: View {
 
     private var footer: some View {
         VStack(spacing: 14) {
-            Button("pro.paywall.restore") { Task { await store.restore() } }
-                .disabled(store.purchasing)
-                .accessibilityIdentifier("pro.paywall.restore")
+            Button {
+                Task {
+                    restoring = true
+                    await store.restore()
+                    restoring = false
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Text("pro.paywall.restore")
+                    if restoring { ProgressView().controlSize(.small) }
+                }
+            }
+            .disabled(store.purchasing || restoring)
+            .accessibilityIdentifier("pro.paywall.restore")
             HStack(spacing: 18) {
                 Link("pro.paywall.terms", destination: CleonLinks.terms)
                     .accessibilityIdentifier("pro.paywall.terms")
@@ -368,13 +415,53 @@ struct CleonPaywall: View {
         CleonProduct.allCases.first { $0.tier == tier && $0.kind == kind } ?? .proAnnual
     }
 
-    private static func message(for failure: CleonStore.Failure) -> LocalizedStringKey {
-        switch failure {
-        case .purchase: "pro.paywall.error.purchase"
-        case .restore: "pro.paywall.error.restore"
-        case .verification: "pro.paywall.error.verification"
-        case .storeUnreachable: "pro.paywall.error.store"
+    /// A failure says what happened, what to check, and offers Réessayer (the same action again)
+    /// and "Signaler le problème".
+    private func problemCard(_ failure: CleonStore.Failure) -> some View {
+        let (title, message, symbol): (String, String, String) = switch failure {
+        case .purchase:
+            (String(localized: "pro.paywall.problem.purchase.title"), String(localized: "pro.paywall.problem.purchase.message"),
+             "creditcard.trianglebadge.exclamationmark")
+        case .restore:
+            (String(localized: "pro.paywall.problem.restore.title"), String(localized: "pro.paywall.problem.restore.message"),
+             "arrow.clockwise")
+        case .verification:
+            (String(localized: "pro.paywall.problem.verification.title"), String(localized: "pro.paywall.problem.verification.message"),
+             "checkmark.seal")
+        case .storeUnreachable:
+            (String(localized: "pro.paywall.problem.store.title"), String(localized: "pro.paywall.problem.store.message"),
+             "wifi.slash")
         }
+        return ProblemCard(
+            title: title, message: message, systemImage: symbol,
+            tone: failure == .storeUnreachable ? .warning : .error, identifier: "pro.paywall.error",
+            retry: { retry(failure) }, support: { reportingProblem = true })
+    }
+
+    private func retry(_ failure: CleonStore.Failure) {
+        Task {
+            switch failure {
+            case .purchase: if let selected { await store.buy(selected) }
+            case .restore, .verification: await store.restore()
+            case .storeUnreachable: await store.reloadProducts()
+            }
+        }
+    }
+
+    /// After "Restaurer mes achats": restored (the sheet closes on its own when it unlocks the
+    /// plan asked for), or nothing on this Apple account, said plainly.
+    private func restoreLine(_ outcome: CleonStore.RestoreOutcome) -> some View {
+        Label {
+            Text(outcome == .restored ? "pro.paywall.restore.done" : "pro.paywall.restore.nothing")
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: outcome == .restored ? "checkmark.circle" : "info.circle")
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pro.paywall.restoreOutcome")
     }
 
     private static func slug(_ kind: CleonProduct.Kind) -> String {

@@ -53,6 +53,7 @@ struct ItemsTab: View {
             }
             SyncRefusalSection()
             AccountChangedSection()
+            SyncProblemSection()
             Section {
                 if vaultsOpen {
                     ForEach(session.vaults, id: \.id) { vault in

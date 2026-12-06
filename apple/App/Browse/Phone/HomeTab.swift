@@ -67,6 +67,7 @@ struct HomeTab: View {
                         // Banners: these are list sections elsewhere, plain blocks here.
                         SyncRefusalSection()
                         AccountChangedSection()
+                        SyncProblemSection()
                         // Under the search, above Tous les éléments and Favoris (spec 2026-11-03-duplicates).
                         if !searchActive { DuplicatesBanner(loader: duplicates) }
                         SharingBanners(horizontalPadding: 0)
@@ -161,6 +162,7 @@ struct HomeTab: View {
     @ViewBuilder private func rxExtras(frequent: [FfiItemSummary]) -> some View {
         SyncRefusalSection()
         AccountChangedSection()
+        SyncProblemSection()
         if !searchActive { DuplicatesBanner(loader: duplicates) }
         SharingBanners(horizontalPadding: 0)
         if model.travel.showsCard, !searchActive {
@@ -804,6 +806,57 @@ struct SyncRefusalSection: View {
         }
     }
 }
+/// iPhone: sync offline or failing, at the top of Accueil and Éléments. The Mac and the iPad have the
+/// sidebar chip; on the iPhone this was only a line in Profil, so a failed sync went unseen. Offline
+/// is calm (orange, the changes wait on the phone); a failure says what happened, with Réessayer and
+/// "Signaler le problème". Hidden while the iCloud account changed or data was refused: those have
+/// their own cards.
+struct SyncProblemSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var retrying = false
+    @State private var reporting = false
+
+    var body: some View {
+        if let card {
+            Section {
+                card
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+            }
+            .sheet(isPresented: $reporting) { FeatureRequestSheet(kind: .bug) }
+        }
+    }
+
+    /// Nil when sync is fine, or when another card already speaks for it.
+    private var card: ProblemCard? {
+        let retryAction: (() -> Void)? = model.router == nil || retrying ? nil : { retry() }
+        switch model.syncStatus {
+        case .offline:
+            return ProblemCard(
+                title: String(localized: "browse.sync.offline.title"),
+                message: String(localized: "browse.sync.offline.message"),
+                systemImage: "wifi.slash", tone: .warning, identifier: "sync.offline.banner",
+                retry: retryAction)
+        case .error(let message):
+            return ProblemCard(
+                title: String(localized: "browse.sync.failed.title"), message: message,
+                systemImage: "exclamationmark.arrow.triangle.2.circlepath", tone: .error,
+                identifier: "sync.error.banner", retry: retryAction, support: { reporting = true })
+        default:
+            return nil
+        }
+    }
+
+    private func retry() {
+        guard let router = model.router, !retrying else { return }
+        retrying = true
+        Task {
+            await router.syncNow()
+            retrying = false
+        }
+    }
+}
+
 /// Accueil's way to the Crypto screen: the cached total (no request from here) and its change, or
 /// "Désactivé" while the watch is off. Hidden until a crypto wallet carries an address or an xpub.
 private struct HomeCryptoCard: View {

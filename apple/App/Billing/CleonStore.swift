@@ -29,6 +29,12 @@ final class CleonStore {
     private(set) var lastError: Failure?
 
     enum Failure: Sendable { case purchase, restore, verification, storeUnreachable }
+    /// What the last "Restaurer mes achats" found, so the paywall can say it (nil until one ends
+    /// without an error). A restore that finds nothing is not a failure, but it must not look like a
+    /// button that did nothing.
+    private(set) var restoreOutcome: RestoreOutcome?
+
+    enum RestoreOutcome: Sendable, Equatable { case restored, nothingFound }
     /// The last purchase waits for an approval (Ask to Buy): nothing is owned yet, nothing failed.
     private(set) var awaitingApproval = false
     /// True when the live family purchase is shared by a family organizer, not bought here.
@@ -115,9 +121,15 @@ final class CleonStore {
     func buy(_ product: CleonProduct) async {
         guard !purchasing else { return }
         lastError = nil
+        restoreOutcome = nil
         awaitingApproval = false
         #if DEBUG
         if fake {
+            if UserDefaults.standard.bool(forKey: "CleonStoreFakeFail") {
+                // UI tests and manual checks (`-CleonStoreFakeFail YES`): every purchase fails.
+                lastError = .purchase
+                return
+            }
             storeTier = product.tier
             ownedProduct = product
             cache.write(storeTier, checkedAt: .now)
@@ -170,8 +182,12 @@ final class CleonStore {
     /// "Restore purchases": asks the App Store to sync, then reads what is owned again.
     func restore() async {
         lastError = nil
+        restoreOutcome = nil
         #if DEBUG
-        if fake { return }
+        if fake {
+            restoreOutcome = storeTier > .free ? .restored : .nothingFound
+            return
+        }
         #endif
         do {
             try await AppStore.sync()
@@ -180,6 +196,16 @@ final class CleonStore {
             lastError = .restore
         }
         await refreshOwned()
+        if lastError == nil { restoreOutcome = storeTier > .free ? .restored : .nothingFound }
+    }
+
+    /// Asks the App Store for the products again, after it did not answer (the paywall's Réessayer).
+    func reloadProducts() async {
+        lastError = nil
+        #if DEBUG
+        if fake || noProducts { return }
+        #endif
+        await loadProducts()
     }
 
     /// Whether the 14-day trial still applies to this product (annual only, once per group).

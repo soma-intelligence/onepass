@@ -764,6 +764,150 @@
         }
       }
     },
+    "browse.sync.failed.title" : {
+      "comment" : "iPhone Accueil and Éléments: card title when sync failed (the message under it comes from the sync engine)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Synchronisierung fehlgeschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync Failed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización ha fallado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La synchronisation a échoué"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronizzazione non è riuscita"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "동기화하지 못했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同步失败"
+          }
+        }
+      }
+    },
+    "browse.sync.offline.message" : {
+      "comment" : "iPhone Accueil and Éléments: what offline means for the user's changes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Alles bleibt nutzbar. Deine Änderungen bleiben auf diesem iPhone und werden synchronisiert, sobald du wieder online bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything still works. Your changes stay on this iPhone and sync as soon as you're back online."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo sigue funcionando. Tus cambios se quedan en este iPhone y se sincronizarán en cuanto vuelva la conexión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout reste utilisable. Tes changements restent sur cet iPhone et se synchroniseront dès le retour du réseau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutto resta utilizzabile. Le tue modifiche restano su questo iPhone e verranno sincronizzate appena torna la rete."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "모든 기능을 계속 사용할 수 있어요. 변경 사항은 이 iPhone에 남아 있다가 다시 연결되면 바로 동기화돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一切仍可正常使用。你的更改会保留在这台 iPhone 上，恢复联网后立即同步。"
+          }
+        }
+      }
+    },
+    "browse.sync.offline.title" : {
+      "comment" : "iPhone Accueil and Éléments: card title while sync is offline",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Offline"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hors ligne"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "오프라인"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "离线"
+          }
+        }
+      }
+    },
     "common.close" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9330,48 +9474,49 @@
       }
     },
     "browse.archivedItemsWillAppear" : {
+      "comment" : "Empty Archive list: message under the title",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Archivierte Objekte erscheinen hier."
+            "value" : "Archiviere, was du nicht mehr nutzt, ohne es zu löschen: Es verschwindet aus Listen und Vorschlägen und wartet hier auf dich."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Archived items will appear here."
+            "value" : "Archive what you no longer use without deleting it: it leaves your lists and suggestions and waits for you here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aquí aparecerán los elementos archivados."
+            "value" : "Archiva lo que ya no usas sin eliminarlo: sale de las listas y las sugerencias, y te espera aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les éléments archivés apparaîtront ici."
+            "value" : "Archive ce que tu n'utilises plus sans le supprimer : il quitte les listes et les suggestions, et t'attend ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gli elementi archiviati compariranno qui."
+            "value" : "Archivia ciò che non usi più senza eliminarlo: esce dagli elenchi e dai suggerimenti e ti aspetta qui."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "보관한 항목이 여기에 표시돼요."
+            "value" : "더 이상 쓰지 않는 항목을 삭제하지 않고 보관하세요. 목록과 제안에서 빠지고 여기에 남아 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "已归档的项目会显示在这里。"
+            "value" : "归档不再使用的项目而无需删除：它会从列表和建议中移除，并保留在这里。"
           }
         }
       }
@@ -11915,95 +12060,97 @@
       }
     },
     "browse.itemsMovedToTrash" : {
+      "comment" : "Empty Supprimés récemment list: message under the title",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Gelöschte Objekte bleiben 30 Tage hier."
+            "value" : "Was du löschst, bleibt 30 Tage hier, falls du es dir anders überlegst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deleted items stay here for 30 days."
+            "value" : "What you delete stays here for 30 days, in case you change your mind."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los elementos eliminados se quedan aquí 30 días."
+            "value" : "Lo que eliminas se queda aquí 30 días, por si cambias de opinión."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les éléments supprimés restent ici 30 jours."
+            "value" : "Ce que tu supprimes reste ici 30 jours, le temps de changer d'avis."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gli elementi eliminati restano qui 30 giorni."
+            "value" : "Ciò che elimini resta qui per 30 giorni, nel caso cambiassi idea."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "삭제된 항목은 30일 동안 여기에 남아 있어요."
+            "value" : "삭제한 항목은 마음이 바뀔 경우를 위해 30일 동안 여기에 남아 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "已删除的项目会在此保留 30 天。"
+            "value" : "删除的项目会在这里保留 30 天，以防你改变主意。"
           }
         }
       }
     },
     "browse.itemsOfTypeWill" : {
+      "comment" : "Empty category list: message under the title, above Nouvel élément",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Objekte dieses Typs erscheinen hier."
+            "value" : "Füge das erste hinzu, es wird hier abgelegt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Items of this type will appear here."
+            "value" : "Add the first one and it will live here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aquí aparecerán los elementos de este tipo."
+            "value" : "Añade el primero y quedará guardado aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les éléments de ce type apparaîtront ici."
+            "value" : "Ajoute le premier, il sera rangé ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gli elementi di questo tipo compariranno qui."
+            "value" : "Aggiungi il primo e lo troverai qui."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 유형의 항목이 여기에 표시돼요."
+            "value" : "첫 번째 항목을 추가하면 여기에 보관돼요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此类项目将显示在这里。"
+            "value" : "添加第一个，它会存放在这里。"
           }
         }
       }
@@ -60802,198 +60949,6 @@
         }
       }
     },
-    "pro.paywall.error.purchase" : {
-      "comment" : "Paywall Cleon Pro: error line",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Der Kauf ist nicht zustande gekommen. Versuche es gleich noch einmal."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The purchase did not go through. Try again in a moment."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La compra no se ha completado. Inténtalo de nuevo en un momento."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'achat n'a pas abouti. Réessaie dans un instant."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'acquisto non è andato a buon fine. Riprova tra un attimo."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "구입이 완료되지 않았어요. 잠시 후 다시 시도해 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "购买未完成。请稍后再试。"
-          }
-        }
-      }
-    },
-    "pro.paywall.error.restore" : {
-      "comment" : "Paywall Cleon Pro: error line",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Deine Käufe konnten gerade nicht wiederhergestellt werden."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your purchases could not be restored right now."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se han podido restaurar tus compras por ahora."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de restaurer tes achats pour le moment."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non è stato possibile ripristinare i tuoi acquisti al momento."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "지금은 구입 항목을 복원할 수 없어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "暂时无法恢复你的购买。"
-          }
-        }
-      }
-    },
-    "pro.paywall.error.store" : {
-      "comment" : "Paywall Cleon Pro: error line",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Der App Store ist nicht erreichbar. Versuche es später noch einmal."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The App Store is not reachable. Try again later."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se puede conectar con el App Store. Inténtalo más tarde."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'App Store n'est pas joignable. Réessaie plus tard."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'App Store non è raggiungibile. Riprova più tardi."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "App Store에 연결할 수 없어요. 나중에 다시 시도해 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "无法连接 App Store。请稍后再试。"
-          }
-        }
-      }
-    },
-    "pro.paywall.error.verification" : {
-      "comment" : "Paywall Cleon Pro: error line",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Der App Store konnte diesen Kauf nicht überprüfen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The App Store could not verify this purchase."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El App Store no ha podido verificar esta compra."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'App Store n'a pas pu vérifier cet achat."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'App Store non ha potuto verificare questo acquisto."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "App Store에서 이 구입을 확인하지 못했어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "App Store 无法验证此次购买。"
-          }
-        }
-      }
-    },
     "pro.paywall.family.people" : {
       "comment" : "Paywall Cleon Pro: caption under the plan picker, family plan",
       "extractionState" : "manual",
@@ -61666,6 +61621,390 @@
         }
       }
     },
+    "pro.paywall.problem.purchase.message" : {
+      "comment" : "Paywall error card: what to check after a failed purchase",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Prüfe deine Verbindung und die Zahlungsmethode deines Apple Accounts und versuche es dann erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your connection and the payment method on your Apple Account, then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba tu conexión y el método de pago de tu cuenta de Apple, y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie ta connexion et le moyen de paiement de ton compte Apple, puis réessaie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla la connessione e il metodo di pagamento del tuo account Apple, poi riprova."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "연결 상태와 Apple 계정의 결제 수단을 확인한 다음 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "请检查网络连接和 Apple 账户的付款方式，然后重试。"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.purchase.title" : {
+      "comment" : "Paywall error card: title when a purchase failed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Kauf ist nicht zustande gekommen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Purchase Didn't Go Through"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La compra no se ha completado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'achat n'a pas abouti"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'acquisto non è andato a buon fine"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "구입이 완료되지 않았어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "购买未完成"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.restore.message" : {
+      "comment" : "Paywall error card: what to check after a failed restore",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Prüfe, ob du mit dem Apple Account angemeldet bist, mit dem gekauft wurde, und versuche es dann erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make sure you're signed in to the Apple Account that made the purchase, then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba que has iniciado sesión con la cuenta de Apple que hizo la compra y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie que cet appareil utilise le compte Apple qui a fait l'achat, puis réessaie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica di aver effettuato l'accesso con l'account Apple che ha fatto l'acquisto, poi riprova."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "구입한 Apple 계정으로 로그인되어 있는지 확인한 다음 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "请确认你已登录进行购买的 Apple 账户，然后重试。"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.restore.title" : {
+      "comment" : "Paywall error card: title when restoring purchases failed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wiederherstellen nicht möglich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Restore Purchases"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido restaurar las compras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restauration impossible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile ripristinare gli acquisti"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "구입 항목을 복원할 수 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "无法恢复购买"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.store.message" : {
+      "comment" : "Paywall error card: what to check when the App Store does not answer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Prüfe deine Internetverbindung und versuche es dann erneut. Deine Daten bleiben so lange verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your internet connection, then try again. Your data stays available in the meantime."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba tu conexión a Internet y vuelve a intentarlo. Mientras tanto, tus datos siguen disponibles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie ta connexion à Internet, puis réessaie. Tes données restent accessibles en attendant."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla la connessione a Internet, poi riprova. Nel frattempo i tuoi dati restano accessibili."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "인터넷 연결을 확인한 다음 다시 시도해 주세요. 그동안에도 데이터는 그대로 이용할 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "请检查网络连接，然后重试。在此期间，你的数据仍可正常访问。"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.store.title" : {
+      "comment" : "Paywall error card: title when the App Store does not answer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App Store nicht erreichbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store Unavailable"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store no disponible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store injoignable"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store non raggiungibile"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App Store에 연결할 수 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "无法连接 App Store"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.verification.message" : {
+      "comment" : "Paywall error card: what to do when the App Store could not verify a purchase",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der App Store konnte diesen Kauf nicht bestätigen. Versuche es gleich noch einmal: Wurde er bezahlt, wird er wiederhergestellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store couldn't confirm this purchase. Try again in a moment: if it was paid, it will be restored."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El App Store no ha podido confirmar esta compra. Vuelve a intentarlo en un momento: si se pagó, se restaurará."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'App Store n'a pas pu confirmer cet achat. Réessaie dans un instant : s'il a bien été payé, il sera restauré."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'App Store non è riuscito a confermare questo acquisto. Riprova tra un attimo: se è stato pagato, verrà ripristinato."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App Store에서 이 구입을 확인하지 못했어요. 잠시 후 다시 시도해 주세요. 결제가 완료되었다면 복원됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App Store 无法确认此次购买。请稍后重试：如果已付款，购买将被恢复。"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.verification.title" : {
+      "comment" : "Paywall error card: title when the App Store could not verify a purchase",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Kauf nicht bestätigt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchase Not Confirmed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compra no confirmada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achat non confirmé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acquisto non confermato"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "구입이 확인되지 않았어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "购买未确认"
+          }
+        }
+      }
+    },
     "pro.paywall.restore" : {
       "comment" : "Paywall Cleon Pro: restore purchases button",
       "extractionState" : "manual",
@@ -61710,6 +62049,102 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "恢复购买"
+          }
+        }
+      }
+    },
+    "pro.paywall.restore.done" : {
+      "comment" : "Paywall: line under the buttons after Restaurer mes achats found purchases",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Käufe wiederhergestellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchases restored."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compras restauradas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achats restaurés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acquisti ripristinati."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "구입 항목을 복원했어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已恢复购买。"
+          }
+        }
+      }
+    },
+    "pro.paywall.restore.nothing" : {
+      "comment" : "Paywall: line under the buttons after Restaurer mes achats found nothing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Keine Käufe zum Wiederherstellen in diesem Apple Account."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No purchases to restore on this Apple Account."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay compras que restaurar en esta cuenta de Apple."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun achat à restaurer sur ce compte Apple."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun acquisto da ripristinare su questo account Apple."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Apple 계정에는 복원할 구입 항목이 없어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "此 Apple 账户没有可恢复的购买。"
           }
         }
       }
@@ -61998,6 +62433,54 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "暂时无法购买。"
+          }
+        }
+      }
+    },
+    "pro.paywall.unlocked" : {
+      "comment" : "Paywall: the buy button, turned into a check once the plan is owned, just before the sheet closes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Freigeschaltet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocked"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloqueado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C'est débloqué"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sbloccato"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "잠금 해제됨"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已解锁"
           }
         }
       }
