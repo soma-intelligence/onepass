@@ -2,6 +2,8 @@
 //! 2026-12-04-pq-transport-and-change-for-me-design.md, Part A).
 
 pub mod category;
+pub mod findings;
+pub mod history;
 pub mod observe;
 pub mod wire;
 

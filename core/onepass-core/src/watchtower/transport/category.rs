@@ -124,8 +124,7 @@ mod tests {
 
     #[test]
     fn categories_file_valid() {
-        let lists: BTreeMap<String, Vec<String>> =
-            serde_json::from_slice(CATEGORIES_JSON).unwrap();
+        let lists: BTreeMap<String, Vec<String>> = serde_json::from_slice(CATEGORIES_JSON).unwrap();
         let mut seen = std::collections::BTreeSet::new();
         let mut total = 0;
         let no_domain: Vec<&String> = lists
@@ -155,12 +154,18 @@ mod tests {
         assert_eq!(category_of("mabanque.bnpparibas", &item), Category::Bank);
         assert_eq!(category_of("accounts.google.com", &item), Category::Email);
         assert_eq!(category_of("www.doctolib.fr", &item), Category::Health);
-        assert_eq!(category_of("www.impots.gouv.fr", &item), Category::Government);
+        assert_eq!(
+            category_of("www.impots.gouv.fr", &item),
+            Category::Government
+        );
         let bank = new_item(ItemType::BankAccount, Id::new(), "b");
         assert_eq!(category_of("example.com", &bank), Category::Bank);
         assert_eq!(category_of("mail.example.org", &item), Category::Email);
         assert_eq!(category_of("sante.example.fr", &item), Category::Health);
-        assert_eq!(category_of("portail.gouv.example", &item), Category::Government);
+        assert_eq!(
+            category_of("portail.gouv.example", &item),
+            Category::Government
+        );
         assert_eq!(category_of("github.com", &item), Category::Other);
         assert!(Category::Bank < Category::Email && Category::Health < Category::Other);
         assert!(Category::Health.is_sensitive() && !Category::Government.is_sensitive());

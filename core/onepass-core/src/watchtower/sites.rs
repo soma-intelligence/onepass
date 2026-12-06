@@ -344,12 +344,12 @@ fn fields(item: &Item) -> impl Iterator<Item = &FieldValue> {
 }
 
 /// A non-empty `Otp` field anywhere in the item.
-fn has_totp(item: &Item) -> bool {
+pub(crate) fn has_totp(item: &Item) -> bool {
     fields(item).any(|v| matches!(v, FieldValue::Otp(s) if !s.trim().is_empty()))
 }
 
 /// A `Passkey` value anywhere in the item.
-fn has_passkey(item: &Item) -> bool {
+pub(crate) fn has_passkey(item: &Item) -> bool {
     fields(item).any(|v| matches!(v, FieldValue::Passkey(_)))
 }
 

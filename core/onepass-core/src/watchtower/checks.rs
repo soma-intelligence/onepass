@@ -37,10 +37,13 @@ pub enum Check {
     WalletNoBackup,
     PendingUnused,
     Dormant,
+    /// Classic key exchange on the site, or a site that moved to
+    /// post-quantum after the password was set (spec 2026-12-04).
+    Transport,
 }
 
 impl Check {
-    pub const ALL: [Check; 17] = [
+    pub const ALL: [Check; 18] = [
         Check::Compromised,
         Check::Reused,
         Check::Weak,
@@ -58,6 +61,7 @@ impl Check {
         Check::WalletNoBackup,
         Check::PendingUnused,
         Check::Dormant,
+        Check::Transport,
     ];
 
     pub fn id(self) -> &'static str {
@@ -79,6 +83,7 @@ impl Check {
             Check::WalletNoBackup => "wallet_no_backup",
             Check::PendingUnused => "pending_unused",
             Check::Dormant => "dormant",
+            Check::Transport => "transport",
         }
     }
 
@@ -86,9 +91,11 @@ impl Check {
         match self {
             Check::Compromised | Check::ProviderExposed => Severity::Critical,
             Check::Reused | Check::Weak | Check::BreachedSite | Check::Expired => Severity::High,
-            Check::InsecureUrl | Check::WifiInsecure | Check::SshWeak | Check::Expiring => {
-                Severity::Medium
-            }
+            Check::InsecureUrl
+            | Check::WifiInsecure
+            | Check::SshWeak
+            | Check::Expiring
+            | Check::Transport => Severity::Medium,
             Check::Missing2fa
             | Check::OldPassword
             | Check::WalletNoBackup
@@ -187,6 +194,25 @@ pub enum Detail {
         settings_url: Option<String>,
         /// The setup block carries a recipe.
         recipe: bool,
+    },
+    /// Transport encryption of the item's primary host.
+    Transport {
+        /// `classic` or `pq_upgraded`.
+        state: String,
+        /// Key exchange group seen last (`x25519`, `X25519MLKEM768`, `tls1.2`).
+        group: String,
+        tls_version: Option<String>,
+        /// Leaf certificate key (`RSA 2048`, `EC 256`, `Ed25519`).
+        cert: Option<String>,
+        hsts: bool,
+        /// Unix seconds of the move to post-quantum, when observed.
+        pq_since: Option<i64>,
+        /// `passkey`, `enable_2fa`, `enable_2fa_if_offered`, `keep_2fa`,
+        /// `change_password`.
+        advice: String,
+        /// `bank`, `email`, `health`, `government`, `other`.
+        category: String,
+        host: String,
     },
 }
 
@@ -300,6 +326,28 @@ pub(crate) fn push(
     });
 }
 
+/// [`push`] with a severity of its own (item-level, no field), for checks
+/// whose severity depends on the site (`transport`).
+pub(crate) fn push_with(
+    out: &mut Vec<Finding>,
+    item: &Item,
+    check: Check,
+    severity: Severity,
+    detail: Detail,
+) {
+    if excluded(item, check) {
+        return;
+    }
+    out.push(Finding {
+        item_id: item.id,
+        vault_id: item.vault_id,
+        check,
+        severity,
+        field_id: None,
+        detail,
+    });
+}
+
 /// Non-empty `Password` fields of an item as (field id, value), in section
 /// order. The values are borrowed: no copy of a password is made.
 pub(crate) fn passwords(item: &Item) -> impl Iterator<Item = (&str, &str)> {
@@ -323,7 +371,7 @@ fn text_of<'a>(item: &'a Item, id: &str) -> Option<&'a str> {
 }
 
 /// Host of the primary URL, or of the first URL when none is primary.
-fn primary_host(item: &Item) -> Option<String> {
+pub(crate) fn primary_host(item: &Item) -> Option<String> {
     item.urls
         .iter()
         .find(|u| u.primary)
@@ -850,6 +898,17 @@ mod tests {
     }
 
     #[test]
+    fn transport_wire_index_is_pinned() {
+        assert_eq!(Check::ALL.len(), 18);
+        assert_eq!(Check::ALL[17], Check::Transport);
+        assert_eq!(Check::Transport as u8, 17);
+        assert_eq!(
+            serde_json::to_string(&Check::Transport).unwrap(),
+            "\"transport\""
+        );
+    }
+
+    #[test]
     fn dormant_wire_index_is_pinned() {
         // Reports and exclusions go by id, FFI consumers by position in ALL:
         // only append.
@@ -867,7 +926,7 @@ mod tests {
         use Severity::*;
         let expected = [
             Critical, High, High, Critical, High, Medium, Medium, Medium, High, Medium, Low, Info,
-            Low, Info, Low, Low, Low,
+            Low, Info, Low, Low, Low, Medium,
         ];
         for (c, s) in Check::ALL.into_iter().zip(expected) {
             assert_eq!(c.severity(), s, "{}", c.id());

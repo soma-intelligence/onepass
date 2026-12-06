@@ -292,6 +292,8 @@ pub fn run(ctx: &Ctx, a: WatchtowerArgs) -> Result<(), CliError> {
             pwned,
             sites: catalogs.sites.as_ref(),
             breaches: catalogs.breaches.as_ref(),
+            // The probe runs in the apps only (opt-in, on the device).
+            transport: None,
         },
     );
     let titles: HashMap<Id, String> = items.iter().map(|i| (i.id, i.title.clone())).collect();
@@ -339,6 +341,12 @@ fn detail_text(d: &Detail) -> String {
             }
             parts.join(", ")
         }
+        Detail::Transport {
+            host,
+            group,
+            advice,
+            ..
+        } => format!("{host}: {group}, {advice}"),
     }
 }
 
