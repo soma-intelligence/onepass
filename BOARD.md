@@ -26,6 +26,7 @@
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
   Reste : sur main (GitHub d546f1d84), flag CLEON_STORE_BUILD éteint. Décisions 2026-12-04 : SSH/MCP en Pro pour tous, soumission après Stripe (Business compris), page somalabs.me/onepass/business avant, test sandbox iPhone avant. Étape 5 Stripe : codé et relu sur feat/cleon-business-stripe (serveur org-billing, app) + feat/onepass-business du clone Soma_Landing_Page-business (pages Business et bienvenue), rien poussé. Manque le bout en bout en mode test Stripe (Tâche 9) : clé sk_test de Quentin et oui pour installer la CLI Stripe.
 - OP-35 P2 Règles app premium (vidéo 8 règles) `since:2026-12-06`
+  Reste : Code sur feat/cleon-business-stripe (5378a5ab7, 77c6241ed, 37224f670), builds iOS + Mac verts, tests DesignKit verts ; pas de vérif visuelle : le simulateur iPhone est indisponible (runtime manquant). À trancher : canal support (formulaire bug ou adresse mail), cartes homeMoved/waitingForServer sur iPhone, ton de la carte Hors ligne.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
