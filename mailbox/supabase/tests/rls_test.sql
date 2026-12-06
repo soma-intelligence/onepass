@@ -10,7 +10,7 @@ grant select on t_tables to public;
 
 select onepass_test.ok(
     (select array_agg(name order by name) from t_tables) = array[
-        'blob_graves', 'blobs', 'credentials', 'drop_heads', 'drops', 'invites', 'locators', 'mailboxes', 'nonces', 'plans', 'push_queue', 'push_targets',
+        'app_config', 'blob_graves', 'blobs', 'credentials', 'drop_heads', 'drops', 'invites', 'locators', 'mailboxes', 'nonces', 'plans', 'push_queue', 'push_targets',
         'rate', 'rdv_chunks', 'rdv_sessions', 'records', 'settings', 'used_tickets'],
     'tables_of_spec_4_5');
 
@@ -55,7 +55,7 @@ select onepass_test.ok(
      from pg_policies where schemaname = 'onepass_mailbox'),
     'policy_helpers_wrapped_in_select');
 select onepass_test.ok(
-    (select count(*) from pg_policies where schemaname = 'onepass_mailbox' and qual ~ 'SELECT onepass_mailbox\.') = 20,
+    (select count(*) from pg_policies where schemaname = 'onepass_mailbox' and qual ~ 'SELECT onepass_mailbox\.') = 21,
     'policies_using_helpers_counted');
 
 -- Two mailboxes A and B, written in maintenance by the owner.
@@ -191,7 +191,7 @@ declare
     t text;
     n bigint;
 begin
-    for t in select name from t_tables where name not in ('plans', 'rate', 'settings') loop
+    for t in select name from t_tables where name not in ('app_config', 'plans', 'rate', 'settings') loop
         execute format('select count(*) from onepass_mailbox.%I', t) into n;
         perform onepass_test.ok(n = 0, 'nothing_visible_without_setting_in_' || t);
     end loop;
