@@ -612,17 +612,26 @@ fn duplicates(items: &[&Item], out: &mut Vec<Finding>) {
 /// A generated password saved before the form was sent and never confirmed
 /// for strictly more than `PENDING_UNUSED_DAYS` days: the signup likely never
 /// finished. Reported only, never deleted.
+///
+/// A password change saved by "Changer pour moi" and never confirmed by the
+/// site (`PENDING_CHANGE_TAG`) is reminded after `PENDING_CHANGE_DAYS` days.
 fn pending_unused(item: &Item, opts: &Options, out: &mut Vec<Finding>) {
-    if !item.is_pending() {
+    let change = crate::change_password::is_pending_change(item);
+    if !item.is_pending() && !change {
         return;
     }
+    let limit = if change {
+        crate::change_password::PENDING_CHANGE_DAYS
+    } else {
+        PENDING_UNUSED_DAYS
+    };
     let updated = item
         .updated_at
         .checked_to_offset(UtcOffset::UTC)
         .unwrap_or(item.updated_at)
         .date();
     let days = (opts.today - updated).whole_days();
-    if days > PENDING_UNUSED_DAYS {
+    if days > limit {
         let days = u32::try_from(days).unwrap_or(u32::MAX);
         push(out, item, Check::PendingUnused, None, Detail::Age { days });
     }

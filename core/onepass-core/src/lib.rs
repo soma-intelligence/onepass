@@ -9,6 +9,7 @@ pub mod archive;
 pub mod attachment;
 pub mod autofill_history;
 pub mod chain;
+pub mod change_password;
 pub mod companion;
 pub mod contact;
 pub mod crypto;

@@ -758,3 +758,16 @@ fn pending_29_days_not_flagged() {
 fn untagged_never_flagged() {
     assert_eq!(pending_count(&pending_report(pending_login(400, false))), 0);
 }
+
+/// "Changer pour moi" left a change unconfirmed: reminded after 7 days, not 30.
+#[test]
+fn pending_change_reminded_after_7_days() {
+    let tagged = |days| {
+        let mut it = pending_login(days, false);
+        it.tags
+            .push(onepass_core::change_password::PENDING_CHANGE_TAG.to_owned());
+        it
+    };
+    assert_eq!(pending_count(&pending_report(tagged(7))), 0);
+    assert_eq!(pending_count(&pending_report(tagged(8))), 1);
+}
