@@ -710,3 +710,13 @@ final class GateBridge: FfiGateUi, @unchecked Sendable {
         return result.withLock { $0 }
     }
 }
+
+extension DeveloperHosts {
+    /// Asks the user about an action Cléon itself takes for them ("Changer pour moi"), the same
+    /// way as an agent's request: the Mac panel races the iPhone (spec 5.3), the first valid answer
+    /// wins, nobody answering in 60 s refuses.
+    public func ask(_ request: FfiApprovalRequest) async -> FfiAnswer {
+        let bridge = self.bridge
+        return await Task.detached { bridge.approve(request: request) }.value
+    }
+}

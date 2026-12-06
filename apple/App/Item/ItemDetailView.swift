@@ -59,6 +59,8 @@ struct ItemDetailView: View {
     @State private var keyUses: (itemID: String, uses: [FfiKeyUse]) = ("", [])
     /// "Copier en JSON" asks first: the JSON holds every secret of the item.
     @State private var confirmCopyJSON = false
+    /// "Changer pour moi" runs for this login (spec 2026-12-04, part B).
+    @State private var changeForMe: ChangeForMeItem?
     /// The identity color of the item shown (iPhone and iPad), computed once when the header
     /// reports its icon and keyed to the item so a switch never shows the previous tint.
     @State private var identity: (id: String, color: Color)?
@@ -354,8 +356,19 @@ struct ItemDetailView: View {
                 QuickActionLabel(Text("common.share"), systemImage: "square.and.arrow.up")
             }
             .accessibilityIdentifier("rx.item.share")
+            if ChangeForMeGate.available, let change = ChangeForMeItem(item), !change.pending {
+                Button {
+                    changeForMe = change
+                } label: {
+                    QuickActionLabel(Text("changeForMe.action"), systemImage: "wand.and.stars")
+                }
+                .accessibilityIdentifier("rx.item.changeForMe")
+            }
         }
         .rxPress()
+        .sheet(item: $changeForMe) { change in
+            ChangeForMeSheet(item: change, title: item.title)
+        }
     }
     #endif
 

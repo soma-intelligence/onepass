@@ -203,6 +203,7 @@
 		9EA53D0BF2DA9CB15911C35D /* WatchtowerPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6033154613CA6480B3B3BA6B /* WatchtowerPage.swift */; };
 		9F12A8CA59C3C016AD6098EA /* SafetyNumberView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1CFFAEB23B34F56116FCABF /* SafetyNumberView.swift */; };
 		A01A958E22C1E8ABA30D30A9 /* GlanceKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3FCA6BEE85156D42B867CBF8 /* GlanceKit */; };
+		A181737F59D88FF44268837C /* ChangeForMeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B07D55D77A02A864C8F6AC7A /* ChangeForMeSheet.swift */; };
 		A28F82424D365F83B772B85C /* ReadOnlyFieldView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CBA904F1F157D072B427852 /* ReadOnlyFieldView.swift */; };
 		A4381FA9F265F6360D1A4C49 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7E7BF144A8111B507F90B1D7 /* PrivacyInfo.xcprivacy */; };
 		A44DBA37E311FC25A3D56F2C /* OrgCreateSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22D05EF0D636B20D9A8FD08D /* OrgCreateSheet.swift */; };
@@ -700,6 +701,7 @@
 		ACC70202859EAD1CF51C4209 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		AF35143E318DDE2E8D4F84CE /* PageComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageComponents.swift; sourceTree = "<group>"; };
 		AF91253BDC4BD15D61A7EF70 /* RecoveryHelperView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryHelperView.swift; sourceTree = "<group>"; };
+		B07D55D77A02A864C8F6AC7A /* ChangeForMeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChangeForMeSheet.swift; sourceTree = "<group>"; };
 		B0C4A8E1F604636FF7658971 /* ShareVaultSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareVaultSheet.swift; sourceTree = "<group>"; };
 		B19AE94E6DFF90D6CABA8FD0 /* OnePassAutoFillUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OnePassAutoFillUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B224FF3D830187D4C045F92B /* ScanEntrySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanEntrySheet.swift; sourceTree = "<group>"; };
@@ -1588,6 +1590,7 @@
 				5979D283AD9B5116090CBA97 /* AddOtpSheet.swift */,
 				218BF8191B2971D4ABBF3136 /* AddPasskeyRow.swift */,
 				8FBBE8F365EF0606BCF09DC6 /* AttachmentsSection.swift */,
+				B07D55D77A02A864C8F6AC7A /* ChangeForMeSheet.swift */,
 				F7347C36F3EBEC57C4780E87 /* FieldValueView.swift */,
 				A3F2B5C4E147CBDF5F09CD14 /* GeneratorSheet.swift */,
 				73120BC5DC3D0064139ACB0A /* ItemDetailView.swift */,
@@ -2464,6 +2467,7 @@
 				914EB56D92941137E477FBE9 /* BrowserBridgeViews.swift in Sources */,
 				9A952DB689DEB0906908E2DF /* CSCAMasterList.swift in Sources */,
 				C4550C8291E1A38748E6FC67 /* CategoryListView.swift in Sources */,
+				A181737F59D88FF44268837C /* ChangeForMeSheet.swift in Sources */,
 				9A242C6769B71380072A5909 /* ChangePasswordSheet.swift in Sources */,
 				F44F6C0E0EFB3EA752AB6B93 /* CoinIcon.swift in Sources */,
 				D5C5B1A5817808ED47A986E0 /* Commands.swift in Sources */,

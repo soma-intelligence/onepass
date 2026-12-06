@@ -72,6 +72,7 @@ enum AgentRequestText {
         case "fill_card": String(localized: "developer.fillCardInPage")
         case "external_action": String(localized: "agents.externalAction")
         case "renew_lease": String(localized: "agents.renewLeaseAction")
+        case "change_password": String(localized: "agents.changePasswordAction")
         default: action
         }
     }
