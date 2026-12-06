@@ -69,6 +69,7 @@ fn options(ranges: Option<Vec<FfiRangeResponse>>) -> FfiWatchtowerOptions {
         excluded_vault_ids: vec![],
         breach_catalog: None,
         site_pack: None,
+        transport_history: None,
     }
 }
 
