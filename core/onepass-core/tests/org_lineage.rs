@@ -1023,3 +1023,62 @@ fn sealed_keyset_decode_strict() {
         Err(Error::InvalidFormat("org keyset"))
     ));
 }
+
+#[test]
+fn secret_key_copy_policy_follows_the_last_signed_change() {
+    let w = world();
+    let l2 = lineage_at(2);
+    assert!(l2.secret_key_icloud_copy, "on until a change turns it off");
+    let off = sign_org_change(
+        change_body(
+            3,
+            w.g2.hash(),
+            OrgChangeKind::SecretKeyCopyPolicy {
+                icloud_keychain: false,
+            },
+        ),
+        identity(),
+        &signers(&[&w.a1, &w.b]),
+    )
+    .unwrap();
+    let l3 = l2.apply(&off).unwrap();
+    assert!(!l3.secret_key_icloud_copy);
+    assert_eq!(l3.head().generation, 3);
+    assert_eq!(l3.head().owners, l2.head().owners, "owners unchanged");
+    assert!(l3.head().roster_checkpoint.is_none());
+    assert_eq!(l3.audit_kem_pub, l2.audit_kem_pub);
+    let on = sign_org_change(
+        change_body(
+            4,
+            off.hash(),
+            OrgChangeKind::SecretKeyCopyPolicy {
+                icloud_keychain: true,
+            },
+        ),
+        identity(),
+        &signers(&[&w.b, &w.c]),
+    )
+    .unwrap();
+    assert!(l3.apply(&on).unwrap().secret_key_icloud_copy);
+}
+
+#[test]
+fn secret_key_copy_policy_needs_the_owner_quorum() {
+    let w = world();
+    let off = sign_org_change(
+        change_body(
+            3,
+            w.g2.hash(),
+            OrgChangeKind::SecretKeyCopyPolicy {
+                icloud_keychain: false,
+            },
+        ),
+        identity(),
+        &signers(&[&w.a1]),
+    )
+    .unwrap();
+    assert!(
+        lineage_at(2).apply(&off).is_err(),
+        "one owner of three is no quorum"
+    );
+}

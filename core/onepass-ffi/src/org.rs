@@ -126,6 +126,11 @@ pub struct FfiOrgState {
     /// 32 lowercase hex account ids.
     pub owners: Vec<String>,
     pub members: Vec<FfiOrgMember>,
+    /// The org's Secret Key copy policy (`set_secret_key_copy_policy`):
+    /// members' apps keep a copy of the Secret Key in iCloud Keychain.
+    /// True until an owner turns it off.
+    #[uniffi(default = true)]
+    pub secret_key_icloud_copy: bool,
 }
 
 /// The content of a join link (see `invite`). `Debug` leaves out the
@@ -333,6 +338,7 @@ fn view(pin: &OrgPin, names: &HashMap<[u8; 16], String>) -> FfiOrgState {
         roster_seq: pin.roster_seq().unwrap_or(0),
         owners: head.owners.iter().map(|o| id_hex(o.account_id)).collect(),
         members,
+        secret_key_icloud_copy: lineage.secret_key_icloud_copy,
     }
 }
 
@@ -1986,6 +1992,65 @@ impl OrgClient {
         store.put_lineage(next_head.generation, record.encode())?;
         self.refreshed(&mut **store, &pin)?;
         let pin = self.mirror_and_grant(&mut **store, &signer, &next_head)?;
+        Ok(self.show(&pin))
+    }
+}
+
+#[uniffi::export]
+impl OrgClient {
+    /// The org's Secret Key copy policy (`OrgChangeKind::SecretKeyCopyPolicy`):
+    /// `allow` false asks the members' apps to keep no copy of their Secret
+    /// Key in iCloud Keychain (and to delete the one they find). A change
+    /// of the org lineage, signed with the org identity and this owner
+    /// device: the head's sole owner only (`Validation { owners, "quorum" }`
+    /// otherwise, as `set_owners`). The current value again signs nothing.
+    /// `NotFound` before `pin`.
+    pub fn set_secret_key_copy_policy(
+        &self,
+        session: Arc<Session>,
+        classical: Vec<u8>,
+        pq: Arc<dyn FfiPqDeviceHalf>,
+        allow: bool,
+        now: i64,
+    ) -> Result<FfiOrgState, OnePassError> {
+        let classical = Zeroizing::new(classical);
+        let signer = Signer::of(&session, &classical, pq)?;
+        let mut store = lock(&self.store);
+        let pin = self.load()?.ok_or(OnePassError::NotFound)?;
+        let pin = self.refreshed(&mut **store, &pin)?;
+        if pin.lineage().secret_key_icloud_copy == allow {
+            return Ok(self.show(&pin));
+        }
+        let head = pin.head().clone();
+        let sole = match head.owners.as_slice() {
+            [o] => o.account_id == signer.account && o.devices.contains(&signer.me.fingerprint()),
+            _ => false,
+        };
+        if !sole {
+            return Err(validation("owners", "quorum"));
+        }
+        let keyset = self
+            .open_keyset(&mut **store, &session, &pin, signer.account)?
+            .ok_or(OnePassError::NotFound)?;
+        let body = OrgChangeBody {
+            format: ORG_FORMAT,
+            org_id: OrgId(self.org_id),
+            generation: head.generation + 1,
+            parent: head.hash,
+            kind: OrgChangeKind::SecretKeyCopyPolicy {
+                icloud_keychain: allow,
+            },
+            issued_at: now,
+        };
+        let record = sign_org_change(
+            body,
+            &keyset.secrets.identity,
+            &[(&signer.me, &signer.keys)],
+        )?;
+        // The pinned lineage accepts it before anything is written.
+        let next_head = pin.lineage().apply(&record)?.head().clone();
+        store.put_lineage(next_head.generation, record.encode())?;
+        let pin = self.refreshed(&mut **store, &pin)?;
         Ok(self.show(&pin))
     }
 }
