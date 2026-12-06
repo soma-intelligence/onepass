@@ -363,3 +363,9 @@ path = "fuzz_targets/guard_realm.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "tls_server_hello"
+path = "fuzz_targets/tls_server_hello.rs"
+test = false
+doc = false
