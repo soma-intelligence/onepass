@@ -23,6 +23,8 @@
   Reste : fusionné dans le main local le 2026-12-01 (889d6fed8), non poussé ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents
 - OP-32 P1 Missions et provenance pour le remplissage agent, cible navigateur intégré de Claude `since:2026-12-01`
   Reste : spec + essai sur docs/agent-fill-missions (non poussée) ; dépendances sur main local (agent-identity fusionnée 889d6fed8, fill-anywhere déjà là) ; plan à écrire
+- OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
+  Reste : PR #40 ouverte, non fusionnée. Nouvel écran validé par Quentin (on le garde) ; branche feat/cleon-welcome (16d2ad7b1) à fusionner.
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
   Reste : fusionnée dans main local (b795bf686), N2 corrigé, flag CLEON_STORE_BUILD toujours éteint. Plan décidé le 2026-12-04 : tout dans Pro. Spec et plan Stripe écrits dans onepass-pro (docs/superpowers, 2026-12-04), pas encore codés. Avant d'activer : décisions fondateur (gratuits actuels SSH/MCP, organisations sans Stripe, page somalabs.me/onepass/business), produits ASC, test sandbox sur appareil. Puis Stripe (étape 5).
 - OP-37 P1 Import des passkeys depuis les autres gestionnaires (CXF/CXP, Bitwarden, 1Password) `since:2026-12-04`
@@ -36,14 +38,13 @@
 - OP-42 P1 Présence Apple Watch : clé de présence UWB, remplissage sans geste, rythme cardiaque comme preuve de port, signal de contrainte optionnel `since:2026-12-04`
   Reste : PR #34 non fusionnée. Présence sans geste jugée non faisable si validation App Store visée ; remplacée par « Toucher pour autoriser » sur Watch (même branche, agent relancé, build pas confirmé).
 - OP-43 P1 Connexion sans QR : mot de passe seul pour tout compte trouvé dans le trousseau iCloud (perso, serveur Cléon, pro, plusieurs comptes) `since:2026-12-05`
+  Reste : agent lancé, rendu non reçu à la fin de la session ; aucun commit code pour cette carte (seul le commit board 119a5b44d). Vérifier les 3 cas (compte serveur Cléon, compte pro, plusieurs comptes) et les tests avant de passer en Done.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
   Bloqué : Quentin dépose le dossier (onepass-work/anssi) sur demarche.numerique.gouv.fr et fournit le récépissé ; ensuite ITSEncryptionExportComplianceCode et soumission de la mise à jour.
 - OP-29 P0 Test réel du déverrouillage à distance (inscription au Mac puis Face ID)
   Bloqué : Quentin, devant le Mac déverrouillé : Réglages > Développeur > carte iPhone (Approuver aussi sur l'iPhone, Déverrouiller depuis mon iPhone), puis iPhone Réglages > Agents > Approuver les demandes sur cet iPhone.
-- OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
-  Bloqué : garder ou jeter le nouvel écran de bienvenue (feat/cleon-welcome, 16d2ad7b1) ? La demande visait le paiement (OP-34).
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
