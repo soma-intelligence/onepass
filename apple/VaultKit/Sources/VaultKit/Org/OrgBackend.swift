@@ -28,6 +28,10 @@ public protocol OrgBackend: Sendable {
     ) async throws -> FfiInviteLink
     func ownerKeysAvailable(session: Session, keys: DeviceKeyPair) async throws -> Bool
     func setOwners(session: Session, keys: DeviceKeyPair, owners: [String], now: Int64) async throws -> FfiOrgState
+    /// The org's Secret Key copy policy (members keep a copy in iCloud Keychain), signed into the
+    /// org lineage by its sole owner.
+    func setSecretKeyCopyPolicy(session: Session, keys: DeviceKeyPair, allow: Bool, now: Int64) async throws
+        -> FfiOrgState
 }
 
 /// `OrgBackend` over the FFI's `OrgClient`, each call on the core thread (it blocks on the network).
@@ -119,6 +123,15 @@ public struct FfiOrgBackend: OrgBackend {
     ) async throws -> FfiOrgState {
         try await CoreThread.run { [client] in
             try client.setOwners(session: session, classical: keys.classical, pq: keys.pq, owners: owners, now: now)
+        }
+    }
+
+    public func setSecretKeyCopyPolicy(
+        session: Session, keys: DeviceKeyPair, allow: Bool, now: Int64
+    ) async throws -> FfiOrgState {
+        try await CoreThread.run { [client] in
+            try client.setSecretKeyCopyPolicy(
+                session: session, classical: keys.classical, pq: keys.pq, allow: allow, now: now)
         }
     }
 }

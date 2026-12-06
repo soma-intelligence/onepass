@@ -115,6 +115,13 @@ actor FakeOrgBackend: OrgBackend {
         record("setOwners")
         return try refreshed.get()
     }
+
+    func setSecretKeyCopyPolicy(session: Session, keys: DeviceKeyPair, allow: Bool, now: Int64) async throws
+        -> FfiOrgState
+    {
+        record("setSecretKeyCopyPolicy(\(allow))")
+        return try refreshed.get()
+    }
 }
 
 /// One unlocked personal vault (the session the org calls sign with) and a scripted backend.
@@ -384,6 +391,22 @@ struct OrgSessionTests {
             try await f.org.setOwners([Self.otherID], password: nil)
         }
         #expect(await f.backend.writes.isEmpty)
+    }
+
+    @Test func onlyAnOwnerSetsTheSecretKeyCopyPolicy() async throws {
+        let f = try await OrgFixture.make(roles: [.admin])
+        defer { f.cleanUp() }
+        await #expect(throws: OrgActionError.notAllowed) {
+            try await f.org.setSecretKeyCopyPolicy(allow: false, password: nil)
+        }
+        #expect(await f.backend.writes.isEmpty)
+    }
+
+    @Test func ownerSetsTheSecretKeyCopyPolicyAfterPresence() async throws {
+        let f = try await OrgFixture.make(roles: [.owner])
+        defer { f.cleanUp() }
+        try await f.org.setSecretKeyCopyPolicy(allow: false, password: nil)
+        #expect(await f.backend.writes == ["setSecretKeyCopyPolicy(false)@1"])
     }
 }
 

@@ -108,6 +108,10 @@ public final class AccountSessions {
             try Self.prepareFolder(url.deletingLastPathComponent())
             let settings = VaultSettings(defaults: settingsDefaults, scope: slot)
             let session = VaultSession(environment: makeEnvironment(slot, url, settings))
+            if let profile = profile(slot) {
+                // Named in the iCloud Keychain copy of its Secret Key (password-only join).
+                session.syncedKeyAccount = SyncedKeyAccount(kind: profile.kind, label: profile.label)
+            }
             do {
                 try store.checkBinding(slot: slot)
             } catch {
@@ -281,6 +285,9 @@ public final class AccountSessions {
             throw .directory(VaultError(error))
         }
         reloadDirectory()
+        if let session = sessions[slot], let profile = profile(slot) {
+            session.syncedKeyAccount = SyncedKeyAccount(kind: profile.kind, label: profile.label)
+        }
     }
 
     public func move(_ slot: String, to index: Int) throws(AccountsError) {
