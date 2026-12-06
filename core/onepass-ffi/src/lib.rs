@@ -9,6 +9,7 @@ mod accounts;
 mod archive;
 mod autofill;
 mod bridge;
+mod change_password;
 mod companion;
 mod contacts;
 mod convert;
