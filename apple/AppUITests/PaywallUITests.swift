@@ -2,9 +2,10 @@ import XCTest
 import notify
 
 /// The Cleon Pro paywall, reached from the first gate (Réglages > Travel Mode > Activer), on the
-/// demo account in a store build (`-CleonStoreBuild YES`). StoreKit is not driven: `-CleonStoreFake YES`
-/// offers the six products at their fallback prices and buys at once, `-CleonStoreNoProducts YES`
-/// offers none. Debug only.
+/// demo account in a store build with the offer switched on (`-CleonStoreBuild YES -CleonProForce
+/// YES`: UI tests never ask the server). StoreKit is not driven: `-CleonStoreFake YES` offers the
+/// six products at their fallback prices and buys at once, `-CleonStoreNoProducts YES` offers
+/// none. Debug only.
 @MainActor
 final class PaywallUITests: XCTestCase {
     private static let seedTimeout: TimeInterval = 240
@@ -28,7 +29,7 @@ final class PaywallUITests: XCTestCase {
             "-OnePassTestIsolation", "YES", "-OnePassUITestReset", reset ? "YES" : "NO", "-OnePassDemoData", "YES", "-OnePassRX", rx ? "YES" : "NO",
             "-OnePassDemoBiometrics", "NO", "-OnePassDemoCrypto", "NO",
             "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR",
-        ] + (storeBuild ? ["-CleonStoreBuild", "YES"] : []) + openingArguments + storeArguments
+        ] + (storeBuild ? ["-CleonStoreBuild", "YES", "-CleonProForce", "YES"] : []) + openingArguments + storeArguments
         app.launch()
         // The demo opens Réglages on Travel Mode by itself. A lock screen (the demo auto-locks
         // when idle) takes the demo password.
@@ -154,7 +155,7 @@ final class PaywallUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments += [
             "-OnePassTestIsolation", "YES", "-OnePassUITestReset", "YES", "-OnePassRX", "NO", "-AppleLanguages", "(fr)",
-            "-AppleLocale", "fr_FR", "-CleonStoreBuild", "YES", "-CleonStoreFake", "YES", "-CleonFirstUse", "2026-01-01",
+            "-AppleLocale", "fr_FR", "-CleonStoreBuild", "YES", "-CleonProForce", "YES", "-CleonStoreFake", "YES", "-CleonFirstUse", "2026-01-01",
         ]
         app.launch()
         XCTAssertTrue(app.buttons["onboarding.create"].waitForExistence(timeout: Self.uiTimeout), "the onboarding did not open")
@@ -343,7 +344,7 @@ final class PaywallUITests: XCTestCase {
         app.launchArguments += [
             "-OnePassTestIsolation", "YES", "-OnePassUITestReset", "YES", "-OnePassDemoData", "YES", "-OnePassRX", "NO",
             "-OnePassDemoBiometrics", "NO", "-OnePassDemoCrypto", "NO", "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR",
-            "-CleonStoreBuild", "YES", "-CleonStoreFake", "YES",
+            "-CleonStoreBuild", "YES", "-CleonProForce", "YES", "-CleonStoreFake", "YES",
         ]
         app.launch()
         unlockIfNeeded()

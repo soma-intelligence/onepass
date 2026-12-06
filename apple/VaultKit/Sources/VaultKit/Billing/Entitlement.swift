@@ -30,7 +30,8 @@ public struct OrgStanding: Sendable, Equatable {
 /// What this install may use right now: the resolved plan plus whether limits apply at all.
 public struct Entitlement: Sendable, Equatable {
     public let tier: PlanTier
-    /// False for source builds, which have no store and therefore no paywall.
+    /// Whether limits apply: false for source builds, which have no store and therefore no paywall,
+    /// and for store builds while the offer is off (`gated(storeBuild:offerOn:)`).
     public let storeBuild: Bool
 
     public init(tier: PlanTier, storeBuild: Bool) {
@@ -41,6 +42,20 @@ public struct Entitlement: Sendable, Equatable {
     /// Builds without the store flag unlock everything, so open source users are never gated.
     public func allows(_ feature: ProFeature) -> Bool {
         !storeBuild || tier >= feature.minimumTier
+    }
+
+    /// Whether paid limits apply at all: only in a store build, and only while the server keeps the
+    /// offer on (`RemoteOfferConfig`, OP-44). With the offer off, a store build is unlocked exactly
+    /// like a build from source: no paywall, no plan rows, nothing gated and nothing switched off.
+    public static func gated(storeBuild: Bool, offerOn: Bool) -> Bool {
+        storeBuild && offerOn
+    }
+
+    /// `resolve` for the app: limits apply only when `gated(storeBuild:offerOn:)` holds.
+    public static func resolve(
+        storeTier: PlanTier, org: OrgStanding?, storeBuild: Bool, offerOn: Bool
+    ) -> Entitlement {
+        resolve(storeTier: storeTier, org: org, storeBuild: gated(storeBuild: storeBuild, offerOn: offerOn))
     }
 
     /// Takes the highest plan among the sources: the store subscription, and Business when the

@@ -2,11 +2,13 @@ import Foundation
 import VaultKit
 
 extension AppModel {
-    /// What this app may unlock now: the store plan, the organisation seat, and whether this is a
-    /// store build (every other build has everything unlocked).
+    /// What this app may unlock now: the store plan, the organisation seat, and whether limits
+    /// apply at all: a store build with the offer switched on by the server (`CleonOffer`). Every
+    /// other build, and a store build while the offer is off, has everything unlocked.
     var entitlement: Entitlement {
         Entitlement.resolve(
-            storeTier: store.storeTier, org: orgStanding, storeBuild: CleonProduct.isStoreBuild)
+            storeTier: store.storeTier, org: orgStanding, storeBuild: CleonProduct.isStoreBuild,
+            offerOn: CleonOffer.remote.proEnabled)
     }
 
     /// Whether the plan can be trusted to switch things off: the store finished its first check this
@@ -14,6 +16,9 @@ extension AppModel {
     /// managed account of the device has loaded (while one loads, Business reads as free).
     var planSettled: Bool {
         guard store.firstCheckDone else { return false }
+        // The offer switch has answered (or failed) once this launch: before that it reads off, and
+        // a plan read against an unknown offer must not switch anything off.
+        guard CleonOffer.remote.settled else { return false }
         if case .managed? = accounts.activeProfile?.kind, !Self.orgPhaseSettled(shownOrgSession) { return false }
         // A managed account that is not shown counts too: it may hold the Business membership.
         // One whose session cannot be made is unknown, so the plan stays unsettled and nothing is
@@ -60,8 +65,10 @@ extension AppModel {
     /// against the current plan, so a lapse found at launch is handled as a lapse seen live. The
     /// pass does nothing on an unsettled plan and waits for the plan to hold still.
     func trackEntitlement() {
+        CleonOffer.refresh()
         loadOtherOrgSessions()
         observeEntitlement()
+        store.noteGated(entitlement.storeBuild)
         Task { await downgrade.enforce() }
     }
 
@@ -76,6 +83,7 @@ extension AppModel {
                 guard let self else { return }
                 // Registered again first, so a change during the pass starts the next one.
                 self.observeEntitlement()
+                self.store.noteGated(self.entitlement.storeBuild)
                 self.loadOtherOrgSessions()
                 await self.downgrade.enforce()
             }
@@ -96,5 +104,37 @@ extension AppModel {
             }
         }
         return OrgStanding.best(of: standings)
+    }
+}
+
+/// Whether this install sells Cleon Pro right now (OP-44): a store build (`CLEON_STORE_BUILD`)
+/// whose offer the hosted server switched on (`GET <hosted>/v1/offer`, `RemoteOfferConfig`). While
+/// it is off, a store build behaves exactly like a build from source: every feature unlocked, no
+/// paywall, no plan rows in Réglages, no Pro badge, nothing switched off.
+@MainActor
+enum CleonOffer {
+    /// The server switch, one per process, read at launch and on each return to the foreground.
+    /// Builds from source never ask (they are never gated), UI tests and the Debug item helpers
+    /// never reach the hosted server, and `-CleonProForce YES` (Debug only) turns it on offline.
+    static let remote: RemoteOfferConfig = {
+        #if DEBUG
+        let isolated = TestIsolation.isActive
+        #else
+        let isolated = false
+        #endif
+        let hosted = CleonProduct.isStoreBuild && !isolated ? MailboxEndpoints.hosted() : nil
+        return RemoteOfferConfig(
+            fetch: hosted.map { RemoteOfferConfig.hostedFetch(base: $0) },
+            forced: RemoteOfferConfig.forcedByLaunchArgument)
+    }()
+
+    /// The paywall, the plan rows and the limits are live.
+    static var active: Bool {
+        Entitlement.gated(storeBuild: CleonProduct.isStoreBuild, offerOn: remote.proEnabled)
+    }
+
+    /// Reads the switch again (launch, return to the foreground).
+    static func refresh() {
+        Task { await remote.refresh() }
     }
 }

@@ -847,6 +847,8 @@ final class AppModel {
             iconEpoch &+= 1
             // A subscription that ran out while the app was away.
             Task { await store.refresh() }
+            // The offer switched on or off on the server while the app was away (OP-44).
+            CleonOffer.refresh()
             biometricAutoPrompt.scenePhaseChanged(.active)
             accounts.scenePhaseChanged(.active)
             // A lock asked by a Control while the app was in the background or not notified.
