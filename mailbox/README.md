@@ -77,6 +77,22 @@ absent means no cap). A valid invite keeps its own plan and is exempt from the c
 Without the `open_signup` row, creation needs an invite (`onepass_mailbox.invites`, token
 stored as its SHA-256), as on the hosted instance.
 
+### Paid offer switch
+
+`GET <functions base>/mailbox/v1/offer` answers `{"proEnabled":bool}` to anyone,
+cached 60 s. App Store builds of Cleon show the paid offer (paywall, plan rows,
+limits) only while it says `true`; on `false`, an error or a timeout they keep
+every feature unlocked, and builds from source never ask. The value is the row
+`pro_enabled` of `onepass_mailbox.app_config` (`'false'` on a fresh database),
+written in maintenance mode:
+
+```sql
+begin; select set_config('onepass.maintenance', 'on', true); update onepass_mailbox.app_config set value = 'true' where key = 'pro_enabled'; commit;
+```
+
+`value = 'false'` switches it off again. Only the hosted instance's answer
+counts: the apps read the hosted URL of their build, never a self-hosted server.
+
 ### Private certificate authority
 
 Clients take any base URL and, for a certificate signed by your own authority,

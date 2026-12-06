@@ -3,7 +3,15 @@ import * as proto from "./proto.ts";
 import { type Code, CODES } from "./errors.ts";
 import type { Arg, Db, Fn, Row, Tx } from "./db.ts";
 import type { Signer } from "./storage.ts";
-import { type Deps, DROP_MAX, handler as makeHandler, mapBounded, SIGN_PARALLEL, SMALL_BODY } from "./routes.ts";
+import {
+  type Deps,
+  DROP_MAX,
+  handler as makeHandler,
+  mapBounded,
+  OFFER_MAX_AGE,
+  SIGN_PARALLEL,
+  SMALL_BODY,
+} from "./routes.ts";
 import { DEFAULT_IP_SOURCE, FALLBACK_ADDRESS, ipKey } from "./ip.ts";
 
 /**
@@ -166,6 +174,70 @@ Deno.test("GET /v1/config answers ServerConfig without the database", async () =
   assertEquals(db.calls.length, 0);
 });
 
+// ------------------------------------------------------------ GET /v1/offer (OP-44)
+
+Deno.test("GET /v1/offer answers the switch as JSON, cached 60 s", async () => {
+  let on = false;
+  const db = new FakeDb((fn) => fn === "offer_config" ? [ok({ pro_enabled: on })] : []);
+  const d = deps(db);
+  const h = handler(d);
+  const r1 = await h(new Request(url("/v1/offer")), IP);
+  assertEquals(r1.status, 200);
+  assertEquals(r1.headers.get("content-type"), "application/json");
+  assertEquals(r1.headers.get("cache-control"), `public, max-age=${OFFER_MAX_AGE}`);
+  assertEquals(await r1.json(), { proEnabled: false });
+  assertEquals(db.fns(), ["offer_config"]);
+  assertEquals(db.calls[0].args, []);
+
+  // Switched on in the database: the cached answer holds until 60 s passed.
+  on = true;
+  d.clock.t += OFFER_MAX_AGE * 1000 - 1;
+  assertEquals(await (await h(new Request(url("/v1/offer")), IP)).json(), { proEnabled: false });
+  assertEquals(db.calls.length, 1);
+  d.clock.t += 1;
+  assertEquals(await (await h(new Request(url("/v1/offer")), IP)).json(), { proEnabled: true });
+  assertEquals(db.calls.length, 2);
+});
+
+Deno.test("GET /v1/offer: concurrent requests share one read", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const db = new FakeDb(async (fn) => {
+    await gate;
+    return fn === "offer_config" ? [ok({ pro_enabled: true })] : [];
+  });
+  const h = handler(deps(db));
+  const both = Promise.all([h(new Request(url("/v1/offer")), IP), h(new Request(url("/v1/offer")), IP)]);
+  release();
+  for (const r of await both) assertEquals(await r.json(), { proEnabled: true });
+  assertEquals(db.calls.length, 1);
+});
+
+Deno.test("GET /v1/offer: a failed read is 503 retry and is not cached", async () => {
+  let fail = true;
+  const db = new FakeDb((fn) => {
+    if (fail) throw Object.assign(new Error("connection reset"), { code: "08006" });
+    return fn === "offer_config" ? [ok({ pro_enabled: true })] : [];
+  });
+  const h = handler(deps(db));
+  await assertError(await h(new Request(url("/v1/offer")), IP), "retry");
+  fail = false;
+  assertEquals(await (await h(new Request(url("/v1/offer")), IP)).json(), { proEnabled: true });
+  // No row, or anything but a strict true, reads as off.
+  const empty = handler(deps(new FakeDb(() => [])));
+  await assertError(await empty(new Request(url("/v1/offer")), IP), "retry");
+  const odd = handler(deps(new FakeDb(() => [ok({ pro_enabled: "true" })])));
+  assertEquals(await (await odd(new Request(url("/v1/offer")), IP)).json(), { proEnabled: false });
+});
+
+Deno.test("GET /v1/offer refuses a query and other methods", async () => {
+  const db = new FakeDb(() => [ok({ pro_enabled: true })]);
+  const h = handler(deps(db));
+  await assertError(await h(new Request(url("/v1/offer?x=1")), IP), "malformed");
+  await assertError(await h(new Request(url("/v1/offer"), { method: "POST" }), IP), "no_route");
+  assertEquals(db.calls.length, 0);
+});
+
 Deno.test("a body of 4 MiB + 1 is 413, without SQL when Content-Length says so", async () => {
   const k = await newKey();
   const db = new FakeDb(withKey(k));
@@ -259,6 +331,7 @@ Deno.test("GET and DELETE take no body: refused malformed before any read or SQL
   const h = handler(deps(db));
   const routes: [string, string][] = [
     ["GET", "/v1/config"],
+    ["GET", "/v1/offer"],
     ["GET", `/v1/mailboxes/${MHEX}`],
     ["DELETE", `/v1/mailboxes/${MHEX}`],
     ["DELETE", `/v1/mailboxes/${MHEX}/credentials/${MHEX}`],

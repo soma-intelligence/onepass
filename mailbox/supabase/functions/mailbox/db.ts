@@ -58,6 +58,7 @@ export const FUNCTIONS = [
   "drop_put",
   "drop_get",
   "drop_delete",
+  "offer_config",
 ] as const;
 
 export type Fn = (typeof FUNCTIONS)[number];

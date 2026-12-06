@@ -120,6 +120,21 @@ spoofed values) before changing the setting.
   (it neither checks nor counts). An `open_signup_plan` naming no plan makes creation
   fail with 503 until fixed. Closing again: `signup off`.
 
+## Paid offer switch (OP-44)
+
+- `scripts/hosted-admin.sh offer on|off` writes the row `pro_enabled` of
+  `onepass_mailbox.app_config` (`'false'` after the migration). App Store
+  builds of Cleon read it from `GET /v1/offer` at launch and on return to the
+  foreground (60 s edge cache): on shows the paywall and the plan rows and
+  applies the Pro limits; off, an error or a timeout keeps every feature
+  unlocked and switches nothing off. Builds from source never ask.
+- The same by hand, as postgres: `begin; select set_config('onepass.maintenance', 'on', true); update onepass_mailbox.app_config set value = 'true' where key = 'pro_enabled'; commit;`
+- Before turning it on: the six products `me.somalabs.onepass.pro.*` and
+  `me.somalabs.onepass.family.*` approved in App Store Connect, this
+  migration and the `mailbox` function deployed, and the store builds in
+  review or on sale archived from `OnePassAppStore.xcodeproj`
+  (`CLEON_STORE_BUILD=YES`). A build archived before that never shows the offer.
+
 ## Freezing a mailbox
 
 `scripts/hosted-admin.sh freeze <mailbox hex>` (and `unfreeze`) sets
