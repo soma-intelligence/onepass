@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:43 -->
+<!-- board v1 prefix:OP next:44 -->
 
 ## Roadmap
 
@@ -35,6 +35,7 @@
   Reste : PR #34 ouverte, non fusionnée. Manques comblés : écran de verrouillage affiche « Apple Watch introuvable » si la Watch est loin, verrouillée ou retirée (réglage reste actif) ; Mac sans Touch ID peut se déverrouiller par la Watch. Build pas confirmé.
 - OP-42 P1 Présence Apple Watch : clé de présence UWB, remplissage sans geste, rythme cardiaque comme preuve de port, signal de contrainte optionnel `since:2026-12-04`
   Reste : PR #34 non fusionnée. Présence sans geste jugée non faisable si validation App Store visée ; remplacée par « Toucher pour autoriser » sur Watch (même branche, agent relancé, build pas confirmé).
+- OP-43 P1 Connexion sans QR : mot de passe seul pour tout compte trouvé dans le trousseau iCloud (perso, serveur Cléon, pro, plusieurs comptes) `since:2026-12-05`
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
