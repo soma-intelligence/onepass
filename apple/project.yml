@@ -36,8 +36,10 @@ settings:
     SWIFT_EMIT_LOC_STRINGS: YES
     # Signing identity, as build settings only (a personal team overrides them, see
     # scripts/install-iphone.sh; never edit an entitlements file or a bundle id below for it).
-    # YES only in store builds (ship.sh sets it at release time). Every other build, AGPL builds
-    # from source included, has all features unlocked; read as Info.plist CleonStoreBuild.
+    # YES only in App Store builds: scripts/make-app-store-project.sh sets it in
+    # OnePassAppStore.xcodeproj, the project every store archive comes from. Even then the offer is
+    # live only while the server's switch is on (OP-44). Every other build, AGPL builds from source
+    # included, has all features unlocked; read as Info.plist CleonStoreBuild.
     CLEON_STORE_BUILD: NO
     # Bundle id base: the app; its extensions and the watch app add a suffix.
     ONEPASS_BUNDLE_ID_PREFIX: me.somalabs.onepass
