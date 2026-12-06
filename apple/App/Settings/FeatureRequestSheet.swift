@@ -20,6 +20,12 @@ struct FeatureRequestSheet: View {
 
     var client = FeatureRequestClient()
 
+    /// `kind` presets the chip: `.bug` from a "Signaler le problème" button of a `ProblemCard`.
+    init(kind: Kind = .idea, client: FeatureRequestClient = FeatureRequestClient()) {
+        _kind = State(initialValue: kind)
+        self.client = client
+    }
+
     enum Phase: Equatable {
         case editing, sending, sent
     }
@@ -186,7 +192,7 @@ struct FeatureRequestSheet: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: kind)
+        .dbHaptic(.selection, trigger: kind)
     }
 
     /// The text on its own card, the counter in its corner: one glance tells how much room is left.
