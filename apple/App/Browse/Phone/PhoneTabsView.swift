@@ -1,4 +1,5 @@
 #if os(iOS)
+import DesignBridgeKit
 import DesignKit
 import SwiftUI
 import VaultKit
@@ -68,6 +69,9 @@ struct PhoneTabsView: View {
     @Namespace private var itemZoom
     /// Accueil's search (`HomeTab`): here so a deep link or a capture argument can open it.
     @State private var searchQuery = ""
+    /// Bumped on a tap that changes the tab (never on a tab set by code, a link or the search):
+    /// one light tick, the page change felt as well as seen.
+    @State private var tabTaps = 0
     @State private var searching = false
     /// Set by the unfolded layout, where these tabs fill the left half.
     @Environment(\.itemDragStarted) private var foldDrag
@@ -83,10 +87,10 @@ struct PhoneTabsView: View {
         editing ? .hidden : .automatic
     }
 
-    /// A tab's label: the outline symbol, its filled form when the tab is selected.
+    /// A tab's label: the outline symbol, its filled form when the tab is selected (the one place
+    /// a filled symbol is allowed, so every symbol here has a ".fill" form).
     private func tabLabel(_ title: LocalizedStringKey, _ symbol: String, _ value: PhoneTab) -> some View {
-        // A symbol already half filled (Watchtower's shield) has no ".fill" variant: it stays as is.
-        Label(title, systemImage: tab == value && !symbol.hasSuffix(".filled") ? symbol + ".fill" : symbol)
+        Label(title, systemImage: tab == value ? symbol + ".fill" : symbol)
             .environment(\.symbolVariants, .none)
     }
 
@@ -109,11 +113,12 @@ struct PhoneTabsView: View {
             Tab(value: PhoneTab.watchtower) {
                 stack(.watchtower) { WatchtowerTab() }
             } label: {
-                tabLabel("Watchtower", "shield.lefthalf.filled", .watchtower)
+                tabLabel("Watchtower", "checkmark.shield", .watchtower)
             }
             .accessibilityIdentifier("tab.watchtower")
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .dbHaptic(.selection, trigger: tabTaps)
         // The search field belongs to Accueil's root: whatever presents it shows that page.
         .onChange(of: searching) { _, presented in
             if presented { showSearchPage() }
@@ -232,6 +237,7 @@ struct PhoneTabsView: View {
                     reselect(newTab)
                 } else {
                     tab = newTab
+                    tabTaps &+= 1
                 }
             })
     }
@@ -536,7 +542,7 @@ private struct FoldDropTray: View {
         } isTargeted: { inside in
             if inside { targeted = id } else if targeted == id { targeted = nil }
         }
-        .sensoryFeedback(.selection, trigger: targeted)
+        .dbHaptic(.selection, trigger: targeted)
         .accessibilityIdentifier("fold.drop.\(id)")
     }
 

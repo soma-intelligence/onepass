@@ -1,3 +1,4 @@
+import DesignBridgeKit
 import DesignKit
 import SwiftUI
 
@@ -140,7 +141,7 @@ struct FeatureTour: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         #if os(iOS)
-        .sensoryFeedback(.selection, trigger: page)
+        .dbHaptic(.selection, trigger: page)
         #endif
         #if DEBUG
         .onAppear {

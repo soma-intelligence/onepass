@@ -1,3 +1,4 @@
+import DesignBridgeKit
 import DesignKit
 import LocalAuthentication
 import Observation
@@ -1311,11 +1312,11 @@ private struct PhoneOnboardingLayout: View {
         }
         .animation(stepAnimation, value: model.step)
         #if os(iOS)
-        .sensoryFeedback(.impact(weight: .light), trigger: model.step)
-        .sensoryFeedback(.selection, trigger: model.mode)
-        .sensoryFeedback(.success, trigger: model.successPulse)
-        .sensoryFeedback(.error, trigger: model.errorPulse)
-        .sensoryFeedback(trigger: model.kitStoredOffline) { _, stored in stored ? .success : .selection }
+        .dbHaptic(.commit, trigger: model.step)
+        .dbHaptic(.selection, trigger: model.mode)
+        .dbHaptic(.success, trigger: model.successPulse)
+        .dbHaptic(.error, trigger: model.errorPulse)
+        .dbHaptic(trigger: model.kitStoredOffline) { _, stored in stored ? .success : .selection }
         #endif
     }
 

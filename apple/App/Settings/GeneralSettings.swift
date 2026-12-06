@@ -184,7 +184,7 @@ private struct AppearanceSection: View {
                 }
             }
             .padding(.vertical, Theme.Space.s)
-            .sensoryFeedback(.selection, trigger: stored)
+            .dbHaptic(.selection, trigger: stored)
         } header: {
             SettingsHeader("settings.general.appearance")
         }
