@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:44 -->
+<!-- board v1 prefix:OP next:45 -->
 
 ## Roadmap
 
@@ -39,6 +39,7 @@
   Reste : PR #34 non fusionnée. Présence sans geste jugée non faisable si validation App Store visée ; remplacée par « Toucher pour autoriser » sur Watch (même branche, agent relancé, build pas confirmé).
 - OP-43 P1 Connexion sans QR : mot de passe seul pour tout compte trouvé dans le trousseau iCloud (perso, serveur Cléon, pro, plusieurs comptes) `since:2026-12-05`
   Reste : agent lancé, rendu non reçu à la fin de la session ; aucun commit code pour cette carte (seul le commit board 119a5b44d). Vérifier les 3 cas (compte serveur Cléon, compte pro, plusieurs comptes) et les tests avant de passer en Done.
+- OP-44 P1 Offre payante Cléon activable depuis la base (pro_enabled), comme Soma News `since:2026-12-05`
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
