@@ -26,6 +26,7 @@
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
   Reste : fusionnée dans main local (b795bf686), N2 corrigé, flag CLEON_STORE_BUILD toujours éteint. Avant de l'activer : décisions fondateur (gratuits actuels SSH/MCP, organisations sans Stripe, page somalabs.me/onepass/business), produits ASC, test sandbox sur appareil. Puis Stripe (étape 5).
 - OP-43 P1 Watchtower chiffrement post-quantique des sites et agent Changer pour moi `since:2026-12-04`
+  Reste : Partie A codée et testée (PR ouverte). Partie B (agent Changer pour moi) à faire sur feat/agent-fill-missions, OP-32 non mergé dans main.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
