@@ -1228,6 +1228,7 @@ final class AppModel {
     /// starts. Nothing is erased when it throws.
     func deleteAccount(password: SecretBytes) async throws {
         try await session.deleteAccount(password: password)
+        TransportHistoryFile.standard.erase()
         showSettings = false
         onboardingStart = nil
         onboardingInProgress = true
@@ -1416,6 +1417,8 @@ final class AppModel {
         }
         await coordinator?.syncNow()
         let status = try await session.enterTravel()
+        // The transport history names sites of the vaults now hidden (Watchtower check 18).
+        TransportHistoryFile.standard.erase()
         travel.travelChanged(active: true)
         showToast(String(localized: "Travel Mode activé"))
         return status

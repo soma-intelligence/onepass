@@ -41,16 +41,21 @@ final class WatchtowerModel {
         var revision: Int
         var hidden: Set<String>
         var breaches: Bool
+        var transport: Bool
     }
 
     @ObservationIgnored private var computedFor: Key?
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private let fetcher = WatchtowerFetcher()
+    /// Check 18: probes the vault's sites from this device when "Vérifier le chiffrement des sites"
+    /// is on. Its sealed history stays in Application Support.
+    @ObservationIgnored private let probe = TransportProbe()
     /// The site pack in use, built once by `AppModel`, which also refreshes it.
     @ObservationIgnored let sitePack: SitePackStore
     private static let log = Logger(subsystem: "me.somalabs.onepass", category: "watchtower")
 
     private static let breachKey = "onepass.watchtower.checkBreaches"
+    private static let transportKey = "onepass.watchtower.checkTransport"
     private static let notifyKey = "onepass.watchtower.notify"
     private static let memoryKey = "onepass.watchtower.alertMemory"
 
@@ -92,6 +97,25 @@ final class WatchtowerModel {
         }
     }
 
+    /// "Vérifier le chiffrement des sites", off by default (spec 2026-12-04, 3.5): each site of the
+    /// vault is contacted from this device, which the network can see.
+    var checkTransport: Bool {
+        get {
+            access(keyPath: \.checkTransport)
+            return AppModel.browseDefaults.object(forKey: Self.transportKey) as? Bool ?? false
+        }
+        set {
+            withMutation(keyPath: \.checkTransport) {
+                AppModel.browseDefaults.set(newValue, forKey: Self.transportKey)
+            }
+        }
+    }
+
+    /// The switch as stored, for views that only get the report (the cards' notes).
+    static var checkTransportStored: Bool {
+        AppModel.browseDefaults.object(forKey: transportKey) as? Bool ?? false
+    }
+
     /// The fixed words of a failed run (the raw error goes to the log only).
     static var failureMessage: String { String(localized: "rx.watchtower.failed.message") }
 
@@ -125,7 +149,9 @@ final class WatchtowerModel {
     /// Starts an analysis unless the report on screen already matches the data.
     func refreshIfNeeded(_ session: VaultSession) {
         guard session.state == .unlocked else { return }
-        let key = Key(revision: session.summariesRevision, hidden: session.hiddenVaultIDs, breaches: checkBreaches)
+        let key = Key(
+            revision: session.summariesRevision, hidden: session.hiddenVaultIDs, breaches: checkBreaches,
+            transport: checkTransport)
         if key == computedFor, report != nil || isRunning { return }
         run(session, key: key)
     }
@@ -134,7 +160,9 @@ final class WatchtowerModel {
     /// most).
     func refresh(_ session: VaultSession) {
         guard session.state == .unlocked else { return }
-        let key = Key(revision: session.summariesRevision, hidden: session.hiddenVaultIDs, breaches: checkBreaches)
+        let key = Key(
+            revision: session.summariesRevision, hidden: session.hiddenVaultIDs, breaches: checkBreaches,
+            transport: checkTransport)
         run(session, key: key)
     }
 
@@ -180,20 +208,38 @@ final class WatchtowerModel {
         phase = .analyzing
         let fetcher = fetcher
         let sitePack = sitePack
+        let probe = probe
         running = Task { [weak self] in
             do {
                 // Offline pass: local checks, the site pack, the breach catalog already on disk, the
-                // prefixes to fetch.
+                // transport history already on disk, the prefixes to fetch.
                 let sites = await sitePack.pack()
                 let cachedBreaches = await fetcher.breachCatalog(allowNetwork: false)
+                // Before the first probe there is no history: the card says the test is running.
+                let storedHistory = key.transport ? await probe.history() : nil
                 let first = try await session.watchtowerReport(
-                    ranges: key.breaches ? [] : nil, sitePack: sites, breachCatalog: cachedBreaches)
+                    ranges: key.breaches ? [] : nil, sitePack: sites, breachCatalog: cachedBreaches,
+                    transportHistory: storedHistory)
                 guard let self, !Task.isCancelled else { return }
                 self.report = first
                 self.breachCatalogUsed = cachedBreaches != nil
+                // The probe runs next to the breach downloads; a failed probe keeps the stored history.
+                // After it, an empty history still means "checked" (no site to probe).
+                async let probed: Data? = key.transport
+                    ? ((try? await probe.run(session: session)) ?? storedHistory ?? Data()) : nil
                 guard key.breaches else {
+                    let history = await probed
+                    guard key.transport, !Task.isCancelled else {
+                        self.phase = .ready
+                        self.alert(first)
+                        return
+                    }
+                    let second = try await session.watchtowerReport(
+                        ranges: nil, sitePack: sites, breachCatalog: cachedBreaches, transportHistory: history)
+                    guard !Task.isCancelled else { return }
+                    self.report = second
                     self.phase = .ready
-                    self.alert(first)
+                    self.alert(second)
                     return
                 }
                 self.phase = .checkingBreaches(done: 0, total: first.missingPrefixes.count)
@@ -205,9 +251,10 @@ final class WatchtowerModel {
                     }
                 }
                 let catalog = await breaches
+                let history = await probed
                 guard !Task.isCancelled else { return }
                 let second = try await session.watchtowerReport(
-                    ranges: ranges, sitePack: sites, breachCatalog: catalog)
+                    ranges: ranges, sitePack: sites, breachCatalog: catalog, transportHistory: history)
                 guard !Task.isCancelled else { return }
                 self.report = second
                 self.breachCatalogUsed = catalog != nil
