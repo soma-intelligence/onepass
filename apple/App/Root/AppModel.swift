@@ -113,7 +113,12 @@ final class AppModel {
 
     /// Built with `ONEPASS_CLOUDKIT` (signed Release-CloudKit configuration, ruling R8).
     let cloudKitEnabled: Bool
-    private(set) var syncStatus: SyncStatus = .disabled
+    private(set) var syncStatus: SyncStatus = .disabled {
+        didSet { syncNotice.update(syncStatus) }
+    }
+    /// How loud the iPhone's offline and failed-sync notices are (a card once per session, then a
+    /// quiet line). Kept for the life of the process.
+    let syncNotice = SyncNoticeCenter()
     /// Remote deletions the store refused (core log, 100 at most), for Réglages > Sync.
     private(set) var ignoredDeletionCount = 0
     /// Where the onboarding starts after "Restaurer avec mon Emergency Kit" (read once by the

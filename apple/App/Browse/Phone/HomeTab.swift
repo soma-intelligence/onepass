@@ -67,7 +67,7 @@ struct HomeTab: View {
                         // Banners: these are list sections elsewhere, plain blocks here.
                         SyncRefusalSection()
                         AccountChangedSection()
-                        SyncProblemSection()
+                        SyncProblemSection(surface: .home)
                         // Under the search, above Tous les éléments and Favoris (spec 2026-11-03-duplicates).
                         if !searchActive { DuplicatesBanner(loader: duplicates) }
                         SharingBanners(horizontalPadding: 0)
@@ -121,6 +121,7 @@ struct HomeTab: View {
         // The large title shows unfolded at launch and after a tap on the selected tab (UIKit
         // starts a tab root with an always shown search field folded, see `expandsLargeTitle`).
         .expandsLargeTitle(scrollToTop: scrollToTop, enabled: !isSearching)
+        .syncNoticeSurface(.home)
         // RX: "Accueil", large, over the hero's art; classic: "Bonjour Camille" above the tiles.
         .navigationTitle(rxDesign ? String(localized: "Accueil") : greeting)
         .navigationBarTitleDisplayMode(.large)
@@ -162,7 +163,7 @@ struct HomeTab: View {
     @ViewBuilder private func rxExtras(frequent: [FfiItemSummary]) -> some View {
         SyncRefusalSection()
         AccountChangedSection()
-        SyncProblemSection()
+        SyncProblemSection(surface: .home)
         if !searchActive { DuplicatesBanner(loader: duplicates) }
         SharingBanners(horizontalPadding: 0)
         if model.travel.showsCard, !searchActive {
@@ -811,39 +812,66 @@ struct SyncRefusalSection: View {
 /// is calm (orange, the changes wait on the phone); a failure says what happened, with Réessayer and
 /// "Signaler le problème". Hidden while the iCloud account changed or data was refused: those have
 /// their own cards.
+///
+/// Restraint (OP-35, `SyncNoticePolicy`): the full card shows once per kind and per app session, on
+/// the one screen in front when the problem starts, and can be closed. After that, and on the other
+/// tab, the problem is one quiet line (`ProblemStatusLine`) for as long as it lasts.
 struct SyncProblemSection: View {
+    let surface: SyncNoticePolicy.Surface
+
     @Environment(AppModel.self) private var model
     @State private var retrying = false
     @State private var reporting = false
 
     var body: some View {
-        if let card {
-            Section {
-                card
+        if let kind = SyncNoticePolicy.kind(of: model.syncStatus) {
+            let presentation = model.syncNotice.presentation(on: surface)
+            if presentation != .none {
+                Section {
+                    Group {
+                        if presentation == .card { card(kind) } else { line(kind) }
+                    }
+                    .transition(.opacity)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                }
+                .animation(.easeOut(duration: 0.2), value: presentation)
+                .sheet(isPresented: $reporting) { FeatureRequestSheet(kind: .bug) }
             }
-            .sheet(isPresented: $reporting) { FeatureRequestSheet(kind: .bug) }
         }
     }
 
-    /// Nil when sync is fine, or when another card already speaks for it.
-    private var card: ProblemCard? {
-        let retryAction: (() -> Void)? = model.router == nil || retrying ? nil : { retry() }
-        switch model.syncStatus {
+    private var retryAction: (() -> Void)? { model.router == nil || retrying ? nil : { retry() } }
+
+    private func card(_ kind: SyncNoticePolicy.Kind) -> ProblemCard {
+        let dismiss = { withAnimation(.easeOut(duration: 0.2)) { model.syncNotice.dismiss() } }
+        switch kind {
         case .offline:
             return ProblemCard(
                 title: String(localized: "browse.sync.offline.title"),
                 message: String(localized: "browse.sync.offline.message"),
                 systemImage: "wifi.slash", tone: .warning, identifier: "sync.offline.banner",
-                retry: retryAction)
-        case .error(let message):
+                retry: retryAction, dismiss: dismiss)
+        case .failed:
             return ProblemCard(
-                title: String(localized: "browse.sync.failed.title"), message: message,
+                title: String(localized: "browse.sync.failed.title"), message: model.syncStatus.label,
                 systemImage: "exclamationmark.arrow.triangle.2.circlepath", tone: .error,
-                identifier: "sync.error.banner", retry: retryAction, support: { reporting = true })
-        default:
-            return nil
+                identifier: "sync.error.banner", retry: retryAction, support: { reporting = true }, dismiss: dismiss)
+        }
+    }
+
+    /// Offline fixes itself: no button. A failure keeps Réessayer.
+    private func line(_ kind: SyncNoticePolicy.Kind) -> ProblemStatusLine {
+        switch kind {
+        case .offline:
+            ProblemStatusLine(
+                text: String(localized: "browse.sync.offline.line"), systemImage: "wifi.slash", tone: .warning,
+                identifier: "sync.offline.line")
+        case .failed:
+            ProblemStatusLine(
+                text: String(localized: "browse.sync.failed.line"),
+                systemImage: "exclamationmark.arrow.triangle.2.circlepath", tone: .error,
+                identifier: "sync.error.line", retry: retryAction)
         }
     }
 
@@ -854,6 +882,25 @@ struct SyncProblemSection: View {
             await router.syncNow()
             retrying = false
         }
+    }
+}
+
+extension View {
+    /// Tells `SyncNoticePolicy` this tab is on screen, so the sync card shows on the tab in front
+    /// and is spent when the person leaves it.
+    func syncNoticeSurface(_ surface: SyncNoticePolicy.Surface) -> some View {
+        modifier(SyncNoticeSurface(surface: surface))
+    }
+}
+
+private struct SyncNoticeSurface: ViewModifier {
+    let surface: SyncNoticePolicy.Surface
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { model.syncNotice.appear(surface) }
+            .onDisappear { model.syncNotice.disappear(surface) }
     }
 }
 

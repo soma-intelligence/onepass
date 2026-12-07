@@ -764,6 +764,54 @@
         }
       }
     },
+    "browse.sync.failed.line" : {
+      "comment" : "iPhone Accueil / Éléments: quiet one-line status while sync keeps failing, after the full card was seen or closed; a Réessayer button follows",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Synchronisierung hat nicht geklappt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync didn't go through."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización no se ha completado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La synchronisation n'a pas abouti."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronizzazione non è andata a buon fine."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화가 완료되지 않았어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步未完成。"
+          }
+        }
+      }
+    },
     "browse.sync.failed.title" : {
       "comment" : "iPhone Accueil and Éléments: card title when sync failed (the message under it comes from the sync engine)",
       "extractionState" : "manual",
@@ -808,6 +856,54 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "同步失败"
+          }
+        }
+      }
+    },
+    "browse.sync.offline.line" : {
+      "comment" : "iPhone Accueil / Éléments: quiet one-line status shown while offline, after the full offline card was seen or closed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline. Deine Änderungen werden synchronisiert, sobald du wieder online bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline. Your changes will sync when you're back online."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión. Tus cambios se sincronizarán cuando vuelva la red."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hors ligne. Tes changements partiront au retour du réseau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline. Le tue modifiche si sincronizzeranno quando torna la rete."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오프라인이에요. 다시 연결되면 변경 사항이 동기화돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线。恢复联网后，你的更改会同步。"
           }
         }
       }
