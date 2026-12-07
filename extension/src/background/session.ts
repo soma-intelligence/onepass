@@ -161,6 +161,27 @@ export interface SessionDeps {
   now?: () => number;
 }
 
+/** Options of one request. */
+export interface RequestOptions {
+  /**
+   * A read only (REPLAYABLE_OPS): when the open session has not answered within this many
+   * milliseconds, it is taken for dead and the read is sent once more on a fresh session.
+   */
+  stallMs?: number;
+}
+
+/** A request whose session did not answer within its `stallMs`. */
+const STALLED = Symbol("stalled");
+
+/** `p`, or STALLED when it has not settled within `ms`. */
+function orStall<T>(p: Promise<T>, ms: number): Promise<T | typeof STALLED> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stall = new Promise<typeof STALLED>((resolve) => {
+    timer = setTimeout(() => resolve(STALLED), ms);
+  });
+  return Promise.race([p, stall]).finally(() => clearTimeout(timer));
+}
+
 /** An opening overtaken by `adopt` or `close`: its waiters ask again. */
 const SUPERSEDED = Symbol("superseded");
 
@@ -229,13 +250,30 @@ export class Session {
    * under it (the app closed an idle session, the Mac slept, Safari restarted its relay) is sent
    * once more on a fresh session: the dead one only shows when a request uses it.
    */
-  async request<O extends Op>(req: RequestFor<O>): Promise<ResponseFor<O>> {
+  async request<O extends Op>(req: RequestFor<O>, opts: RequestOptions = {}): Promise<ResponseFor<O>> {
     const client = await this.getClient();
+    let reply: ResponseFor<O> | typeof STALLED;
     try {
-      return await client.request(req);
+      const pending = client.request(req);
+      reply = opts.stallMs !== undefined && REPLAYABLE_OPS.has(req.op) ? await orStall(pending, opts.stallMs) : await pending;
     } catch (e) {
       if (REPLAYABLE_OPS.has(req.op) && this.diedUnder(client, e)) return this.requestOnce(req);
       throw this.mapped(e);
+    }
+    if (reply !== STALLED) return reply;
+    // A session that took the request and says nothing (a relay that lost the app, a Mac that
+    // slept with the port open): dropped, the read goes once more on a fresh session instead of
+    // holding the caller for the full request timeout.
+    this.drop(client);
+    return this.requestOnce(req);
+  }
+
+  /** `client` is no longer the session: closed, the next request opens a fresh one. */
+  private drop(client: BridgeLike): void {
+    client.close();
+    if (this.client === client) {
+      this.client = undefined;
+      this.salt = undefined;
     }
   }
 

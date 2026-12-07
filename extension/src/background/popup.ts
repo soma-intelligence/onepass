@@ -76,7 +76,20 @@ export interface PopupDeps {
   /** The on-device autofill history: suggestions shown, the one filled (history.ts). */
   history?: Pick<AutofillHistory, "shown" | "picked">;
   now?: () => number;
+  /** Tests: STATUS_STALL_MS. */
+  statusStallMs?: number;
+  /** Tests: PLAN_WAIT_MS. */
+  planWaitMs?: number;
 }
+
+/**
+ * The popup's `status` on an open session that says nothing for this long: the session is taken
+ * for dead and the read goes once more on a fresh one (Session `stallMs`). A live app answers
+ * `status` in milliseconds; the popup would otherwise spin for the 30 s request timeout.
+ */
+export const STATUS_STALL_MS = 2500;
+/** The popup's suggestions wait this long for the page's fill plan, then show without its line. */
+export const PLAN_WAIT_MS = 800;
 
 const LOGIN_KINDS: readonly FormKind[] = ["login", "otp", "change_password", "signup"];
 /** The popup's suggestion list in the autofill history. */
@@ -208,7 +221,7 @@ export class PopupBackend {
   }
 
   async status(): Promise<PopupStatus> {
-    const s = await this.deps.session.request({ op: "status" });
+    const s = await this.deps.session.request({ op: "status" }, { stallMs: this.deps.statusStallMs ?? STATUS_STALL_MS });
     if (s.locked) {
       this.known.clear();
       this.clearHistory();
@@ -220,20 +233,32 @@ export class PopupBackend {
   async suggestions(): Promise<PopupSuggestions> {
     const tab = await this.activeTab();
     if (!tab) return { domain: null, items: [] };
+    // The plan leaves with the list, not after it, and the list never waits on a slow page:
+    // no content script, a locked vault or a plan later than `planWaitMs` give the suggestions alone.
+    const planned = this.withinPlanWait(this.deps.plan?.(tab.tabId, tab.origin));
     const { items } = await this.deps.session.request({ op: "list_for_origin", ctx: "popup", origin: tab.origin });
     this.remember(items, tab.origin);
-    let plan: PlanOut | null = null;
-    try {
-      plan = (await this.deps.plan?.(tab.tabId, tab.origin)) ?? null;
-    } catch {
-      // No content script, a locked vault: the suggestions alone.
-      plan = null;
-    }
+    const plan = await planned;
     const out: PopupSuggestions = { domain: tab.host, items: plan ? alternativesFirst(items, rankedIds(plan)) : items };
     const line = plan ? planLine(plan, items) : null;
     if (line) out.plan = line;
     void this.deps.history?.shown(POPUP_LIST, "popup", tab.origin, out.items.map((x) => x.item_id));
     return out;
+  }
+
+  /** The plan, or null when it fails or is not there within `planWaitMs`. Never rejects. */
+  private withinPlanWait(p: Promise<PlanOut | null> | undefined): Promise<PlanOut | null> {
+    if (!p) return Promise.resolve(null);
+    const ms = this.deps.planWaitMs ?? PLAN_WAIT_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), ms);
+    });
+    const plan = p.then(
+      (v) => v ?? null,
+      () => null,
+    );
+    return Promise.race([plan, late]).finally(() => clearTimeout(timer));
   }
 
   /** The plan line's Fill: smart fill in the active tab. */
