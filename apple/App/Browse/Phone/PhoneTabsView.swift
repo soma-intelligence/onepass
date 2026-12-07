@@ -117,7 +117,9 @@ struct PhoneTabsView: View {
             }
             .accessibilityIdentifier("tab.watchtower")
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
+        // Not while an item is edited: on iOS 27 the minimize also slid the editor's bar away,
+        // Enregistrer with it, as soon as the form scrolled.
+        .tabBarMinimizeBehavior(model.isEditing ? .never : .onScrollDown)
         .dbHaptic(.selection, trigger: tabTaps)
         // The search field belongs to Accueil's root: whatever presents it shows that page.
         .onChange(of: searching) { _, presented in
