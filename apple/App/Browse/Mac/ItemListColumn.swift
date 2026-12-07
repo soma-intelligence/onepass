@@ -141,6 +141,7 @@ struct ItemListColumn: View {
     /// The title bar's row above the list and the detail, and what its items other than the search
     /// field take (`ToolbarRowProbe`): the search field gets the rest.
     @Environment(\.titleBarRoom) private var titleBarRoom
+    @Environment(\.macGlass) private var macGlass
     @State private var rowReserved: CGFloat = 400
     #endif
 
@@ -255,7 +256,9 @@ struct ItemListColumn: View {
         #endif
         // RX: the count in rolling digits over the composition strip (All Items v2 signature);
         // the chosen type stays lit. Above the rows, never over them.
-        .safeAreaInset(edge: .top, spacing: 0) {
+        // A bar, not an inset: in the "Verre liquide" look it stays see-through and the rows fade
+        // under it with the system's soft edge.
+        .safeAreaBar(edge: .top, spacing: 0) {
             if rxDesign, !items.isEmpty { rxHeader(count: items.count) }
         }
         // A new sidebar filter starts on every type again.
@@ -400,9 +403,10 @@ struct ItemListColumn: View {
         .padding(.horizontal, Theme.RX.Space.l)
         .padding(.top, Theme.RX.Space.s)
         .padding(.bottom, Theme.RX.Space.m)
-        // Opaque: the rows scroll under the inset and must not show through the count.
+        // Opaque: the rows scroll under the bar and must not show through the count. "Verre
+        // liquide": see-through over the glass pane, the soft scroll edge fades the rows instead.
         #if os(macOS)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(macGlass ? Color.clear : Color(nsColor: .windowBackgroundColor))
         #else
         .background(.background)
         #endif

@@ -65,6 +65,21 @@ enum Snapshot {
             return
         }
 
+        // `-OnePassSnapshotOnly item`: the item list and Forge Atlas's detail, dark then light
+        // (the Mac glass look is drawn for dark first).
+        if UserDefaults.standard.string(forKey: "OnePassSnapshotOnly") == "item" {
+            for (suffix, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+                NSApp.appearance = NSAppearance(named: appearance)
+                model.editing = false
+                model.showItems(.all)
+                model.selectedItem = login.map { ItemRef(vaultID: $0.vaultId, itemID: $0.id) }
+                try? await Task.sleep(for: .seconds(2))
+                await capture(directory, "mac-item-\(suffix)")
+            }
+            NSApp.terminate(nil)
+            return
+        }
+
         // `-OnePassSnapshotOnly toolbar`: the list's header row (search, filter, sort, the
         // "Nouvel élément" pill) wide then narrow, where the pill folds to its "+", light then dark.
         if UserDefaults.standard.string(forKey: "OnePassSnapshotOnly") == "toolbar" {

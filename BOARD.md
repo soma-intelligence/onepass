@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:35 -->
+<!-- board v1 prefix:OP next:36 -->
 
 ## Roadmap
 
@@ -25,6 +25,8 @@
   Reste : écran de bienvenue sur feat/cleon-welcome (16d2ad7b1), hors sujet : la demande visait le paiement (OP-34) ; garder ou jeter
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
   Reste : sur main (GitHub d546f1d84), flag CLEON_STORE_BUILD éteint. Décisions 2026-12-04 : SSH/MCP passent en Pro pour tous (pas de maintien gratuit), soumission App Store après Stripe (Business compris), publier somalabs.me/onepass/business avant, test sandbox sur iPhone avant. Prochaine étape : Stripe (étape 5).
+- OP-35 P2 Mac : look Verre liquide dark (direction A) `since:2026-12-06`
+  Reste : revue Quentin; list header passé en safeAreaBar (vérifier iPad); dernière ligne de liste dépasse sous le panneau
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France

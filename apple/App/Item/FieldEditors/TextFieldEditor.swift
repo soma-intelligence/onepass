@@ -57,6 +57,9 @@ struct EditorCard<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     /// The RX look: the card token at radius 24, no hairline, no shadow.
     @Environment(\.rxCards) private var rxCards
+    #if os(macOS)
+    @Environment(\.macGlass) private var macGlass
+    #endif
 
     var body: some View {
         #if os(iOS)
@@ -65,6 +68,14 @@ struct EditorCard<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.RX.Palette.cardBackground.color,
                             in: .rect(cornerRadius: Theme.RX.Radius.card, style: .continuous))
+        } else {
+            classic
+        }
+        #elseif os(macOS)
+        if macGlass {
+            VStack(alignment: .leading, spacing: 0) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .macGlassCard()
         } else {
             classic
         }

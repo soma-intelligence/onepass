@@ -97,16 +97,30 @@ struct ItemHeader: View {
         .padding(.top, Theme.RX.Space.xs)
     }
 
+    #if os(macOS)
+    @Environment(\.macGlass) private var macGlass
+    /// "Verre liquide": a larger title beside the icon, as in the mockup.
+    private var titleFont: Font { macGlass ? .system(size: 28, weight: .bold) : .title.weight(.bold) }
+    #else
+    private var titleFont: Font { .title.weight(.bold) }
+    #endif
+
     private var classicBody: some View {
         HStack(alignment: .center, spacing: Theme.Space.l) {
             ItemIcon(type: item.itemType, title: item.title, siteIcon: iconData, size: Self.iconSize, brand: item.cardBrandName,
                 useCategory: item.usesCategoryIcon, tint: ItemTint.color(named: item.color),
                 domain: ItemIconResolver.registrableDomain(primaryURL))
                 .favoriteBadge(item.favorite, iconSize: Self.iconSize)
+                #if os(macOS)
+                // The disc takes its own room, so the title keeps its gap and the disc lines up
+                // with the cards' left edge.
+                .padding(macGlass ? 11 : 0)
+                .background { if macGlass { MacGlassIconDisc(diameter: Self.iconSize + 22) } }
+                #endif
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                     Text(item.title)
-                        .font(.title.weight(.bold))
+                        .font(titleFont)
                         .lineLimit(2)
                         .accessibilityIdentifier("item.title")
                 }
