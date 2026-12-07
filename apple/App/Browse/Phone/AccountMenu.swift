@@ -203,8 +203,15 @@ struct AccountPanelHost: ViewModifier {
         let origin = proxy.frame(in: .global).origin
         let anchor = request.anchor.offsetBy(dx: -origin.x, dy: -origin.y)
         let width = AccountPanel.width
-        // Its leading edge on the avatar's, kept on screen.
-        let x = min(max(anchor.minX, Self.margin), max(Self.margin, proxy.size.width - width - Self.margin))
+        // Its leading edge on the avatar's, kept inside the window's safe area. On the iPhone Duo
+        // cover the time, Wi-Fi and battery sit in a column under the corner camera, outside the
+        // safe area (right inset 84 pt) but level with the navigation bar: kept to the screen's
+        // edge, the panel dropped onto them. The overlay ignores the safe area, so its own insets
+        // read zero; the window's are the real ones.
+        let safe = Self.windowSafeInsets
+        let lo = safe.leading + Self.margin
+        let hi = proxy.size.width - safe.trailing - width - Self.margin
+        let x = min(max(anchor.minX, lo), max(lo, hi))
         let y = anchor.maxY + Self.gap
         // Room down to the home indicator: past it (large text sizes) the panel scrolls.
         let room = max(0, proxy.size.height - y - proxy.safeAreaInsets.bottom - Self.margin * 4)
@@ -226,6 +233,16 @@ struct AccountPanelHost: ViewModifier {
         .padding(.leading, x)
         .padding(.top, y)
         .transition(reduceMotion ? .opacity : .scale(scale: 0.4, anchor: grow).combined(with: .opacity))
+    }
+
+    /// The key window's safe area insets (zero when there is no window yet).
+    private static var windowSafeInsets: EdgeInsets {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        guard let insets = scene?.keyWindow?.safeAreaInsets else { return EdgeInsets() }
+        let rtl = scene?.keyWindow?.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        return EdgeInsets(top: insets.top, leading: rtl ? insets.right : insets.left,
+                          bottom: insets.bottom, trailing: rtl ? insets.left : insets.right)
     }
 }
 
