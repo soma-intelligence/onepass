@@ -162,14 +162,18 @@ struct CleonPaywall: View {
     @ViewBuilder private var offerColumn: some View {
         VStack(alignment: .leading, spacing: 16) {
             if isBusiness {
-                // Organisations are not sold in the app: the team line and the link out.
+                // Organisations are not sold in the app: one line on how a team gets in.
                 Text("pro.paywall.business.line")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("pro.paywall.business.line")
-                Link("pro.paywall.team", destination: CleonLinks.team)
-                    .font(.headline)
-                    .accessibilityIdentifier("pro.paywall.team")
+                // Never a way out to buy in a store build (guideline 3.1.1, no steering), and the
+                // page is not published yet. Builds from source keep the link.
+                if !CleonProduct.isStoreBuild {
+                    Link("pro.paywall.team", destination: CleonLinks.team)
+                        .font(.headline)
+                        .accessibilityIdentifier("pro.paywall.team")
+                }
             } else if alreadyIncluded {
                 includedState
                 links

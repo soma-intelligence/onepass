@@ -128120,49 +128120,49 @@
       }
     },
     "pro.paywall.business.line" : {
-      "comment" : "Paywall: organisations are not sold in the app",
+      "comment" : "Paywall, organisations variant: Business is not sold in the app (no link or call to buy elsewhere in store builds, guideline 3.1.1)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cléon für Teams richtest du mit deinem Team auf der Website ein. Hier gibt es nichts zu kaufen."
+            "value" : "Cléon für Teams wird von deiner Organisation eingerichtet. Bitte ihren Administrator um eine Einladung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cléon for teams is set up with your team, on the website. Nothing to buy here."
+            "value" : "Cléon for teams is set up by your organization. Ask its administrator for an invitation."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cléon para equipos se contrata con tu equipo, en el sitio web. No hay nada que comprar aquí."
+            "value" : "Cléon para equipos lo activa tu organización. Pide una invitación a su administrador."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cléon pour les équipes se prend avec ton équipe, sur le site. Pas besoin d'achat ici."
+            "value" : "Cléon pour les équipes s'active par ton organisation. Demande une invitation à son administrateur."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cléon per i team si attiva con il tuo team, sul sito web. Qui non c'è nulla da acquistare."
+            "value" : "Cléon per i team viene attivato dalla tua organizzazione. Chiedi un invito al suo amministratore."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "팀용 Cléon은 웹사이트에서 팀과 함께 설정해요. 여기서 구매할 것은 없어요."
+            "value" : "팀용 Cléon은 소속 조직에서 설정해요. 조직 관리자에게 초대를 요청해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "团队版 Cléon 请与你的团队在网站上开通。这里无需购买。"
+            "value" : "团队版 Cléon 由你的组织开通。请向组织管理员索取邀请。"
           }
         }
       }

@@ -53,6 +53,7 @@ final class CleonStore {
     @ObservationIgnored private let cache: EntitlementCache
     @ObservationIgnored private let log = Logger(subsystem: "me.somalabs.onepass", category: "billing")
     @ObservationIgnored private var listener: Task<Void, Never>?
+    @ObservationIgnored private var recheck: Task<Void, Never>?
     @ObservationIgnored private var started = false
 
     init(defaults: UserDefaults = UserDefaults(suiteName: AppGroup.identifier) ?? .standard) {
@@ -78,7 +79,10 @@ final class CleonStore {
         storeTier = cache.read(now: .now)
     }
 
-    isolated deinit { listener?.cancel() }
+    isolated deinit {
+        listener?.cancel()
+        recheck?.cancel()
+    }
 
     /// The products a buy button can act on: the store's, or all six with the fake source.
     var available: Set<CleonProduct> {
@@ -151,6 +155,8 @@ final class CleonStore {
                 break
             }
         } catch {
+            // Closing the App Store sheet can arrive as an error: a choice, never a failure.
+            if Self.isCancellation(error) { return }
             log.error("purchase_failed error=\(error.localizedDescription, privacy: .public)")
             lastError = .purchase
         }
@@ -192,6 +198,8 @@ final class CleonStore {
         do {
             try await AppStore.sync()
         } catch {
+            // Cancelling the Apple Account sign-in the sync asks for: nothing to say.
+            if Self.isCancellation(error) { return }
             log.error("restore_failed error=\(error.localizedDescription, privacy: .public)")
             lastError = .restore
         }
@@ -279,6 +287,13 @@ final class CleonStore {
 
     // MARK: - Private
 
+    /// The person closed the App Store sheet or the sign-in: StoreKit reports it as an error on
+    /// some paths (`StoreKitError.userCancelled`), as `.userCancelled` on others.
+    private static func isCancellation(_ error: any Error) -> Bool {
+        if case StoreKitError.userCancelled = error { return true }
+        return false
+    }
+
     private func loadProducts() async {
         do {
             let loaded = try await Product.products(for: CleonProduct.allCases.map(\.rawValue))
@@ -306,6 +321,16 @@ final class CleonStore {
         }
     }
 
+    /// The end of the billing grace period when this subscription's renewal failed and the App
+    /// Store still grants access (App Store Connect billing grace period). Nil otherwise: billing
+    /// retry without grace, expired, lifetime, or a status that does not verify.
+    private static func graceEnd(of transaction: Transaction) async -> Date? {
+        guard transaction.productType == .autoRenewable, let status = await transaction.subscriptionStatus,
+            status.state == .inGracePeriod, case .verified(let renewal) = status.renewalInfo
+        else { return nil }
+        return renewal.gracePeriodExpirationDate
+    }
+
     /// Recomputes the tier from the verified current entitlements and caches it.
     private func refreshOwned() async {
         var owned: [OwnedProduct] = []
@@ -316,7 +341,8 @@ final class CleonStore {
                 OwnedProduct(
                     productID: transaction.productID,
                     revoked: transaction.revocationDate != nil,
-                    expires: transaction.expirationDate))
+                    expires: transaction.expirationDate,
+                    graceUntil: await Self.graceEnd(of: transaction)))
             if transaction.ownershipType == .familyShared, transaction.revocationDate == nil,
                 CleonProduct(rawValue: transaction.productID)?.tier == .family
             {
@@ -330,6 +356,20 @@ final class CleonStore {
         familySharedBy = shared && storeTier == .family
         cache.write(storeTier, checkedAt: now)
         firstCheckDone = true
+        scheduleRecheck(at: CleonProduct.nextChange(owned, now: now))
+    }
+
+    /// Reads what is owned again when a live subscription ends (expiry or grace end), so the plan
+    /// follows while the app stays open. One pending check at a time.
+    private func scheduleRecheck(at date: Date?) {
+        recheck?.cancel()
+        guard let date else { return }
+        recheck = Task { [weak self] in
+            let delay = max(1, date.timeIntervalSinceNow + 1)
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            await self?.refreshOwned()
+        }
     }
 }
 

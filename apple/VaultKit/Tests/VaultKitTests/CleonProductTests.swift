@@ -128,4 +128,97 @@ struct CleonProductTests {
         #expect(!CleonProduct.isManageable(.familyAnnual, familyShared: true))
         #expect(!CleonProduct.isManageable(nil, familyShared: false))
     }
+
+    // MARK: - Renewal failures (OP-35)
+
+    @Test func gracePeriodKeepsThePlan() {
+        let owned = [
+            OwnedProduct(
+                productID: CleonProduct.proAnnual.rawValue, revoked: false, expires: now.addingTimeInterval(-day),
+                graceUntil: now.addingTimeInterval(5 * day))
+        ]
+        #expect(CleonProduct.storeTier(owned, now: now) == .pro)
+        #expect(CleonProduct.ownedProduct(owned, now: now) == .proAnnual)
+    }
+
+    @Test func gracePeriodOverEndsThePlan() {
+        let owned = [
+            OwnedProduct(
+                productID: CleonProduct.familyMonthly.rawValue, revoked: false, expires: now.addingTimeInterval(-10 * day),
+                graceUntil: now.addingTimeInterval(-day))
+        ]
+        #expect(CleonProduct.storeTier(owned, now: now) == .free)
+        #expect(CleonProduct.ownedProduct(owned, now: now) == nil)
+    }
+
+    @Test func billingRetryWithoutGraceIsOff() {
+        let owned = [OwnedProduct(productID: CleonProduct.proMonthly.rawValue, revoked: false, expires: now.addingTimeInterval(-1))]
+        #expect(CleonProduct.storeTier(owned, now: now) == .free)
+    }
+
+    @Test func refundDuringGraceIsOff() {
+        let owned = [
+            OwnedProduct(
+                productID: CleonProduct.proAnnual.rawValue, revoked: true, expires: now.addingTimeInterval(-day),
+                graceUntil: now.addingTimeInterval(day))
+        ]
+        #expect(CleonProduct.storeTier(owned, now: now) == .free)
+    }
+
+    @Test func expiryIsExclusive() {
+        let owned = [OwnedProduct(productID: CleonProduct.proMonthly.rawValue, revoked: false, expires: now)]
+        #expect(CleonProduct.storeTier(owned, now: now) == .free)
+        #expect(CleonProduct.storeTier(owned, now: now.addingTimeInterval(-1)) == .pro)
+    }
+
+    @Test func nextChangeIsTheEarliestEnd() {
+        let owned = [
+            OwnedProduct(productID: CleonProduct.proLifetime.rawValue, revoked: false, expires: nil),
+            OwnedProduct(productID: CleonProduct.familyMonthly.rawValue, revoked: false, expires: now.addingTimeInterval(3 * day)),
+            OwnedProduct(
+                productID: CleonProduct.proAnnual.rawValue, revoked: false, expires: now.addingTimeInterval(-day),
+                graceUntil: now.addingTimeInterval(2 * day)),
+            OwnedProduct(productID: CleonProduct.proMonthly.rawValue, revoked: true, expires: now.addingTimeInterval(day)),
+        ]
+        #expect(CleonProduct.nextChange(owned, now: now) == now.addingTimeInterval(2 * day))
+        #expect(CleonProduct.nextChange([owned[0]], now: now) == nil)
+    }
+
+    // MARK: - Cleon.storekit matches the catalog
+
+    private func storekit() throws -> [String: Any] {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Cleon.storekit")
+        let data = try Data(contentsOf: url)
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func storekitConfigurationHasEveryProductAndNoOther() throws {
+        let config = try storekit()
+        let oneTime = (config["products"] as? [[String: Any]] ?? []).compactMap { $0["productID"] as? String }
+        let groups = config["subscriptionGroups"] as? [[String: Any]] ?? []
+        let subscriptions = groups.flatMap { $0["subscriptions"] as? [[String: Any]] ?? [] }
+        let renewable = subscriptions.compactMap { $0["productID"] as? String }
+        #expect(groups.count == 1, "one subscription group, so an upgrade replaces the plan instead of adding one")
+        #expect(Set(oneTime) == Set(CleonProduct.allCases.filter { $0.kind == .lifetime }.map(\.rawValue)))
+        #expect(Set(renewable) == Set(CleonProduct.allCases.filter { $0.kind != .lifetime }.map(\.rawValue)))
+        // Famille ranks above Pro in the group (level 1 is the highest).
+        func level(_ product: CleonProduct) -> Int? {
+            subscriptions.first { $0["productID"] as? String == product.rawValue }?["groupNumber"] as? Int
+        }
+        let family = try #require(level(.familyAnnual))
+        let pro = try #require(level(.proAnnual))
+        #expect(family < pro)
+        #expect(level(.familyMonthly) == family)
+        #expect(level(.proMonthly) == pro)
+        // A free trial exists only where the app may word one (annual products).
+        for subscription in subscriptions {
+            let id = try #require(subscription["productID"] as? String)
+            let product = try #require(CleonProduct(rawValue: id))
+            if subscription["introductoryOffer"] is [String: Any] {
+                #expect(product.hasTrial, "\(id) has a trial the paywall does not expect")
+            }
+        }
+    }
 }
