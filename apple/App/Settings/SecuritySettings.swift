@@ -31,6 +31,7 @@ struct SecuritySettings: View {
     /// The Emergency Kit protection shows only once this build pins its realms (or it is already
     /// on): no "coming soon" control in a release (App Review 2.1).
     @State private var guardVisible = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var session: VaultSession { model.session }
     private var settings: VaultSettings { model.settings }
@@ -128,7 +129,13 @@ struct SecuritySettings: View {
                         }
                     }
                 )) {
-                    Label("Déverrouiller avec \(biometry)", systemImage: OnboardingModel.biometrySymbol)
+                    // At an accessibility size the icon left too little room beside the switch:
+                    // "Déverrouiller" was cut mid-word.
+                    if typeSize.isAccessibilitySize {
+                        Text("Déverrouiller avec \(biometry)")
+                    } else {
+                        Label("Déverrouiller avec \(biometry)", systemImage: OnboardingModel.biometrySymbol)
+                    }
                 }
                 .disabled(!hardwareAvailable)
                 .accessibilityIdentifier("settings.biometrics")
