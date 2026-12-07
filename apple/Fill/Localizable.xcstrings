@@ -4,10 +4,10 @@
     "common.copy" : {
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copier"
+            "value" : "Kopieren"
           }
         },
         "en" : {
@@ -22,16 +22,16 @@
             "value" : "Copiar"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copia"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kopieren"
           }
         },
         "ko" : {
@@ -51,10 +51,10 @@
     "common.search" : {
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rechercher"
+            "value" : "Suchen"
           }
         },
         "en" : {
@@ -69,16 +69,16 @@
             "value" : "Buscar"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cerca"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suchen"
           }
         },
         "ko" : {
@@ -98,10 +98,10 @@
     "common.unlock" : {
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déverrouiller"
+            "value" : "Entsperren"
           }
         },
         "en" : {
@@ -116,16 +116,16 @@
             "value" : "Desbloquear"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déverrouiller"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sblocca"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entsperren"
           }
         },
         "ko" : {
@@ -146,10 +146,10 @@
       "comment" : "Fill picker when the Mac app is not running or its bridge is off",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre OnePass pour remplir ce champ."
+            "state" : "needs_review",
+            "value" : "Öffne OnePass, um dieses Feld auszufüllen."
           }
         },
         "en" : {
@@ -160,20 +160,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Abre OnePass para rellenar este campo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre OnePass pour remplir ce champ."
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apri OnePass per compilare questo campo."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Öffne OnePass, um dieses Feld auszufüllen."
           }
         },
         "ko" : {
@@ -194,10 +194,10 @@
       "comment" : "Fill picker, any other error",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une erreur s'est produite. Réessaie."
+            "state" : "needs_review",
+            "value" : "Etwas ist schiefgelaufen. Versuche es erneut."
           }
         },
         "en" : {
@@ -208,20 +208,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Se produjo un error. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une erreur s'est produite. Réessaie."
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Si è verificato un errore. Riprova."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Etwas ist schiefgelaufen. Versuche es erneut."
           }
         },
         "ko" : {
@@ -242,10 +242,10 @@
       "comment" : "Fill picker when every fill strategy failed; a Copy button follows",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de remplir ce champ"
+            "state" : "needs_review",
+            "value" : "Dieses Feld konnte nicht ausgefüllt werden"
           }
         },
         "en" : {
@@ -256,20 +256,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "No se pudo rellenar este campo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de remplir ce champ"
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Impossibile compilare questo campo"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Dieses Feld konnte nicht ausgefüllt werden"
           }
         },
         "ko" : {
@@ -290,9 +290,9 @@
       "comment" : "Accessibility label of the list of logins in the fill picker",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Logins"
           }
         },
@@ -304,20 +304,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Inicios de sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logins"
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Login"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Logins"
           }
         },
         "ko" : {
@@ -338,10 +338,10 @@
       "comment" : "Fill picker when the vault is locked",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "OnePass est verrouillé. Déverrouille-le pour remplir ce champ."
+            "state" : "needs_review",
+            "value" : "OnePass ist gesperrt. Entsperre es, um dieses Feld auszufüllen."
           }
         },
         "en" : {
@@ -352,20 +352,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "OnePass está bloqueado. Desbloquéalo para rellenar este campo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OnePass est verrouillé. Déverrouille-le pour remplir ce champ."
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "OnePass è bloccato. Sbloccalo per compilare questo campo."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "OnePass ist gesperrt. Entsperre es, um dieses Feld auszufüllen."
           }
         },
         "ko" : {
@@ -386,10 +386,10 @@
       "comment" : "Fill picker, empty list",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun login trouvé"
+            "state" : "needs_review",
+            "value" : "Keine Logins gefunden"
           }
         },
         "en" : {
@@ -400,20 +400,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "No se encontró ningún inicio de sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun login trouvé"
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nessun login trovato"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Keine Logins gefunden"
           }
         },
         "ko" : {
@@ -434,10 +434,10 @@
       "comment" : "Note above the list when nothing matched the app and the picker searches by window title",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun login pour cette app. Cherche-le par son nom."
+            "state" : "needs_review",
+            "value" : "Kein Login für diese App. Suche ihn nach Namen."
           }
         },
         "en" : {
@@ -448,20 +448,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Ningún inicio de sesión para esta app. Búscalo por su nombre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun login pour cette app. Cherche-le par son nom."
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nessun login per questa app. Cercalo per nome."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Kein Login für diese App. Suche ihn nach Namen."
           }
         },
         "ko" : {
@@ -482,10 +482,10 @@
       "comment" : "Fill picker when the user blocked the fill helper in the app",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "OnePass a bloqué OnePass Fill. Autorise-le dans les réglages de OnePass."
+            "state" : "needs_review",
+            "value" : "OnePass hat OnePass Fill blockiert. Erlaube es in den Einstellungen von OnePass."
           }
         },
         "en" : {
@@ -496,20 +496,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "OnePass ha bloqueado OnePass Fill. Permítelo en los ajustes de OnePass."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OnePass a bloqué OnePass Fill. Autorise-le dans les réglages de OnePass."
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "OnePass ha bloccato OnePass Fill. Consentilo nelle impostazioni di OnePass."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "OnePass hat OnePass Fill blockiert. Erlaube es in den Einstellungen von OnePass."
           }
         },
         "ko" : {
@@ -530,10 +530,10 @@
       "comment" : "Fill picker when the picked login has no username, password or code for the field",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce login n'a pas de valeur pour ce champ."
+            "state" : "needs_review",
+            "value" : "Dieser Login hat keinen Wert für dieses Feld."
           }
         },
         "en" : {
@@ -544,20 +544,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Este inicio de sesión no tiene valor para este campo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce login n'a pas de valeur pour ce champ."
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Questo login non ha un valore per questo campo."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Dieser Login hat keinen Wert für dieses Feld."
           }
         },
         "ko" : {
@@ -578,10 +578,10 @@
       "comment" : "Button in the fill picker that opens the Mac app",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir OnePass"
+            "state" : "needs_review",
+            "value" : "OnePass öffnen"
           }
         },
         "en" : {
@@ -592,20 +592,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Abrir OnePass"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir OnePass"
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apri OnePass"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "OnePass öffnen"
           }
         },
         "ko" : {
@@ -626,10 +626,10 @@
       "comment" : "Fill picker when the picked login does not belong to the page shown in the browser",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce login n'est pas pour cette page."
+            "state" : "needs_review",
+            "value" : "Dieser Login gehört nicht zu dieser Seite."
           }
         },
         "en" : {
@@ -640,20 +640,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Este inicio de sesión no es para esta página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce login n'est pas pour cette page."
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Questo login non è per questa pagina."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Dieser Login gehört nicht zu dieser Seite."
           }
         },
         "ko" : {
@@ -674,10 +674,10 @@
       "comment" : "Fill picker when the Mac app refused a fill because of too many requests in a short time",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trop de demandes, réessaie dans un instant"
+            "state" : "needs_review",
+            "value" : "Zu viele Anfragen, versuche es gleich noch einmal"
           }
         },
         "en" : {
@@ -688,20 +688,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Demasiadas solicitudes, inténtalo de nuevo en un momento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de demandes, réessaie dans un instant"
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Troppe richieste, riprova tra un momento"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Zu viele Anfragen, versuche es gleich noch einmal"
           }
         },
         "ko" : {
@@ -722,10 +722,10 @@
       "comment" : "Checkbox in the fill picker: save the picked login for this Mac app",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retenir pour cette app"
+            "state" : "needs_review",
+            "value" : "Für diese App merken"
           }
         },
         "en" : {
@@ -736,20 +736,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Recordar para esta app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retenir pour cette app"
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Ricorda per questa app"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Für diese App merken"
           }
         },
         "ko" : {
@@ -770,10 +770,10 @@
       "comment" : "Fill picker when Touch ID was cancelled or refused for an item that asks for it again",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touch ID annulé"
+            "state" : "needs_review",
+            "value" : "Touch ID abgebrochen"
           }
         },
         "en" : {
@@ -784,20 +784,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Touch ID cancelado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch ID annulé"
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Touch ID annullato"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Touch ID abgebrochen"
           }
         },
         "ko" : {
@@ -818,10 +818,10 @@
       "comment" : "Fill picker when secure keyboard input belongs to another app, so typing cannot work; a Copy button follows",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une autre app protège la saisie au clavier. Copie la valeur et colle-la."
+            "state" : "needs_review",
+            "value" : "Eine andere App schützt die Tastatureingabe. Kopiere den Wert und setze ihn ein."
           }
         },
         "en" : {
@@ -832,20 +832,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Otra app protege la entrada de teclado. Copia el valor y pégalo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une autre app protège la saisie au clavier. Copie la valeur et colle-la."
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Un'altra app protegge l'inserimento da tastiera. Copia il valore e incollalo."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Eine andere App schützt die Tastatureingabe. Kopiere den Wert und setze ihn ein."
           }
         },
         "ko" : {
@@ -866,10 +866,10 @@
       "comment" : "Fill picker when the Mac app did not answer a fill in time",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "OnePass n'a pas répondu à temps. Réessaie."
+            "state" : "needs_review",
+            "value" : "OnePass hat nicht rechtzeitig geantwortet. Versuche es erneut."
           }
         },
         "en" : {
@@ -880,20 +880,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "OnePass no respondió a tiempo. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OnePass n'a pas répondu à temps. Réessaie."
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "OnePass non ha risposto in tempo. Riprova."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "OnePass hat nicht rechtzeitig geantwortet. Versuche es erneut."
           }
         },
         "ko" : {
@@ -914,10 +914,10 @@
       "comment" : "Note above the list in a browser without the extension whose page address could not be read",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de lire l'adresse de la page. La recherche se fait par titre de fenêtre."
+            "state" : "needs_review",
+            "value" : "Die Seitenadresse ist nicht lesbar. Gesucht wird nach dem Fenstertitel."
           }
         },
         "en" : {
@@ -928,20 +928,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "No se pudo leer la dirección de la página. Se busca por el título de la ventana."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire l'adresse de la page. La recherche se fait par titre de fenêtre."
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Impossibile leggere l'indirizzo della pagina. La ricerca usa il titolo della finestra."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Die Seitenadresse ist nicht lesbar. Gesucht wird nach dem Fenstertitel."
           }
         },
         "ko" : {
@@ -962,10 +962,10 @@
       "comment" : "Short message by the field after the value went to the clipboard",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copié, colle avec ⌘V"
+            "state" : "needs_review",
+            "value" : "Kopiert, mit ⌘V einsetzen"
           }
         },
         "en" : {
@@ -976,20 +976,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Copiado, pega con ⌘V"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié, colle avec ⌘V"
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Copiato, incolla con ⌘V"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Kopiert, mit ⌘V einsetzen"
           }
         },
         "ko" : {
@@ -1010,10 +1010,10 @@
       "comment" : "Short message by the field when the frontmost app or field changed during a fill",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remplissage arrêté : la fenêtre a changé"
+            "state" : "needs_review",
+            "value" : "Ausfüllen gestoppt: Fenster gewechselt"
           }
         },
         "en" : {
@@ -1024,20 +1024,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Relleno detenido: la ventana cambió"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplissage arrêté : la fenêtre a changé"
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Compilazione interrotta: la finestra è cambiata"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Ausfüllen gestoppt: Fenster gewechselt"
           }
         },
         "ko" : {
@@ -1058,10 +1058,10 @@
       "comment" : "Tooltip and accessibility label of the key pill next to a password field in any Mac app",
       "extractionState" : "manual",
       "localizations" : {
-        "fr" : {
+        "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remplir avec OnePass"
+            "state" : "needs_review",
+            "value" : "Mit OnePass ausfüllen"
           }
         },
         "en" : {
@@ -1072,20 +1072,20 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rellenar con OnePass"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir avec OnePass"
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Compila con OnePass"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Mit OnePass ausfüllen"
           }
         },
         "ko" : {

@@ -5048,7 +5048,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Relleno en Mac"
           }
         },
@@ -5060,7 +5060,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Compilazione Mac"
           }
         },

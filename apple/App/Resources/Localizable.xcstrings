@@ -24957,7 +24957,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Accesibilidad"
           }
         },
@@ -24969,7 +24969,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Accessibilità"
           }
         },
@@ -25004,7 +25004,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cleon Fill necesita acceso a Accesibilidad para detectar el campo en el que escribes y rellenar tus datos de inicio de sesión."
           }
         },
@@ -25016,7 +25016,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cleon Fill ha bisogno dell'accesso ad Accessibilità per rilevare il campo in cui scrivi e inserire le tue credenziali."
           }
         },
@@ -25051,7 +25051,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Autorizada"
           }
         },
@@ -25063,7 +25063,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Autorizzata"
           }
         },
@@ -25098,7 +25098,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "No autorizada"
           }
         },
@@ -25110,7 +25110,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Non autorizzata"
           }
         },
@@ -25145,7 +25145,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Abrir Ajustes"
           }
         },
@@ -25157,7 +25157,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apri Impostazioni"
           }
         },
@@ -25192,7 +25192,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Permitir en Ajustes del Sistema"
           }
         },
@@ -25204,7 +25204,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Autorizza in Impostazioni di Sistema"
           }
         },
@@ -25239,7 +25239,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Intervalo entre pulsaciones: %lld ms"
           }
         },
@@ -25251,7 +25251,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Intervallo tra i tasti: %lld ms"
           }
         },
@@ -25286,7 +25286,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Auméntalo si una app omite caracteres cuando Cleon Fill escribe."
           }
         },
@@ -25298,7 +25298,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Aumentalo se un'app perde caratteri mentre Cleon Fill scrive."
           }
         },
@@ -25333,7 +25333,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "No se ha podido activar Cleon Fill: %@"
           }
         },
@@ -25345,7 +25345,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Impossibile attivare Cleon Fill: %@"
           }
         },
@@ -25380,7 +25380,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "No se ha podido desactivar Cleon Fill: %@"
           }
         },
@@ -25392,7 +25392,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Impossibile disattivare Cleon Fill: %@"
           }
         },
@@ -25427,7 +25427,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Añadir una app…"
           }
         },
@@ -25439,7 +25439,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Aggiungi un'app…"
           }
         },
@@ -25474,7 +25474,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Siempre excluida"
           }
         },
@@ -25486,7 +25486,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Sempre esclusa"
           }
         },
@@ -25521,7 +25521,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "El botón nunca aparece en estas apps."
           }
         },
@@ -25533,7 +25533,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Il pulsante non viene mai mostrato in queste app."
           }
         },
@@ -25568,7 +25568,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apps excluidas"
           }
         },
@@ -25580,7 +25580,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "App escluse"
           }
         },
@@ -25615,7 +25615,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Excluir"
           }
         },
@@ -25627,7 +25627,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Escludi"
           }
         },
@@ -25662,7 +25662,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Quitar"
           }
         },
@@ -25674,7 +25674,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rimuovi"
           }
         },
@@ -25709,7 +25709,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Quitar %@"
           }
         },
@@ -25721,7 +25721,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rimuovi %@"
           }
         },
@@ -25756,7 +25756,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cleon Fill se ejecuta en segundo plano y te ofrece tus inicios de sesión en otras apps. No se rellena nada hasta que elijas uno."
           }
         },
@@ -25768,7 +25768,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cleon Fill funziona in background e ti propone le tue credenziali nelle altre app. Nessun campo viene compilato finché non scegli le credenziali."
           }
         },
@@ -25803,8 +25803,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Función rápida de teclado"
+            "state" : "translated",
+            "value" : "Atajo de teclado"
           }
         },
         "fr" : {
@@ -25815,7 +25815,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Abbreviazione da tastiera"
           }
         },
@@ -25850,8 +25850,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "La función rápida muestra tus inicios de sesión en el campo activo, incluso en las apps excluidas. Haz clic en las teclas para elegir otras."
+            "state" : "translated",
+            "value" : "El atajo muestra tus inicios de sesión en el campo activo, incluso en las apps excluidas. Haz clic en las teclas para elegir otras."
           }
         },
         "fr" : {
@@ -25862,7 +25862,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "L'abbreviazione mostra le tue credenziali nel campo attivo, anche nelle app escluse. Fai clic sui tasti per sceglierne altri."
           }
         },
@@ -25897,8 +25897,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Añade ⌘, ⌥ o ⌃ a tu función rápida."
+            "state" : "translated",
+            "value" : "Añade ⌘, ⌥ o ⌃ a tu atajo."
           }
         },
         "fr" : {
@@ -25909,7 +25909,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Aggiungi ⌘, ⌥ o ⌃ alla tua abbreviazione."
           }
         },
@@ -25944,7 +25944,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Teclas"
           }
         },
@@ -25956,7 +25956,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tasti"
           }
         },
@@ -25991,8 +25991,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Pulsa tu función rápida…"
+            "state" : "translated",
+            "value" : "Pulsa tu atajo…"
           }
         },
         "fr" : {
@@ -26003,7 +26003,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Premi i tasti dell'abbreviazione…"
           }
         },
@@ -26038,7 +26038,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Restablecer"
           }
         },
@@ -26050,7 +26050,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Ripristina"
           }
         },
@@ -26085,7 +26085,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rellena tus datos de inicio de sesión en las apps del Mac, fuera de los navegadores."
           }
         },
@@ -26097,8 +26097,8 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Compila con le tue credenziali nelle app del Mac, al di fuori dei browser."
+            "state" : "translated",
+            "value" : "Inserisci le tue credenziali nelle app del Mac, fuori dai browser."
           }
         },
         "ko" : {
@@ -26132,7 +26132,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Botón en los campos de contraseña"
           }
         },
@@ -26144,7 +26144,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Pulsante nei campi password"
           }
         },
@@ -26179,7 +26179,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Haz clic en el botón para ver tus inicios de sesión para esa app."
           }
         },
@@ -26191,7 +26191,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Fai clic sul pulsante per vedere le tue credenziali per quell'app."
           }
         },
@@ -26226,7 +26226,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Estado"
           }
         },
@@ -26238,7 +26238,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Stato"
           }
         },
@@ -26273,7 +26273,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Esperando tu autorización"
           }
         },
@@ -26285,7 +26285,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "In attesa della tua autorizzazione"
           }
         },
@@ -26320,7 +26320,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rellenar en cualquier lugar"
           }
         },
@@ -26332,7 +26332,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Compila ovunque"
           }
         },
@@ -26367,7 +26367,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rellenar en cualquier lugar"
           }
         },
@@ -26379,7 +26379,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Compila ovunque"
           }
         },
@@ -67392,17 +67392,48 @@
     },
     "org.create.badLink" : {
       "comment" : "Create an organisation: the link from the Business welcome page could not be used (malformed, or another server).",
+      "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit diesem Link lässt sich in dieser App keine Organisation erstellen. Schreib dem Cleon-Support."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This link can't create an organisation in this app. Write to Cleon support."
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este enlace no puede crear una organización en esta app. Escribe al soporte de Cleon."
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce lien ne peut pas créer d'organisation dans cette app. Écris au support de Cleon."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo link non può creare un'organizzazione in questa app. Scrivi al supporto di Cleon."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 링크로는 이 앱에서 조직을 만들 수 없어요. Cleon 지원팀에 문의해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此链接无法在此 App 中创建组织。请联系 Cleon 支持团队。"
           }
         }
       }
@@ -121685,7 +121716,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Soma"
           }
         },
@@ -121697,7 +121728,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Soma"
           }
         },
@@ -121732,7 +121763,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Degradados"
           }
         },
@@ -121744,7 +121775,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Sfumature"
           }
         },
@@ -121779,7 +121810,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Fotos"
           }
         },
@@ -121791,7 +121822,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Foto"
           }
         },
@@ -121826,7 +121857,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tus fotos"
           }
         },
@@ -121838,7 +121869,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Le tue foto"
           }
         },
@@ -121873,7 +121904,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Soma"
           }
         },
@@ -121885,7 +121916,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Soma"
           }
         },
@@ -121920,7 +121951,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Bruma"
           }
         },
@@ -121932,7 +121963,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Bruma"
           }
         },
@@ -121967,7 +121998,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Alba"
           }
         },
@@ -121979,7 +122010,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Alba"
           }
         },
@@ -122014,7 +122045,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Aurora"
           }
         },
@@ -122026,7 +122057,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Aurora"
           }
         },
@@ -122061,7 +122092,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Duna"
           }
         },
@@ -122073,7 +122104,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Duna"
           }
         },
@@ -122108,7 +122139,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Halo"
           }
         },
@@ -122120,7 +122151,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Alone"
           }
         },
@@ -122155,7 +122186,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Marea"
           }
         },
@@ -122167,7 +122198,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Marea"
           }
         },
@@ -122202,7 +122233,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Se adaptan al modo claro u oscuro de tu dispositivo."
           }
         },
@@ -122214,7 +122245,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Seguono l'aspetto chiaro o scuro del tuo dispositivo."
           }
         },
@@ -122249,7 +122280,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tu foto se queda en este dispositivo."
           }
         },
@@ -122261,7 +122292,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "La tua foto resta su questo dispositivo."
           }
         },
@@ -122296,7 +122327,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Vista previa de Inicio con este fondo de pantalla"
           }
         },
@@ -122308,7 +122339,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Anteprima della schermata iniziale con questo sfondo"
           }
         },
@@ -122343,7 +122374,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "¿Tienes una idea para Cleon?"
           }
         },
@@ -122355,7 +122386,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Hai un'idea per Cleon?"
           }
         },
@@ -122390,7 +122421,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cuéntanos qué te haría la vida más fácil. Leemos todos los mensajes."
           }
         },
@@ -122402,7 +122433,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Dicci cosa ti semplificherebbe la vita. Leggiamo ogni messaggio."
           }
         },
@@ -122437,7 +122468,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "¿De qué se trata?"
           }
         },
@@ -122449,7 +122480,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Di cosa si tratta?"
           }
         },
@@ -122484,7 +122515,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nueva idea"
           }
         },
@@ -122496,7 +122527,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nuova idea"
           }
         },
@@ -122531,7 +122562,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Mejora"
           }
         },
@@ -122543,7 +122574,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Miglioramento"
           }
         },
@@ -122578,7 +122609,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Error"
           }
         },
@@ -122590,7 +122621,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Bug"
           }
         },
@@ -122625,7 +122656,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Otro"
           }
         },
@@ -122637,7 +122668,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Altro"
           }
         },
@@ -122672,7 +122703,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "¡Gracias!"
           }
         },
@@ -122684,7 +122715,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Grazie!"
           }
         },
@@ -122719,7 +122750,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "1 llave de acceso se ha quedado en 1Password"
           }
         },
@@ -122731,7 +122762,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "1 passkey è rimasta in 1Password"
           }
         },
@@ -122766,7 +122797,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%lld llaves de acceso se han quedado en 1Password"
           }
         },
@@ -122778,7 +122809,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%lld passkey sono rimaste in 1Password"
           }
         },
@@ -122813,7 +122844,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Un archivo 1PUX nunca contiene la clave privada de una llave de acceso. Cleon ha importado estas cuentas con su nombre de usuario y contraseña, pero no la llave de acceso. Tienes dos formas de recuperarla."
           }
         },
@@ -122825,7 +122856,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Un file 1PUX non contiene mai la chiave privata di una passkey. Cleon ha importato questi account con il nome utente e la password, ma non la passkey stessa. Hai due modi per recuperarla."
           }
         },
@@ -122860,7 +122891,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Transferir desde 1Password"
           }
         },
@@ -122872,7 +122903,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Trasferisci da 1Password"
           }
         },
@@ -122907,7 +122938,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Abre 1Password en este dispositivo y busca la opción de exportar a otra app, si tu versión de 1Password la ofrece."
           }
         },
@@ -122919,7 +122950,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apri 1Password su questo dispositivo e cerca l'opzione per esportare in un'altra app, se la tua versione di 1Password la offre."
           }
         },
@@ -122954,7 +122985,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Elige Cleon como destino. Esta transferencia se realiza a través del sistema, de una app a otra, e incluye las llaves de acceso originales."
           }
         },
@@ -122966,7 +122997,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Scegli Cleon come destinazione. Questo trasferimento avviene tramite il sistema, da un'app all'altra, e include le passkey vere e proprie."
           }
         },
@@ -123001,7 +123032,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Revisa lo que recibe Cleon y luego impórtalo. Si una cuenta ya existe, Cleon te ofrece fusionarlas."
           }
         },
@@ -123013,7 +123044,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Controlla cosa riceve Cleon, poi importa. Se un account è già presente, Cleon ti propone di unirli."
           }
         },
@@ -123048,7 +123079,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Si 1Password no ofrece esta opción, vuelve a crear cada llave de acceso en su sitio web."
           }
         },
@@ -123060,7 +123091,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Se questa opzione non è disponibile in 1Password, ricrea ogni passkey sul relativo sito."
           }
         },
@@ -123095,7 +123126,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "O vuelve a crear cada llave de acceso"
           }
         },
@@ -123107,7 +123138,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Oppure ricrea ogni passkey"
           }
         },
@@ -123142,7 +123173,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Inicia sesión en el sitio con tu contraseña y añade una llave de acceso en los ajustes de seguridad de tu cuenta. Cleon la guarda en el elemento."
           }
         },
@@ -123154,7 +123185,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Accedi al sito con la tua password, poi aggiungi una passkey nelle impostazioni di sicurezza del tuo account. Cleon la salva nell'elemento."
           }
         },
@@ -123189,7 +123220,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "La fila desaparece en cuanto el elemento contiene una llave de acceso real."
           }
         },
@@ -123201,7 +123232,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "La riga scompare non appena l'elemento contiene una vera passkey."
           }
         },
@@ -123236,7 +123267,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Todas estas llaves de acceso ya están en Cleon."
           }
         },
@@ -123248,7 +123279,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tutte queste passkey sono ora in Cleon."
           }
         },
@@ -123283,7 +123314,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cleon no ha podido encontrar los elementos correspondientes. Busca los inicios de sesión importados de estos sitios."
           }
         },
@@ -123295,7 +123326,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cleon non ha trovato gli elementi interessati. Cerca i login importati di questi siti."
           }
         },
@@ -123330,7 +123361,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Llave de acceso que debes volver a crear"
           }
         },
@@ -123342,7 +123373,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Passkey da ricreare"
           }
         },
@@ -123377,7 +123408,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Abre el elemento en Cleon."
           }
         },
@@ -123389,7 +123420,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apri l'elemento in Cleon."
           }
         },
@@ -123424,7 +123455,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Abrir el sitio"
           }
         },
@@ -123436,7 +123467,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apri il sito"
           }
         },
@@ -123471,7 +123502,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Llaves de acceso que debes volver a crear"
           }
         },
@@ -123483,7 +123514,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Passkey da ricreare"
           }
         },
@@ -123518,7 +123549,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "1 llave de acceso que debes volver a crear"
           }
         },
@@ -123530,7 +123561,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "1 passkey da ricreare"
           }
         },
@@ -123565,7 +123596,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%lld llaves de acceso que debes volver a crear"
           }
         },
@@ -123577,7 +123608,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%lld passkey da ricreare"
           }
         },
@@ -123612,7 +123643,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Se quedaron en 1Password durante la importación"
           }
         },
@@ -123624,7 +123655,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rimaste in 1Password durante l'importazione"
           }
         },
@@ -123659,7 +123690,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Las cuentas se han importado, pero un archivo 1PUX nunca incluye la clave de una llave de acceso."
           }
         },
@@ -123671,7 +123702,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Gli account sono stati importati, ma un file 1PUX non include mai la chiave di una passkey."
           }
         },
@@ -123706,7 +123737,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Recuperar mis llaves de acceso"
           }
         },
@@ -123718,7 +123749,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Recupera le mie passkey"
           }
         },
@@ -123753,7 +123784,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tus llaves de acceso, también aquí"
           }
         },
@@ -123765,7 +123796,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Le tue passkey, anche qui"
           }
         },
@@ -123800,7 +123831,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Inicia sesión con Face ID o Touch ID, sin contraseñas que recordar. ¿Vienes de otra app, incluida Contraseñas de Apple? Todo se transfiere de una vez."
           }
         },
@@ -123812,7 +123843,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Accedi con Face ID o Touch ID, senza password da ricordare. Passi da un'altra app, anche Password di Apple? Trasferisci tutto in un solo gesto."
           }
         },
@@ -123847,7 +123878,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Watchtower cuida de ti"
           }
         },
@@ -123859,7 +123890,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Watchtower veglia su di te"
           }
         },
@@ -123894,7 +123925,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "¿Una contraseña débil, reutilizada o expuesta en una filtración? Lo sabrás al instante y sabrás qué cambiar."
           }
         },
@@ -123906,7 +123937,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Una password debole, riutilizzata o trovata in una fuga di dati? Lo sai subito e sai cosa cambiare."
           }
         },
@@ -123941,7 +123972,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Y muchos pequeños detalles"
           }
         },
@@ -123953,7 +123984,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "E tante piccole attenzioni"
           }
         },
@@ -123988,7 +124019,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Lo que hemos añadido últimamente. Descúbrelo cuando quieras."
           }
         },
@@ -124000,7 +124031,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Ecco cosa abbiamo aggiunto di recente. Scoprilo quando vuoi."
           }
         },
@@ -124035,7 +124066,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cerca de ti"
           }
         },
@@ -124047,7 +124078,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nelle vicinanze"
           }
         },
@@ -124082,7 +124113,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Los códigos del lugar donde estás"
           }
         },
@@ -124094,7 +124125,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "I codici del luogo in cui ti trovi"
           }
         },
@@ -124129,7 +124160,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Travel Mode"
           }
         },
@@ -124141,7 +124172,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Travel Mode"
           }
         },
@@ -124176,7 +124207,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Bóvedas que se quedan en casa"
           }
         },
@@ -124188,7 +124219,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Casseforti che restano a casa"
           }
         },
@@ -124223,7 +124254,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Familia"
           }
         },
@@ -124235,7 +124266,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Famiglia"
           }
         },
@@ -124270,7 +124301,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Compartir y recuperar con los tuyos"
           }
         },
@@ -124282,7 +124313,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Condivisione e recupero con i tuoi cari"
           }
         },
@@ -124317,7 +124348,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Wi-Fi"
           }
         },
@@ -124329,7 +124360,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Wi-Fi"
           }
         },
@@ -124364,7 +124395,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Conexión automática a tus redes"
           }
         },
@@ -124376,7 +124407,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Connessione automatica alle tue reti"
           }
         },
@@ -124411,7 +124442,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apple Watch"
           }
         },
@@ -124423,7 +124454,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apple Watch"
           }
         },
@@ -124458,7 +124489,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tus códigos en la muñeca"
           }
         },
@@ -124470,7 +124501,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "I tuoi codici al polso"
           }
         },
@@ -124505,7 +124536,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Desarrolladores"
           }
         },
@@ -124517,7 +124548,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Sviluppatori"
           }
         },
@@ -124552,7 +124583,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Agente SSH y MCP, con tu permiso"
           }
         },
@@ -124564,7 +124595,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Agente SSH e MCP, con il tuo consenso"
           }
         },
@@ -124599,7 +124630,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tu bóveda se cifra en tu dispositivo y se sincroniza a través de tu iCloud. Ni siquiera nosotros podemos abrirla. En tu próximo dispositivo, solo necesitarás tu contraseña maestra."
           }
         },
@@ -124611,7 +124642,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "La tua cassaforte viene crittografata sul tuo dispositivo e sincronizzata tramite il tuo iCloud. Nemmeno noi possiamo aprirla. Sul tuo prossimo dispositivo basta la tua password principale."
           }
         },
@@ -124646,7 +124677,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Novedades"
           }
         },
@@ -124658,7 +124689,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Novità"
           }
         },
@@ -124693,7 +124724,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Empezar"
           }
         },
@@ -124705,7 +124736,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Iniziamo"
           }
         },
@@ -124771,12 +124802,13 @@
       }
     },
     "editor.unsaved.title" : {
+      "comment" : "Item editor: alert title when closing with unsaved changes",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save Your Changes?"
+            "state" : "translated",
+            "value" : "Änderungen sichern?"
           }
         },
         "en" : {
@@ -124787,8 +124819,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save Your Changes?"
+            "state" : "translated",
+            "value" : "¿Guardar los cambios?"
           }
         },
         "fr" : {
@@ -124799,31 +124831,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save Your Changes?"
+            "state" : "translated",
+            "value" : "Salvare le modifiche?"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save Your Changes?"
+            "state" : "translated",
+            "value" : "변경 사항을 저장할까요?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save Your Changes?"
+            "state" : "translated",
+            "value" : "要存储你的更改吗？"
           }
         }
       }
     },
     "editor.unsaved.save" : {
+      "comment" : "Item editor: unsaved changes alert, save button",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save"
+            "state" : "translated",
+            "value" : "Sichern"
           }
         },
         "en" : {
@@ -124834,8 +124867,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save"
+            "state" : "translated",
+            "value" : "Guardar"
           }
         },
         "fr" : {
@@ -124846,31 +124879,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save"
+            "state" : "translated",
+            "value" : "Salva"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save"
+            "state" : "translated",
+            "value" : "저장"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save"
+            "state" : "translated",
+            "value" : "存储"
           }
         }
       }
     },
     "editor.unsaved.discard" : {
+      "comment" : "Item editor: unsaved changes alert, discard button",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard Changes"
+            "state" : "translated",
+            "value" : "Änderungen verwerfen"
           }
         },
         "en" : {
@@ -124881,8 +124915,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard Changes"
+            "state" : "translated",
+            "value" : "Descartar los cambios"
           }
         },
         "fr" : {
@@ -124893,31 +124927,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard Changes"
+            "state" : "translated",
+            "value" : "Annulla le modifiche"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard Changes"
+            "state" : "translated",
+            "value" : "변경 사항 버리기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard Changes"
+            "state" : "translated",
+            "value" : "放弃更改"
           }
         }
       }
     },
     "editor.unsaved.discardAndQuit" : {
+      "comment" : "Item editor (Mac): unsaved changes alert when quitting, discard and quit button",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard and Quit"
+            "state" : "translated",
+            "value" : "Verwerfen und beenden"
           }
         },
         "en" : {
@@ -124928,8 +124963,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard and Quit"
+            "state" : "translated",
+            "value" : "Descartar y salir"
           }
         },
         "fr" : {
@@ -124940,31 +124975,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard and Quit"
+            "state" : "translated",
+            "value" : "Annulla e esci"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard and Quit"
+            "state" : "translated",
+            "value" : "버리고 종료"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard and Quit"
+            "state" : "translated",
+            "value" : "放弃并退出"
           }
         }
       }
     },
     "lock.notLocked" : {
+      "comment" : "Toast when a lock request did not lock the app",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon didn't lock. Try again."
+            "state" : "translated",
+            "value" : "Cleon wurde nicht gesperrt. Versuch es noch einmal."
           }
         },
         "en" : {
@@ -124975,8 +125011,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon didn't lock. Try again."
+            "state" : "translated",
+            "value" : "Cleon no se ha bloqueado. Inténtalo de nuevo."
           }
         },
         "fr" : {
@@ -124987,31 +125023,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon didn't lock. Try again."
+            "state" : "translated",
+            "value" : "Cleon non si è bloccato. Riprova."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon didn't lock. Try again."
+            "state" : "translated",
+            "value" : "Cleon이 잠기지 않았어요. 다시 시도해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon didn't lock. Try again."
+            "state" : "translated",
+            "value" : "Cleon 未能锁定。请重试。"
           }
         }
       }
     },
     "copy.command.password" : {
+      "comment" : "Menu command / shortcut: copy the selected item's password",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Password"
+            "state" : "translated",
+            "value" : "Passwort kopieren"
           }
         },
         "en" : {
@@ -125022,8 +125059,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Password"
+            "state" : "translated",
+            "value" : "Copiar contraseña"
           }
         },
         "fr" : {
@@ -125034,31 +125071,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Password"
+            "state" : "translated",
+            "value" : "Copia password"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Password"
+            "state" : "translated",
+            "value" : "암호 복사"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Password"
+            "state" : "translated",
+            "value" : "拷贝密码"
           }
         }
       }
     },
     "copy.command.code" : {
+      "comment" : "Menu command / shortcut: copy the selected item's verification code",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Verification Code"
+            "state" : "translated",
+            "value" : "Bestätigungscode kopieren"
           }
         },
         "en" : {
@@ -125069,8 +125107,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Verification Code"
+            "state" : "translated",
+            "value" : "Copiar código de verificación"
           }
         },
         "fr" : {
@@ -125081,31 +125119,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Verification Code"
+            "state" : "translated",
+            "value" : "Copia codice di verifica"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Verification Code"
+            "state" : "translated",
+            "value" : "인증 코드 복사"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Verification Code"
+            "state" : "translated",
+            "value" : "拷贝验证码"
           }
         }
       }
     },
     "copy.command.nothing" : {
+      "comment" : "Toast: copy command on an item with nothing to copy",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nothing to copy from this item."
+            "state" : "translated",
+            "value" : "In diesem Objekt gibt es nichts zu kopieren."
           }
         },
         "en" : {
@@ -125116,8 +125155,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nothing to copy from this item."
+            "state" : "translated",
+            "value" : "No hay nada que copiar en este elemento."
           }
         },
         "fr" : {
@@ -125128,31 +125167,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nothing to copy from this item."
+            "state" : "translated",
+            "value" : "Niente da copiare in questo elemento."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nothing to copy from this item."
+            "state" : "translated",
+            "value" : "이 항목에는 복사할 내용이 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nothing to copy from this item."
+            "state" : "translated",
+            "value" : "此项目中没有可拷贝的内容。"
           }
         }
       }
     },
     "copy.command.noPassword" : {
+      "comment" : "Toast: copy password command on an item without a password",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "This item has no password."
+            "state" : "translated",
+            "value" : "Dieses Objekt hat kein Passwort."
           }
         },
         "en" : {
@@ -125163,8 +125203,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "This item has no password."
+            "state" : "translated",
+            "value" : "Este elemento no tiene contraseña."
           }
         },
         "fr" : {
@@ -125175,31 +125215,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "This item has no password."
+            "state" : "translated",
+            "value" : "Questo elemento non ha una password."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "This item has no password."
+            "state" : "translated",
+            "value" : "이 항목에는 암호가 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "This item has no password."
+            "state" : "translated",
+            "value" : "此项目没有密码。"
           }
         }
       }
     },
     "copy.command.openToCopy" : {
+      "comment" : "Toast: the value can only be copied from the opened item",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Open the item to copy it."
+            "state" : "translated",
+            "value" : "Öffne das Objekt, um es zu kopieren."
           }
         },
         "en" : {
@@ -125210,8 +125251,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Open the item to copy it."
+            "state" : "translated",
+            "value" : "Abre el elemento para copiarlo."
           }
         },
         "fr" : {
@@ -125222,20 +125263,20 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Open the item to copy it."
+            "state" : "translated",
+            "value" : "Apri l'elemento per copiarlo."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Open the item to copy it."
+            "state" : "translated",
+            "value" : "복사하려면 항목을 열어 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Open the item to copy it."
+            "state" : "translated",
+            "value" : "请打开项目以拷贝。"
           }
         }
       }
@@ -125288,12 +125329,13 @@
       }
     },
     "item.changedMeanwhile.title" : {
+      "comment" : "Item editor: alert title when the item was changed elsewhere while editing",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Item Changed Meanwhile"
+            "state" : "translated",
+            "value" : "Objekt wurde inzwischen geändert"
           }
         },
         "en" : {
@@ -125304,8 +125346,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Item Changed Meanwhile"
+            "state" : "translated",
+            "value" : "El elemento ha cambiado mientras tanto"
           }
         },
         "fr" : {
@@ -125316,31 +125358,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Item Changed Meanwhile"
+            "state" : "translated",
+            "value" : "Elemento modificato nel frattempo"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Item Changed Meanwhile"
+            "state" : "translated",
+            "value" : "그사이 항목이 변경됐어요"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Item Changed Meanwhile"
+            "state" : "translated",
+            "value" : "项目已在此期间被更改"
           }
         }
       }
     },
     "onboarding.kit.fallback" : {
+      "comment" : "Onboarding, Emergency Kit: when saving the kit failed",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Try again, or copy your Secret Key and write it down by hand on a sheet of paper."
+            "state" : "translated",
+            "value" : "Versuch es noch einmal oder kopiere deinen Secret Key und schreib ihn von Hand auf ein Blatt Papier."
           }
         },
         "en" : {
@@ -125351,8 +125394,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Try again, or copy your Secret Key and write it down by hand on a sheet of paper."
+            "state" : "translated",
+            "value" : "Inténtalo de nuevo, o copia tu Secret Key y escríbela a mano en una hoja."
           }
         },
         "fr" : {
@@ -125363,31 +125406,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Try again, or copy your Secret Key and write it down by hand on a sheet of paper."
+            "state" : "translated",
+            "value" : "Riprova, oppure copia la tua Secret Key e trascrivila a mano su un foglio."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Try again, or copy your Secret Key and write it down by hand on a sheet of paper."
+            "state" : "translated",
+            "value" : "다시 시도하거나, Secret Key를 복사해 종이에 직접 적어 두세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Try again, or copy your Secret Key and write it down by hand on a sheet of paper."
+            "state" : "translated",
+            "value" : "请重试，或拷贝你的 Secret Key 并手写在一张纸上。"
           }
         }
       }
     },
     "onboarding.kit.copySecretKey" : {
+      "comment" : "Onboarding, Emergency Kit: button that copies the Secret Key",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy the Secret Key"
+            "state" : "translated",
+            "value" : "Secret Key kopieren"
           }
         },
         "en" : {
@@ -125398,8 +125442,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy the Secret Key"
+            "state" : "translated",
+            "value" : "Copiar la Secret Key"
           }
         },
         "fr" : {
@@ -125410,31 +125454,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy the Secret Key"
+            "state" : "translated",
+            "value" : "Copia la Secret Key"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy the Secret Key"
+            "state" : "translated",
+            "value" : "Secret Key 복사"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy the Secret Key"
+            "state" : "translated",
+            "value" : "拷贝 Secret Key"
           }
         }
       }
     },
     "onboarding.kit.copied" : {
+      "comment" : "Onboarding, Emergency Kit: confirmation after copying the Secret Key",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copied. The clipboard clears itself in 90 seconds and when Cleon locks."
+            "state" : "translated",
+            "value" : "Kopiert. Die Zwischenablage leert sich nach 90 Sekunden und beim Sperren von Cleon von selbst."
           }
         },
         "en" : {
@@ -125445,8 +125490,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copied. The clipboard clears itself in 90 seconds and when Cleon locks."
+            "state" : "translated",
+            "value" : "Copiada. El portapapeles se borra solo a los 90 segundos y al bloquear Cleon."
           }
         },
         "fr" : {
@@ -125457,20 +125502,20 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copied. The clipboard clears itself in 90 seconds and when Cleon locks."
+            "state" : "translated",
+            "value" : "Copiata. Gli appunti si cancellano da soli dopo 90 secondi e quando Cleon si blocca."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copied. The clipboard clears itself in 90 seconds and when Cleon locks."
+            "state" : "translated",
+            "value" : "복사했어요. 클립보드는 90초 후, 그리고 Cleon이 잠기면 자동으로 지워져요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copied. The clipboard clears itself in 90 seconds and when Cleon locks."
+            "state" : "translated",
+            "value" : "已拷贝。剪贴板会在 90 秒后以及 Cleon 锁定时自动清除。"
           }
         }
       }
@@ -125711,12 +125756,13 @@
       }
     },
     "Quitter OnePass" : {
+      "comment" : "Mac menu: quit the app",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Quit Cleon"
+            "state" : "translated",
+            "value" : "Cleon beenden"
           }
         },
         "en" : {
@@ -125745,14 +125791,14 @@
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Quit Cleon"
+            "state" : "translated",
+            "value" : "Cleon 종료"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Quit Cleon"
+            "state" : "translated",
+            "value" : "退出 Cleon"
           }
         }
       }
