@@ -59654,7 +59654,7 @@
       }
     },
     "pro.feature.appearance" : {
-      "comment" : "Cleon Pro feature name: appearance",
+      "comment" : "Cléon Pro feature name: appearance",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59702,7 +59702,7 @@
       }
     },
     "pro.feature.attachments" : {
-      "comment" : "Cleon Pro feature name: attachments",
+      "comment" : "Cléon Pro feature name: attachments",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59750,7 +59750,7 @@
       }
     },
     "pro.feature.cleonServerSync" : {
-      "comment" : "Cleon Pro feature name: Cleon server sync",
+      "comment" : "Cléon Pro feature name: Cleon server sync",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59798,7 +59798,7 @@
       }
     },
     "pro.feature.continuousWatchtower" : {
-      "comment" : "Cleon Pro feature name: continuous Watchtower",
+      "comment" : "Cléon Pro feature name: continuous Watchtower",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59846,7 +59846,7 @@
       }
     },
     "pro.feature.developerTools" : {
-      "comment" : "Cleon Pro feature name: developer tools",
+      "comment" : "Cléon Pro feature name: developer tools",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59894,7 +59894,7 @@
       }
     },
     "pro.feature.familyRecovery" : {
-      "comment" : "Cleon Pro feature name: family recovery",
+      "comment" : "Cléon Pro feature name: family recovery",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59942,7 +59942,7 @@
       }
     },
     "pro.feature.familyVault" : {
-      "comment" : "Cleon Pro feature name: family vault",
+      "comment" : "Cléon Pro feature name: family vault",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59990,7 +59990,7 @@
       }
     },
     "pro.feature.maskedEmail" : {
-      "comment" : "Cleon Pro feature name: masked email",
+      "comment" : "Cléon Pro feature name: masked email",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60038,7 +60038,7 @@
       }
     },
     "pro.feature.organizations" : {
-      "comment" : "Cleon Pro feature name: organizations",
+      "comment" : "Cléon Pro feature name: organizations",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60086,7 +60086,7 @@
       }
     },
     "pro.feature.shareLink" : {
-      "comment" : "Cleon Pro feature name: share link",
+      "comment" : "Cléon Pro feature name: share link",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60134,7 +60134,7 @@
       }
     },
     "pro.feature.sharing" : {
-      "comment" : "Cleon Pro feature name: sharing",
+      "comment" : "Cléon Pro feature name: sharing",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60182,7 +60182,7 @@
       }
     },
     "pro.feature.travelMode" : {
-      "comment" : "Cleon Pro feature name: travel mode",
+      "comment" : "Cléon Pro feature name: travel mode",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60614,7 +60614,7 @@
       }
     },
     "pro.offer.body" : {
-      "comment" : "Home card: one line, opens the Cleon Pro paywall",
+      "comment" : "Home card: one line, opens the Cléon Pro paywall",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60662,7 +60662,7 @@
       }
     },
     "pro.offer.cta" : {
-      "comment" : "Home card: button that opens the Cleon Pro paywall",
+      "comment" : "Home card: button that opens the Cléon Pro paywall",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60710,7 +60710,7 @@
       }
     },
     "pro.paywall.annual" : {
-      "comment" : "Paywall Cleon Pro: price card title",
+      "comment" : "Paywall Cléon Pro: price card title",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61382,7 +61382,7 @@
       }
     },
     "pro.paywall.cta.buy" : {
-      "comment" : "Paywall Cleon Pro: main button for a subscription",
+      "comment" : "Paywall Cléon Pro: main button for a subscription",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61430,7 +61430,7 @@
       }
     },
     "pro.paywall.cta.lifetime" : {
-      "comment" : "Paywall Cleon Pro: main button for the lifetime purchase",
+      "comment" : "Paywall Cléon Pro: main button for the lifetime purchase",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61574,7 +61574,7 @@
       }
     },
     "pro.paywall.included" : {
-      "comment" : "Paywall Cleon Pro: the person already owns the top plan",
+      "comment" : "Paywall Cléon Pro: the person already owns the top plan",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61622,7 +61622,7 @@
       }
     },
     "pro.paywall.legal" : {
-      "comment" : "Paywall Cleon Pro: auto-renew legal text",
+      "comment" : "Paywall Cléon Pro: auto-renew legal text",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61670,7 +61670,7 @@
       }
     },
     "pro.paywall.lifetime" : {
-      "comment" : "Paywall Cleon Pro: price card title",
+      "comment" : "Paywall Cléon Pro: price card title",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61766,7 +61766,7 @@
       }
     },
     "pro.paywall.lifetime.renewing" : {
-      "comment" : "Paywall Cleon Pro: under the lifetime card while a subscription is still live",
+      "comment" : "Paywall Cléon Pro: under the lifetime card while a subscription is still live",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61814,7 +61814,7 @@
       }
     },
     "pro.paywall.monthly" : {
-      "comment" : "Paywall Cleon Pro: price card title",
+      "comment" : "Paywall Cléon Pro: price card title",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61958,7 +61958,7 @@
       }
     },
     "pro.paywall.pending" : {
-      "comment" : "Paywall Cleon Pro: a purchase waits for an approval (Ask to Buy)",
+      "comment" : "Paywall Cléon Pro: a purchase waits for an approval (Ask to Buy)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -62054,7 +62054,7 @@
       }
     },
     "pro.paywall.perYear %@" : {
-      "comment" : "Paywall Cleon Pro: price line (%@ = price)",
+      "comment" : "Paywall Cléon Pro: price line (%@ = price)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -62102,7 +62102,7 @@
       }
     },
     "pro.paywall.plan.family" : {
-      "comment" : "Paywall Cleon Pro: plan picker, second segment",
+      "comment" : "Paywall Cléon Pro: plan picker, second segment",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -62150,7 +62150,7 @@
       }
     },
     "pro.paywall.plan.label" : {
-      "comment" : "Paywall Cleon Pro: accessibility label of the plan picker",
+      "comment" : "Paywall Cléon Pro: accessibility label of the plan picker",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -62198,7 +62198,7 @@
       }
     },
     "pro.paywall.plan.pro" : {
-      "comment" : "Paywall Cleon Pro: plan picker, first segment",
+      "comment" : "Paywall Cléon Pro: plan picker, first segment",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -62294,7 +62294,7 @@
       }
     },
     "pro.paywall.privacy" : {
-      "comment" : "Paywall Cleon Pro: link to the privacy policy",
+      "comment" : "Paywall Cléon Pro: link to the privacy policy",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -62726,7 +62726,7 @@
       }
     },
     "pro.paywall.restore" : {
-      "comment" : "Paywall Cleon Pro: restore purchases button",
+      "comment" : "Paywall Cléon Pro: restore purchases button",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -62870,7 +62870,7 @@
       }
     },
     "pro.paywall.saving %lld" : {
-      "comment" : "Paywall Cleon Pro: saving badge on the annual card (%lld = percent, the sign is U+2212)",
+      "comment" : "Paywall Cléon Pro: saving badge on the annual card (%lld = percent, the sign is U+2212)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -62918,7 +62918,7 @@
       }
     },
     "pro.paywall.team" : {
-      "comment" : "Paywall Cleon Pro: link for teams",
+      "comment" : "Paywall Cléon Pro: link for teams",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -62966,7 +62966,7 @@
       }
     },
     "pro.paywall.terms" : {
-      "comment" : "Paywall Cleon Pro: link to the terms of use",
+      "comment" : "Paywall Cléon Pro: link to the terms of use",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -63434,7 +63434,7 @@
       }
     },
     "pro.paywall.unavailable" : {
-      "comment" : "Paywall Cleon Pro: shown when the store returned no product",
+      "comment" : "Paywall Cléon Pro: shown when the store returned no product",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -63530,7 +63530,7 @@
       }
     },
     "pro.settings.upgrade" : {
-      "comment" : "Réglages plan card, free plan: opens the Cleon Pro paywall",
+      "comment" : "Réglages plan card, free plan: opens the Cléon Pro paywall",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -117571,31 +117571,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Hol mehr aus Cleon Pro heraus"
+            "value" : "Hol mehr aus Cléon Pro heraus"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get More from Cleon Pro"
+            "value" : "Get More from Cléon Pro"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aprovecha más Cleon Pro"
+            "value" : "Aprovecha más Cléon Pro"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profite plus de Cleon Pro"
+            "value" : "Profite plus de Cléon Pro"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ottieni di più da Cleon Pro"
+            "value" : "Ottieni di più da Cléon Pro"
           }
         },
         "ko" : {
@@ -117607,7 +117607,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "充分利用 Cleon Pro"
+            "value" : "充分利用 Cléon Pro"
           }
         }
       }
@@ -127502,43 +127502,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         }
       }
@@ -127550,31 +127550,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Familie"
+            "value" : "Cléon Familie"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Family"
+            "value" : "Cléon Family"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Familia"
+            "value" : "Cléon Familia"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Famille"
+            "value" : "Cléon Famille"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Famiglia"
+            "value" : "Cléon Famiglia"
           }
         },
         "ko" : {
@@ -127598,43 +127598,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         }
       }
@@ -127646,43 +127646,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · monatlich"
+            "value" : "Cléon Pro · monatlich"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · Monthly"
+            "value" : "Cléon Pro · Monthly"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · mensual"
+            "value" : "Cléon Pro · mensual"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · mensuel"
+            "value" : "Cléon Pro · mensuel"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · mensile"
+            "value" : "Cléon Pro · mensile"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · 월간"
+            "value" : "Cléon Pro · 월간"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · 按月"
+            "value" : "Cléon Pro · 按月"
           }
         }
       }
@@ -127694,43 +127694,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · jährlich"
+            "value" : "Cléon Pro · jährlich"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · Annual"
+            "value" : "Cléon Pro · Annual"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · anual"
+            "value" : "Cléon Pro · anual"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · annuel"
+            "value" : "Cléon Pro · annuel"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · annuale"
+            "value" : "Cléon Pro · annuale"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · 연간"
+            "value" : "Cléon Pro · 연간"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · 按年"
+            "value" : "Cléon Pro · 按年"
           }
         }
       }
@@ -127742,43 +127742,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · lebenslang"
+            "value" : "Cléon Pro · lebenslang"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · Lifetime"
+            "value" : "Cléon Pro · Lifetime"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · de por vida"
+            "value" : "Cléon Pro · de por vida"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · à vie"
+            "value" : "Cléon Pro · à vie"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · a vita"
+            "value" : "Cléon Pro · a vita"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · 평생"
+            "value" : "Cléon Pro · 평생"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · 终身"
+            "value" : "Cléon Pro · 终身"
           }
         }
       }
@@ -127790,31 +127790,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Familie, mit dir geteilt"
+            "value" : "Cléon Familie, mit dir geteilt"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Family, shared with you"
+            "value" : "Cléon Family, shared with you"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Familia, compartido contigo"
+            "value" : "Cléon Familia, compartido contigo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Famille, partagé avec toi"
+            "value" : "Cléon Famille, partagé avec toi"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Famiglia, condiviso con te"
+            "value" : "Cléon Famiglia, condiviso con te"
           }
         },
         "ko" : {
@@ -127838,43 +127838,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         }
       }
@@ -127928,7 +127928,7 @@
       }
     },
     "pro.sync.serverBanner.title" : {
-      "comment" : "Paywall Cleon Pro: Réglages > Sync banner when the plan lost the Cleon server",
+      "comment" : "Paywall Cléon Pro: Réglages > Sync banner when the plan lost the Cleon server",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -127976,37 +127976,37 @@
       }
     },
     "pro.sync.serverBanner.detail" : {
-      "comment" : "Paywall Cleon Pro: Réglages > Sync banner detail",
+      "comment" : "Paywall Cléon Pro: Réglages > Sync banner detail",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Die Synchronisierung läuft weiter, nichts geht verloren. Hol dir Cleon Pro zurück, um diesen Server zu behalten."
+            "value" : "Die Synchronisierung läuft weiter, nichts geht verloren. Hol dir Cléon Pro zurück, um diesen Server zu behalten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sync keeps working and nothing is lost. Get Cleon Pro back to keep this server."
+            "value" : "Sync keeps working and nothing is lost. Get Cléon Pro back to keep this server."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La sincronización sigue funcionando y no se pierde nada. Recupera Cleon Pro para conservar este servidor."
+            "value" : "La sincronización sigue funcionando y no se pierde nada. Recupera Cléon Pro para conservar este servidor."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La synchro continue, rien n'est perdu. Reprends Cleon Pro pour garder ce serveur."
+            "value" : "La synchro continue, rien n'est perdu. Reprends Cléon Pro pour garder ce serveur."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La sincronizzazione continua e non si perde nulla. Riprendi Cleon Pro per tenere questo server."
+            "value" : "La sincronizzazione continua e non si perde nulla. Riprendi Cléon Pro per tenere questo server."
           }
         },
         "ko" : {
@@ -128018,13 +128018,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "同步仍会继续，不会丢失任何内容。重新订阅 Cleon Pro 即可继续使用此服务器。"
+            "value" : "同步仍会继续，不会丢失任何内容。重新订阅 Cléon Pro 即可继续使用此服务器。"
           }
         }
       }
     },
     "pro.sync.serverBanner.action" : {
-      "comment" : "Paywall Cleon Pro: Réglages > Sync banner button",
+      "comment" : "Paywall Cléon Pro: Réglages > Sync banner button",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {

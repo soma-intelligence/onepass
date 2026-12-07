@@ -31,6 +31,13 @@ struct CleonPaywall: View {
     /// "Restaurer mes achats" is asking the App Store: a spinner beside it, the button off.
     @State private var restoring = false
     @State private var width: CGFloat = 0
+    /// Bumped each time a buy, restore or retry ends in a failure, even the same one twice: the
+    /// sheet scrolls the problem card into view and VoiceOver reads it. On a short screen the card
+    /// sits under the plans, below the fold, so without this a failed tap shows nothing.
+    @State private var failureShown = 0
+
+    /// The scroll anchor of the problem card and of the restore outcome line.
+    private static let outcomeAnchor = "pro.paywall.outcome"
 
     /// How long the check stays on the buy button before the sheet closes.
     private static let unlockedHold: Duration = .milliseconds(900)
@@ -84,39 +91,68 @@ struct CleonPaywall: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                Group {
-                    if wide {
-                        HStack(alignment: .top, spacing: 48) {
-                            promiseColumn.frame(maxWidth: .infinity, alignment: .leading)
-                            offerColumn.frame(width: 360)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    Group {
+                        if wide {
+                            HStack(alignment: .top, spacing: 48) {
+                                promiseColumn.frame(maxWidth: .infinity, alignment: .leading)
+                                offerColumn.frame(width: 360)
+                            }
+                            .frame(maxWidth: 860)
+                        } else {
+                            VStack(alignment: .leading, spacing: 28) {
+                                promiseColumn
+                                offerColumn
+                            }
+                            .frame(maxWidth: 540)
                         }
-                        .frame(maxWidth: 860)
-                    } else {
-                        VStack(alignment: .leading, spacing: 28) {
-                            promiseColumn
-                            offerColumn
-                        }
-                        .frame(maxWidth: 540)
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: .infinity)
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .scrollEdgeEffectStyle(.hard, for: .vertical)
+                // A bar, not an inset: the scroll edge effect only fades content under a safe area bar;
+                // under a plain inset the plans and benefits showed through the buy button. Hard, so
+                // the trial note and Fermer never sit on a line of text.
+                .safeAreaBar(edge: .bottom, spacing: 0) { if selling { buyBar } }
+                #if !os(macOS)
+                // Fermer in a bar of its own, not the navigation bar: in the page sheet the
+                // navigation bar, and its Fermer, went away as soon as the plans scrolled, leaving
+                // no way out but the swipe down.
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    HStack {
+                        closeButton
+                            .buttonStyle(.glass)
+                            .controlSize(.large)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 8)
+                }
+                #endif
+                .onChange(of: failureShown) { _, _ in
+                    reveal(with: proxy)
+                    if let failure = store.lastError {
+                        let (title, message, _) = Self.problemText(failure)
+                        AccessibilityNotification.Announcement("\(title). \(message)").post()
                     }
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
-                .frame(maxWidth: .infinity)
-            }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .scrollEdgeEffectStyle(.soft, for: .bottom)
-            .safeAreaInset(edge: .bottom, spacing: 0) { if selling { buyBar } }
-            #if !os(macOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("common.close") { dismiss() }
-                        .accessibilityIdentifier("pro.paywall.close")
+                .onChange(of: store.restoreOutcome) { _, new in
+                    if new != nil { reveal(with: proxy) }
                 }
             }
+            #if os(macOS)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { closeButton }
+            }
+            #else
+            .toolbar(.hidden, for: .navigationBar)
+            #endif
         }
         #if os(macOS)
         .frame(minWidth: 760, idealWidth: 820, minHeight: 640, idealHeight: 700)
@@ -145,6 +181,11 @@ struct CleonPaywall: View {
         .dbHaptic(trigger: store.lastError) { _, new in new != nil ? .error : nil }
         .dbHaptic(.selection, trigger: selected)
         .sheet(isPresented: $reportingProblem) { FeatureRequestSheet(kind: .bug) }
+    }
+
+    private var closeButton: some View {
+        Button("common.close") { dismiss() }
+            .accessibilityIdentifier("pro.paywall.close")
     }
 
     // MARK: - Columns
@@ -194,9 +235,11 @@ struct CleonPaywall: View {
             if let failure = store.lastError {
                 problemCard(failure)
                     .transition(.opacity)
+                    .id(Self.outcomeAnchor)
             } else if let outcome = store.restoreOutcome, !unlocked {
                 restoreLine(outcome)
                     .transition(.opacity)
+                    .id(Self.outcomeAnchor)
             }
             if selling {
                 Text("pro.paywall.legal")
@@ -410,7 +453,7 @@ struct CleonPaywall: View {
                     .accessibilityIdentifier("pro.paywall.trial.note")
             }
             Button {
-                if let selected { Task { await store.buy(selected) } }
+                if let selected { Task { await run { await store.buy(selected) } } }
             } label: {
                 ZStack {
                     if unlocked {
@@ -447,7 +490,7 @@ struct CleonPaywall: View {
             Button {
                 Task {
                     restoring = true
-                    await store.restore()
+                    await run { await store.restore() }
                     restoring = false
                 }
             } label: {
@@ -517,7 +560,16 @@ struct CleonPaywall: View {
     /// A failure says what happened, what to check, and offers Réessayer (the same action again)
     /// and "Signaler le problème".
     private func problemCard(_ failure: CleonStore.Failure) -> some View {
-        let (title, message, symbol): (String, String, String) = switch failure {
+        let (title, message, symbol) = Self.problemText(failure)
+        return ProblemCard(
+            title: title, message: message, systemImage: symbol,
+            tone: failure == .storeUnreachable ? .warning : .error, identifier: "pro.paywall.error",
+            retry: { retry(failure) }, support: { reportingProblem = true })
+    }
+
+    /// The title, message and symbol of a failure, shared by the card and the VoiceOver announcement.
+    private static func problemText(_ failure: CleonStore.Failure) -> (String, String, String) {
+        switch failure {
         case .purchase:
             (String(localized: "pro.paywall.problem.purchase.title"), String(localized: "pro.paywall.problem.purchase.message"),
              "creditcard.trianglebadge.exclamationmark")
@@ -531,20 +583,34 @@ struct CleonPaywall: View {
             (String(localized: "pro.paywall.problem.store.title"), String(localized: "pro.paywall.problem.store.message"),
              "wifi.slash")
         }
-        return ProblemCard(
-            title: title, message: message, systemImage: symbol,
-            tone: failure == .storeUnreachable ? .warning : .error, identifier: "pro.paywall.error",
-            retry: { retry(failure) }, support: { reportingProblem = true })
     }
 
     private func retry(_ failure: CleonStore.Failure) {
         Task {
-            switch failure {
-            case .purchase: if let selected { await store.buy(selected) }
-            case .restore, .verification: await store.restore()
-            case .storeUnreachable: await store.reloadProducts()
+            await run {
+                switch failure {
+                case .purchase: if let selected { await store.buy(selected) }
+                case .restore, .verification: await store.restore()
+                case .storeUnreachable: await store.reloadProducts()
+                }
             }
         }
+    }
+
+    /// Scrolls the outcome (problem card or restore line) into view, once it is laid out.
+    private func reveal(with proxy: ScrollViewProxy) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(60))
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) {
+                proxy.scrollTo(Self.outcomeAnchor, anchor: .center)
+            }
+        }
+    }
+
+    /// Runs a store action, then brings its failure, if any, into view.
+    private func run(_ action: () async -> Void) async {
+        await action()
+        if store.lastError != nil { failureShown += 1 }
     }
 
     /// After "Restaurer mes achats": restored (the sheet closes on its own when it unlocks the
