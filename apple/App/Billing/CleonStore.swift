@@ -208,20 +208,54 @@ final class CleonStore {
         await loadProducts()
     }
 
-    /// Whether the 14-day trial still applies to this product (annual only, once per group).
-    func trialAvailable(_ product: CleonProduct) async -> Bool {
-        guard product.hasTrial else { return false }
+    /// The free trial StoreKit offers this person on `product`, nil when there is none (not an
+    /// annual product, already used in the group, or the store has not answered). The paywall words
+    /// the trial only from this: its length and its exact end date.
+    func trial(_ product: CleonProduct, from start: Date = .now, calendar: Calendar = .current) async -> TrialOffer? {
+        guard product.hasTrial else { return nil }
         #if DEBUG
-        if fake { return true }
+        if fake {
+            let end = calendar.date(byAdding: .day, value: 14, to: start) ?? start
+            return TrialOffer(days: 14, ends: end)
+        }
         #endif
-        guard let info = products[product]?.subscription else { return false }
-        return await info.isEligibleForIntroOffer
+        guard let info = products[product]?.subscription, let offer = info.introductoryOffer,
+            offer.paymentMode == .freeTrial, await info.isEligibleForIntroOffer
+        else { return nil }
+        return TrialOffer(period: offer.period, from: start, calendar: calendar)
     }
 
-    /// The store's localized price, or the USD fallback while the store has not answered.
-    func displayPrice(_ product: CleonProduct, locale: Locale) -> String {
+    /// The store's localized price, nil until the store answered. Prices are never written in the
+    /// app: a price shows only as the App Store gives it.
+    func displayPrice(_ product: CleonProduct) -> String? {
         if let price = products[product]?.displayPrice { return price }
-        return product.fallbackPrice.formatted(.currency(code: "USD").locale(locale))
+        #if DEBUG
+        // UI tests and screenshots without StoreKit: the catalog's prices, in USD.
+        if fake { return product.fallbackPrice.formatted(.currency(code: "USD")) }
+        #endif
+        return nil
+    }
+
+    /// An annual price spread over twelve months, in the store's currency and format; nil for the
+    /// other periods or until the store answered.
+    func monthlyEquivalent(_ product: CleonProduct) -> String? {
+        guard product.kind == .annual else { return nil }
+        if let store = products[product] {
+            return (store.price / 12).formatted(store.priceFormatStyle)
+        }
+        #if DEBUG
+        if fake { return (product.fallbackPrice / 12).formatted(.currency(code: "USD")) }
+        #endif
+        return nil
+    }
+
+    /// The store's price as a number, for the annual saving; nil until the store answered.
+    func priceValue(_ product: CleonProduct) -> Decimal? {
+        if let price = products[product]?.price { return price }
+        #if DEBUG
+        if fake { return product.fallbackPrice }
+        #endif
+        return nil
     }
 
     #if DEBUG
@@ -296,5 +330,31 @@ final class CleonStore {
         familySharedBy = shared && storeTier == .family
         cache.write(storeTier, checkedAt: now)
         firstCheckDone = true
+    }
+}
+
+/// A free trial as StoreKit offers it: how many days, and the day it ends (when the first payment
+/// is taken unless the person stops it before).
+struct TrialOffer: Equatable, Sendable {
+    let days: Int
+    let ends: Date
+
+    init(days: Int, ends: Date) {
+        self.days = days
+        self.ends = ends
+    }
+
+    init(period: Product.SubscriptionPeriod, from start: Date, calendar: Calendar) {
+        let component: Calendar.Component =
+            switch period.unit {
+            case .day: .day
+            case .week: .weekOfYear
+            case .month: .month
+            case .year: .year
+            @unknown default: .day
+            }
+        let end = calendar.date(byAdding: component, value: period.value, to: start) ?? start
+        self.ends = end
+        self.days = max(1, calendar.dateComponents([.day], from: start, to: end).day ?? 1)
     }
 }

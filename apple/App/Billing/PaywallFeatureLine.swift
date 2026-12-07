@@ -19,46 +19,70 @@ extension ProFeature {
         case .organizations: String(localized: "pro.feature.organizations")
         }
     }
+}
 
-    /// The perk line of the paywall list; nil for a feature this build does not sell by itself.
-    var perkText: String? {
+/// What the paywall says Cléon does: four things it really does, each a title and one line. Famille
+/// swaps the agents line for the shared vault.
+enum PaywallBenefit: Hashable, CaseIterable {
+    case encryption, autofill, watchtower, agents, family
+
+    static func list(for tier: PlanTier) -> [PaywallBenefit] {
+        tier >= .family ? [.encryption, .autofill, .watchtower, .family] : [.encryption, .autofill, .watchtower, .agents]
+    }
+
+    var symbol: String {
         switch self {
-        case .sharing: String(localized: "pro.perk.sharing")
-        case .travelMode: String(localized: "pro.perk.travel")
-        case .attachments: String(localized: "pro.perk.attachments")
-        case .developerTools: String(localized: "pro.perk.developerTools")
-        case .appearance: String(localized: "pro.perk.appearance")
-        case .familyVault: String(localized: "pro.perk.familyVault")
-        case .familyRecovery: String(localized: "pro.perk.familyRecovery")
-        default: nil
+        case .encryption: "lock.shield.fill"
+        case .autofill: "person.badge.key.fill"
+        case .watchtower: "checkmark.shield.fill"
+        case .agents: "sparkles"
+        case .family: "person.3.fill"
         }
     }
 
-    /// The perks of a plan, in display order: Pro first, the family ones added on Famille.
-    static func perks(for tier: PlanTier) -> [ProFeature] {
-        let pro: [ProFeature] = [.sharing, .travelMode, .attachments, .developerTools, .appearance]
-        return tier >= .family ? pro + [.familyVault, .familyRecovery] : pro
+    var title: LocalizedStringKey {
+        switch self {
+        case .encryption: "pro.paywall.benefit.encryption.title"
+        case .autofill: "pro.paywall.benefit.autofill.title"
+        case .watchtower: "pro.paywall.benefit.watchtower.title"
+        case .agents: "pro.paywall.benefit.agents.title"
+        case .family: "pro.paywall.benefit.family.title"
+        }
+    }
+
+    var detail: LocalizedStringKey {
+        switch self {
+        case .encryption: "pro.paywall.benefit.encryption.detail"
+        case .autofill: "pro.paywall.benefit.autofill.detail"
+        case .watchtower: "pro.paywall.benefit.watchtower.detail"
+        case .agents: "pro.paywall.benefit.agents.detail"
+        case .family: "pro.paywall.benefit.family.detail"
+        }
     }
 }
 
-/// A check mark and one perk of the plan.
-struct PaywallFeatureLine: View {
-    let feature: ProFeature
+/// One benefit: a symbol, the title in bold, the line under it.
+struct PaywallBenefitRow: View {
+    let benefit: PaywallBenefit
 
     var body: some View {
-        if let text = feature.perkText {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: "checkmark")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text(text)
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: benefit.symbol)
+                .font(.title3)
+                .foregroundStyle(.primary)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(benefit.title)
+                    .font(.headline)
+                Text(benefit.detail)
                     .font(.subheadline)
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("pro.paywall.perk.\(feature.rawValue)")
+            Spacer(minLength: 0)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pro.paywall.benefit.\(benefit)")
     }
 }

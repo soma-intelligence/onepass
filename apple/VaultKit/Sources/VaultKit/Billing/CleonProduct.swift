@@ -51,7 +51,8 @@ public enum CleonProduct: String, CaseIterable, Sendable {
         }
     }
 
-    /// USD, shown only while the store has not returned a localized price. Store prices win.
+    /// USD catalog prices, for the DEBUG fake store only (UI tests, screenshots). The paywall never
+    /// shows them to a person: a price appears only as the App Store returns it.
     public var fallbackPrice: Decimal {
         switch self {
         case .proMonthly: Decimal(string: "3.99")!
@@ -63,7 +64,7 @@ public enum CleonProduct: String, CaseIterable, Sendable {
         }
     }
 
-    /// The 14-day free trial exists on the annual products only.
+    /// A free trial can exist on the annual products only; its length comes from StoreKit.
     public var hasTrial: Bool { kind == .annual }
 
     /// Where the product sits in the ladder: plan first, then period (monthly, annual, lifetime).

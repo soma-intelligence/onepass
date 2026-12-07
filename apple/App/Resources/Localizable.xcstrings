@@ -60757,146 +60757,626 @@
         }
       }
     },
-    "pro.paywall.context.default" : {
-      "comment" : "Paywall Cleon Pro: line under the title, opened from Réglages",
+    "pro.paywall.benefit.agents.detail" : {
+      "comment" : "Paywall benefit: line under the AI agents title",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Mehr Teilen, Reisen und Werkzeuge."
+            "state" : "translated",
+            "value" : "Claude oder Cursor melden sich für dich an. Jede heikle Aktion wartet auf deine Zustimmung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "More sharing, travel and tools."
+            "value" : "Claude or Cursor sign in for you. Every sensitive action waits for your approval."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Más para compartir, viajar y trabajar."
+            "value" : "Claude o Cursor inician sesión por ti. Cada acción delicada espera tu aprobación."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plus de partage, de voyage et d'outils."
+            "value" : "Claude ou Cursor se connectent pour toi. Chaque action sensible attend ton accord."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Più condivisione, viaggi e strumenti."
+            "value" : "Claude o Cursor accedono per te. Ogni azione delicata aspetta la tua approvazione."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "더 많은 공유, 여행, 도구."
+            "state" : "translated",
+            "value" : "Claude나 Cursor가 대신 로그인해요. 민감한 작업은 모두 네 승인을 기다려요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "更多共享、旅行和工具。"
+            "state" : "translated",
+            "value" : "Claude 或 Cursor 替你登录。每项敏感操作都需你批准。"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.agents.title" : {
+      "comment" : "Paywall benefit: title (AI agents use the vault without getting the key)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine KI-Agenten, ohne den Schlüssel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your AI Agents, Without the Key"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus agentes de IA, sin la clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes agents IA, sans la clé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I tuoi agenti IA, senza la chiave"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 에이전트에게 키는 주지 않고"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 AI 智能体，无需交出密钥"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.autofill.detail" : {
+      "comment" : "Paywall benefit: line under the autofill title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwörter und Passkeys auf iPhone, iPad, Mac und in Safari, Chrome oder Firefox."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwords and passkeys on iPhone, iPad, Mac and in Safari, Chrome or Firefox."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseñas y llaves de acceso en iPhone, iPad, Mac y en Safari, Chrome o Firefox."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots de passe et passkeys sur iPhone, iPad, Mac et dans Safari, Chrome ou Firefox."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password e passkey su iPhone, iPad, Mac e in Safari, Chrome o Firefox."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone, iPad, Mac과 Safari, Chrome, Firefox에서 암호와 패스키를 입력해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 iPhone、iPad、Mac 以及 Safari、Chrome 或 Firefox 中填充密码和通行密钥。"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.autofill.title" : {
+      "comment" : "Paywall benefit: title (autofill of passwords and passkeys)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überall mit einem Tippen ausfüllen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill Anywhere in One Tap"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rellena en todas partes con un toque"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplis partout en une touche"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compila ovunque con un tocco"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어디서나 한 번에 자동 입력"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随处一键填充"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.encryption.detail" : {
+      "comment" : "Paywall benefit: line under the encryption title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024 kombiniert mit X25519. Dein Tresor öffnet sich nur mit deinem Schlüssel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024 paired with X25519. Your vault opens only with your key."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024 junto con X25519. Tu bóveda solo se abre con tu clave."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024 doublé de X25519. Ton coffre ne s'ouvre qu'avec ta clé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024 abbinato a X25519. La tua cassaforte si apre solo con la tua chiave."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024와 X25519를 함께 써요. 보관함은 네 키로만 열려요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024 与 X25519 双重加密。你的保险库只有你的密钥能打开。"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.encryption.title" : {
+      "comment" : "Paywall benefit: title (post-quantum encryption)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschlüsselt für das Quantenzeitalter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted for the Quantum Era"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifrado para la era cuántica"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffré pour l'ère quantique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifrato per l'era quantistica"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "양자 시대를 대비한 암호화"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "面向量子时代的加密"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.family.detail" : {
+      "comment" : "Paywall benefit (Famille plan): line under the family title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis zu 6 Personen, mit Kontowiederherstellung unter Angehörigen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to 6 people, with account recovery between family members."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta 6 personas, con recuperación de cuenta entre familiares."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jusqu'à 6 personnes, avec une récupération de compte entre proches."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fino a 6 persone, con il recupero dell'account tra familiari."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최대 6명, 가족끼리 계정 복구도 가능해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多 6 人，家人之间可互相恢复账户。"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.family.title" : {
+      "comment" : "Paywall benefit (Famille plan): title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Tresor für die ganze Familie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One Vault for the Whole Family"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una bóveda para toda la familia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un coffre pour toute la famille"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cassaforte per tutta la famiglia"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "온 가족을 위한 보관함"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全家共用一个保险库"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.watchtower.detail" : {
+      "comment" : "Paywall benefit: line under the Watchtower title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenlecks, wiederverwendete oder schwache Passwörter, fehlende 2FA: Du weißt, was zu ändern ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breaches, reused or weak passwords, missing 2FA: you know what to change."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtraciones, contraseñas reutilizadas o débiles, 2FA ausente: sabes qué cambiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuites, mots de passe réutilisés ou faibles, 2FA manquante : tu sais quoi changer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Violazioni, password riutilizzate o deboli, 2FA mancante: sai cosa cambiare."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유출, 재사용되거나 약한 암호, 빠진 2FA까지. 무엇을 바꿔야 할지 알려 줘요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "泄露、重复使用或弱密码、未开启 2FA：你清楚该改什么。"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.watchtower.title" : {
+      "comment" : "Paywall benefit: title (Watchtower, keep the brand)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower passt für dich auf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower Keeps Watch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower vigila por ti"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower veille pour toi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower veglia per te"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower가 지켜봐요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower 替你守护"
+          }
+        }
+      }
+    },
+    "pro.paywall.context.default" : {
+      "comment" : "Paywall: line under the headline when opened from Réglages (no specific feature)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwörter, Passkeys, Karten und Dokumente, verschlüsselt auf deinen Geräten. Niemand sonst kann sie lesen, nicht einmal wir."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwords, passkeys, cards and documents, encrypted on your devices. No one else can read them, not even us."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseñas, llaves de acceso, tarjetas y documentos, cifrados en tus dispositivos. Nadie más puede leerlos, ni siquiera nosotros."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots de passe, passkeys, cartes et papiers, chiffrés sur tes appareils. Personne d'autre ne peut les lire, pas même nous."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password, passkey, carte e documenti, cifrati sui tuoi dispositivi. Nessun altro può leggerli, nemmeno noi."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "암호, 패스키, 카드와 문서를 네 기기에서 암호화해요. 우리를 포함해 누구도 읽을 수 없어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密码、通行密钥、卡片和证件都在你的设备上加密。除你之外，没人能读取，我们也不能。"
           }
         }
       }
     },
     "pro.paywall.context.family" : {
-      "comment" : "Paywall Cleon Pro: line under the title, opened from a family feature",
+      "comment" : "Paywall: line under the headline, opened from a family feature",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Der Familientresor ist Teil von Cleon Familie."
+            "state" : "translated",
+            "value" : "Der Familientresor ist Teil von Cléon Familie."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The family vault is part of Cleon Family."
+            "value" : "The family vault is part of Cléon Family."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La bóveda familiar forma parte de Cleon Familia."
+            "value" : "La bóveda familiar forma parte de Cléon Familia."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le coffre familial fait partie de Cleon Famille."
+            "value" : "Le coffre familial fait partie de Cléon Famille."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cassaforte di famiglia fa parte di Cleon Famiglia."
+            "value" : "La cassaforte di famiglia fa parte di Cléon Famiglia."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "가족 보관함은 Cleon 패밀리에 포함되어 있어요."
+            "state" : "translated",
+            "value" : "가족 보관함은 Cléon 패밀리에 포함되어 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "家庭保险库属于 Cleon 家庭版。"
+            "state" : "translated",
+            "value" : "家庭保险库属于 Cléon 家庭版。"
           }
         }
       }
     },
     "pro.paywall.context.feature %@" : {
-      "comment" : "Paywall Cleon Pro: line under the title, opened from a locked feature (%@ = its name)",
+      "comment" : "Paywall: line under the headline, opened from a locked feature (%@ = its name)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ ist Teil von Cleon Pro."
+            "state" : "translated",
+            "value" : "%@ ist Teil von Cléon Pro."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ is part of Cleon Pro."
+            "value" : "%@ is part of Cléon Pro."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ forma parte de Cleon Pro."
+            "value" : "%@ forma parte de Cléon Pro."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fait partie de Cleon Pro."
+            "value" : "%@ fait partie de Cléon Pro."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fa parte di Cleon Pro."
+            "value" : "%@ fa parte di Cléon Pro."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@은(는) Cleon Pro에 포함되어 있어요."
+            "state" : "translated",
+            "value" : "%@은(는) Cléon Pro에 포함되어 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 属于 Cleon Pro。"
+            "state" : "translated",
+            "value" : "%@ 属于 Cléon Pro。"
           }
         }
       }
@@ -60998,97 +61478,97 @@
       }
     },
     "pro.paywall.cta.trial" : {
-      "comment" : "Paywall Cleon Pro: main button when the trial applies",
+      "comment" : "Paywall: main button when StoreKit offers a free trial on the selected plan",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "14 Tage kostenlos testen"
+            "state" : "translated",
+            "value" : "Gratis-Test starten"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Try Free for 14 Days"
+            "value" : "Start Free Trial"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Probar 14 días gratis"
+            "value" : "Empezar la prueba gratuita"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Essayer 14 jours gratuits"
+            "value" : "Commencer l'essai gratuit"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prova 14 giorni gratis"
+            "value" : "Inizia la prova gratuita"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "14일 무료 체험"
+            "state" : "translated",
+            "value" : "무료 체험 시작하기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "免费试用 14 天"
+            "state" : "translated",
+            "value" : "开始免费试用"
           }
         }
       }
     },
-    "pro.paywall.family.people" : {
-      "comment" : "Paywall Cleon Pro: caption under the plan picker, family plan",
+    "pro.paywall.headline" : {
+      "comment" : "Paywall: large headline, the product promise (shown when StoreKit offers no free trial)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Bis zu 6 Personen"
+            "state" : "translated",
+            "value" : "Deine Geheimnisse, nur für dich."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Up to 6 people"
+            "value" : "Your secrets, yours alone."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hasta 6 personas"
+            "value" : "Tus secretos, solo tuyos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jusqu'à 6 personnes"
+            "value" : "Tes secrets, à toi seul."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fino a 6 persone"
+            "value" : "I tuoi segreti, solo tuoi."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "최대 6명"
+            "state" : "translated",
+            "value" : "너의 비밀은 오직 너만의 것."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "最多 6 人"
+            "state" : "translated",
+            "value" : "你的秘密，只属于你。"
           }
         }
       }
@@ -61237,6 +61717,54 @@
         }
       }
     },
+    "pro.paywall.lifetime.detail" : {
+      "comment" : "Paywall: under À vie on the lifetime card",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine einzige Zahlung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One payment"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un solo pago"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un seul paiement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un solo pagamento"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 번만 결제"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一次付清"
+          }
+        }
+      }
+    },
     "pro.paywall.lifetime.renewing" : {
       "comment" : "Paywall Cleon Pro: under the lifetime card while a subscription is still live",
       "extractionState" : "manual",
@@ -61333,50 +61861,98 @@
         }
       }
     },
-    "pro.paywall.once %@" : {
-      "comment" : "Paywall Cleon Pro: price line, one payment (%@ = price)",
+    "pro.paywall.monthly.detail" : {
+      "comment" : "Paywall: under Mensuel on the monthly plan card",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ einmalig"
+            "state" : "translated",
+            "value" : "Jederzeit kündbar"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ one time"
+            "value" : "Cancel anytime"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ un solo pago"
+            "value" : "Sin permanencia"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ une seule fois"
+            "value" : "Sans engagement"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ una tantum"
+            "value" : "Senza vincoli"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 한 번 결제"
+            "state" : "translated",
+            "value" : "언제든 해지 가능"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "一次性 %@"
+            "state" : "translated",
+            "value" : "随时可取消"
+          }
+        }
+      }
+    },
+    "pro.paywall.once.short" : {
+      "comment" : "Paywall plan card: small unit under the lifetime price",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "einmalig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "once"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "une fois"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una volta"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1회"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一次性"
           }
         }
       }
@@ -61429,50 +62005,50 @@
         }
       }
     },
-    "pro.paywall.perMonth %@" : {
-      "comment" : "Paywall Cleon Pro: price line (%@ = price)",
+    "pro.paywall.perMonth.short" : {
+      "comment" : "Paywall plan card: small unit under the large price (annual shown per month, and monthly)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ pro Monat"
+            "state" : "translated",
+            "value" : "pro Monat"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ per month"
+            "value" : "per month"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ al mes"
+            "value" : "al mes"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ par mois"
+            "value" : "par mois"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ al mese"
+            "value" : "al mese"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "월 %@"
+            "state" : "translated",
+            "value" : "월"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "每月 %@"
+            "state" : "translated",
+            "value" : "每月"
           }
         }
       }
@@ -61665,6 +62241,54 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Pro"
+          }
+        }
+      }
+    },
+    "pro.paywall.price.loading" : {
+      "comment" : "Paywall: VoiceOver label of a price while the App Store has not answered yet",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preis wird geladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading price"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando el precio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix en cours de chargement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caricamento del prezzo"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격을 불러오는 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在加载价格"
           }
         }
       }
@@ -62390,97 +63014,421 @@
       }
     },
     "pro.paywall.title" : {
-      "comment" : "Paywall Cleon Pro: title",
+      "comment" : "Paywall: plan name beside the app glyph, above the headline (Pro plan)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon Pro"
+            "state" : "translated",
+            "value" : "Cléon Pro"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon Pro"
+            "state" : "translated",
+            "value" : "Cléon Pro"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon Pro"
+            "state" : "translated",
+            "value" : "Cléon Pro"
           }
         }
       }
     },
-    "pro.paywall.trial %@" : {
-      "comment" : "Paywall Cleon Pro: trial line under the annual price (%@ = price)",
+    "pro.paywall.title.family" : {
+      "comment" : "Paywall: plan name beside the app glyph, above the headline (Famille plan)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "14 Tage kostenlos, danach %@ pro Jahr"
+            "state" : "translated",
+            "value" : "Cléon Familie"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "14 days free, then %@ per year"
+            "value" : "Cléon Family"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "14 días gratis, luego %@ al año"
+            "value" : "Cléon Familia"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "14 jours gratuits, puis %@ par an"
+            "value" : "Cléon Famille"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "14 giorni gratis, poi %@ all'anno"
+            "value" : "Cléon Famiglia"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "14일 무료, 이후 연 %@"
+            "state" : "translated",
+            "value" : "Cléon 패밀리"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "免费试用 14 天，之后每年 %@"
+            "state" : "translated",
+            "value" : "Cléon 家庭版"
+          }
+        }
+      }
+    },
+    "pro.paywall.trial.end.detail" : {
+      "comment" : "Paywall trial timeline: under the trial's end date (the date is the step's title)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Abo beginnt, außer du kündigst vorher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your subscription starts, unless you cancel before."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza la suscripción, salvo que la canceles antes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'abonnement commence, sauf si tu l'arrêtes avant."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inizia l'abbonamento, a meno che tu non lo annulli prima."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그전에 취소하지 않으면 구독이 시작돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "订阅开始，除非你在此之前取消。"
+          }
+        }
+      }
+    },
+    "pro.paywall.trial.headline %lld" : {
+      "comment" : "Paywall: large headline when StoreKit offers a free trial (%lld = trial length in days, from the App Store offer)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tag, um alles auszuprobieren"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tage, um alles auszuprobieren"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Day to Try Everything"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Days to Try Everything"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld día para probarlo todo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld días para probarlo todo"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jour pour tout essayer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jours pour tout essayer"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld giorno per provare tutto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld giorni per provare tutto"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld일 동안 모두 써 보기"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld일 동안 모두 써 보기"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 天，尽情体验全部功能"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 天，尽情体验全部功能"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "pro.paywall.trial.note %@ %@" : {
+      "comment" : "Paywall: line above the main button when the selected plan has a free trial (first %@ = trial end date, e.g. 20 décembre; second %@ = yearly price from the App Store)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis bis %1$@, danach %2$@ pro Jahr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free until %1$@, then %2$@ per year."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis hasta el %1$@, después %2$@ al año."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratuit jusqu'au %1$@, puis %2$@ par an."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis fino al %1$@, poi %2$@ all'anno."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@까지 무료, 이후 연 %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 前免费，之后每年 %2$@。"
+          }
+        }
+      }
+    },
+    "pro.paywall.trial.today.detail" : {
+      "comment" : "Paywall trial timeline: under Aujourd'hui",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ganz Cléon, ohne Grenzen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All of Cléon, no limits."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo Cléon, sin límites."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout Cléon, sans limite."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutto Cléon, senza limiti."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon의 모든 기능을 제한 없이."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon 全部功能，不受限制。"
+          }
+        }
+      }
+    },
+    "pro.paywall.trial.today.title" : {
+      "comment" : "Paywall trial timeline: first step, today",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd'hui"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oggi"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
           }
         }
       }
@@ -62577,342 +63525,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "已解锁"
-          }
-        }
-      }
-    },
-    "pro.perk.appearance" : {
-      "comment" : "Paywall perk: appearance",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Designs und App-Symbole nach deiner Wahl."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Themes and app icons of your choice."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temas e iconos de la app a tu gusto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Des thèmes et des icônes d'app au choix."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temi e icone dell'app a tua scelta."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "원하는 테마와 앱 아이콘."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "可选的主题和应用图标。"
-          }
-        }
-      }
-    },
-    "pro.perk.attachments" : {
-      "comment" : "Paywall perk: attachments",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Verschlüsselte Anhänge an deinen Einträgen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Encrypted attachments on your items."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archivos adjuntos cifrados en tus elementos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Des pièces jointes chiffrées dans tes éléments."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allegati cifrati nei tuoi elementi."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "항목에 암호화된 첨부 파일을 넣어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "在条目中添加加密附件。"
-          }
-        }
-      }
-    },
-    "pro.perk.developerTools" : {
-      "comment" : "Paywall perk: developer tools",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Entwicklerwerkzeuge: CLI, SSH und API-Schlüssel."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Developer tools: CLI, SSH and API keys."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Herramientas para desarrolladores: CLI, SSH y claves de API."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les outils développeur : CLI, SSH et clés d'API."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Strumenti per sviluppatori: CLI, SSH e chiavi API."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "개발자 도구: CLI, SSH, API 키."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "开发者工具：CLI、SSH 和 API 密钥。"
-          }
-        }
-      }
-    },
-    "pro.perk.familyRecovery" : {
-      "comment" : "Paywall perk: family recovery",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Kontowiederherstellung unter Familienmitgliedern."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Account recovery between family members."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recuperación de cuenta entre familiares."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une récupération de compte entre proches."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recupero dell'account tra familiari."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "가족 간 계정 복구."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "家人之间的账户恢复。"
-          }
-        }
-      }
-    },
-    "pro.perk.familyVault" : {
-      "comment" : "Paywall perk: family vault",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Ein Tresor für die ganze Familie."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A vault shared by the whole family."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una bóveda compartida por toda la familia."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un coffre partagé par toute la famille."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una cassaforte condivisa da tutta la famiglia."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "온 가족이 함께 쓰는 보관함."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "全家共用的保险库。"
-          }
-        }
-      }
-    },
-    "pro.perk.sharing" : {
-      "comment" : "Paywall perk: sharing",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Teile deine Tresore mit Menschen deiner Wahl."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share vaults with the people you choose."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comparte tus bóvedas con quien quieras."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Partage tes coffres avec les personnes de ton choix."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Condividi le tue casseforti con chi vuoi."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "원하는 사람과 보관함을 공유해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "与你选择的人共享保险库。"
-          }
-        }
-      }
-    },
-    "pro.perk.travel" : {
-      "comment" : "Paywall perk: travel mode",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Travel Mode, um ohne deine sensiblen Tresore über die Grenze zu reisen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Travel Mode to cross a border without your sensitive vaults."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Travel Mode para cruzar una frontera sin tus bóvedas sensibles."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Travel Mode pour passer la frontière sans tes coffres sensibles."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Travel Mode per passare una frontiera senza le tue casseforti sensibili."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Travel Mode로 민감한 보관함 없이 국경을 넘어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Travel Mode 让你过境时不带敏感保险库。"
           }
         }
       }
@@ -127414,97 +128026,97 @@
       }
     },
     "pro.paywall.context.business" : {
-      "comment" : "Paywall Cleon Pro: context line for organisations",
+      "comment" : "Paywall: line under the headline for organisations",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Organisationen gehören zu Cleon für Teams."
+            "state" : "translated",
+            "value" : "Organisationen gehören zu Cléon für Teams."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Organizations are part of Cleon for teams."
+            "value" : "Organizations are part of Cléon for teams."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las organizaciones forman parte de Cleon para equipos."
+            "value" : "Las organizaciones forman parte de Cléon para equipos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les organisations font partie de Cleon pour les équipes."
+            "value" : "Les organisations font partie de Cléon pour les équipes."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le organizzazioni fanno parte di Cleon per i team."
+            "value" : "Le organizzazioni fanno parte di Cléon per i team."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "조직은 팀용 Cleon에 포함되어 있어요."
+            "state" : "translated",
+            "value" : "조직은 팀용 Cléon에 포함되어 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "组织功能包含在团队版 Cleon 中。"
+            "state" : "translated",
+            "value" : "组织功能包含在团队版 Cléon 中。"
           }
         }
       }
     },
     "pro.paywall.business.line" : {
-      "comment" : "Paywall Cleon Pro: organisations are not sold in the app",
+      "comment" : "Paywall: organisations are not sold in the app",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon für Teams richtest du mit deinem Team auf der Website ein. Hier gibt es nichts zu kaufen."
+            "state" : "translated",
+            "value" : "Cléon für Teams richtest du mit deinem Team auf der Website ein. Hier gibt es nichts zu kaufen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon for teams is set up with your team, on the website. Nothing to buy here."
+            "value" : "Cléon for teams is set up with your team, on the website. Nothing to buy here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon para equipos se contrata con tu equipo, en el sitio web. No hay nada que comprar aquí."
+            "value" : "Cléon para equipos se contrata con tu equipo, en el sitio web. No hay nada que comprar aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon pour les équipes se prend avec ton équipe, sur le site. Pas besoin d'achat ici."
+            "value" : "Cléon pour les équipes se prend avec ton équipe, sur le site. Pas besoin d'achat ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon per i team si attiva con il tuo team, sul sito web. Qui non c'è nulla da acquistare."
+            "value" : "Cléon per i team si attiva con il tuo team, sul sito web. Qui non c'è nulla da acquistare."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "팀용 Cleon은 웹사이트에서 팀과 함께 설정해요. 여기서 구매할 것은 없어요."
+            "state" : "translated",
+            "value" : "팀용 Cléon은 웹사이트에서 팀과 함께 설정해요. 여기서 구매할 것은 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "团队版 Cleon 请与你的团队在网站上开通。这里无需购买。"
+            "state" : "translated",
+            "value" : "团队版 Cléon 请与你的团队在网站上开通。这里无需购买。"
           }
         }
       }
