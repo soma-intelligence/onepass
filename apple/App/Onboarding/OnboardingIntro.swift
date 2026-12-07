@@ -195,7 +195,7 @@ struct FeatureTour: View {
             }
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $page)
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
         }
     }
 
@@ -298,7 +298,7 @@ private struct FeatureTourPageView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .accessibilityIdentifier("onboarding.intro.page.\(page.id)")
         .onChange(of: isActive, initial: true) { _, active in
             guard active, !shown else { return }

@@ -186,7 +186,7 @@ targets:
     info:
       path: App/Support/Info.plist
       properties:
-        CFBundleDisplayName: Cleon
+        CFBundleDisplayName: Cléon
         CFBundleName: Cleon
         CFBundleDevelopmentRegion: en
         LSApplicationCategoryType: public.app-category.productivity
@@ -331,7 +331,7 @@ targets:
     info:
       path: AutoFill/Support/Info.plist
       properties:
-        CFBundleDisplayName: Cleon
+        CFBundleDisplayName: Cléon
         CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -415,7 +415,7 @@ targets:
     info:
       path: SafariExtension/Support/Info.plist
       properties:
-        CFBundleDisplayName: Cleon
+        CFBundleDisplayName: Cléon
         CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -481,7 +481,7 @@ targets:
     info:
       path: SafariExtension/Support/Info-iOS.plist
       properties:
-        CFBundleDisplayName: Cleon
+        CFBundleDisplayName: Cléon
         CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -550,7 +550,7 @@ targets:
     info:
       path: Fill/Support/Info.plist
       properties:
-        CFBundleDisplayName: Cleon Fill
+        CFBundleDisplayName: Cléon Fill
         CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -707,7 +707,7 @@ targets:
     info:
       path: Watch/Info.plist
       properties:
-        CFBundleDisplayName: Cleon
+        CFBundleDisplayName: Cléon
         CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -748,7 +748,7 @@ targets:
     info:
       path: WatchWidgets/Info.plist
       properties:
-        CFBundleDisplayName: Cleon
+        CFBundleDisplayName: Cléon
         CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -792,7 +792,7 @@ targets:
     info:
       path: Widgets/Info.plist
       properties:
-        CFBundleDisplayName: Cleon
+        CFBundleDisplayName: Cléon
         OnePassAppGroup: $(ONEPASS_APP_GROUP)
         CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -834,7 +834,7 @@ targets:
     info:
       path: NotificationService/Info.plist
       properties:
-        CFBundleDisplayName: Cleon
+        CFBundleDisplayName: Cléon
         OnePassAppGroup: $(ONEPASS_APP_GROUP)
         CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
