@@ -11,7 +11,7 @@
 //! Commands and template files go through the relay ([`RelayWorkspace`]),
 //! since the sandboxed app cannot reach the user's files.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, BufRead, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
@@ -190,8 +190,45 @@ impl McpHost {
 
 /// Pause between two non-blocking `accept` calls.
 const POLL: Duration = Duration::from_millis(100);
-/// Most relay sessions served at once; more connections are closed.
-const MAX_CONNECTIONS: usize = 16;
+/// Most relay sessions served at once; more connections are parked. Every
+/// Claude Code window runs its own relay: 16 was reached with a day's
+/// sessions, and the relays past it reconnected in a loop.
+const MAX_CONNECTIONS: usize = 64;
+/// How long a refused connection stays open before it is closed. A relay
+/// reconnects as soon as its connection closes: one that will always be
+/// refused (a relay whose binary an update replaced no longer verifies)
+/// otherwise loops on the socket, and each try costs a code signature check.
+const PARK_FOR: Duration = Duration::from_secs(30);
+/// Most refused connections held open at once (the oldest is closed first).
+const PARK_MAX: usize = 128;
+
+/// Refused connections, held open for `PARK_FOR` so their peers wait instead
+/// of reconnecting at once. Never read from or written to.
+#[derive(Default)]
+struct Parking(Mutex<VecDeque<(Instant, UnixStream)>>);
+
+impl Parking {
+    fn park(&self, stream: UnixStream) {
+        let mut slots = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if slots.len() >= PARK_MAX {
+            slots.pop_front();
+        }
+        slots.push_back((Instant::now(), stream));
+    }
+
+    /// Closes the connections parked for `PARK_FOR` or longer.
+    fn sweep(&self) {
+        let mut slots = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        while slots.front().is_some_and(|(at, _)| at.elapsed() >= PARK_FOR) {
+            slots.pop_front();
+        }
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).len()
+    }
+}
 /// How long a relay has to send its `hello`.
 const HELLO_WAIT: Duration = Duration::from_secs(5);
 /// How long a write to the relay may block (a client that stopped reading).
@@ -224,6 +261,7 @@ struct Ctx {
     /// Number of the last connection.
     next: Arc<AtomicU64>,
     last_refusal_audit: Arc<Mutex<Option<Instant>>>,
+    parked: Arc<Parking>,
 }
 
 impl McpHost {
@@ -261,6 +299,7 @@ impl McpHost {
                 .stack_size(SERVER_STACK)
                 .spawn(move || {
                     while !stop.load(Ordering::SeqCst) {
+                        ctx.parked.sweep();
                         match listener.accept() {
                             Ok((stream, _)) => accept(stream, &ctx),
                             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
@@ -329,6 +368,7 @@ fn prepare(
         active: Arc::new(AtomicUsize::new(0)),
         next: Arc::new(AtomicU64::new(0)),
         last_refusal_audit: Arc::default(),
+        parked: Arc::default(),
     })
 }
 
@@ -340,10 +380,12 @@ fn accept(stream: UnixStream, ctx: &Ctx) {
         return;
     }
     if ctx.active.load(Ordering::SeqCst) >= MAX_CONNECTIONS {
+        ctx.parked.park(stream);
         return;
     }
     if !peer_is_relay(&stream, &ctx.relay) {
         refused_limited(ctx, "unverified relay", "connect");
+        ctx.parked.park(stream);
         return;
     }
     let Ok(handle) = stream.try_clone() else {
@@ -1208,6 +1250,8 @@ struct GateShared {
     next: AtomicU64,
     state: Mutex<GateState>,
     changed: Condvar,
+    /// Refused connections held open (see `Parking`).
+    parked: Parking,
 }
 
 /// Where the gate stands for a connection still in its handshake.
@@ -1436,6 +1480,7 @@ impl McpGate {
             next: AtomicU64::new(0),
             state: Mutex::new(GateState::Holding),
             changed: Condvar::new(),
+            parked: Parking::default(),
         });
         let stop = Arc::new(AtomicBool::new(false));
         let thread = {
@@ -1445,6 +1490,7 @@ impl McpGate {
                 .stack_size(SERVER_STACK)
                 .spawn(move || {
                     while !stop.load(Ordering::SeqCst) {
+                        shared.parked.sweep();
                         match listener.accept() {
                             Ok((stream, _)) => gate_accept(stream, &shared),
                             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
@@ -1480,9 +1526,11 @@ fn gate_accept(stream: UnixStream, shared: &Arc<GateShared>) {
         if stream.set_write_timeout(Some(OVERFLOW_WRITE_WAIT)).is_ok() {
             write_error(&stream, serde_json::Value::Null, MCP_LOCKED_MESSAGE);
         }
+        shared.parked.park(stream);
         return;
     }
     if !peer_is_relay(&stream, &shared.relay) {
+        shared.parked.park(stream);
         return;
     }
     let Ok(handle) = stream.try_clone() else {
@@ -1836,5 +1884,28 @@ mod tests {
             identifier: "com.apple.sh".into(),
         };
         assert!(!is_relay(&platform, &platform));
+    }
+
+    #[test]
+    fn refused_connections_stay_open_then_close_oldest_first() {
+        let parking = Parking::default();
+        let mut peers = Vec::new();
+        for _ in 0..PARK_MAX + 3 {
+            let (a, b) = UnixStream::pair().unwrap();
+            parking.park(a);
+            peers.push(b);
+        }
+        assert_eq!(parking.len(), PARK_MAX);
+        // The three oldest were closed: their peers read the end at once.
+        let mut buf = [0u8; 1];
+        for peer in &mut peers[..3] {
+            assert_eq!(peer.read(&mut buf).unwrap(), 0);
+        }
+        // A parked one is still open: its peer would block.
+        peers[3].set_nonblocking(true).unwrap();
+        assert_eq!(peers[3].read(&mut buf).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+        // Fresh ones survive a sweep.
+        parking.sweep();
+        assert_eq!(parking.len(), PARK_MAX);
     }
 }
