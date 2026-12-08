@@ -125,7 +125,7 @@ struct RXMacSidebar: View {
                 .foregroundStyle(RX.Palette.accent.color)
                 .frame(width: RX.Metrics.macRowGlyph)
             // swiftlint:disable:next db_unlocalized_string - app name, the same in every language
-            Text(verbatim: "Cleon")
+            Text(verbatim: "Cléon")
                 .rxFont(.headline)
                 .foregroundStyle(RX.Palette.textPrimary.color)
         }

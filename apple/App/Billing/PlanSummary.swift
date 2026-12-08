@@ -21,7 +21,7 @@ extension AppModel {
         switch tier {
         case .free:
             // swiftlint:disable:next db_unlocalized_string - product name, the same in every language
-            return PlanSummary(tier: tier, title: Text("pro.settings.upgrade"), name: Text(verbatim: "Cleon"), managedByStore: false)
+            return PlanSummary(tier: tier, title: Text("pro.settings.upgrade"), name: Text(verbatim: "Cléon"), managedByStore: false)
         case .pro:
             let title: Text
             switch store.ownedProduct?.kind {
