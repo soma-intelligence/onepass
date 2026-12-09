@@ -40,6 +40,7 @@ struct RXHomePage<Extras: View>: View {
             .environment(\.colorScheme, lightHero ? .light : .dark)
         } sheet: {
             VStack(spacing: RX.Space.l) {
+                RXPlanCard()
                 recentCard
                 favoritesCard
                 vaultsCard

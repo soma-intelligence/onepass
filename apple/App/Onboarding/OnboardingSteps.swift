@@ -9,6 +9,19 @@ struct OnboardingStepContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Platform.isMac ? 18 : 22) {
             switch model.step {
+            #if os(iOS)
+            case .welcome where model.showsHeroWelcome: HeroWelcomeStep(model: model)
+            case .name: NameStep(model: model)
+            case .askSources, .askGoals, .askReuse, .askDevices, .askPeople: QuestionStep(model: model)
+            case .importItems: ImportItemsStep(model: model)
+            case .wow: WowStep(model: model)
+            case .plan: PlanStep(model: model)
+            case .commit: CommitStep(model: model)
+            case .letter: FounderLetterStep(model: model)
+            #else
+            case .name, .askSources, .askGoals, .askReuse, .askDevices, .askPeople, .importItems, .wow, .plan, .commit, .letter:
+                EmptyView()
+            #endif
             case .welcome: WelcomeStep(model: model)
             case .device: DeviceStep(model: model)
             case .password: PasswordStep(model: model)
@@ -570,6 +583,23 @@ private struct PasswordStep: View {
     @State private var focus: OnboardingFocus?
 
     var body: some View {
+        #if os(iOS)
+        if model.personalizes {
+            PersonalPasswordHeader(model: model)
+            if model.personal.vaultCreated {
+                VaultReadyRows(model: model)
+            } else {
+                fields
+            }
+        } else {
+            classic
+        }
+        #else
+        classic
+        #endif
+    }
+
+    @ViewBuilder private var classic: some View {
         StepTitle(
             title: Platform.isMac ? "Choisis ton mot de passe maître" : "Ton mot de passe maître",
             subtitle: Platform.text(
@@ -580,6 +610,10 @@ private struct PasswordStep: View {
             label: "Ton prénom (affiché seulement sur tes appareils)", prompt: "Camille",
             text: $model.displayName, identifier: "onboarding.name")
         #endif
+        fields
+    }
+
+    @ViewBuilder private var fields: some View {
         if model.mailboxSignupEnabled {
             Button("onboarding.syncChoice.link") { model.showSyncChoice = true }
                 .buttonStyle(.borderless)

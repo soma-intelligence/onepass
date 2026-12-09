@@ -104,7 +104,7 @@ struct ImportSource: Identifiable, Hashable {
 /// Holds the bytes of the chosen export between the preview and the import, and wipes them as soon
 /// as they are no longer needed (import done, other file, sheet closed). Never logged.
 @MainActor
-private final class ImportBuffer {
+final class ImportBuffer {
     private(set) var data = Data()
 
     func replace(with new: Data) {
@@ -1262,7 +1262,7 @@ private struct ImportSourceGroup: Identifiable {
 
 /// The colored square of a source: a neutral symbol or the first letter of its name, never the
 /// vendor's logo.
-private struct ImportSourceGlyph: View {
+struct ImportSourceGlyph: View {
     let source: ImportSource
     var size: CGFloat = 28
 
