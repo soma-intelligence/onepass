@@ -142,6 +142,16 @@ final class OnboardingModel {
     private(set) var iCloudOwner: String?
     /// The iCloud search takes long (slow network): the welcome shows its choices meanwhile.
     private(set) var iCloudLookupSlow = false
+    /// The other accounts of this iCloud with their Secret Key in iCloud Keychain, offered beside the
+    /// main one; all ticked at first.
+    private(set) var otherICloudAccounts: [ICloudFoundAccount] = []
+    var selectedICloudAccounts: Set<String> = []
+    /// The accounts already opened on this device during this onboarding.
+    private(set) var joinedICloudAccounts: Set<String> = []
+    /// The main account is open: what is left are the other accounts ticked.
+    private(set) var mainICloudAccountJoined = false
+    /// A ticked account the typed password did not open: its own master password is asked.
+    private(set) var pendingICloudAccount: ICloudFoundAccount?
     /// The welcome waits for the iCloud search before offering its choices (a few seconds at most).
     var lookingInICloudFirst: Bool {
         cloudKitEnabled && !restoreOnly && !iCloudLookupSlow && model.managedOnboarding == nil
@@ -364,6 +374,13 @@ final class OnboardingModel {
         switch UserDefaults.standard.string(forKey: "OnePassOnboardingICloud") {
         case "joinable":
             iCloudOwner = UserDefaults.standard.string(forKey: "OnePassOnboardingICloudName")
+            // `-OnePassOnboardingICloudOthers "Léa,Marc"`: other accounts of the same iCloud.
+            let others = (UserDefaults.standard.string(forKey: "OnePassOnboardingICloudOthers") ?? "")
+                .split(separator: ",").map { String($0) }
+            otherICloudAccounts = others.enumerated().map {
+                ICloudFoundAccount(id: String(repeating: String($0.offset), count: 32), owner: $0.element)
+            }
+            selectedICloudAccounts = Set(otherICloudAccounts.map(\.id))
             iCloudVault = .joinable
             openFoundAccount()
             return
@@ -402,8 +419,34 @@ final class OnboardingModel {
             return
         }
         iCloudOwner = await session.iCloudKeychainOwner()
+        otherICloudAccounts = await model.iCloudAddedAccounts()
+        selectedICloudAccounts = Set(otherICloudAccounts.map(\.id))
         iCloudVault = .joinable
         openFoundAccount()
+    }
+
+    /// Ticks or unticks another account found in iCloud (never the one asked for now).
+    func toggleICloudAccount(_ id: String) {
+        guard !joinedICloudAccounts.contains(id), pendingICloudAccount?.id != id else { return }
+        if selectedICloudAccounts.contains(id) {
+            selectedICloudAccounts.remove(id)
+        } else {
+            selectedICloudAccounts.insert(id)
+        }
+    }
+
+    /// "Passer" on an account whose password differs: it stays in iCloud, the next one is asked.
+    func skipPendingICloudAccount() {
+        guard let pending = pendingICloudAccount else { return }
+        selectedICloudAccounts.remove(pending.id)
+        errorMessage = nil
+        pendingICloudAccount = otherICloudAccounts.first {
+            selectedICloudAccounts.contains($0.id) && !joinedICloudAccounts.contains($0.id)
+        }
+        if pendingICloudAccount == nil {
+            successPulse &+= 1
+            advance()
+        }
     }
 
     /// The account and its key are in iCloud: the first screen proposes it, password only. Only
@@ -767,18 +810,38 @@ final class OnboardingModel {
         errorMessage = nil
         let typedPassword = credentials.submitRestore()
         defer { typedPassword.wipe() }
-        do {
-            try await session.restoreFromICloudKeychain(password: typedPassword)
-        } catch {
-            errorMessage = VaultError(error).restoreMessage
-            return
+        if !mainICloudAccountJoined {
+            do {
+                try await session.restoreFromICloudKeychain(password: typedPassword)
+            } catch {
+                errorMessage = VaultError(error).restoreMessage
+                return
+            }
+            mainICloudAccountJoined = true
+            credentials.restored(password: typedPassword, keepPasswordForBiometrics: biometricsOffered)
+            if !restoreOnly { session.setDeviceMode(mode) }
+            #if os(macOS)
+            let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !name.isEmpty { session.setProfile(name: name, photo: model.settings.profilePhoto) }
+            #endif
         }
-        credentials.restored(password: typedPassword, keepPasswordForBiometrics: biometricsOffered)
-        if !restoreOnly { session.setDeviceMode(mode) }
-        #if os(macOS)
-        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !name.isEmpty { session.setProfile(name: name, photo: model.settings.profilePhoto) }
-        #endif
+        // The other accounts ticked, with the same password first: one that refuses it asks its own.
+        let remaining = otherICloudAccounts.enumerated().filter {
+            selectedICloudAccounts.contains($0.element.id) && !joinedICloudAccounts.contains($0.element.id)
+        }
+        for (position, found) in remaining {
+            busyMessage = String(localized: "Ouverture de \(found.owner ?? String(localized: "Compte \(position + 2)"))…")
+            do {
+                try await model.joinICloudAccount(found, position: position, password: typedPassword)
+                joinedICloudAccounts.insert(found.id)
+            } catch {
+                let wasPending = pendingICloudAccount?.id == found.id
+                pendingICloudAccount = found
+                if wasPending { errorMessage = VaultError(error).restoreMessage }
+                return
+            }
+        }
+        pendingICloudAccount = nil
         successPulse &+= 1
         advance()
     }

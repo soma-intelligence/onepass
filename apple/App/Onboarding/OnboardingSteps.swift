@@ -1176,17 +1176,40 @@ private struct ICloudJoinStep: View {
         .card()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("onboarding.iCloudAccount")
+        if !model.otherICloudAccounts.isEmpty {
+            ICloudOtherAccounts(model: model)
+        }
         #if os(macOS)
-        if !model.restoreOnly, model.iCloudOwner == nil {
+        if !model.restoreOnly, model.iCloudOwner == nil, !model.mainICloudAccountJoined {
             OnboardingField(
                 label: "Ton prénom (affiché seulement sur tes appareils)", prompt: "Camille",
                 text: $model.displayName, identifier: "onboarding.name")
         }
         #endif
-        OnboardingField(
-            label: "Mot de passe maître", prompt: "Mot de passe maître", text: $model.restorePassword,
-            secure: true, identifier: "onboarding.iCloudPassword",
-            onSubmit: { Task { await model.primary() } })
+        if let pending = model.pendingICloudAccount {
+            OnboardingField(
+                label: "Mot de passe maître de \(pending.owner ?? String(localized: "ce compte"))",
+                prompt: "Mot de passe maître", text: $model.restorePassword,
+                secure: true, identifier: "onboarding.iCloudPassword",
+                onSubmit: { Task { await model.primary() } })
+            Button("Passer ce compte") { model.skipPendingICloudAccount() }
+                .font(.footnote)
+                #if os(macOS)
+                .buttonStyle(.link)
+                #endif
+                .accessibilityIdentifier("onboarding.skipICloudAccount")
+        } else {
+            OnboardingField(
+                label: "Mot de passe maître", prompt: "Mot de passe maître", text: $model.restorePassword,
+                secure: true, identifier: "onboarding.iCloudPassword",
+                onSubmit: { Task { await model.primary() } })
+        }
+        if !model.mainICloudAccountJoined {
+            otherMethod
+        }
+    }
+
+    private var otherMethod: some View {
         Menu {
             Button("onboarding.iCloudJoin.useQRCode", systemImage: "qrcode") { model.pairInstead() }
             Button("onboarding.iCloudJoin.useKit", systemImage: "doc.text") { model.switchToRestore() }
@@ -1200,6 +1223,60 @@ private struct ICloudJoinStep: View {
         #endif
         .font(.footnote)
         .accessibilityIdentifier("onboarding.otherMethod")
+    }
+}
+
+/// The other accounts of the same iCloud, ticked to open them with the main one. One already open
+/// shows a check; the one whose password is asked is marked.
+private struct ICloudOtherAccounts: View {
+    let model: OnboardingModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(model.otherICloudAccounts.enumerated()), id: \.element.id) { position, found in
+                if position > 0 { Divider().padding(.leading, 52) }
+                row(found, position: position)
+            }
+        }
+        .card()
+    }
+
+    private func row(_ found: ICloudFoundAccount, position: Int) -> some View {
+        let joined = model.joinedICloudAccounts.contains(found.id)
+        let pending = model.pendingICloudAccount?.id == found.id
+        let ticked = model.selectedICloudAccounts.contains(found.id)
+        let name = found.owner ?? String(localized: "Compte \(position + 2)")
+        return Button {
+            model.toggleICloudAccount(found.id)
+        } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle().fill(Theme.accent.opacity(0.12))
+                    Text(String(name.first ?? "C").uppercased())
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+                .frame(width: 36, height: 36)
+                .accessibilityHidden(true)
+                Text(name)
+                    .font(Platform.isMac ? .system(size: 14, weight: .medium) : .body)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 0)
+                Image(systemName: joined ? "checkmark.circle.fill" : pending ? "key.fill" : ticked ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 20))
+                    .foregroundStyle(joined ? Color.green : (ticked || pending) ? Theme.accent : Color.secondary)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(joined || pending || model.busyMessage != nil)
+        .accessibilityLabel(name)
+        .accessibilityValue(joined ? String(localized: "Ouvert") : ticked ? String(localized: "Sélectionné") : String(localized: "Non sélectionné"))
+        .accessibilityAddTraits(ticked ? .isSelected : [])
+        .accessibilityIdentifier("onboarding.iCloudOther.\(position)")
     }
 }
 
