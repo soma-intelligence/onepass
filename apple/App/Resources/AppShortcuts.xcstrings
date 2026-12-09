@@ -1,6 +1,61 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
+    "Activer le Travel Mode avec ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "needs_review",
+            "values" : [
+              "Travel Mode mit ${applicationName} aktivieren"
+            ]
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on Travel Mode with ${applicationName}"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Activar Travel Mode con ${applicationName}"
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Activer le Travel Mode avec ${applicationName}"
+            ]
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Attiva Travel Mode con ${applicationName}"
+          }
+        },
+        "ko" : {
+          "stringSet" : {
+            "state" : "needs_review",
+            "values" : [
+              "${applicationName}으로 Travel Mode 켜기"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "needs_review",
+            "values" : [
+              "使用 ${applicationName} 开启 Travel Mode"
+            ]
+          }
+        }
+      }
+    },
     "Copier le code de ${item} avec ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
