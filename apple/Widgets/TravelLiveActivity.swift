@@ -259,7 +259,7 @@ private struct TravelRing: View {
 }
 
 /// The departure bar and the one button ("Activer", "Désactiver").
-private struct TravelProgressRow: View {
+struct TravelProgressRow: View {
     let look: TravelLook
     var buttonHeight: CGFloat = 40
     /// The Lock Screen puts its button next to the figure instead.
