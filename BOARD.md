@@ -26,6 +26,7 @@
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
   Reste : fusionnée dans main local (b795bf686), N2 corrigé, flag CLEON_STORE_BUILD toujours éteint. Avant de l'activer : décisions fondateur (gratuits actuels SSH/MCP, organisations sans Stripe, page somalabs.me/onepass/business), produits ASC, test sandbox sur appareil. Puis Stripe (étape 5).
 - OP-41 P1 Onboarding v2 + Live Activity mode voyage (maquette motion-onboarding/cleon) `since:2026-12-08`
+  Reste : Quentin réécrit la lettre (DRAFT), relit de/ko/zh-Hans, essai sur iPhone signé (trousseau)
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
