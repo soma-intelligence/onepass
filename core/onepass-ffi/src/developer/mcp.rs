@@ -815,7 +815,7 @@ fn serve_session(
         signer: SessionSigner(ctx.session.clone()),
     };
     let state = guard_state(&ctx.dir, &ctx.account);
-    let guards = McpGuards::new(
+    let mut guards = McpGuards::new(
         client,
         file_registry(
             ctx.dir.join(CLIENTS_FILE),
@@ -829,6 +829,7 @@ fn serve_session(
         Arc::new(UiStrong(ctx.ui.clone())),
         Arc::new(SystemClock),
     );
+    guards.mission_pauses = state.mission_pauses.clone();
     let mut protected = ctx.protected.clone();
     protected.push(ctx.dir.clone());
     let workspace = RelayWorkspace {

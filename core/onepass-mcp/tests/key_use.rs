@@ -171,6 +171,7 @@ impl BrowserFill for GithubTab {
     fn probe(&self, _: &str, _: &BrowserTarget, _: &str) -> Result<PageProbe, BrowserError> {
         Ok(PageProbe {
             tab_title: "Sign in".into(),
+            app_name: None,
             origin: "https://github.com".into(),
             handle: "tab".into(),
             request_id: 0,

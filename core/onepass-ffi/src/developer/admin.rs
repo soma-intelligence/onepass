@@ -18,7 +18,7 @@ use onepass_guard::{
     AuditEntry, AuditLog, AuditRecord, AuditSink, ClientRegistry, ClientRegistryLoader, GrantStore,
     Revoke, SignedAuditSink, Surface, SystemClock, head_path, verify_log,
 };
-use onepass_mcp::{Policy, PolicyError, Scope, load_policy, save_policy};
+use onepass_mcp::{MissionPauses, Policy, PolicyError, Scope, load_policy, save_policy};
 use onepass_peer::{CodeIdentity, identity_of_file};
 
 use super::{
@@ -46,6 +46,9 @@ pub(crate) struct GuardState {
     pub live: Mutex<HashMap<u64, LiveConnection>>,
     /// Number of the last session registered in `live`.
     pub live_next: std::sync::atomic::AtomicU64,
+    /// The pause after a refused mission, by client id, shared by every
+    /// session so that a reconnect does not skip it.
+    pub mission_pauses: MissionPauses,
 }
 
 /// One open session of a server: who it serves and how to end it.
@@ -91,6 +94,7 @@ pub(crate) fn guard_state(dir: &Path, account_id: &str) -> Arc<GuardState> {
                 renewing: Mutex::new(HashMap::new()),
                 live: Mutex::new(HashMap::new()),
                 live_next: std::sync::atomic::AtomicU64::new(0),
+                mission_pauses: MissionPauses::default(),
             })
         })
         .clone()

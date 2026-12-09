@@ -47,8 +47,12 @@ impl FillKind {
 /// The page the agent is on, as the browser saw it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PageProbe {
-    /// Title of the tab, shown to the user only (never logged).
+    /// Title of the tab (for the app target, of the web area), shown to
+    /// the user only (never logged).
     pub tab_title: String,
+    /// The frontmost app's name, for the app target only; shown to the
+    /// user only (never logged).
+    pub app_name: Option<String>,
     /// Origin of the page (`https://host[:port]`).
     pub origin: String,
     /// The page handle the fill must land on: the document id for Chrome,

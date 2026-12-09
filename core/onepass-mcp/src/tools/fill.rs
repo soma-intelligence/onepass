@@ -20,13 +20,17 @@ const MAX_TAB_TITLE: usize = 150;
 
 /// The field names `filled` may report to the agent; any other name a
 /// browser gives is dropped.
-const FILLED_NAMES: [&str; 7] = [
+/// The app target fills the expiry as two fields (`exp_month`,
+/// `exp_year`), a browser as one (`expiry`).
+const FILLED_NAMES: [&str; 9] = [
     "username",
     "password",
     "totp",
     "cardholder",
     "number",
     "expiry",
+    "exp_month",
+    "exp_year",
     "cvv",
 ];
 
@@ -263,7 +267,8 @@ impl<P: VaultPort> McpTools<P> {
     /// the `fill` scope, the item's site (login), the audit log and the
     /// secret rate limit, the probe, the tab's site, then the approval
     /// (prompt rate limit, grant, prompt), strong
-    /// authentication unless a grant covered it, the fill, the log. Every
+    /// authentication unless a grant covered it, the mission again, the
+    /// fill, the log. Every
     /// exit after a probe that does not reach the fill cancels the probe.
     pub(super) fn fill_in_browser(
         &mut self,
@@ -355,6 +360,16 @@ impl<P: VaultPort> McpTools<P> {
         if let Err(r) = self.fill_gate(
             client, kind, shown, submit, &page, &vault, &item, &probe, call,
         ) {
+            if let Some(b) = self.browser.as_ref() {
+                b.cancel(&probe);
+            }
+            return Err(r.into());
+        }
+        // The mission again, right before the fill: it may have ended
+        // during the probe or the approval (closed from the Mac or the
+        // phone, stop-all, suspend, revoke, replaced, expired), and a
+        // remembered window shows no panel at all.
+        if let Err(r) = self.fill_provenance(args, &page, call) {
             if let Some(b) = self.browser.as_ref() {
                 b.cancel(&probe);
             }
@@ -474,9 +489,14 @@ impl<P: VaultPort> McpTools<P> {
         let mut details = Vec::new();
         push_detail(&mut details, "site", site);
         // Spec 6.4: a page reached over CDP, or the frontmost app's page,
-        // says so first, its title (the app's name) second.
+        // says so first. The app target then names the app, and the page
+        // title follows (spec 2026-12-01 5.1 step 7).
         if browser != "chrome" {
             push_detail(&mut details, "browser", browser);
+        }
+        if let Some(app) = probe.app_name.as_deref() {
+            let app: String = app.chars().take(MAX_TAB_TITLE).collect();
+            push_detail(&mut details, "app", &app);
         }
         match kind {
             FillKind::Login => {
@@ -484,6 +504,17 @@ impl<P: VaultPort> McpTools<P> {
                 push_detail(&mut details, "tab", &title);
             }
             FillKind::Card => push_detail(&mut details, "card", &card_shown(item)),
+        }
+        // The user's request the mission quoted, when this process holds
+        // it (memory only: a mission opened by another server shows none).
+        if let Some(text) = call.mission_id.as_deref().and_then(|id| {
+            self.missions
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .request_text(id)
+                .map(str::to_owned)
+        }) {
+            push_detail(&mut details, "request", &format!("\"{text}\""));
         }
         let targets = vec![Target {
             vault: vault.name.clone(),
@@ -625,6 +656,11 @@ mod tests {
         /// What the fill reports instead of the kind's default names.
         filled: Option<Vec<String>>,
         locked: bool,
+        /// The app's name the probe reports (the app target).
+        app_name: Option<String>,
+        /// Run during each probe, before it answers: what happens on the
+        /// Mac or the phone while the agent waits.
+        on_probe: Option<Box<dyn Fn() + Send>>,
     }
 
     impl BrowserFill for FakeBrowser {
@@ -645,11 +681,15 @@ mod tests {
             log.probes.push(url.to_owned());
             log.targets.push(target.clone());
             drop(log);
+            if let Some(hook) = &self.on_probe {
+                hook();
+            }
             if let Some(e) = self.probe_error {
                 return Err(e);
             }
             Ok(PageProbe {
                 tab_title: self.title.clone(),
+                app_name: self.app_name.clone(),
                 origin: self.origin.clone(),
                 handle: "doc-1".into(),
                 request_id: REQUEST_ID,
@@ -826,6 +866,8 @@ mod tests {
             log: log.clone(),
             filled: None,
             locked: false,
+            app_name: None,
+            on_probe: None,
         }));
         let mission_id = open_mission_for(&tools, "team:T:agent", MISSION_SITES);
         Fx {
@@ -911,6 +953,8 @@ mod tests {
                 log: self.log.clone(),
                 filled: None,
                 locked: false,
+                app_name: None,
+                on_probe: None,
             }));
         }
 
@@ -1103,6 +1147,7 @@ mod tests {
             vec![
                 ("site".to_owned(), "github.com".to_owned()),
                 ("tab".to_owned(), "Sign in to GitHub".to_owned()),
+                ("request".to_owned(), "\"request\"".to_owned()),
             ]
         );
         // Within the window: no prompt.
@@ -1180,6 +1225,7 @@ mod tests {
                         "card".to_owned(),
                         "Visa \u{b7}\u{b7}\u{b7}\u{b7} 1111".to_owned()
                     ),
+                    ("request".to_owned(), "\"request\"".to_owned()),
                 ]
             );
         }
@@ -1673,6 +1719,7 @@ mod tests {
                 ("site".to_owned(), "github.com".to_owned()),
                 ("browser".to_owned(), "cdp".to_owned()),
                 ("tab".to_owned(), "Sign in to GitHub".to_owned()),
+                ("request".to_owned(), "\"request\"".to_owned()),
             ]
         );
         assert_eq!(
@@ -1740,6 +1787,8 @@ mod tests {
                 "cvv".into(),
             ]),
             locked: false,
+            app_name: None,
+            on_probe: None,
         }));
         let out = ok(f.call(login_args(&f.github.clone())));
         assert_eq!(
@@ -1752,11 +1801,42 @@ mod tests {
         json!({"app": "frontmost"})
     }
 
+    /// Spec 2026-12-01 5.1 step 7: the app's name, the page title, the
+    /// domain and the mission's quoted request.
     #[test]
     fn app_target_reaches_the_browser_and_says_so_in_the_panel() {
         let mut f = fx(vec![Decision::AllowOnce]);
+        f.tools.browser = Some(Box::new(FakeBrowser {
+            origin: "https://github.com".into(),
+            title: "Sign in to GitHub".into(),
+            probe_error: None,
+            fill_error: None,
+            log: f.log.clone(),
+            filled: None,
+            locked: false,
+            app_name: Some("Claude".into()),
+            on_probe: None,
+        }));
+        let id = f
+            .tools
+            .missions
+            .lock()
+            .unwrap()
+            .open_mission(
+                &TestSigner,
+                "team:T:agent",
+                vec!["github.com".into()],
+                "connecte-toi a GitHub",
+                Duration::from_secs(3_600),
+                "mac",
+                1_000_000,
+            )
+            .unwrap()
+            .0
+            .id;
         let mut args = login_args(&f.github.clone());
         args["target"] = app();
+        args["mission_id"] = json!(id);
         ok(f.call(args));
         assert_eq!(f.log.lock().unwrap().targets, vec![BrowserTarget::App]);
         assert_eq!(
@@ -1764,8 +1844,120 @@ mod tests {
             vec![
                 ("site".to_owned(), "github.com".to_owned()),
                 ("browser".to_owned(), "app".to_owned()),
+                ("app".to_owned(), "Claude".to_owned()),
                 ("tab".to_owned(), "Sign in to GitHub".to_owned()),
+                ("request".to_owned(), "\"connecte-toi a GitHub\"".to_owned()),
             ]
+        );
+    }
+
+    /// A mission this process does not hold the text of (opened by another
+    /// server) shows no request line.
+    #[test]
+    fn mission_without_text_here_shows_no_request() {
+        let mut f = fx(vec![Decision::AllowOnce]);
+        // A second store over the same file: it reads the mission, never
+        // its text.
+        let path = f._dir.path().join("missions.json");
+        f.tools.missions = Arc::new(Mutex::new(onepass_guard::missions::MissionStore::open(
+            path, "acct",
+        )));
+        ok(f.call(login_args(&f.github.clone())));
+        assert!(
+            f.approver.calls()[0]
+                .details
+                .iter()
+                .all(|(l, _)| l != "request")
+        );
+    }
+
+    /// A fake browser on github.com whose probe ends the fixture agent's
+    /// mission, as "Fermer la mission" on the Mac or the phone would while
+    /// the agent waits.
+    fn closing_browser(f: &Fx) -> Box<FakeBrowser> {
+        let missions = f.tools.missions.clone();
+        Box::new(FakeBrowser {
+            origin: "https://github.com".into(),
+            title: "Sign in to GitHub".into(),
+            probe_error: None,
+            fill_error: None,
+            log: f.log.clone(),
+            filled: None,
+            locked: false,
+            app_name: None,
+            on_probe: Some(Box::new(move || {
+                missions
+                    .lock()
+                    .unwrap()
+                    .close(
+                        &TestSigner,
+                        "team:T:agent",
+                        onepass_guard::missions::MissionEnd::ClosedByUser,
+                    )
+                    .unwrap();
+            })),
+        })
+    }
+
+    #[test]
+    fn mission_closed_during_probe_and_approval_fills_nothing() {
+        let mut f = fx(vec![Decision::AllowOnce]);
+        f.tools.browser = Some(closing_browser(&f));
+        let m = refused(f.call(login_args(&f.github.clone())));
+        assert!(m.starts_with("mission_required: "), "{m}");
+        let log = f.log.lock().unwrap();
+        assert_eq!(log.probes.len(), 1);
+        assert!(log.fills.is_empty());
+        assert_eq!(log.cancels, vec![REQUEST_ID]);
+        drop(log);
+        // The panel was answered; the fill still did not happen.
+        assert_eq!(f.approver.calls().len(), 1);
+        let entries = f.entries();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].outcome, onepass_guard::OUTCOME_MISSION_REQUIRED);
+    }
+
+    /// Within a remembered window no panel shows: the mission check right
+    /// before the fill is then the only one after the probe.
+    #[test]
+    fn mission_closed_under_a_remembered_window_fills_nothing() {
+        let mut f = fx(vec![Decision::AllowFor(Duration::from_secs(300))]);
+        let args = login_args(&f.github.clone());
+        ok(f.call(args.clone()));
+        f.tools.browser = Some(closing_browser(&f));
+        assert_eq!(code(f.call(args)), "mission_required");
+        assert_eq!(f.approver.calls().len(), 1);
+        let log = f.log.lock().unwrap();
+        assert_eq!(log.fills.len(), 1);
+        assert_eq!(log.cancels, vec![REQUEST_ID]);
+    }
+
+    /// The app target reports a card's expiry as two fields.
+    #[test]
+    fn card_expiry_in_two_fields_is_reported() {
+        let mut f = fx(vec![Decision::AllowOnce]);
+        f.tools.browser = Some(Box::new(FakeBrowser {
+            origin: "https://shop.test".into(),
+            title: "Pay".into(),
+            probe_error: None,
+            fill_error: None,
+            log: f.log.clone(),
+            filled: Some(vec![
+                "number".into(),
+                "exp_month".into(),
+                "exp_year".into(),
+                "cvv".into(),
+            ]),
+            locked: false,
+            app_name: Some("Claude".into()),
+            on_probe: None,
+        }));
+        let mut args = card_args(&f.card.clone(), "https://shop.test/pay");
+        args["target"] = app();
+        let out = ok(f.call(args));
+        assert_eq!(
+            out,
+            json!({"filled": ["number", "exp_month", "exp_year", "cvv"], "submitted": false})
         );
     }
 
@@ -1809,6 +2001,8 @@ mod tests {
             log: f.log.clone(),
             filled: None,
             locked: true,
+            app_name: None,
+            on_probe: None,
         }));
         let mut args = login_args(&f.github.clone());
         args["target"] = app();
@@ -1834,6 +2028,8 @@ mod tests {
                 log: f.log.clone(),
                 filled: None,
                 locked: true,
+                app_name: None,
+                on_probe: None,
             }));
             // An unknown item: the refusal comes first all the same.
             let out = f.call(

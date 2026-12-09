@@ -209,6 +209,7 @@ fn cdp_probe(ws_url: &str) -> Result<PageProbe, BrowserError> {
     let tab_title = page.title().map_err(cdp_error)?;
     Ok(PageProbe {
         tab_title,
+        app_name: None,
         origin,
         handle: ws_url.to_owned(),
         request_id: 0,
@@ -359,14 +360,16 @@ impl BrowserFill for HubBrowser {
             .hub
             .probe(client_id, kind, url, PROBE_TIMEOUT)
             .map_err(browser_error)?;
-        // The panel shows the frontmost app's name for the app target, the
-        // tab's title for Chrome.
-        let tab_title = match (target, app_name) {
-            (BrowserTarget::App, Some(name)) => name,
-            _ => tab_title,
+        // The panel shows the frontmost app's name beside the page title
+        // for the app target (spec 2026-12-01 5.1 step 7), the tab's title
+        // alone for Chrome.
+        let app_name = match target {
+            BrowserTarget::App => app_name,
+            _ => None,
         };
         Ok(PageProbe {
             tab_title,
+            app_name,
             origin,
             handle: document_id,
             request_id,
@@ -481,7 +484,7 @@ mod tests {
     }
 
     #[test]
-    fn app_target_goes_to_the_helper_and_shows_the_app_name() {
+    fn app_target_goes_to_the_helper_and_shows_the_app_and_page() {
         use onepass_bridge::agent::{AgentJob, ListenerKind};
         use std::thread;
         use std::time::Duration;
@@ -529,7 +532,8 @@ mod tests {
             .unwrap();
         helper.join().unwrap();
         assert_eq!(browser_poll.join().unwrap(), None);
-        assert_eq!(probe.tab_title, "Claude");
+        assert_eq!(probe.tab_title, "Sign in to GitHub");
+        assert_eq!(probe.app_name.as_deref(), Some("Claude"));
         assert_eq!(probe.origin, "https://github.com");
         assert_eq!(probe.handle, "ax-1");
         b.cancel(&probe);

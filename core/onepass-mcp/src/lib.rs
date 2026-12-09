@@ -18,8 +18,8 @@ pub mod workspace;
 
 pub use browser::{BrowserError, BrowserFill, BrowserTarget, FillKind, FillOutcome, PageProbe};
 pub use guards::{
-    ClientContext, DEFAULT_PROMPT_WAIT, LivenessFn, McpGuards, RegistryFn, file_registry,
-    mcp_client_record,
+    ClientContext, DEFAULT_PROMPT_WAIT, LivenessFn, McpGuards, MissionPauses, RegistryFn,
+    file_registry, mcp_client_record,
 };
 pub use policy::{
     ClientScopes, Narrowing, Policy, PolicyError, Scope, client_scopes, default_client_scopes,

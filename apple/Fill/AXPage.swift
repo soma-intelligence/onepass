@@ -28,13 +28,21 @@ struct AXPage: Sendable {
 
     /// The frontmost app (never the helper), its signing identity, and the web area holding its
     /// focused element. The area is nil when the focus is not inside one: the probe then answers
-    /// `no_page_url` (spec 5.1, step 5). The URL goes raw to `agentProbe`, which decides.
-    func snapshot(requestedURL: String) -> (AgentProbeInput, AXUIElement?) {
+    /// `no_page_url` (spec 5.1, step 5). The URL goes raw to `agentProbe`, which decides. An app
+    /// that `allow` does not let drive a fill is never touched: no `AXManualAccessibility`, no
+    /// tree read.
+    func snapshot(requestedURL: String, allow: AgentAllowList) -> (AgentProbeInput, AXUIElement?) {
         guard let pid = Self.frontmostPID() else {
             return (AgentProbeInput(frontBundleID: "", frontTeamID: nil, webArea: nil, requestedURL: requestedURL), nil)
         }
-        let signer = Self.signer(pid: pid)
+        let signer = Self.signer(pid: pid, allow: allow)
         let bundleID = signer.identifier ?? NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? ""
+        guard allow.allows(bundleID: bundleID, teamID: signer.team), !KnownBrowsers.contains(bundleID) else {
+            return (
+                AgentProbeInput(frontBundleID: bundleID, frontTeamID: signer.team, webArea: nil, requestedURL: requestedURL),
+                nil
+            )
+        }
         let app = AXUIElementCreateApplication(pid)
         AX.limitTimeout(app)
         // Electron builds its web tree for assistive apps only once asked.
@@ -125,25 +133,33 @@ struct AXPage: Sendable {
     }
 
     /// The signing identity of the code running as `pid`, read from the kernel's view of the
-    /// process (`SecCode`), never from the bundle on disk alone. An invalid signature gives no team,
-    /// which no allowed app matches.
-    static func signer(pid: pid_t) -> Signer {
+    /// process (`SecCode`), never from the bundle on disk alone. The identifier read from the
+    /// signature picks the entry of `allow` it claims to be; the running code is then checked
+    /// against that entry's requirement (`codeRequirement`: Apple's anchor, the identifier, the
+    /// entry's team in the leaf certificate). Only when that check passes is the team given: a
+    /// self-made chain carrying an allowed team's name, an invalid signature or an app no entry
+    /// names gives no team, which no allowed app matches.
+    static func signer(pid: pid_t, allow: AgentAllowList) -> Signer {
         var code: SecCode?
         let attributes = [kSecGuestAttributePid: NSNumber(value: pid)] as CFDictionary
-        guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &code) == errSecSuccess, let code,
-            SecCodeCheckValidity(code, [], nil) == errSecSuccess
-        else { return Signer() }
+        guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &code) == errSecSuccess, let code else {
+            return Signer()
+        }
         var staticCode: SecStaticCode?
         guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return Signer() }
         var info: CFDictionary?
         guard
             SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info)
                 == errSecSuccess,
-            let dict = info as? [String: Any]
+            let dict = info as? [String: Any], let identifier = dict[kSecCodeInfoIdentifier as String] as? String
         else { return Signer() }
-        return Signer(
-            identifier: dict[kSecCodeInfoIdentifier as String] as? String,
-            team: dict[kSecCodeInfoTeamIdentifier as String] as? String)
+        var requirement: SecRequirement?
+        guard let entry = allow.entry(forIdentifier: identifier),
+            let text = codeRequirement(identifier: identifier, teamID: entry.teamID),
+            SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement,
+            SecCodeCheckValidity(code, [], requirement) == errSecSuccess
+        else { return Signer(identifier: identifier) }
+        return Signer(identifier: identifier, team: entry.teamID)
     }
 
     // MARK: Fields
@@ -157,7 +173,7 @@ struct AXPage: Sendable {
         guard let pid = Self.pid(of: area) else { return [] }
         let bundleID = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? ""
         let window = Self.window(of: area)
-        let shown = Self.walk(area) { AX.isTextInput($0) }.compactMap { element -> (AXUIElement, FieldSnapshot)? in
+        let shown = Self.walk(area, where: { AX.isTextInput($0) }).compactMap { element -> (AXUIElement, FieldSnapshot)? in
             let s = AX.snapshot(element, pid: pid, bundleID: bundleID, window: window, windowTitle: nil)
             return s.frame.width > 0 && s.frame.height > 0 ? (element, s) : nil
         }
@@ -262,13 +278,22 @@ struct AXPage: Sendable {
     // MARK: Walking
 
     /// The elements under `root` (itself included) that pass `keep`, in document order (depth
-    /// first), within `maxNodes` and `maxDepth`. A kept element's children are not visited.
+    /// first), within `maxNodes` and `maxDepth`. A kept element's children are not visited. A web
+    /// area nested under `root` (an iframe) is entered only when it is on the HTTPS origin of
+    /// `root` (`nestedWebAreaMayBeFilled`): a third-party, `data:` or `about:blank` frame is
+    /// skipped whole, its fields and buttons never seen.
     static func walk(_ root: AXUIElement, where keep: (AXUIElement) -> Bool) -> [AXUIElement] {
+        let pageURL = rawURL(root)
         var found: [AXUIElement] = []
         var stack: [(AXUIElement, Int)] = [(root, 0)]
         var visited = 0
         while let (node, depth) = stack.popLast(), visited < maxNodes {
             visited += 1
+            if depth > 0, AX.string(node, kAXRoleAttribute) == "AXWebArea",
+                !nestedWebAreaMayBeFilled(pageURL: pageURL, frameURL: rawURL(node))
+            {
+                continue
+            }
             if keep(node) {
                 found.append(node)
                 continue

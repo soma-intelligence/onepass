@@ -184,14 +184,21 @@ struct ApprovalView: View {
                 }
             }
         }
-        let details = isFill ? r.details.filter { $0.label != "site" } : r.details
+        // A mission: the sites in large type, the quoted request and the duration (spec 3.1).
+        if r.action == "open_mission" {
+            AgentMissionSummary(details: r.details)
+        }
+        let merged = AgentRequestText.merged(r.details)
+        let details =
+            r.action == "open_mission" ? [] : isFill ? merged.filter { $0.label != "site" } : merged
         if !details.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(details.enumerated()), id: \.offset) { _, d in
                     VStack(alignment: .leading, spacing: 1) {
                         Text(Self.detailLabel(d.label, appTarget: AgentRequestText.isAppTarget(r.details))).font(.caption).foregroundStyle(.secondary)
                         Text(Self.detailValue(d.value, label: d.label)).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-                            .lineLimit(4)
+                            // The mission's request is read in full before approving.
+                            .lineLimit(d.label == "request" ? nil : 4)
                     }
                 }
             }

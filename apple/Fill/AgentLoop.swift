@@ -136,9 +136,10 @@ final class AgentLoop {
 
     private func probe(_ requestID: UInt64, url: String) async {
         let page = self.page
+        let allow = self.allow
         // Every Accessibility read off main: the snapshot, then the area's pid, handle and guard.
         let (input, found) = await AX.offMain { () -> (AgentProbeInput, (pid_t, String, FocusGuard)?) in
-            let (input, area) = page.snapshot(requestedURL: url)
+            let (input, area) = page.snapshot(requestedURL: url, allow: allow)
             guard let area, let pid = AXPage.pid(of: area), let handle = AXPage.handle(of: area) else {
                 return (input, nil)
             }

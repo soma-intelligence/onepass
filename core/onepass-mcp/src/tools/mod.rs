@@ -21,7 +21,7 @@ pub(crate) mod schema;
 mod secrets;
 
 use crate::browser::BrowserFill;
-use crate::guards::{ClientContext, LivenessFn, McpGuards, RegistryFn};
+use crate::guards::{ClientContext, LivenessFn, McpGuards, MissionPauses, RegistryFn};
 use crate::policy::{ClientScopes, Narrowing, Policy, Scope, effective_for_client};
 use crate::port::{PortError, VaultInfo, VaultPort};
 use crate::protocol::{CallContext, ClientInfo, ToolHost, ToolOutcome, ToolSpec};
@@ -371,8 +371,9 @@ pub struct McpTools<P: VaultPort> {
     grants_signer: Box<dyn LocalSigner>,
     /// The missions file, signed like the grants.
     missions: Arc<Mutex<MissionStore>>,
-    /// After a refused mission, no new request until then.
-    mission_paused_until: Option<Instant>,
+    /// After a refused mission, no new request from that client until
+    /// then; shared with the other servers of the process.
+    mission_pauses: MissionPauses,
     throttle: Throttle,
     strong: Arc<dyn StrongAuth>,
     clock: Arc<dyn Clock>,
@@ -434,7 +435,7 @@ impl<P: VaultPort> McpTools<P> {
             grants: guards.grants,
             grants_signer: guards.grants_signer,
             missions: guards.missions,
-            mission_paused_until: None,
+            mission_pauses: guards.mission_pauses,
             throttle: guards.throttle,
             strong: guards.strong,
             clock: guards.clock,

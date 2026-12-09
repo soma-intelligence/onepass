@@ -8,10 +8,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::*;
+use onepass_core::repo::Repository;
+use onepass_core::store::MemoryStore;
 use onepass_guard::testing::{FakeClock, ScriptedApprover, dev_strong};
 use onepass_guard::{Decision, Limits};
 use onepass_mcp::tools::McpTools;
-use onepass_mcp::{ClientInfo, Narrowing, Policy, RepoPort, ToolHost, ToolOutcome};
+use onepass_mcp::{
+    ClientInfo, MissionPauses, Narrowing, Policy, RepoPort, Scope, ToolHost, ToolOutcome,
+};
 use serde_json::{Value, json};
 
 const T0: i64 = 1_000_000;
@@ -25,7 +29,24 @@ struct H {
     data: DataDir,
 }
 
+/// A policy of `repo` giving `fill` on its `Dev` vault: an agent may open
+/// missions.
+fn fill_policy(repo: &Repository<MemoryStore>) -> Policy {
+    policy_with(
+        repo,
+        &[("Dev", &[Scope::Metadata, Scope::Use, Scope::Fill])],
+    )
+}
+
 fn build(answers: Vec<Decision>, limits: Limits) -> H {
+    build_with(answers, limits, fill_policy)
+}
+
+fn build_with(
+    answers: Vec<Decision>,
+    limits: Limits,
+    policy: fn(&Repository<MemoryStore>) -> Policy,
+) -> H {
     let repo = repo();
     let data = DataDir::new();
     let c = client(CLIENT_ID);
@@ -34,9 +55,10 @@ fn build(answers: Vec<Decision>, limits: Limits) -> H {
     let guards = guards_in(&data, c, Arc::new(dev_strong(true)), clock.clone(), limits);
     let approver = Arc::new(ScriptedApprover::new(answers));
     let audit = SharedAudit::default();
+    let policy = policy(repo);
     let tools = McpTools::new(
         RepoPort(repo),
-        Policy::default_for(&account_id()),
+        policy,
         Narrowing::default(),
         approver.clone(),
         Box::new(audit.clone()),
@@ -53,12 +75,15 @@ fn build(answers: Vec<Decision>, limits: Limits) -> H {
 }
 
 fn open(h: &mut H, args: Value) -> ToolOutcome {
+    open_on(&mut h.tools, args)
+}
+
+fn open_on(tools: &mut Tools, args: Value) -> ToolOutcome {
     let info = ClientInfo {
         name: "declared-name".into(),
         version: "1".into(),
     };
-    h.tools
-        .call(&info, "open_mission", args.as_object().unwrap())
+    tools.call(&info, "open_mission", args.as_object().unwrap())
 }
 
 fn args() -> Value {
@@ -225,4 +250,69 @@ fn expired_lease_refused() {
     let m = refused(open(&mut h, args()));
     assert!(m.starts_with("lease expired"), "{m}");
     assert!(h.approver.calls().is_empty());
+}
+
+#[test]
+fn agent_without_fill_scope_is_scope_denied_without_panel() {
+    // The default policy: `metadata` and `use` on every vault, no `fill`.
+    let mut h = build_with(vec![Decision::AllowOnce], loose_limits(), |_| {
+        Policy::default_for(&account_id())
+    });
+    let m = refused(open(&mut h, args()));
+    assert!(m.starts_with("scope_denied: "), "{m}");
+    assert!(h.approver.calls().is_empty());
+    let entries = h.audit.entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].outcome, "scope_denied");
+    assert!(!h.data.missions().exists(), "no mission recorded");
+}
+
+#[test]
+fn denial_pause_survives_a_reconnect() {
+    // Two servers of one process for the same agent (a reconnect), each
+    // over its own repository handle, sharing the process's pauses.
+    let (first, second) = (repo(), repo());
+    let data = DataDir::new();
+    let mut scopes = all_scopes(first);
+    scopes.extend(all_scopes(second));
+    data.pair(&client(CLIENT_ID), &scopes, T0 - 100);
+    let clock = Arc::new(FakeClock::new(T0));
+    let approver = Arc::new(ScriptedApprover::new(vec![
+        Decision::Deny,
+        Decision::AllowOnce,
+    ]));
+    let audit = SharedAudit::default();
+    let pauses = MissionPauses::default();
+    let server = |repo: &'static mut Repository<MemoryStore>| {
+        let mut guards = guards_in(
+            &data,
+            client(CLIENT_ID),
+            Arc::new(dev_strong(true)),
+            clock.clone(),
+            loose_limits(),
+        );
+        guards.mission_pauses = pauses.clone();
+        let policy = fill_policy(repo);
+        McpTools::new(
+            RepoPort(repo),
+            policy,
+            Narrowing::default(),
+            approver.clone(),
+            Box::new(audit.clone()),
+            None,
+            guards,
+        )
+    };
+    let mut before = server(first);
+    assert_eq!(refused(open_on(&mut before, args())), "denied by the user");
+    drop(before);
+    let mut again = server(second);
+    clock.advance(Duration::from_secs(60));
+    let m = refused(open_on(&mut again, args()));
+    assert!(m.starts_with("rate limited"), "{m}");
+    assert_eq!(approver.calls().len(), 1);
+    // After the two minutes the agent may ask again.
+    clock.advance(Duration::from_secs(61));
+    ok(open_on(&mut again, args()));
+    assert_eq!(approver.calls().len(), 2);
 }

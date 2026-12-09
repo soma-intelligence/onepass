@@ -9,7 +9,8 @@ enum AgentRequestText {
     static func detailLabel(_ label: String, appTarget: Bool = false) -> String {
         if appTarget {
             if label == "browser" { return String(localized: "developer.targetLabel") }
-            if label == "tab" { return String(localized: "developer.appLabel") }
+            // The app's own row is `app`; `tab` carries the page title shown in it.
+            if label == "tab" { return String(localized: "agents.pageTitleLabel") }
         }
         return switch label {
         case "key": String(localized: "app.key")
@@ -35,6 +36,10 @@ enum AgentRequestText {
         case "action": String(localized: "agents.detailAction")
         case "reason": String(localized: "agents.detailReason")
         case "lease_days": String(localized: "agents.leaseLength")
+        case "app": String(localized: "developer.appLabel")
+        case "request": String(localized: "agents.detailRequest")
+        case "sites": String(localized: "agents.detailSites")
+        case "duration": String(localized: "agents.detailDuration")
         default: label
         }
     }
@@ -51,6 +56,10 @@ enum AgentRequestText {
         if label == "browser" && value == "cdp" { return String(localized: "developer.cdpBrowser") }
         if label == "browser" && value == "app" { return String(localized: "developer.targetApp") }
         if label == "lease_days", let days = Int(value) { return String(localized: "agents.days \(days)") }
+        if label == "request" { return quoted(value) }
+        if label == "duration", value.hasSuffix(" min"), let minutes = Int(value.dropLast(4)) {
+            return duration(minutes: minutes)
+        }
         switch value {
         case "yes": return String(localized: "oui")
         case "no": return String(localized: "developer.no")
@@ -72,7 +81,97 @@ enum AgentRequestText {
         case "fill_card": String(localized: "developer.fillCardInPage")
         case "external_action": String(localized: "agents.externalAction")
         case "renew_lease": String(localized: "agents.renewLeaseAction")
+        case "open_mission": String(localized: "agents.openMissionAction")
         default: action
+        }
+    }
+
+    /// The details with the lines a long value was cut into (`<label> (continued)`, 150
+    /// characters each) joined back to the line they continue.
+    static func merged(_ details: [FfiDetail]) -> [FfiDetail] {
+        let suffix = " (continued)"
+        var out: [FfiDetail] = []
+        for d in details {
+            if d.label.hasSuffix(suffix), let last = out.last, last.label == String(d.label.dropLast(suffix.count)) {
+                out[out.count - 1] = FfiDetail(label: last.label, value: last.value + d.value)
+            } else {
+                out.append(d)
+            }
+        }
+        return out
+    }
+
+    /// The user's request as the agent quoted it (`"..."` from the server), in this language's
+    /// quotation marks.
+    static func quoted(_ value: String) -> String {
+        var text = Substring(value)
+        if text.count >= 2, text.first == "\"", text.last == "\"" { text = text.dropFirst().dropLast() }
+        return String(localized: "agents.missionRequest \(String(text))")
+    }
+
+    /// The sites of a mission (`a.com, b.com` from the server), one per entry.
+    static func sites(_ value: String) -> [String] {
+        value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    static func duration(minutes: Int) -> String {
+        let formatter = DateComponentsFormatter()
+        formatter.allowedUnits = minutes >= 60 ? [.hour, .minute] : [.minute]
+        formatter.unitsStyle = .short
+        return formatter.string(from: TimeInterval(minutes) * 60) ?? "\(minutes) min"
+    }
+}
+
+/// What an `open_mission` asks (spec 3.1 and 7), shared by the Mac panel and the iPhone sheet:
+/// the sites in large type, one per line, then the user's request quoted in full and the
+/// duration, each under its label, so the owner sees at once a site the request never named.
+struct AgentMissionSummary: View {
+    let details: [FfiDetail]
+
+    var body: some View {
+        let lines = AgentRequestText.merged(details)
+        let value = { (label: String) in lines.first(where: { $0.label == label })?.value }
+        VStack(alignment: .leading, spacing: 12) {
+            if let sites = value("sites") {
+                row("sites") {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(AgentRequestText.sites(sites), id: \.self) { site in
+                            Text(verbatim: site)
+                                .font(.title.weight(.bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                                .textSelection(.enabled)
+                        }
+                    }
+                    .accessibilityIdentifier("mission.sites")
+                }
+            }
+            if let request = value("request") {
+                row("request") {
+                    Text(verbatim: AgentRequestText.quoted(request))
+                        .font(.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("mission.request")
+                }
+            }
+            if let duration = value("duration") {
+                row("duration") {
+                    Text(verbatim: AgentRequestText.detailValue(duration, label: "duration"))
+                        .font(.callout)
+                }
+            }
+            Text("agents.missionCheckHint")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func row(_ label: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: AgentRequestText.detailLabel(label)).font(.caption).foregroundStyle(.secondary)
+            content()
         }
     }
 }
@@ -166,7 +265,11 @@ struct AgentRequestView: View {
                         }
                     }
                 }
-                details
+                if body_.action == "open_mission" {
+                    AgentMissionSummary(details: body_.details)
+                } else {
+                    details
+                }
                 if !body_.confirmCode.isEmpty {
                     code(body_.confirmCode, caption: "developer.codeShownToAgent")
                 }
@@ -212,12 +315,13 @@ struct AgentRequestView: View {
     @ViewBuilder private var details: some View {
         if !body_.details.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(body_.details.enumerated()), id: \.offset) { _, d in
+                ForEach(Array(AgentRequestText.merged(body_.details).enumerated()), id: \.offset) { _, d in
                     VStack(alignment: .leading, spacing: 1) {
                         Text(AgentRequestText.detailLabel(d.label, appTarget: AgentRequestText.isAppTarget(body_.details))).font(.caption).foregroundStyle(.secondary)
                         Text(AgentRequestText.detailValue(d.value, label: d.label))
                             .font(.system(.callout, design: .monospaced))
-                            .lineLimit(4)
+                            // The mission's request is read in full before approving.
+                            .lineLimit(d.label == "request" ? nil : 4)
                     }
                 }
             }
@@ -303,10 +407,7 @@ struct AgentRequestView: View {
     }
 
     static func duration(_ minutes: UInt32) -> String {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = minutes >= 60 ? [.hour, .minute] : [.minute]
-        formatter.unitsStyle = .short
-        return formatter.string(from: TimeInterval(minutes) * 60) ?? "\(minutes) min"
+        AgentRequestText.duration(minutes: Int(minutes))
     }
 }
 #endif
