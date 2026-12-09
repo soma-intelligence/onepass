@@ -248,7 +248,7 @@ extension AppModel {
         return await Task.detached {
             zones.filter { !known.contains($0) }.compactMap { id -> ICloudFoundAccount? in
                 guard var key = try? synced.read(accountID: id) else { return nil }
-                key.withUnsafeMutableBytes { SecretBytes.zero($0) }
+                key.resetBytes(in: 0..<key.count)
                 return ICloudFoundAccount(id: id, owner: try? synced.owner(accountID: id))
             }
         }.value
