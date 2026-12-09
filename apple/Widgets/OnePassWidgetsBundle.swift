@@ -8,6 +8,9 @@ struct OnePassWidgetsBundle: WidgetBundle {
     var body: some Widget {
         CodesWidget()
         FavoritesWidget()
+        ScoreWidget()
+        PlanWidget()
+        TravelLiveActivity()
         GeneratorControl()
         SearchControl()
         LockControl()

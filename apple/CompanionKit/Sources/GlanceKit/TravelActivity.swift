@@ -234,7 +234,7 @@ public enum TravelActivityPlanner {
 
 #if os(iOS) && canImport(ActivityKit)
 /// Static for the whole activity. No vault names and no destination, ever.
-public struct TravelActivityAttributes: ActivityAttributes {
+public struct TravelActivityAttributes: ActivityAttributes, Sendable {
     public typealias ContentState = TravelActivityState
 
     /// `TravelTrip.id`, as text for the intents' parameter.
