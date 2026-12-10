@@ -4,9 +4,9 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// The Mac sidebar in the RX look, while the switch is on, at the native sidebar's density
-/// (Finder, Mail): 28 pt rows from just under the title bar (no brand: the menu bar names the app),
-/// accent glyphs, body text, small counts and the selected row on a soft accent pill, the vaults with their coloured initials, the tags, Archive
+/// The Mac sidebar in the RX look (Penpot "Mac · *"), while the switch is on: flat, on the RX
+/// sidebar colour. The Cleon mark on top (the search lives in the title bar), plain rows with small counts and the
+/// selected one on a soft accent pill, the vaults with their coloured initials, the tags, Archive
 /// and Supprimés récemment, then the account row at the bottom, which opens the account panel.
 /// Every row leads where the native sidebar's row leads.
 struct RXMacSidebar: View {
@@ -24,19 +24,21 @@ struct RXMacSidebar: View {
     @State private var tagDeletionFailed = false
 
     private typealias RX = Theme.RX
-    /// The account row's picture: a little larger than a row glyph.
-    private static let avatarSize: CGFloat = 24
     private var session: VaultSession { model.session }
 
     var body: some View {
         let counts = session.counts()
         VStack(spacing: 0) {
-            // Rows start just under the title bar (traffic lights); only they scroll.
-            Color.clear.frame(height: titlebarHeight)
+            // The brand stays put at the top; only the rows below it scroll. Just under the title
+            // bar (traffic lights), on the rows' left edge: the mark and the row glyphs line up.
+            brand
+                .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, RX.Space.l)
+            .padding(.top, titlebarHeight + RX.Space.xs)
             // A plain list rather than a ScrollView: one row holding the whole column (the window
             // snapshots of the Debug screenshot mode draw a list, not a scroll view, in a sidebar).
             List {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: RX.Space.xxs) {
                     pageRow("rx.mac.home", symbol: "house.fill", page: .home, id: "sidebar.home")
                     filterRow("Tous les éléments", symbol: "list.bullet.rectangle.fill", count: counts.all,
                               filter: .all, id: "library.all")
@@ -67,8 +69,8 @@ struct RXMacSidebar: View {
                     filterRow("Supprimés récemment", symbol: "trash.fill", count: counts.trash, filter: .trash,
                               id: "library.trash")
                 }
-                .padding(.horizontal, RX.Space.m)
-                .padding(.top, RX.Space.xs)
+                .padding(.horizontal, RX.Space.l)
+                .padding(.top, RX.Space.m)
                 .padding(.bottom, RX.Space.l)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
@@ -116,6 +118,22 @@ struct RXMacSidebar: View {
 
     // MARK: - Parts
 
+    private var brand: some View {
+        HStack(spacing: RX.Space.m) {
+            Image(systemName: "circle.grid.3x3.fill")
+                .font(RX.Glyph.font(RX.Glyph.macBrand, weight: .bold))
+                .foregroundStyle(RX.Palette.accent.color)
+                .frame(width: RX.Metrics.macRowGlyph)
+            // swiftlint:disable:next db_unlocalized_string - app name, the same in every language
+            Text(verbatim: "Cléon")
+                .rxFont(.headline)
+                .foregroundStyle(RX.Palette.textPrimary.color)
+        }
+        .padding(.horizontal, RX.Space.s)
+        .frame(height: RX.Metrics.macRowHeight)
+        .accessibilityElement(children: .combine)
+    }
+
     @ViewBuilder private func vaults(_ counts: ItemCounts) -> some View {
         HStack {
             header(Text("Coffres"))
@@ -131,7 +149,7 @@ struct RXMacSidebar: View {
             .help("Nouveau coffre")
             .accessibilityLabel(Text("Nouveau coffre"))
             .accessibilityIdentifier("sidebar.vaults.new")
-            .padding(.top, RX.Space.m)
+            .padding(.top, RX.Space.l)
         }
         ForEach(session.vaults, id: \.id) { vault in
             let filter = ItemFilter.vault(vault.id)
@@ -289,11 +307,18 @@ struct RXMacSidebar: View {
         let name = model.settings.displayName.isEmpty ? String(localized: "app.myAccount") : model.settings.displayName
         return Button { accountMenuOpen.toggle() } label: {
             HStack(spacing: RX.Space.m) {
-                RXAvatar(initials: model.initials, photo: model.profileImage, size: Self.avatarSize, ring: false)
-                Text(verbatim: name)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(RX.Palette.textPrimary.color)
-                    .lineLimit(1)
+                RXAvatar(initials: model.initials, photo: model.profileImage, size: RX.Metrics.avatarSmall, ring: false)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: name)
+                        .rxFont(.calloutMedium)
+                        .foregroundStyle(RX.Palette.textPrimary.color)
+                        .dbText(maxLines: 2)
+                    Text(model.settings.deviceMode == .shared
+                         ? String(localized: "Appareil partagé") : String(localized: "Appareil personnel"))
+                        .rxFont(.footnote)
+                        .foregroundStyle(RX.Palette.textSecondary.color)
+                        .dbText(maxLines: 2)
+                }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(RX.Glyph.font(RX.Glyph.macSmall, weight: .semibold))
@@ -301,8 +326,6 @@ struct RXMacSidebar: View {
             }
             .padding(.horizontal, RX.Space.l)
             .frame(minHeight: RX.Metrics.macAccountRowHeight)
-            .help(model.settings.deviceMode == .shared
-                  ? String(localized: "Appareil partagé") : String(localized: "Appareil personnel"))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -313,14 +336,14 @@ struct RXMacSidebar: View {
 
     // MARK: - Rows
 
-    /// A section title as the native sidebar draws it: small, bold, secondary, not in capitals.
     private func header(_ title: Text) -> some View {
         title
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(RX.Palette.textSecondary.color)
+            .rxFont(.caption)
+            .textCase(.uppercase)
+            .foregroundStyle(RX.Palette.textTertiary.color)
             .padding(.horizontal, RX.Space.s)
-            .padding(.top, RX.Space.m)
-            .padding(.bottom, RX.Space.xxs)
+            .padding(.top, RX.Space.l)
+            .padding(.bottom, RX.Space.xs)
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -348,11 +371,9 @@ struct RXMacSidebar: View {
         }
     }
 
-    /// The row's symbol in the accent, as Finder and Mail tint their sidebar glyphs.
     private func glyph(_ symbol: String) -> some View {
         Image(systemName: symbol)
-            .font(RX.Glyph.font(RX.Glyph.macRow, weight: .regular))
-            .foregroundStyle(RX.Palette.accent.color)
+            .font(RX.Glyph.font(RX.Glyph.macRow, weight: .semibold))
             .frame(width: RX.Metrics.macRowGlyph, height: RX.Metrics.macRowGlyph)
             .accessibilityHidden(true)
     }
@@ -376,7 +397,7 @@ struct RXMacSidebar: View {
                 // One line per row, as in Finder and Mail: a long French name ("Supprimés
                 // récemment") ends in an ellipsis instead of doubling its row.
                 .lineLimit(1)
-                .font(.body)
+                .rxFont(selected ? .calloutMedium : .callout)
                 .foregroundStyle(selected ? RX.Palette.accentText.color : RX.Palette.textPrimary.color)
                 .padding(.horizontal, RX.Space.s)
                 .frame(minHeight: RX.Metrics.macRowHeight)

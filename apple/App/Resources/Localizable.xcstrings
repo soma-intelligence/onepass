@@ -52930,43 +52930,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cléon entsperren"
+            "value" : "Cleon entsperren"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlock Cléon"
+            "value" : "Unlock Cleon"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desbloquea Cléon"
+            "value" : "Desbloquea Cleon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déverrouille Cléon"
+            "value" : "Déverrouille Cleon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sblocca Cléon"
+            "value" : "Sblocca Cleon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cléon 잠금 해제"
+            "value" : "Cleon 잠금 해제"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "解锁 Cléon"
+            "value" : "解锁 Cleon"
           }
         }
       }

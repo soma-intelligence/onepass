@@ -154,10 +154,8 @@ struct EditorFieldRow: View {
     }
 
     /// The row's label, lowercased first, with "*" when required (a provider waives the username).
-    /// Mac: cased as the detail shows it ("Username"), so switching to edit changes no label.
     static func label(_ field: FfiField, item: FfiItem) -> String {
-        let name = field.displayLabel(itemType: item.itemType)
-        let text = Platform.isMac ? name.detailLabelCase : name.lowercasedFirst
+        let text = field.displayLabel(itemType: item.itemType).lowercasedFirst
         let waived = item.itemType == .login && field.id == "username" && item.signInProvider != nil
         return field.required && !waived ? "\(text) *" : text
     }

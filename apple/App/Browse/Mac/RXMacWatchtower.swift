@@ -98,8 +98,7 @@ struct RXMacWatchtowerContent<Status: View>: View {
                     let note = card.unavailableNote(
                         report: report, checkBreaches: watchtower.checkBreaches,
                         breachCatalog: watchtower.breachCatalogUsed)
-                    // A check that did not run says why; a clear one needs no sentence.
-                    RXItemRow(title: Text(card.title), subtitle: note.map { Text($0) }) {
+                    RXItemRow(title: Text(card.title), subtitle: Text(note ?? card.message)) {
                         ColorDisc(
                             systemImage: card.symbol,
                             color: note == nil ? RX.Palette.positive.color : RX.Palette.textTertiary.color)
@@ -131,12 +130,10 @@ struct RXMacWatchtowerContent<Status: View>: View {
             ForEach(flagged) { card in
                 let ids = card.itemIDs(in: report)
                 Button { show(card, ids) } label: {
-                    // The title names the problem; its explanation is the tooltip (only what is needed).
                     RXAlertCard(
-                        title: RXWatchtowerText.alertTitle(card, count: ids.count), message: nil,
+                        title: RXWatchtowerText.alertTitle(card, count: ids.count), message: Text(card.message),
                         systemImage: "exclamationmark", positive: false, chevron: true)
                 }
-                .help(Text(card.message))
                 .rxPress()
                 .accessibilityIdentifier("watchtower.show.\(card.id)")
             }
@@ -190,11 +187,13 @@ struct RXMacWatchtowerContent<Status: View>: View {
 
     private func row(_ card: WatchtowerCard, ids: Set<String>) -> some View {
         Button { show(card, ids) } label: {
-            RXItemRow(title: Text(card.title), count: ids.count, chevron: true) {
+            RXItemRow(
+                title: Text(card.title), subtitle: Text(card.message), count: ids.count,
+                chevron: true
+            ) {
                 ColorDisc(systemImage: card.symbol, color: card.color)
             }
         }
-        .help(Text(card.message))
         .rxPress()
         .accessibilityIdentifier("watchtower.show.\(card.id)")
     }

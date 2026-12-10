@@ -104,7 +104,6 @@
 		4B37189A8299C4D3E43A62BE /* TravelSuggestionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B2925B4FDDDE6B2DE7EEA58 /* TravelSuggestionCard.swift */; };
 		4B8A205E0EBDF2102163DD5F /* DuplicatesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A401A3C3163FAA3E4DF40689 /* DuplicatesViews.swift */; };
 		4BEB126F1BFF4C453FA953A9 /* RecoveryAlertView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50075C70047E88FB1380617E /* RecoveryAlertView.swift */; };
-		4C472495D932F96AF44D8EFC /* DesignTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3929A42F918E56FD03C9620D /* DesignTour.swift */; };
 		4D034C52329990897AB7713C /* RecoveryEnrollView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A74558F186EAA8AD33C3723 /* RecoveryEnrollView.swift */; };
 		4D11257A2AB715CC77BA22C1 /* SecuritySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73396E5534184EF7CE76A170 /* SecuritySettings.swift */; };
 		4D18C9E35394FE4B518B4CBE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBB7CFFC13A520CD1D6A54B6 /* SettingsView.swift */; };
@@ -561,7 +560,6 @@
 		35781A6DB2B93CD30228A712 /* EditorAccessibilityUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorAccessibilityUITests.swift; sourceTree = "<group>"; };
 		35BC01A25495F3371464D130 /* ApprovalPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalPanel.swift; sourceTree = "<group>"; };
 		37A148525A5253544CE1AB8D /* AgentsSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentsSettings.swift; sourceTree = "<group>"; };
-		3929A42F918E56FD03C9620D /* DesignTour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTour.swift; sourceTree = "<group>"; };
 		3B49CB23CF87AA07996315C6 /* SignInRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInRow.swift; sourceTree = "<group>"; };
 		3BC87C43ECF5DD8ED3E434B1 /* VaultsSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultsSettings.swift; sourceTree = "<group>"; };
 		3D5711D02DE27FEE3611DA1E /* OrgMemberDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrgMemberDetailView.swift; sourceTree = "<group>"; };
@@ -1301,7 +1299,6 @@
 				EC0225137765C7E51FD0667F /* AppRoute.swift */,
 				20B8451FA00D38A8278D9655 /* DebugItems.swift */,
 				3FFB44CC51A27D430FC17378 /* DemoData.swift */,
-				3929A42F918E56FD03C9620D /* DesignTour.swift */,
 				CFF11DA958080038BA1B310F /* IntegrityFailureView.swift */,
 				DCDA2384BE1D7375EE1EABFA /* PrivacyShield.swift */,
 				088FED1C489272E05F9E76CC /* RevokedDeviceView.swift */,
@@ -2507,7 +2504,6 @@
 				C93F7FDF7FE9B6D24F6E3D19 /* DemoCrypto.swift in Sources */,
 				E62C0A437934476CA1395891 /* DemoData.swift in Sources */,
 				45ED4919AFCD2694CA190C3F /* DemoOrgBackend.swift in Sources */,
-				4C472495D932F96AF44D8EFC /* DesignTour.swift in Sources */,
 				37B4C8CCA1F02D66CB98C113 /* DeveloperPage.swift in Sources */,
 				C64221C5F075E676EF1D3240 /* DeveloperSettingsPage.swift in Sources */,
 				0141A0BF06A24A339D7AA619 /* DevicesSettings.swift in Sources */,

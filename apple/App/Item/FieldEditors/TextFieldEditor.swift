@@ -39,20 +39,15 @@ struct EditorErrorLabel: View {
     }
 }
 
-/// A field or block label of the editor: small, in the accent color (secondary on the Mac).
+/// A field or block label of the editor: small, in the accent color.
 struct EditorLabel: View {
     let text: String
 
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        #if os(macOS)
-        // Mac: the secondary label of a form (Passwords, Contacts); the value carries the eye.
-        Text(text).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-        #else
         // Lightened accent: 4.5:1 or better on the dark glass, still reads as "editable".
         Text(text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.readableAccent)
-        #endif
     }
 }
 

@@ -12,57 +12,8 @@ struct SiteSetupBanner: View {
     @State private var expanded = true
 
     var body: some View {
-        #if os(macOS)
-        macBody
-        #else
-        foldingBody
-        #endif
-    }
-
-    #if os(macOS)
-    /// Mac: one line, the offer and its two buttons; the explanation is the tooltip (only what is
-    /// needed on screen).
-    private var macBody: some View {
         let style = SiteSetupStyle(offer.kind)
-        let title = HStack(spacing: Theme.Space.m) {
-            Image(systemName: style.symbol)
-                .foregroundStyle(style.tint)
-            Text(style.title).font(.headline).lineLimit(1)
-        }
-        let buttons = HStack(spacing: Theme.Space.m) {
-            Button("Ignorer", action: onIgnore)
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("\(style.identifier).ignore")
-            SiteSetupButton(offer: offer)
-        }
-        .fixedSize()
-        // One line when the detail is wide enough, else the buttons under the title.
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: Theme.Space.m) {
-                title.fixedSize()
-                Spacer(minLength: Theme.Space.s)
-                buttons
-            }
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                title
-                buttons
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .controlSize(.regular)
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
-        .background(style.tint.opacity(0.12), in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).stroke(style.tint.opacity(0.3)))
-        .help(Text(message))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(style.identifier)
-    }
-    #endif
-
-    private var foldingBody: some View {
-        let style = SiteSetupStyle(offer.kind)
-        return VStack(alignment: .leading, spacing: Theme.Space.m) {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
             Button {
                 withAnimation(FoldMotion.animation(reduceMotion: reduceMotion)) { expanded.toggle() }
             } label: {
