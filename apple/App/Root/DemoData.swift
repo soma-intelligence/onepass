@@ -249,6 +249,7 @@ extension AppModel {
                 #if os(macOS)
                 if defaults.bool(forKey: "OnePassDemoHostDevice") { showHostDevice = true }
                 if let folder = DemoData.snapshotOutput { await Snapshot.run(model: self, directory: folder) }
+                if DesignTour.requested { await DesignTour.run(model: self) }
                 #endif
             } catch {
                 DemoTrace.log("demo: seeding failed: %@", String(describing: VaultError(error)))

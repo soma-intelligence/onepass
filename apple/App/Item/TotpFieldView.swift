@@ -89,7 +89,9 @@ struct TotpFieldView: View {
     }
 
     var body: some View {
-        #if os(iOS) || os(macOS)
+        // Mac: a row like the fields above it (label, then the code and its ring on the left),
+        // not the phone's centred code card.
+        #if os(iOS)
         if rxCards, !captured {
             rxCard
         } else {
@@ -141,7 +143,7 @@ struct TotpFieldView: View {
         } menu: {
             EmptyView()
         }
-        .centeredOnValue(rxCards)
+        .centeredOnValue(rxCards && !Platform.isMac)
     }
 
     private func copyCurrent() {

@@ -34,11 +34,11 @@ struct ItemListRow: View {
     /// value says so, and the icon carries `list.row.icon.custom` (UI tests).
     private var showsCustomIcon: Bool { model.iconLoader.chosenIcon(CustomIconKey(summary)) != nil }
 
-    /// The site icon tile: 36 pt on iPhone and iPad, 40 pt on the Mac.
+    /// The site icon tile: 36 pt on iPhone and iPad, 32 pt on the Mac (the native list density).
     #if os(iOS)
     static let iconSize: CGFloat = 36
     #else
-    static let iconSize: CGFloat = 40
+    static let iconSize: CGFloat = 32
     #endif
     /// Gap between the icon and the title.
     static let iconSpacing: CGFloat = 12

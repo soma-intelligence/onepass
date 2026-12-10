@@ -223,8 +223,9 @@ extension Theme {
             /// The largest side of the profile QR code.
             public static let profileQR: CGFloat = 240
             /// Mac sidebar: a row, the account row, a row glyph frame, the add button, a tag dot.
-            public static let macRowHeight: CGFloat = 34
-            public static let macAccountRowHeight: CGFloat = 60
+            /// The native sidebar's pitch (Finder, Mail): 28 pt rows.
+            public static let macRowHeight: CGFloat = 28
+            public static let macAccountRowHeight: CGFloat = 48
             public static let macRowGlyph: CGFloat = 20
             public static let macAddButton: CGFloat = 22
             public static let macTagDot: CGFloat = 10
@@ -259,7 +260,7 @@ extension Theme {
             public static let action: CGFloat = 20
             /// Mac sidebar: the brand mark, a row glyph, small controls (add, chevrons), a vault initial.
             public static let macBrand: CGFloat = 16
-            public static let macRow: CGFloat = 14
+            public static let macRow: CGFloat = 13
             public static let macSmall: CGFloat = 11
             public static let macInitial: CGFloat = 9
 

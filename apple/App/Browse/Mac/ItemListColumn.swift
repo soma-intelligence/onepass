@@ -254,10 +254,13 @@ struct ItemListColumn: View {
         .scrollIndicators(.never)
         #endif
         // RX: the count in rolling digits over the composition strip (All Items v2 signature);
-        // the chosen type stays lit. Above the rows, never over them.
+        // the chosen type stays lit. Above the rows, never over them. Not on the Mac: the sidebar
+        // names the list and the count closes it, so the rows start under the title bar.
+        #if !os(macOS)
         .safeAreaInset(edge: .top, spacing: 0) {
             if rxDesign, !items.isEmpty { rxHeader(count: items.count) }
         }
+        #endif
         // A new sidebar filter starts on every type again.
         .onChange(of: model.selection) { categoryFilter = nil }
         .focusedValue(\.itemListFocused, true)
@@ -340,7 +343,7 @@ struct ItemListColumn: View {
         .scrollContentBackground(.hidden)
         // Rows inserted after the first layout (sync, seeding) kept the table's short default
         // height and came out clipped: every row is two lines, so the table gets that height.
-        .environment(\.defaultMinListRowHeight, 52)
+        .environment(\.defaultMinListRowHeight, Self.minRowHeight)
         #if os(macOS)
         .onChange(of: model.searchFocusRequest) {
             searchShown = true
@@ -380,6 +383,13 @@ struct ItemListColumn: View {
             #endif
         }
     }
+
+    /// Every row is two lines: the Mac's 32 pt icon rows are denser than the iPad's.
+    #if os(macOS)
+    private static let minRowHeight: CGFloat = 44
+    #else
+    private static let minRowHeight: CGFloat = 52
+    #endif
 
     /// RX: the list's count and its composition by type (one segment per type, most items first).
     private func rxHeader(count: Int) -> some View {

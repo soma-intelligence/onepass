@@ -29,8 +29,9 @@ struct RXMacHome: View {
         let favorites = session.items(filter: .favorites, query: "", sort: .title)
         ScrollView {
             VStack(alignment: .leading, spacing: RX.Space.l) {
+                // The same page title as Watchtower.
                 Text("rx.mac.home")
-                    .rxFont(.title)
+                    .rxFont(.largeTitle)
                     .foregroundStyle(RX.Palette.textPrimary.color)
                     .accessibilityAddTraits(.isHeader)
                 searchField
@@ -163,7 +164,7 @@ struct RXMacHome: View {
         let light = wallpaper.isLight
         let status = RXScoreStatus.of(model.watchtower)
         let score = status.score
-        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous)
         return VStack(alignment: .leading, spacing: 0) {
             // The words open Watchtower: one button, no tap gesture on the card (UX-PRESS-02).
             Button { model.perform(.page(.watchtower)) } label: {
@@ -190,7 +191,7 @@ struct RXMacHome: View {
             .rxPress()
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("rx.mac.score")
-            Spacer(minLength: RX.Space.xl)
+            Spacer(minLength: RX.Space.l)
             HStack(spacing: RX.Space.s) {
                 if status.canRetry {
                     capsule(Text(DBStrings.tryAgain), systemImage: "arrow.clockwise", light: light) {
@@ -219,8 +220,9 @@ struct RXMacHome: View {
                 .accessibilityIdentifier("rx.mac.share")
             }
         }
-        .padding(RX.Space.xxl)
-        .frame(maxWidth: .infinity, minHeight: 300, alignment: .leading)
+        // A banner, not a poster: the cards below stay in the first screen of a laptop window.
+        .padding(RX.Space.xl)
+        .frame(maxWidth: .infinity, minHeight: 220, alignment: .leading)
         .background {
             wallpaper.image
                 .resizable()

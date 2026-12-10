@@ -207,7 +207,7 @@ struct ItemDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Self.sectionSpacing) {
                 #if os(iOS) || os(macOS)
-                ItemHeader(item: item, centered: rxHeader) { icon in
+                ItemHeader(item: item, centered: rxHeader && !Platform.isMac) { icon in
                     // The icon's tint replaces the category's: eased, never a jump.
                     withAnimation(.easeInOut(duration: 0.25)) { identity = (item.id, identityColor(item, icon: icon)) }
                 }
@@ -340,6 +340,29 @@ struct ItemDetailView: View {
     @ViewBuilder private func rxQuickActions(_ item: FfiItem) -> some View {
         let site = signInURL(item).flatMap(FieldValueView.openable)
         let ref = ItemRef(vaultID: item.vaultId, itemID: item.id)
+        #if os(macOS)
+        // Mac: the header sits on the left (a desktop page, not a phone card), so its actions are
+        // small capsule buttons under it, as in Mail or Passwords, not round discs.
+        HStack(spacing: Theme.Space.s) {
+            if let site {
+                Button {
+                    model.noteItemUse(ref, action: nil, field: "")
+                    openURL(site)
+                } label: {
+                    Label("rx.item.action.open", systemImage: "globe")
+                }
+                .accessibilityIdentifier("rx.item.open")
+            }
+            ShareLink(item: ItemShare.text(item), subject: Text(item.title)) {
+                Label("common.share", systemImage: "square.and.arrow.up")
+            }
+            .accessibilityIdentifier("rx.item.share")
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .padding(.horizontal, Theme.Space.xs)
+        #else
         QuickActionRow {
             if let site {
                 Button {
@@ -356,6 +379,7 @@ struct ItemDetailView: View {
             .accessibilityIdentifier("rx.item.share")
         }
         .rxPress()
+        #endif
     }
     #endif
 

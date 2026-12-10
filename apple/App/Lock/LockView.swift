@@ -469,6 +469,11 @@ struct LockView: View {
         if model.deviceKeys != nil {
             Button("recovery.lost") { recovering = true }
                 .font(.footnote)
+                #if os(macOS)
+                // A quiet link under the field, not a second grey button next to the main one.
+                .buttonStyle(.link)
+                .foregroundStyle(.secondary)
+                #endif
                 .padding(.top, 10)
                 .accessibilityIdentifier("lock.recoverWithHelp")
                 .sheet(isPresented: $recovering) { RecoverWithHelpView() }

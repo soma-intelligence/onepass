@@ -26,7 +26,7 @@ struct OnePassApp: App {
         // One window in milestone 2: navigation and editing state live in the process-wide
         // `AppModel` (spec 6.3). iPad: `UIApplicationSupportsMultipleScenes` is false.
         #if os(macOS)
-        Window("Cleon", id: "main") {
+        Window(Text(verbatim: "Cléon"), id: "main") {
             root
                 .frame(minWidth: 820, minHeight: 600)
                 // The copy commands of the Élément menu act only while this window is key.

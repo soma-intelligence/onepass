@@ -282,12 +282,13 @@ struct RXAlertCard: View {
     enum Tone { case alert, positive, neutral }
 
     let title: Text
-    let message: Text
+    /// Nil on the Mac's flagged cards: the title says it, the explanation is the card's tooltip.
+    let message: Text?
     let systemImage: String
     let tone: Tone
     let chevron: Bool
 
-    init(title: Text, message: Text, systemImage: String, tone: Tone, chevron: Bool) {
+    init(title: Text, message: Text?, systemImage: String, tone: Tone, chevron: Bool) {
         self.title = title
         self.message = message
         self.systemImage = systemImage
@@ -295,7 +296,7 @@ struct RXAlertCard: View {
         self.chevron = chevron
     }
 
-    init(title: Text, message: Text, systemImage: String, positive: Bool, chevron: Bool) {
+    init(title: Text, message: Text?, systemImage: String, positive: Bool, chevron: Bool) {
         self.init(title: title, message: message, systemImage: systemImage, tone: positive ? .positive : .alert, chevron: chevron)
     }
 
@@ -338,9 +339,11 @@ struct RXAlertCard: View {
                 title
                     .rxFont(.headline)
                     .dbText()
-                message
-                    .rxFont(.footnote)
-                    .dbText()
+                if let message {
+                    message
+                        .rxFont(.footnote)
+                        .dbText()
+                }
             }
             .multilineTextAlignment(.leading)
             // The words take the whole width left (a Spacer beside them shared it, and the title
