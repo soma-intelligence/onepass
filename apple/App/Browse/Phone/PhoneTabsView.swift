@@ -28,7 +28,7 @@ enum PhoneRoute: Hashable {
 }
 
 enum PhoneTab: String, Hashable {
-    case home, items, watchtower
+    case home, items, watchtower, search
 }
 
 extension EnvironmentValues {
@@ -52,9 +52,10 @@ extension EnvironmentValues {
 }
 
 /// iPhone, and iPad in compact width (spec 6.2, mockups `PhoneHome`, `PhoneItems`, `PhoneSearch`):
-/// Liquid Glass tab bar with three tabs, Accueil, Éléments and Watchtower, each in its own
-/// navigation stack. The search is the field under Accueil's large title (`HomeTab`), the one way
-/// into it: the tab bar's round search button opened the same search, so it is gone. Réglages
+/// Liquid Glass tab bar with three tabs, Accueil, Éléments and Watchtower, and the search tab (role
+/// `.search`) as the round button on its right, each in its own navigation stack. The search field
+/// opens at the bottom, in the tab bar (owner request 2026-12-10, it was under Accueil's large
+/// title since 2026-11-25). Réglages
 /// opens from the account menu, as a sheet (`BrowseRoot`). The item shown on top of the visible tab's stack is
 /// `AppModel.selectedItem`, so the detail's own actions (trash, move, save under a new vault)
 /// pop or follow it here. The tab bar hides while an editor is open.
@@ -66,7 +67,7 @@ struct PhoneTabsView: View {
     @State private var scrollToTop: [PhoneTab: Int] = [:]
     /// The item rows and the item detail share it: an item opens by zooming out of its row.
     @Namespace private var itemZoom
-    /// Accueil's search (`HomeTab`): here so a deep link or a capture argument can open it.
+    /// The search tab's text: here so a deep link or a capture argument can open the search.
     @State private var searchQuery = ""
     @State private var searching = false
     /// Set by the unfolded layout, where these tabs fill the left half.
@@ -95,7 +96,7 @@ struct PhoneTabsView: View {
             // One family: outline symbols of the same weight, filled only on the selected tab (the
             // bar's own fill variant is turned off so the unselected ones stay light).
             Tab(value: PhoneTab.home) {
-                stack(.home) { HomeTab(query: $searchQuery, isSearching: $searching) }
+                stack(.home) { HomeTab() }
             } label: {
                 tabLabel("Accueil", "house", .home)
             }
@@ -112,11 +113,21 @@ struct PhoneTabsView: View {
                 tabLabel("Watchtower", "shield.lefthalf.filled", .watchtower)
             }
             .accessibilityIdentifier("tab.watchtower")
+            Tab("common.search", systemImage: "magnifyingglass", value: PhoneTab.search, role: .search) {
+                stack(.search) {
+                    SearchTab(query: $searchQuery, isSearching: $searching)
+                        // In the search tab's own stack: on the tab view, iOS 27 also drew the
+                        // field under Accueil's large title.
+                        .searchable(text: $searchQuery, isPresented: $searching, prompt: Text("browse.searchItems"))
+                }
+            }
+            .accessibilityIdentifier("tab.search")
         }
+        .tabViewSearchActivation(.searchTabSelection)
         // Not while an item is edited: on iOS 27 the minimize also slid the editor's bar away,
         // Enregistrer with it, as soon as the form scrolled.
         .tabBarMinimizeBehavior(model.isEditing ? .never : .onScrollDown)
-        // The search field belongs to Accueil's root: whatever presents it shows that page.
+        // A search is only ever shown on its own tab, whatever presented it.
         .onChange(of: searching) { _, presented in
             if presented { showSearchPage() }
         }
@@ -129,9 +140,11 @@ struct PhoneTabsView: View {
         }
         // The top of the visible stack is the selection: a tab switch selects that tab's item.
         .onChange(of: tab) { _, newTab in
-            // A search left open on Accueil would come back over it later, keyboard up: it ends
-            // with its tab.
-            if newTab != .home, searching { searching = false }
+            // Choosing Rechercher opens its field.
+            if newTab == .search, paths[.search]?.isEmpty ?? true { searching = true }
+            // Leaving the search tab does not write `isPresented` back: a search still
+            // "presented" would come back later over another tab. It ends with its tab.
+            if newTab != .search, searching { searching = false }
             if !besideDetail {
                 let ref = paths[newTab]?.last?.itemRef
                 if model.selectedItem != ref { model.perform(.select(ref)) }
@@ -245,10 +258,10 @@ struct PhoneTabsView: View {
         }
     }
 
-    /// Accueil at its root, where the search field lives.
+    /// The search tab at its root, where the results show.
     private func showSearchPage() {
-        if tab != .home { tab = .home }
-        if !(paths[.home]?.isEmpty ?? true) { paths[.home] = [] }
+        if tab != .search { tab = .search }
+        if !(paths[.search]?.isEmpty ?? true) { paths[.search] = [] }
     }
 
     private func path(_ which: PhoneTab) -> Binding<[PhoneRoute]> {
@@ -303,7 +316,7 @@ struct PhoneTabsView: View {
     }
 
     #if DEBUG
-    /// Captures: `-OnePassDemoTab items|watchtower` opens that tab (`search` opens Accueil's search,
+    /// Captures: `-OnePassDemoTab items|watchtower` opens that tab (`search` opens the search,
     /// `settings` opens Réglages),
     /// `-OnePassDemoQuery <text>` fills the search, `-OnePassDemoNewItem YES` opens the add sheet,
     /// `-OnePassDemoList <vault|category|cards|tag|archive|trash>` pushes a list in Éléments, `crypto[:<coin>]` the
@@ -313,8 +326,6 @@ struct PhoneTabsView: View {
         if let name = defaults.string(forKey: "OnePassDemoTab") {
             if let demoTab = PhoneTab(rawValue: name) {
                 tab = demoTab
-            } else if name == "search" {
-                searching = true
             } else if name == "settings" {
                 model.showSettings = true
             }
