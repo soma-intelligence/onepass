@@ -125,7 +125,7 @@ fn transport_record_then_report() {
     assert_eq!(check.transport_rows[0].cert.as_deref(), Some("RSA 2048"));
     assert_eq!(check.transport_rows[1].item_id, gh.id);
     assert_eq!(check.transport_rows[1].severity, "medium");
-    assert_eq!(report.checks.len(), 18);
+    assert_eq!(report.checks.len(), 20);
 
     // Due: both just probed, the gist host never.
     let due = fx
