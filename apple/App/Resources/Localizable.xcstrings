@@ -42927,6 +42927,198 @@
         }
       }
     },
+    "import.passkeys.exchangeIfOffered" : {
+      "comment" : "Import screen, under a source's export steps: the file has no passkeys; the app may offer Credential Exchange.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Passkeys: nicht in der Datei. Wenn die App „In andere App exportieren“ anbietet, wähle Cleon."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkeys: not in the file. If the app offers Export to Another App, choose Cleon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llaves de acceso: el archivo no las incluye. Si la app ofrece Exportar a otra app, elige Cleon."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkeys : le fichier n'en contient pas. Si l'app propose Exporter vers une autre app, choisis Cleon."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkey: il file non le contiene. Se l'app offre Esporta in un'altra app, scegli Cleon."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "패스키: 파일에는 포함되지 않아요. 앱에서 '다른 앱으로 내보내기'를 제공하면 Cleon을 고르세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通行密钥：文件中不包含。如果该应用提供“导出到其他应用”，请选择 Cleon。"
+          }
+        }
+      }
+    },
+    "import.passkeys.inFile" : {
+      "comment" : "Import screen, under a source's export steps: this export carries passkeys with their private keys.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Passkeys: in dieser Datei enthalten, mit privatem Schlüssel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkeys: included in this file, with their private keys."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llaves de acceso: incluidas en este archivo, con su clave privada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkeys : comprises dans ce fichier, avec leur clé privée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkey: incluse in questo file, con la loro chiave privata."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "패스키: 이 파일에 개인 키와 함께 포함돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通行密钥：包含在此文件中，并带有私钥。"
+          }
+        }
+      }
+    },
+    "import.passkeys.none" : {
+      "comment" : "Import screen, under a source's export steps: this source cannot export passkeys.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Passkeys: Diese Quelle kann sie nicht exportieren. Erstelle sie auf jeder Website neu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkeys: this source can't export them. Create them again on each site."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llaves de acceso: esta fuente no puede exportarlas. Vuelve a crearlas en cada sitio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkeys : cette source ne peut pas les exporter. Recrée-les sur chaque site."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkey: questa fonte non può esportarle. Ricreale su ogni sito."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "패스키: 이 소스에서는 내보낼 수 없어요. 각 사이트에서 다시 만드세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通行密钥：此来源无法导出。请在每个网站上重新创建。"
+          }
+        }
+      }
+    },
+    "import.passkeys.viaExchange" : {
+      "comment" : "Import screen, under a source's export steps: passkeys only come through the system Credential Exchange.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Passkeys: nicht in der Datei. Wähle in der anderen App „In andere App exportieren“ und dann Cleon (iOS und macOS 26)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkeys: not in the file. In the other app, choose Export to Another App, then Cleon (iOS and macOS 26)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llaves de acceso: el archivo no las incluye. En la otra app, elige Exportar a otra app y luego Cleon (iOS y macOS 26)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkeys : le fichier n'en contient pas. Dans l'autre app, choisis Exporter vers une autre app, puis Cleon (iOS et macOS 26)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passkey: il file non le contiene. Nell'altra app scegli Esporta in un'altra app, poi Cleon (iOS e macOS 26)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "패스키: 파일에는 포함되지 않아요. 다른 앱에서 '다른 앱으로 내보내기'를 선택한 다음 Cleon을 고르세요(iOS 및 macOS 26)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通行密钥：文件中不包含。在另一个应用中选择“导出到其他应用”，然后选择 Cleon（iOS 和 macOS 26）。"
+          }
+        }
+      }
+    },
     "intents.generatesRandomPasswordWithout" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -108622,6 +108814,402 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "配对浏览器"
+          }
+        }
+      }
+    },
+    "settings.passkeysExtensionsDropped %lld" : {
+      "comment" : "Import warning: passkeys imported without their PRF or large blob data.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld Passkey kommt ohne PRF-Daten: Eine Website, die damit verschlüsselt, kann eine neue Registrierung verlangen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld Passkeys kommen ohne PRF-Daten: Eine Website, die damit verschlüsselt, kann eine neue Registrierung verlangen"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkey came without its PRF data: a site that encrypts with it may ask you to register it again"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkeys came without their PRF data: a site that encrypts with them may ask you to register them again"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld llave de acceso llega sin sus datos PRF: un sitio que cifra con ella puede pedirte que la registres de nuevo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld llaves de acceso llegan sin sus datos PRF: un sitio que cifra con ellas puede pedirte que las registres de nuevo"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkey arrive sans ses données PRF : un site qui chiffre avec elle peut te demander de la réenregistrer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkeys arrivent sans leurs données PRF : un site qui chiffre avec elles peut te demander de les réenregistrer"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkey arriva senza i suoi dati PRF: un sito che cifra con essa potrebbe chiederti di registrarla di nuovo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkey arrivano senza i loro dati PRF: un sito che cifra con esse potrebbe chiederti di registrarle di nuovo"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "패스키 %lld개가 PRF 데이터 없이 가져와졌어요. 이를 사용해 암호화하는 사이트에서 다시 등록하라고 할 수 있어요"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "패스키 %lld개가 PRF 데이터 없이 가져와졌어요. 이를 사용해 암호화하는 사이트에서 다시 등록하라고 할 수 있어요"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld 个通行密钥未带 PRF 数据：用它加密的网站可能要求你重新注册"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld 个通行密钥未带 PRF 数据：用它加密的网站可能要求你重新注册"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings.passkeysImported %lld" : {
+      "comment" : "Import preview and result: passkeys of the file that come with their private key.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld Passkey mit privatem Schlüssel"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld Passkeys mit privatem Schlüssel"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkey with its private key"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkeys with their private keys"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld llave de acceso con su clave privada"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld llaves de acceso con su clave privada"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkey avec sa clé privée"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkeys avec leur clé privée"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkey con la sua chiave privata"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkey con la loro chiave privata"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "개인 키가 포함된 패스키 %lld개"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "개인 키가 포함된 패스키 %lld개"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld 个带私钥的通行密钥"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld 个带私钥的通行密钥"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings.passkeysUnsupported %lld" : {
+      "comment" : "Import warning: passkeys whose private key Cleon cannot sign with; kept in the Imported section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld Passkey mit nicht unterstütztem Schlüssel: unter „Importiert“ aufbewahrt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld Passkeys mit nicht unterstütztem Schlüssel: unter „Importiert“ aufbewahrt"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkey with an unsupported key: kept in Imported"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkeys with an unsupported key: kept in Imported"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld llave de acceso con una clave no compatible: guardada en «Importado»"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld llaves de acceso con una clave no compatible: guardadas en «Importado»"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkey avec une clé non prise en charge : gardée dans « Importé »"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkeys avec une clé non prise en charge : gardées dans « Importé »"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkey con una chiave non supportata: conservata in «Importato»"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld passkey con una chiave non supportata: conservate in «Importato»"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "지원되지 않는 키의 패스키 %lld개: '가져옴'에 보관됨"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "지원되지 않는 키의 패스키 %lld개: '가져옴'에 보관됨"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld 个通行密钥的密钥不受支持：已保留在“已导入”中"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld 个通行密钥的密钥不受支持：已保留在“已导入”中"
+                }
+              }
+            }
           }
         }
       }

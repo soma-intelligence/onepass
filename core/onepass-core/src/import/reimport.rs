@@ -1345,7 +1345,10 @@ mod tests {
         assert_eq!(keys[0].rp_id, "webauthn.example.com");
         assert_eq!(keys[0].credential_id, vec![1, 2, 3, 4]);
         assert_eq!(keys[0].user_handle, b"user1".to_vec());
-        assert_eq!(keys[0].private_key.as_slice(), b"keyblo");
+        assert_eq!(
+            keys[0].private_key.as_slice(),
+            crate::import::cxf::b64(crate::import::passkey::TEST_KEY_B64).unwrap()
+        );
         assert!(demo.item.login_methods.contains(&LoginMethod::Passkey));
         validate(&demo.item).unwrap();
         // Matched by site and account, whatever the title ("GitHub" here).

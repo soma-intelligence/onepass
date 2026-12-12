@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use onepass_core::Id;
 use onepass_core::import::reimport::{self, Choice, Choices, Outcome};
 use onepass_core::import::{self, Format, Import};
-use onepass_core::model::{Item, ItemType};
+use onepass_core::model::{FieldValue, Item, ItemType};
 use zeroize::Zeroizing;
 
 use crate::convert::{parse_id, summary as item_summary};
@@ -107,7 +107,8 @@ pub struct FfiImportTypeCount {
 
 /// How many times one warning code was raised. Codes: `field_moved`,
 /// `login_to_password`, `to_secure_note`, `totp_moved`,
-/// `attachment_skipped`, `unsupported_entry`, `bad_date`.
+/// `attachment_skipped`, `unsupported_entry`, `bad_date`,
+/// `passkey_needs_cxf`, `passkey_unsupported`, `passkey_extension_dropped`.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct FfiImportWarningCount {
     pub code: String,
@@ -126,6 +127,10 @@ pub struct FfiImportSummary {
     pub warnings: Vec<FfiImportWarningCount>,
     /// Blank rows, folder rows, trashed and unsupported entries.
     pub skipped: u32,
+    /// Passkeys of the file that come with a private key Cleon signs with
+    /// (the ones counted under `passkey_unsupported` or `passkey_needs_cxf`
+    /// are not). Counted at parse time, also in the summary after import.
+    pub passkeys: u32,
     /// Items that stand for one already in the vault from an earlier import
     /// of the same source: `fixed + converted + unchanged` (counted by
     /// `Session::preview_import_into` and `Session::import_items`; 0 in
@@ -198,6 +203,15 @@ fn summary(format: Format, import: &Import) -> FfiImportSummary {
             })
             .collect(),
         skipped: import.skipped,
+        passkeys: count(
+            import
+                .items
+                .iter()
+                .flat_map(|it| &it.item.sections)
+                .flat_map(|s| &s.fields)
+                .filter(|f| matches!(f.value, FieldValue::Passkey(_)))
+                .count(),
+        ),
         updated: 0,
         added: count(import.items.len()),
         fixed: 0,

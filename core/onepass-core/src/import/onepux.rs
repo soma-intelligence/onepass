@@ -492,7 +492,7 @@ pub(crate) fn parse_1pux(b: &[u8]) -> Result<Import> {
                 .map(str::trim)
                 .filter(|u| !u.is_empty())
                 .map(str::to_owned);
-            let (mut d, account, keyless_passkey) = item_draft(raw);
+            let (mut d, account, keyless_passkey, unsupported) = item_draft(raw);
             d.folder(&folder);
             // 1Password item uuids are unique within a vault only.
             if let Some(uuid) = &uuid {
@@ -506,6 +506,12 @@ pub(crate) fn parse_1pux(b: &[u8]) -> Result<Import> {
                 out.warnings.push(Warning {
                     entry,
                     code: "passkey_needs_cxf",
+                });
+            }
+            for _ in 0..unsupported {
+                out.warnings.push(Warning {
+                    entry,
+                    code: super::passkey::UNSUPPORTED,
                 });
             }
             links.push((uuid, account));
@@ -823,8 +829,9 @@ fn slot_kind(t: ItemType, id: &str) -> Option<FieldType> {
 }
 
 /// The draft of one item, the 1Password uuid of the account its "sign in
-/// with" field points to, and whether it held a passkey without its key.
-fn item_draft(raw: RawItem) -> (Draft, Option<String>, bool) {
+/// with" field points to, whether it held a passkey without its key, and
+/// how many of its passkeys had a key that cannot sign (`passkey::place`).
+fn item_draft(raw: RawItem) -> (Draft, Option<String>, bool, usize) {
     let mut account: Option<String> = None;
     let RawItem {
         uuid: _,
@@ -920,9 +927,15 @@ fn item_draft(raw: RawItem) -> (Draft, Option<String>, bool) {
     // Passkeys: imported with their private key when the export has it,
     // else only their account name, and a `passkey_needs_cxf` warning.
     let mut keyless_passkey = false;
+    let mut unsupported = 0;
     for m in passkey_objects(&details) {
         match full_passkey(m) {
-            Some(p) if kind == ItemType::Login => d.set_value("passkeys", FieldValue::Passkey(p)),
+            Some(p) if kind == ItemType::Login => {
+                // The warning is re-tagged with the entry by the caller.
+                let mut scratch = Import::default();
+                super::passkey::place(&mut d, p, 0, &mut scratch);
+                unsupported += scratch.warnings.len();
+            }
             _ => {
                 keyless_passkey = true;
                 let user = member(m, &["userName", "username"]);
@@ -1031,7 +1044,7 @@ fn item_draft(raw: RawItem) -> (Draft, Option<String>, bool) {
         let when = h.time.as_deref().and_then(unix).unwrap_or(item_time);
         d.history(secret(&h.value), when);
     }
-    (d, account, keyless_passkey)
+    (d, account, keyless_passkey, unsupported)
 }
 
 /// A decoded 1PUX field value.

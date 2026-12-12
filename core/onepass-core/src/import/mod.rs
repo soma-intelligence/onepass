@@ -23,6 +23,7 @@ pub(crate) mod lastpass;
 pub(crate) mod limits;
 pub(crate) mod nordpass;
 pub(crate) mod onepux;
+pub(crate) mod passkey;
 pub(crate) mod pdf_text;
 pub mod reimport;
 pub(crate) mod roboform;
