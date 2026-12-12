@@ -21,8 +21,8 @@ struct ScanCover: View {
     }
 }
 
-/// "Que veux-tu ajouter ?" (spec 6.1): the documents Cleon can scan. P1 reads passports only, so
-/// the other types are not listed yet.
+/// "Que veux-tu ajouter ?" (spec 6.1): the documents Cleon can scan. A passport through its
+/// chip, a credit card from a screenshot of the bank app or the clipboard.
 struct ScanEntrySheet: View {
     @Environment(AppModel.self) private var app
     let vaultID: String
@@ -53,6 +53,22 @@ struct ScanEntrySheet: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("scan.entry.passport")
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
+                    HStack(spacing: Theme.Space.m) {
+                        ItemIcon(type: .creditCard, title: "", siteIcon: nil, size: 44, useCategory: true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(ItemCategory.of(.creditCard).singular)
+                                .font(.body.weight(.semibold))
+                            Text("cardCapture.hint")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    CardCaptureButtons { card, virtual in openCard(card, virtual: virtual) }
+                }
+                .padding(.vertical, Theme.Space.xs)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("scan.entry.card")
             } header: {
                 Text("browse.whatDoWantTo")
                     .font(.title2.weight(.bold))
@@ -72,6 +88,16 @@ struct ScanEntrySheet: View {
         .navigationDestination(isPresented: $scanning) {
             PassportScanFlow(target: .new(vaultID: vaultID), session: app.session)
         }
+    }
+
+    /// The card read from a screenshot opens in the new item editor, to check and save.
+    private func openCard(_ card: ScannedCard, virtual: Bool) {
+        guard var draft = (try? app.session.newItem(type: .creditCard, vaultID: vaultID)).map(ItemDraft.init) else {
+            return
+        }
+        draft.apply(card, virtual: virtual)
+        draft.item.title = card.suggestedTitle
+        app.editScannedDraft(draft.item)
     }
 }
 #endif
