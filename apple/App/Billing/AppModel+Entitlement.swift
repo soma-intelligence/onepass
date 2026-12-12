@@ -1,4 +1,5 @@
 import Foundation
+import GlanceKit
 import VaultKit
 
 extension AppModel {
@@ -60,6 +61,16 @@ extension AppModel {
     /// against the current plan, so a lapse found at launch is handled as a lapse seen live. The
     /// pass does nothing on an unsettled plan and waits for the plan to hold still.
     func trackEntitlement() {
+        Task { await refreshOrgBilling() }
+        // A long-running app (a Mac kept in front for days) reads the standing again every hour,
+        // the most the spec allows; the cache keeps it to one request per organisation an hour.
+        Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3_600))
+                guard let self else { return }
+                await self.refreshOrgBilling()
+            }
+        }
         loadOtherOrgSessions()
         observeEntitlement()
         Task { await downgrade.enforce() }
@@ -84,17 +95,78 @@ extension AppModel {
 
     /// The standing that counts on this device: Business is granted to the person, so the best active
     /// membership across all the managed accounts wins, not only the shown one. Nil without any
-    /// organisation. Billing is not live yet (spec step 5), so no membership grants anything in a
-    /// store build until `OrgStanding.businessBillingExists` turns true.
+    /// organisation.
     private var orgStanding: OrgStanding? {
-        var sessions: [OrgSession] = []
-        if let shown = shownOrgSession { sessions.append(shown) }
-        sessions += otherManagedSlots.compactMap { orgSession(for: $0) }
-        let standings = sessions.compactMap { org in
-            org.me.map {
-                OrgStanding(memberActive: $0.state == .active, billingActive: OrgStanding.businessBillingExists)
-            }
+        // Read so a grace that ends while the app runs recomputes the plan (`scheduleGraceRecompute`).
+        _ = orgBillingEpoch
+        let standings = managedOrgSlots.compactMap { slot, org -> OrgStanding? in
+            guard let me = org.me else { return nil }
+            let mailboxID = orgMailboxID(for: slot)
+            let paid = mailboxID.flatMap { orgBilling[$0] }?.grantsBusiness(now: .now) ?? false
+            return OrgStanding(memberActive: me.state == .active, billingActive: paid)
         }
         return OrgStanding.best(of: standings)
+    }
+
+    /// The org sessions of the shown account (when managed) and of the other managed accounts.
+    private var managedOrgSlots: [(slot: String, org: OrgSession)] {
+        var pairs: [(slot: String, org: OrgSession)] = []
+        if let shown = shownOrgSession { pairs.append((accounts.activeSlot, shown)) }
+        pairs += otherManagedSlots.compactMap { slot in orgSession(for: slot).map { (slot, $0) } }
+        return pairs
+    }
+
+    /// The org mailbox id of a managed slot, once its org mailbox is set up.
+    private func orgMailboxID(for slot: String) -> String? {
+        accounts.session(for: slot)?.environment.settings.orgMailboxID
+    }
+
+    /// The server of a managed slot.
+    private func managedServerURL(for slot: String) -> URL? {
+        guard case .managed(let serverURL, _)? = accounts.profile(slot)?.kind else { return nil }
+        return URL(string: serverURL)
+    }
+
+    /// Reads the billing standing of every managed organisation of the device: Business follows it
+    /// (spec D1, hosted server only). Remembered standings show at once; the server is asked at
+    /// most once an hour per organisation, and an unreachable server keeps the last answer.
+    func refreshOrgBilling() async {
+        let defaults = UserDefaults(suiteName: AppGroup.identifier) ?? .standard
+        let client = OrgBillingClient()
+        let refresher = OrgBillingRefresher(
+            cache: OrgBillingCache(defaults: defaults), hosted: MailboxEndpoints.hosted(),
+            fetch: { try await client.standing(at: $0) })
+        var targets: [(serverURL: URL, mailboxID: String)] = []
+        for slot in accounts.profiles.filter(\.isManaged).map(\.slot) {
+            guard let serverURL = managedServerURL(for: slot), let mailboxID = orgMailboxID(for: slot) else { continue }
+            targets.append((serverURL, mailboxID))
+            setOrgBilling(refresher.cached(serverURL: serverURL, orgMailboxID: mailboxID), for: mailboxID)
+        }
+        for target in targets {
+            let standing = await refresher.standing(serverURL: target.serverURL, orgMailboxID: target.mailboxID, now: .now)
+            setOrgBilling(standing, for: target.mailboxID)
+        }
+    }
+
+    private func setOrgBilling(_ standing: OrgBillingStanding?, for mailboxID: String) {
+        guard orgBilling[mailboxID] != standing else { return }
+        orgBilling[mailboxID] = standing
+        scheduleGraceRecompute()
+    }
+
+    /// Wakes when the earliest grace of a canceled organization ends and bumps `orgBillingEpoch`, so
+    /// Business goes on a long-running app without a relaunch or a trip to the background.
+    private func scheduleGraceRecompute() {
+        orgBillingGraceTimer?.cancel()
+        orgBillingGraceTimer = nil
+        guard let end = OrgBillingStanding.nextChange(of: orgBilling.values, after: .now) else { return }
+        orgBillingGraceTimer = Task { @MainActor [weak self] in
+            // One second past the end: `grantsBusiness` is true strictly before it.
+            let delay = end.timeIntervalSinceNow + 1
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            guard !Task.isCancelled, let self else { return }
+            self.orgBillingEpoch &+= 1
+            self.scheduleGraceRecompute()
+        }
     }
 }

@@ -233,6 +233,85 @@ run the suite only while nobody else uses the instance.
 - Invitees post their join request with a Write credential limited to kind 32 (`put_kinds`). Such a writer may announce blobs (`api_blob_announce`, migration 20261114120000: a reader is still refused, `403 forbidden`), because a join request is larger than the inline limit. The commit still refuses any put of another kind and any delete, so a blob only ever lands under kind 32. Nothing to do on the operator side.
 - A live join request is replaced only by the credential that wrote it first: `records.first_writer` keeps the credential whose put created the key (or landed on a tombstone), and a put of kind 32 by any other credential on a live row of another (or unknown) first writer is `403 forbidden`, managers included (migration 20261114130000, R42). A manager may still delete the row (Decline). Rows written before that migration have no first writer, so nobody can rewrite them: delete the row (a manager) if an invitee needs to post again. Nothing else to do on the operator side.
 
+## Facturation Business (org-billing)
+
+Edge function `org-billing` (OP-34, spec `docs/superpowers/specs/2026-12-04-cleon-business-stripe-design.md`): Stripe Checkout for Cléon Business, the invite code of the organisation, the billing standing the app reads, and the daily seat sync. Hosted only. Stripe test mode until the owner decides otherwise.
+
+- Migrations `20261204120000`, `20261204130000` and `20261204140000` create the billing tables, the role `onepass_mailbox_billing` and the jobs `onepass-billing-purge` (03:23 UTC) and `onepass-billing-seats` (04:23 UTC, `POST /org-billing/v1/cron/seats` with the Vault `mailbox_functions_url` and `mailbox_cron_key`, same as mailbox-gc). Neither job is named `onepass-mailbox-*`.
+- Role password, from a file, never a command line, like the other roles: `alter role onepass_mailbox_billing login password '...'` (`scripts/hosted-admin.sh` or `supabase db query --linked -f`). The function connects with it through the pooler (port 6543, user `onepass_mailbox_billing.<ref>`).
+- Secrets (`supabase secrets set --env-file`, never echoed): `STRIPE_SECRET_KEY` (`sk_test_...`; a live key is refused unless `ORG_BILLING_LIVE=true`), `STRIPE_WEBHOOK_SECRET`, `ORG_BILLING_DB_URL` (role above), `ORG_BILLING_SEAL_KEY` (base64 of 32 random bytes; it seals the invite code at rest, losing it loses unclaimed codes), `MAILBOX_CRON_KEY` (the Vault `mailbox_cron_key`), `ORG_BILLING_SUCCESS_URL`, `ORG_BILLING_CANCEL_URL`, `MAILBOX_PUBLIC_URL` (the server address shown to the buyer, exactly the hosted one). Optional `STRIPE_PRICE_BUSINESS` (Price lookup key, `cleon_business_annual` by default).
+- Deploy: `supabase functions deploy org-billing --no-verify-jwt`. The function refuses to start when a secret is missing.
+- Stripe objects, once per Stripe account:
+  ```
+  STRIPE_SECRET_KEY=sk_test_... deno run --allow-env --allow-net scripts/stripe-setup.ts \
+    --webhook-url https://<ref>.supabase.co/functions/v1/org-billing/v1/stripe/webhook
+  ```
+  It finds or creates the product "Cléon Business" and the Price (7200 cents USD a year per unit, lookup key `cleon_business_annual`), and creates the webhook endpoint for `checkout.session.completed` and `customer.subscription.created`, `.updated`, `.deleted`. The signing secret is printed once: set it as `STRIPE_WEBHOOK_SECRET`. `--dry-run` prints the parameters without network or key. A live key needs `--live`.
+- Customer portal: configure it in the Stripe dashboard (Settings > Billing > Customer portal): update payment method, view invoices, cancel at period end. Seat counts are not editable there: they follow the roster (daily sync, increases invoiced at once, decreases without credit).
+- Replay an event: Stripe dashboard > Developers > Events > the event > Resend to the endpoint. Processing is idempotent (an event is marked only once processed, `stripe_events` keeps 30 days). To force a seat sync now: `curl -X POST -H "Authorization: Bearer $KEY" <functions base>/org-billing/v1/cron/seats` with the cron key from a file.
+- Grace: a canceled subscription keeps Business until `grace_until` (end of period + 14 days). Logs never carry an invite code, a key or an email.
+- Stripe retry setting (once per Stripe account, dashboard Settings > Billing > Subscriptions and emails > Manage failed payments): "If all retries for a payment fail" must be **cancel the subscription**. "Mark the subscription as unpaid" or "leave it past due" keeps Business forever: `unpaid` maps to `past_due`, which grants Business (spec D5), and the subscription never ends, so no grace starts.
+- Seat decreases wait for the renewal (ruling R10): the daily sync raises the Stripe quantity at once (prorated, invoiced now) but lowers it only in the last 2 days before the period end (no proration), so the next yearly invoice follows the roster. Until then Stripe and `seats_billed` keep the higher count already paid.
+
+### Reattach a canceled organisation to a new subscription
+
+A canceled organisation stays canceled: a new purchase on the Business page makes a new subscription, a new `org_billing` row and a new one-use code that would create a second, empty organisation. When the admin buys again to keep the existing organisation, move the new subscription onto the old row and delete the new row and its invitation, in one transaction, before the new code is used.
+
+1. Find the two rows. The old one by its Stripe customer (the dashboard finds it by email) or by its org mailbox; the new one by the `cs_` id of the new checkout (dashboard > Payments > the payment > Checkout session):
+   ```sql
+   select id, stripe_customer, stripe_subscription, status, grace_until, encode(org_mailbox, 'hex') as org, checkout_session
+   from onepass_mailbox.org_billing
+   where stripe_customer in ('cus_OLD', 'cus_NEW') or checkout_session = 'cs_NEW';
+   ```
+   The old row must be `canceled` with an `org_mailbox`; the new row must have `org_mailbox` null (its code not used yet). If the new code already created an organisation, stop: that is a second organisation, handled by hand with the admin.
+2. Put the two values in this file and run it as the owner (`scripts/hosted-admin.sh` or `supabase db query --linked -f`). It turns on maintenance mode for its transaction (the invites policy needs it, as in `hosted-admin.sh`), locks both rows, fails as a whole if either is not as expected (`select ... into strict`), deletes the new row before the update (customer, subscription and session are unique), and removes the new invitation so the new code can no longer create anything:
+   ```sql
+   begin;
+   do $$
+   declare
+       v_old uuid := 'OLD_BILLING_ID';   -- org_billing.id of the canceled organisation
+       v_session text := 'cs_NEW';       -- checkout session of the new purchase
+       o onepass_mailbox.org_billing%rowtype;
+       n onepass_mailbox.org_billing%rowtype;
+   begin
+       -- Maintenance mode for this transaction: the invites policy lets the owner touch only the
+       -- current invite otherwise (as in scripts/hosted-admin.sh).
+       perform set_config('onepass.maintenance', 'on', true);
+       select * into strict o from onepass_mailbox.org_billing
+       where id = v_old and status = 'canceled' and org_mailbox is not null for update;
+       select * into strict n from onepass_mailbox.org_billing
+       where checkout_session = v_session and org_mailbox is null and id <> o.id for update;
+       delete from onepass_mailbox.org_billing where id = n.id;
+       delete from onepass_mailbox.invites where token_hash = n.invite_hash and plan = 'org';
+       update onepass_mailbox.org_billing
+       set stripe_customer = n.stripe_customer,
+           stripe_subscription = n.stripe_subscription,
+           status = n.status,
+           seats_billed = n.seats_billed,
+           period_end = n.period_end,
+           grace_until = null,
+           checkout_session = n.checkout_session,
+           invite_sealed = null,
+           updated_at = now()
+       where id = o.id;
+   end
+   $$;
+   commit;
+   ```
+3. Check: the old row now shows the new subscription and `active`, the new row and its invitation are gone. The welcome page of the new session answers "already created", the members' apps get Business back at their next hourly read, and later webhooks and the seat sync of the new subscription land on the old row. Tell the admin the code shown on the welcome page is void.
+
+### Periodic check: paid subscriptions without an organisation
+
+An org mailbox that is deleted sets `org_billing.org_mailbox` to null (`on delete set null`); the seat sync then skips the row and the customer keeps paying for an organisation that no longer exists. Run monthly, as the owner:
+
+```sql
+select id, stripe_customer, stripe_subscription, status, period_end, created_at
+from onepass_mailbox.org_billing
+where org_mailbox is null and status <> 'canceled' and invite_sealed is null;
+```
+
+A row with `invite_sealed` still set is a code not used yet (or within its 30 days): not a problem. Any row returned is a live subscription with no organisation: cancel it in the Stripe dashboard (or refund, with the owner's decision) and tell the customer.
+
 ## Troubleshooting
 
 ### Revoked credentials and the credential row cap

@@ -38,7 +38,7 @@ private struct OrgEntryPage: View {
                 .accessibilityIdentifier("org.entry.join")
                 if OrgConsole.isConsoleDevice {
                     Button {
-                        Task { await model.presentOrgSheet(.create(nil)) }
+                        Task { await model.presentOrgSheet(.create(nil, prefill: nil)) }
                     } label: {
                         Label("org.create.title", systemImage: "building.2")
                     }

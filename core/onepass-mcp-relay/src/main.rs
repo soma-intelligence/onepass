@@ -33,7 +33,7 @@ use std::process::ExitCode;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
 const USAGE: &str = "usage: onepass-mcp --socket <path>\n       onepass-mcp approve --action <text> [--detail <label>=<value>]... [--reason <text>] [--wait] [--timeout <seconds>] [--socket <path>]\n       onepass-mcp install|uninstall --client <claude-code|claude-desktop|codex|cursor> [--dry-run] [--force] [--with-docs] [--home <dir>] [--socket <path>]";
@@ -207,6 +207,26 @@ fn hello() -> RelayToApp {
 /// How often a relay without the app tries the socket again.
 #[cfg(unix)]
 const RETRY: Duration = Duration::from_secs(2);
+/// Longest wait between two tries after connections the app kept closing.
+#[cfg(unix)]
+const RETRY_MAX: Duration = Duration::from_secs(30);
+/// A connection that lasted less than this counts as refused: the next try
+/// waits, longer each time, instead of starting at once.
+#[cfg(unix)]
+const SHORT_LIVED: Duration = Duration::from_secs(5);
+
+/// The wait before the next try after `quick_drops` connections in a row
+/// that the app closed within `SHORT_LIVED`: none after a connection that
+/// lived (a relaunched app may already listen), then `RETRY` doubling up to
+/// `RETRY_MAX`.
+#[cfg(unix)]
+fn retry_after(quick_drops: u32) -> Duration {
+    if quick_drops == 0 {
+        return Duration::ZERO;
+    }
+    let doubled = RETRY.saturating_mul(1u32 << quick_drops.saturating_sub(1).min(4));
+    doubled.min(RETRY_MAX)
+}
 
 /// What a tool call gets while the app is away.
 const AWAY: &str = "OnePass is locked or not running. Unlock it, then try again.";
@@ -273,6 +293,12 @@ struct Session {
     client_ended: bool,
     told_away: bool,
     workers: Vec<JoinHandle<()>>,
+    /// When the live connection opened.
+    connected_at: Option<Instant>,
+    /// Connections in a row the app closed within `SHORT_LIVED`.
+    quick_drops: u32,
+    /// No try before this instant (after connections the app kept closing).
+    next_try: Option<Instant>,
 }
 
 #[cfg(unix)]
@@ -318,6 +344,7 @@ impl Session {
             }
         }
         self.conn = Some(conn);
+        self.connected_at = Some(Instant::now());
         self.told_away = false;
         if self.handshake_done {
             eprintln!("onepass-mcp: connected to OnePass again");
@@ -516,18 +543,24 @@ fn relay(socket: PathBuf, hello: RelayToApp) -> Result<(), String> {
         client_ended: false,
         told_away: false,
         workers: Vec::new(),
+        connected_at: None,
+        quick_drops: 0,
+        next_try: None,
     };
     s.connect();
     let result = loop {
         let wait = if s.conn.is_some() || s.client_ended {
             Duration::from_secs(3600)
         } else {
-            RETRY
+            s.next_try
+                .map_or(RETRY, |t| t.saturating_duration_since(Instant::now()).max(Duration::from_millis(10)))
         };
         let event = match inbox.recv_timeout(wait) {
             Ok(e) => e,
             Err(RecvTimeoutError::Timeout) => {
-                if s.conn.is_none() && !s.client_ended {
+                let due = s.next_try.is_none_or(|t| Instant::now() >= t);
+                if s.conn.is_none() && !s.client_ended && due {
+                    s.next_try = None;
                     s.connect();
                 }
                 continue;
@@ -549,13 +582,21 @@ fn relay(socket: PathBuf, hello: RelayToApp) -> Result<(), String> {
             }
             Event::App(g, msg) if s.is_current(g) => s.app(msg),
             Event::AppGone(g) if s.is_current(g) => {
+                let lived = s.connected_at.take().map_or(Duration::ZERO, |t| t.elapsed());
+                s.quick_drops = if lived < SHORT_LIVED { s.quick_drops.saturating_add(1) } else { 0 };
                 if let Err(e) = s.app_gone() {
                     Err(e)
                 } else if s.client_ended {
                     break Ok(());
                 } else {
-                    // A relaunched app may already listen.
-                    s.connect();
+                    let wait = retry_after(s.quick_drops);
+                    if wait.is_zero() {
+                        // A relaunched app may already listen.
+                        s.connect();
+                    } else {
+                        // The app keeps closing at once (refused, full): never a tight loop.
+                        s.next_try = Some(Instant::now() + wait);
+                    }
                     Ok(())
                 }
             }
@@ -732,5 +773,16 @@ mod tests {
         ] {
             assert_eq!(socket_arg(&args(bad)), None, "{bad:?}");
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_relay_the_app_keeps_closing_waits_longer_each_time() {
+        assert_eq!(retry_after(0), Duration::ZERO);
+        assert_eq!(retry_after(1), Duration::from_secs(2));
+        assert_eq!(retry_after(2), Duration::from_secs(4));
+        assert_eq!(retry_after(3), Duration::from_secs(8));
+        assert_eq!(retry_after(5), Duration::from_secs(30));
+        assert_eq!(retry_after(u32::MAX), Duration::from_secs(30));
     }
 }

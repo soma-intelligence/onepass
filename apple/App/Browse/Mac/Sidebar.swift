@@ -930,8 +930,29 @@ struct SidebarMaterial: NSViewRepresentable {
     }
 }
 
+/// Height of the window's title bar and toolbar, for the columns that run under it (the sidebar
+/// column does not report it as a safe area on macOS 26 and later).
+///
+/// Measured again whenever the window's layout can change, not only when this view is laid out:
+/// a display that sleeps, wakes or is reconnected (a MacBook lid closed on an external screen)
+/// leaves the window's layout rectangle empty for a moment, and a value read then used to stay
+/// until the next resize (columns pushed out of the window, the list under the search field). A
+/// reading that cannot be a title bar is ignored and the last good one kept.
 struct TitlebarHeightReader: NSViewRepresentable {
     @Binding var height: CGFloat
+
+    /// No title bar of ours is taller (title bar, toolbar and a tab row fit in far less).
+    static let plausible: ClosedRange<CGFloat> = 0...200
+
+    /// The title bar's height from the content view's height and the window's layout rectangle, or
+    /// nil when the window is in a transient state (empty layout rectangle, or a result no title
+    /// bar can have).
+    static func barHeight(contentHeight: CGFloat, layoutRect: CGRect) -> CGFloat? {
+        guard contentHeight > 0, layoutRect.width > 0, layoutRect.height > 0 else { return nil }
+        // No title bar over the content (full screen without toolbar): no offset.
+        let top = max(0, contentHeight - layoutRect.maxY)
+        return plausible.contains(top) ? top : nil
+    }
 
     func makeNSView(context: Context) -> ReaderView {
         let view = ReaderView()
@@ -939,26 +960,95 @@ struct TitlebarHeightReader: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ nsView: ReaderView, context: Context) {}
+    func updateNSView(_ nsView: ReaderView, context: Context) {
+        nsView.scheduleReport()
+    }
 
     final class ReaderView: NSView {
         var onChange: ((CGFloat) -> Void)?
+        private var layoutObservation: NSKeyValueObservation?
+        private var observers: [NSObjectProtocol] = []
+        private var reportPending = false
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            report()
+            watch(window)
+            scheduleReport()
         }
 
         override func layout() {
             super.layout()
-            report()
+            scheduleReport()
+        }
+
+        /// The window's own changes (layout rectangle, size, screen) and the displays' (sleep, wake,
+        /// a screen added or removed) all measure again.
+        private func watch(_ window: NSWindow?) {
+            layoutObservation = nil
+            observers.forEach { NotificationCenter.default.removeObserver($0) }
+            observers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
+            observers = []
+            guard let window else { return }
+            layoutObservation = window.observe(\.contentLayoutRect, options: [.new]) { [weak self] _, _ in
+                DispatchQueue.main.async { self?.scheduleReport() }
+            }
+            let center = NotificationCenter.default
+            for name in [
+                NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification,
+                NSWindow.didChangeBackingPropertiesNotification, NSWindow.didEndLiveResizeNotification,
+                NSWindow.didBecomeKeyNotification, NSWindow.didDeminiaturizeNotification,
+                NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification,
+            ] {
+                observers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.scheduleReport() }
+                })
+            }
+            observers.append(center.addObserver(
+                forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+            ) { [weak self] _ in MainActor.assumeIsolated { self?.scheduleReport() } })
+            let workspace = NSWorkspace.shared.notificationCenter
+            for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
+                observers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.scheduleReport() }
+                })
+            }
+        }
+
+        /// Once per run loop turn, after the window has settled.
+        func scheduleReport() {
+            guard !reportPending else { return }
+            reportPending = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.reportPending = false
+                self.report()
+            }
         }
 
         private func report() {
             guard let window, let content = window.contentView else { return }
-            // No title bar over the content (full screen without toolbar): no offset.
-            let top = max(0, content.bounds.height - window.contentLayoutRect.maxY)
-            DispatchQueue.main.async { [onChange] in onChange?(top) }
+            let fromLayout = TitlebarHeightReader.barHeight(
+                contentHeight: content.bounds.height, layoutRect: window.contentLayoutRect)
+            // macOS 27.3: the layout rectangle may cover the whole window under a see-through
+            // toolbar. The title bar's own container (traffic lights and toolbar) gives the height.
+            let fromTitlebar = Self.titlebarContainerHeight(window)
+            guard let top = [fromLayout, fromTitlebar].compactMap({ $0 }).max() else { return }
+            onChange?(top)
+        }
+
+        /// The height of the view that holds the traffic lights and the toolbar, when it is shown.
+        private static func titlebarContainerHeight(_ window: NSWindow) -> CGFloat? {
+            guard !window.styleMask.contains(.fullScreen),
+                let container = window.standardWindowButton(.closeButton)?.superview?.superview,
+                !container.isHidden
+            else { return nil }
+            let height = container.frame.height
+            return height > 0 && TitlebarHeightReader.plausible.contains(height) ? height : nil
+        }
+
+        isolated deinit {
+            observers.forEach { NotificationCenter.default.removeObserver($0) }
+            observers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
         }
     }
 }

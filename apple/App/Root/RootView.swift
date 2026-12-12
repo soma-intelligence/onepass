@@ -132,6 +132,12 @@ struct RootView: View {
                 // once the vault is open.
                 if OrgConsole.isJoinLink(url) {
                     model.handle(.orgJoin(url.absoluteString))
+                } else if let create = OrgCreateLink(url: url, hosted: MailboxEndpoints.hosted()) {
+                    model.handle(.orgCreate(create))
+                } else if OrgCreateLink.isCreateLink(url) {
+                    // A create link this build refuses (malformed code, another server): said,
+                    // not silently dropped. The link itself is never logged.
+                    model.showToast(String(localized: "org.create.badLink"), kind: .error)
                 } else if let link = OnePassLink(url: url) {
                     model.open(link)
                 } else if OtpLink.handles(url) {
@@ -169,7 +175,7 @@ struct RootView: View {
             .sheet(item: Binding(get: { model.orgSheet }, set: { model.orgSheet = $0 })) { sheet in
                 switch sheet {
                 case .join(let invite, let look): OrgJoinSheet(invite: invite, look: look)
-                case .create(let look): OrgCreateSheet(look: look)
+                case .create(let look, let prefill): OrgCreateSheet(look: look, prefill: prefill)
                 }
             }
             // The one paywall of Cleon Pro, opened by `AppModel.unlock(_:)` (`PaywallHost`).

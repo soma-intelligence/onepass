@@ -24,6 +24,13 @@ struct AddingAccount: Equatable {
     let signIn: Bool
 }
 
+/// An added account of this iCloud whose Secret Key is in iCloud Keychain, offered on the first
+/// screen of a new device. `owner`: the first name stored beside the key.
+struct ICloudFoundAccount: Identifiable, Equatable, Sendable {
+    let id: String
+    let owner: String?
+}
+
 extension AppModel {
     private static var accountsLog: Logger { Logger(subsystem: "me.somalabs.onepass", category: "accounts") }
 
@@ -225,6 +232,53 @@ extension AppModel {
             }
             showToast(error.message, kind: .error)
         }
+    }
+
+    // MARK: - Accounts found in iCloud
+
+    /// The added accounts of this iCloud (zones `OnePass.<id>`) that this device does not have and
+    /// whose Secret Key is in iCloud Keychain: the first screen offers them beside the main account.
+    /// Empty on any doubt (no iCloud, no synced key store, a zone list refused).
+    func iCloudAddedAccounts() async -> [ICloudFoundAccount] {
+        #if ONEPASS_CLOUDKIT
+        guard cloudKitEnabled, let synced = session.environment.syncedSecretKeys else { return [] }
+        let known = Set(accounts.profiles.compactMap(\.accountID))
+        guard let zones = try? await CloudKitRemote.accountZones(containerIdentifier: Self.cloudKitContainer)
+        else { return [] }
+        return await Task.detached {
+            zones.filter { !known.contains($0) }.compactMap { id -> ICloudFoundAccount? in
+                guard var key = try? synced.read(accountID: id) else { return nil }
+                key.resetBytes(in: 0..<key.count)
+                return ICloudFoundAccount(id: id, owner: try? synced.owner(accountID: id))
+            }
+        }.value
+        #else
+        return []
+        #endif
+    }
+
+    /// Opens on this device an added account found in iCloud: its slot, its zone fetched, its Secret
+    /// Key from iCloud Keychain and `password`. The account shown does not change. On any failure the
+    /// slot goes and the error is thrown (a wrong password: `VaultError.restoreMessage` says so).
+    func joinICloudAccount(_ found: ICloudFoundAccount, position: Int, password: SecretBytes) async throws {
+        let colors: [FfiAccountColor] = [.green, .orange, .purple, .pink, .teal, .indigo]
+        let label = found.owner ?? String(localized: "Compte \(position + 2)")
+        let slot = try accounts.beginAdding(kind: .personal, label: label, color: colors[position % colors.count])
+        do {
+            guard let added = accounts.session(for: slot), let sync = accountLink.syncs[slot],
+                let coordinator = await sync.attach(accountID: found.id)
+            else { throw OnePassError.Store }
+            guard try await coordinator.remoteHasAccount() else { throw OnePassError.Store }
+            await added.reload()
+            try await added.restoreFromICloudKeychain(password: password)
+            try accounts.finishAdding(slot)
+        } catch {
+            stopAccountTasks(slot)
+            forgetAccountLinks(slot)
+            accounts.cancelAdding(slot)
+            throw error
+        }
+        settingsChanged()
     }
 
     /// Takes an added account off this device (M8), after the user confirmed.

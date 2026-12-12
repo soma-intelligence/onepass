@@ -53,6 +53,7 @@ struct ItemsTab: View {
             }
             SyncRefusalSection()
             AccountChangedSection()
+            SyncProblemSection(surface: .items)
             Section {
                 if vaultsOpen {
                     ForEach(session.vaults, id: \.id) { vault in
@@ -157,6 +158,7 @@ struct ItemsTab: View {
         .background(PhoneBackground())
         .navigationTitle("Éléments")
         .navigationBarTitleDisplayMode(.large)
+        .syncNoticeSurface(.items)
         .toolbar {
             PhoneRootToolbar {
                 Section("common.show") {

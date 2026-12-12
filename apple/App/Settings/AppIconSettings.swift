@@ -1,4 +1,5 @@
 #if os(iOS)
+import DesignBridgeKit
 import DesignKit
 import OSLog
 import SwiftUI
@@ -61,7 +62,7 @@ struct AppIconSection: View {
                     }
                 }
                 .padding(.vertical, Theme.Space.s)
-                .sensoryFeedback(.selection, trigger: current)
+                .dbHaptic(.selection, trigger: current)
             } header: {
                 HStack(spacing: Theme.Space.s) {
                     SettingsHeader("settings.appIcon")

@@ -1,3 +1,4 @@
+import DesignBridgeKit
 import DesignKit
 #if os(iOS)
 import CoreMotion
@@ -342,7 +343,7 @@ struct DetailRow<Value: View, Accessory: View, MenuItems: View>: View {
         .contentShape(.rect)
         #if os(iOS)
         .onTapGesture { copy() }
-        .sensoryFeedback(.success, trigger: copies)
+        .dbHaptic(.success, trigger: copies)
         .task(id: copies) {
             guard copies > 0 else { return }
             try? await Task.sleep(for: Motion.copiedHold)
@@ -599,7 +600,7 @@ struct ValueRow<Accessory: View>: View {
         .onDisappear { if revealed { setRevealed(false) } }
         .onChange(of: concealToken) { if revealed { setRevealed(false) } }
         #if os(iOS)
-        .sensoryFeedback(.impact(weight: .medium), trigger: held) { _, now in now }
+        .dbHaptic(trigger: held) { _, now in now ? .commit : nil }
         // Folding the phone hides whatever was shown.
         .onChange(of: sizeClass) {
             held = false
@@ -832,7 +833,7 @@ struct WebsiteRow: View {
             #elseif os(iOS)
             .padding(.vertical, -10)
             .padding(.trailing, -10)
-            .sensoryFeedback(.success, trigger: copies)
+            .dbHaptic(.success, trigger: copies)
             .task(id: copies) {
                 guard copies > 0 else { return }
                 try? await Task.sleep(for: Motion.copiedHold)

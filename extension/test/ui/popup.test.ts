@@ -122,7 +122,18 @@ describe("popup", () => {
     await handle.settled();
     button(r, "Les codes sont identiques").click();
     await handle.settled();
-    expect(w.types()).toEqual(["popup_status", "popup_pair_auto", "popup_pair_start", "popup_pair_approve", "popup_status", "popup_suggestions", "popup_pending"]);
+    // Each load sends its three reads together; the list's two are used only on an open vault.
+    expect(w.types()).toEqual([
+      "popup_status",
+      "popup_suggestions",
+      "popup_pending",
+      "popup_pair_auto",
+      "popup_pair_start",
+      "popup_pair_approve",
+      "popup_status",
+      "popup_suggestions",
+      "popup_pending",
+    ]);
     expect(text(r)).toContain("Suggestions pour atlas-cloud.test");
   });
 

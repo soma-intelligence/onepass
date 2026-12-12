@@ -37,7 +37,15 @@ insert into t_allow (role, signature) values
     ('onepass_mailbox_janitor', 'onepass_mailbox.gc_take(integer)'),
     ('onepass_mailbox_janitor', 'onepass_mailbox.gc_done(bytea,text)'),
     ('onepass_mailbox_janitor', 'onepass_mailbox.push_take(integer)'),
-    ('onepass_mailbox_janitor', 'onepass_mailbox.push_forget(bytea,bytea)');
+    ('onepass_mailbox_janitor', 'onepass_mailbox.push_forget(bytea,bytea)'),
+    ('onepass_mailbox_billing', 'onepass_mailbox.billing_record_checkout(text,text,text,text,integer,timestamp with time zone,bytea,bytea)'),
+    ('onepass_mailbox_billing', 'onepass_mailbox.billing_apply_subscription(text,text,integer,timestamp with time zone,timestamp with time zone)'),
+    ('onepass_mailbox_billing', 'onepass_mailbox.billing_event_seen(text)'),
+    ('onepass_mailbox_billing', 'onepass_mailbox.billing_event_known(text)'),
+    ('onepass_mailbox_billing', 'onepass_mailbox.billing_claim(text)'),
+    ('onepass_mailbox_billing', 'onepass_mailbox.billing_standing(bytea)'),
+    ('onepass_mailbox_billing', 'onepass_mailbox.billing_seat_jobs()'),
+    ('onepass_mailbox_billing', 'onepass_mailbox.billing_set_seats(text,integer)');
 
 -- The allowlist names real functions (a typo would allow nothing and hide it).
 select onepass_test.ok(
@@ -66,7 +74,7 @@ select onepass_test.ok(
         select 1
         from pg_proc p,
              unnest(array['public', 'anon', 'authenticated', 'service_role',
-                          'onepass_mailbox_api', 'onepass_mailbox_janitor']) r
+                          'onepass_mailbox_api', 'onepass_mailbox_janitor', 'onepass_mailbox_billing']) r
         where p.pronamespace = 'onepass_mailbox'::regnamespace
           and (case when r = 'public'
                     then p.proacl is null or exists (select 1 from unnest(p.proacl) a where a::text like '=%')
@@ -110,6 +118,10 @@ select onepass_test.ok(
     (select bool_and(has_function_privilege('onepass_mailbox_janitor', w.signature::regprocedure, 'execute'))
      from t_allow w where w.role = 'onepass_mailbox_janitor'),
     'janitor_functions_are_granted');
+select onepass_test.ok(
+    (select bool_and(has_function_privilege('onepass_mailbox_billing', w.signature::regprocedure, 'execute'))
+     from t_allow w where w.role = 'onepass_mailbox_billing'),
+    'billing_functions_are_granted');
 -- maintenance() runs as postgres (pg_cron), never through a login role.
 select onepass_test.ok(
     (select bool_and(not has_function_privilege(r, 'onepass_mailbox.maintenance(timestamp with time zone)'::regprocedure, 'execute'))

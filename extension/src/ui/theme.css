@@ -823,6 +823,15 @@ button.account:hover { background: var(--glass); }
 .pp-list { padding: 0 var(--space-s); display: flex; flex-direction: column; gap: var(--space-xxs); overflow-y: auto; }
 .pp-list .row { min-height: var(--row-h); gap: var(--space-m); padding: var(--space-s) var(--space-m); border-radius: var(--r-control); }
 .pp-list .row[aria-selected="true"] { background: var(--accent-soft); }
+/* Skeleton of the list while the worker answers (popup-boot.ts): the last popup's shape. */
+.sk { display: block; border-radius: var(--r-chip); background: var(--hover); animation: sk-pulse 1.2s ease-in-out infinite alternate; }
+.sk-title { width: 55%; height: var(--space-m); }
+.sk-row { pointer-events: none; }
+.sk-tile { width: var(--control-s); height: var(--control-s); flex-shrink: 0; border-radius: var(--r-control); }
+.sk-row .stack { flex-grow: 1; gap: var(--space-xs); }
+.sk-t1 { width: 70%; height: var(--space-m); }
+.sk-t2 { width: 45%; height: var(--space-s); }
+@keyframes sk-pulse { from { opacity: 1; } to { opacity: .45; } }
 .pp-empty { margin: 0; padding: var(--space-s) var(--space-l); font-size: var(--type-body); color: var(--text2); }
 .verified { margin: var(--space-m); margin-top: auto; padding: var(--space-m) var(--space-m); border-radius: var(--r-m); background: var(--glass); border: 1px solid var(--hair); display: flex; gap: var(--space-s); align-items: flex-start; font-size: var(--type-footnote); line-height: 1.45; color: var(--text2); }
 .verified .glyph { color: var(--ok); margin-top: 1px; }

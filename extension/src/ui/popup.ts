@@ -24,6 +24,7 @@ import {
 } from "../shared/ui";
 import {
   accountNotes,
+  type Result,
   type Send,
   type Timers,
   call,
@@ -62,6 +63,7 @@ import {
   parseTotp,
   parseValue,
 } from "./parse";
+import { type PopupCacheStore, SKELETON_MAX_ROWS, popupCacheStore, resilientSend } from "./popup-boot";
 
 export interface PopupDeps {
   send: Send;
@@ -75,6 +77,8 @@ export interface PopupDeps {
   };
   /** Closes the popup (window.close in the extension): the setup card then has the page. */
   close?: () => void;
+  /** The last popup's shape (popup-boot.ts), drawn before the worker answers. */
+  cache?: PopupCacheStore;
 }
 
 /** Choices of the profile used on pages (the worker reads it, generate.ts). */
@@ -414,14 +418,19 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
   let unlocking = false;
   /** The native vault said unlocked once and the bridge still said locked: no second round. */
   let nativeSettled = false;
+  let vaultAsked: Promise<Result<NativeVaultState>> | null = null;
 
   /**
    * Locked. iOS (IOSSAF-01): the native vault of the Safari handler answers, and the popup turns
    * into the unlock sheet (the menu's). Elsewhere it has none: "Déverrouiller dans Cleon".
    */
   function renderLocked(): Promise<void> {
+    deps.cache?.write({ shell: "locked", rows: 0 });
+    // The native vault read the first load sent with the status, when the last popup was locked.
+    const asked = vaultAsked ?? call(deps.send, { type: "popup_vault" }, parseNativeVaultState);
+    vaultAsked = null;
     return track(
-      call(deps.send, { type: "popup_vault" }, parseNativeVaultState).then((r) => {
+      asked.then((r) => {
         if (r.ok && r.value.locked) return renderUnlockSheet(r.value);
         if (r.ok && !nativeSettled) {
           nativeSettled = true;
@@ -613,6 +622,10 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
       const q = input.value;
       searchTimer = timers.setTimeout(() => void track(search(q)), SEARCH_DEBOUNCE_MS);
     });
+    // Typed into the shell's field before the list came: kept, and searched.
+    const early = container.querySelector<HTMLInputElement>("input[data-early]");
+    const typed = early?.value ?? "";
+    const hadFocus = early !== null && early.ownerDocument.activeElement === early;
     const genLabel = t("popup.passwordGenerator");
     const genBtn = h(
       "button",
@@ -646,6 +659,11 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
     );
     renderSide();
     if (view === "none") renderIdleMain();
+    if (typed !== "") {
+      input.value = typed;
+      void track(search(typed));
+    }
+    if (hadFocus) input.focus();
   }
 
   function renderIdleMain(): void {
@@ -1207,12 +1225,19 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
   // ---- load ----
   async function load(): Promise<void> {
     stopTotp();
-    const r = await call(deps.send, { type: "popup_status" }, parseStatus);
+    // The three reads leave together (one wait, not three in a row); the list's two are used only
+    // when the status says the vault is open. The worker opens one session for all of them.
+    const statusAsked = call(deps.send, { type: "popup_status" }, parseStatus);
+    const suggestionsAsked = call(deps.send, { type: "popup_suggestions" }, parseSuggestions);
+    const pendingAsked = call(deps.send, { type: "popup_pending" }, parsePending);
+    const r = await statusAsked;
     if (!r.ok) {
+      vaultAsked = null;
       if (r.code === "unpaired") renderUnpaired();
       else if (r.code === "host_missing") renderHostMissing();
       else if (r.code === "locked") await renderLocked();
       else renderError(r.code);
+      if (r.code !== "locked") deps.cache?.write(null);
       return;
     }
     status = r.value;
@@ -1223,20 +1248,71 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
       if (connected) toast(t("popup.connectedToOnepass"));
       return;
     }
-    const s = await call(deps.send, { type: "popup_suggestions" }, parseSuggestions);
+    vaultAsked = null;
+    const [s, p] = await Promise.all([suggestionsAsked, pendingAsked]);
     if (!s.ok) return handleError(s.code);
     domain = s.value.domain;
     suggestions = s.value.items;
     plan = s.value.plan ?? null;
-    const p = await call(deps.send, { type: "popup_pending" }, parsePending);
     waiting = p.ok ? p.value : [];
     results = null;
     view = "none";
     renderMain();
+    deps.cache?.write({ shell: "main", rows: suggestions.length });
     if (connected) toast(t("popup.connectedToOnepass"));
   }
 
-  center(mark("l"));
+  /**
+   * The last popup's shape before any answer: the list at its full size with skeleton rows and a
+   * search field that already takes what is typed (renderMain keeps it), or the neutral mark.
+   */
+  function renderShell(): void {
+    const last = deps.cache?.read() ?? null;
+    if (last?.shell === "locked") {
+      // Its unlock sheet may come from the native vault (iOS): asked now, with the status.
+      vaultAsked = call(deps.send, { type: "popup_vault" }, parseNativeVaultState);
+    }
+    if (last?.shell !== "main") {
+      center(mark("l"));
+      return;
+    }
+    const placeholder = t("popup.searchOnepass");
+    const input = h("input", {
+      attrs: { type: "search", placeholder, "aria-label": placeholder, maxlength: "256", "data-early": "" },
+    });
+    const rows = Math.min(Math.max(last.rows, 1), SKELETON_MAX_ROWS);
+    compact(false);
+    mount(
+      container,
+      h(
+        "div",
+        { class: "pp-head" },
+        h("span", { class: "brand" }, mark("m"), "Cleon"),
+        h("label", { class: "search glass" }, icon("search", 14), input),
+      ),
+      h(
+        "div",
+        { class: "pp-body", attrs: { "aria-busy": "true" } },
+        h(
+          "aside",
+          { class: "pp-side glass" },
+          h("div", { class: "pp-side-title" }, h("span", { class: "sk sk-title" })),
+          h(
+            "div",
+            { class: "pp-list" },
+            ...Array.from({ length: rows }, () =>
+              h("div", { class: "row sk-row", attrs: { "aria-hidden": "true" } }, h("span", { class: "sk sk-tile" }), h("span", { class: "stack" }, h("span", { class: "sk sk-t1" }), h("span", { class: "sk sk-t2" }))),
+            ),
+          ),
+        ),
+        h("section", { class: "pp-main" }),
+      ),
+      srOnly(t("popup.connecting")),
+    );
+    input.focus();
+  }
+
+  renderShell();
   // A pairing in progress dies with the popup.
   addEventListener("pagehide", () => void deps.send({ type: "popup_pair_cancel" }).catch(() => undefined));
   const ready = load();
@@ -1256,6 +1332,18 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
 
 if (typeof document !== "undefined" && ext?.runtime?.id) {
   const root = document.getElementById("root");
-  if (root) mountPopup(root, { send: (m) => ext.runtime.sendMessage(m), storage: ext.storage.local });
+  if (root) {
+    let shape: Storage | null = null;
+    try {
+      shape = window.localStorage;
+    } catch {
+      // No localStorage (a private profile may refuse it): no shape, the neutral mark.
+    }
+    mountPopup(root, {
+      send: resilientSend((m) => ext.runtime.sendMessage(m), realTimers),
+      storage: ext.storage.local,
+      cache: popupCacheStore(shape),
+    });
+  }
   if (__LAB_RECORDER__) void import("../dev/recorder-ui").then((m) => m.default(document));
 }

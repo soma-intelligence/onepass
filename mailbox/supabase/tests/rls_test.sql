@@ -10,8 +10,8 @@ grant select on t_tables to public;
 
 select onepass_test.ok(
     (select array_agg(name order by name) from t_tables) = array[
-        'blob_graves', 'blobs', 'credentials', 'drop_heads', 'drops', 'invites', 'locators', 'mailboxes', 'nonces', 'plans', 'push_queue', 'push_targets',
-        'rate', 'rdv_chunks', 'rdv_sessions', 'records', 'settings', 'used_tickets'],
+        'blob_graves', 'blobs', 'credentials', 'drop_heads', 'drops', 'invites', 'locators', 'mailboxes', 'nonces', 'org_billing', 'plans', 'push_queue', 'push_targets',
+        'rate', 'rdv_chunks', 'rdv_sessions', 'records', 'settings', 'stripe_events', 'used_tickets'],
     'tables_of_spec_4_5');
 
 -- Roles.

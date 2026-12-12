@@ -453,3 +453,67 @@ describe("Session: a session that died under a request", () => {
     expect(clients[0]?.requests).toHaveLength(1);
   });
 });
+
+describe("Session: a session that stalls under a read (stallMs)", () => {
+  /** Clients in order; the first one takes every request and never answers. */
+  function silentFirst(store: Store) {
+    const clients: FakeClient[] = [];
+    const s = new Session({
+      store,
+      sleep: async () => undefined,
+      newClient: () => {
+        const first = clients.length === 0;
+        const c = new FakeClient((req) => {
+          if (first) return new Promise(() => undefined);
+          return req.op === "status" ? { locked: false, account: "A", vaults: 1 } : { items: [] };
+        });
+        clients.push(c);
+        return c;
+      },
+    });
+    return { s, clients };
+  }
+
+  it("the silent session is dropped and the read answered by a fresh one", async () => {
+    const { store } = await paired();
+    const { s, clients } = silentFirst(store);
+    await s.getClient();
+    expect(await s.request({ op: "status" }, { stallMs: 5 })).toEqual({ locked: false, account: "A", vaults: 1 });
+    expect(clients).toHaveLength(2);
+    expect(clients[0]?.closed).toBe(true);
+    expect(clients[1]?.requests.map((r) => r.op)).toEqual(["status"]);
+    // The fresh session is the session now.
+    expect(await s.getClient()).toBe(clients[1]);
+  });
+
+  it("an answer within stallMs keeps the session", async () => {
+    const { store } = await paired();
+    const clients: FakeClient[] = [];
+    const s = new Session({
+      store,
+      newClient: () => {
+        const c = new FakeClient(() => ({ locked: false, account: "A", vaults: 1 }));
+        clients.push(c);
+        return c;
+      },
+    });
+    await s.request({ op: "status" }, { stallMs: 1000 });
+    await s.request({ op: "status" }, { stallMs: 1000 });
+    expect(clients).toHaveLength(1);
+    expect(clients[0]?.closed).toBe(false);
+  });
+
+  it("a request that is not a read ignores stallMs: never replayed", async () => {
+    const { store } = await paired();
+    const { s, clients } = silentFirst(store);
+    await s.getClient();
+    let settled = false;
+    void s
+      .request({ op: "fill_login", ctx: "menu", item_id: "x", vault_id: "v", origin: "https://a.test", fields: ["password"] } as never, { stallMs: 5 })
+      .finally(() => (settled = true));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(settled).toBe(false);
+    expect(clients).toHaveLength(1);
+    expect(clients[0]?.closed).toBe(false);
+  });
+});

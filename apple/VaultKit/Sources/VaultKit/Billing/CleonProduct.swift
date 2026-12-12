@@ -1,16 +1,28 @@
 import Foundation
 
 /// A purchase the store reported, reduced to what the plan needs. `expires` is nil for a lifetime
-/// purchase; `revoked` covers refunds and Family Sharing removal.
+/// purchase; `revoked` covers refunds and Family Sharing removal. `graceUntil` is the end of the
+/// App Store's billing grace period when a renewal failed and the subscription is in it: the plan
+/// stays on until then, although `expires` has passed. A subscription in billing retry without
+/// grace has no `graceUntil` and is off.
 public struct OwnedProduct: Sendable {
     public let productID: String
     public let revoked: Bool
     public let expires: Date?
+    public let graceUntil: Date?
 
-    public init(productID: String, revoked: Bool, expires: Date?) {
+    public init(productID: String, revoked: Bool, expires: Date?, graceUntil: Date? = nil) {
         self.productID = productID
         self.revoked = revoked
         self.expires = expires
+        self.graceUntil = graceUntil
+    }
+
+    /// Owned now: not refunded or revoked, and lifetime, not yet expired, or in its grace period.
+    public func isLive(at now: Date) -> Bool {
+        guard !revoked else { return false }
+        guard let expires else { return true }
+        return expires > now || (graceUntil.map { $0 > now } ?? false)
     }
 }
 
@@ -51,7 +63,8 @@ public enum CleonProduct: String, CaseIterable, Sendable {
         }
     }
 
-    /// USD, shown only while the store has not returned a localized price. Store prices win.
+    /// USD catalog prices, for the DEBUG fake store only (UI tests, screenshots). The paywall never
+    /// shows them to a person: a price appears only as the App Store returns it.
     public var fallbackPrice: Decimal {
         switch self {
         case .proMonthly: Decimal(string: "3.99")!
@@ -63,7 +76,7 @@ public enum CleonProduct: String, CaseIterable, Sendable {
         }
     }
 
-    /// The 14-day free trial exists on the annual products only.
+    /// A free trial can exist on the annual products only; its length comes from StoreKit.
     public var hasTrial: Bool { kind == .annual }
 
     /// Where the product sits in the ladder: plan first, then period (monthly, annual, lifetime).
@@ -85,11 +98,11 @@ public enum CleonProduct: String, CaseIterable, Sendable {
         return owned.kind != .lifetime
     }
 
-    /// The highest plan among live purchases: not revoked, and either lifetime or not yet expired.
-    /// Ids this build does not know are ignored.
+    /// The highest plan among live purchases (`OwnedProduct.isLive`). Ids this build does not know
+    /// are ignored.
     public static func storeTier(_ owned: [OwnedProduct], now: Date) -> PlanTier {
         owned
-            .filter { !$0.revoked && ($0.expires.map { $0 > now } ?? true) }
+            .filter { $0.isLive(at: now) }
             .compactMap { CleonProduct(rawValue: $0.productID)?.tier }
             .max() ?? .free
     }
@@ -98,9 +111,23 @@ public enum CleonProduct: String, CaseIterable, Sendable {
     /// (lifetime over annual over monthly). Nil when nothing live is owned.
     public static func ownedProduct(_ owned: [OwnedProduct], now: Date) -> CleonProduct? {
         owned
-            .filter { !$0.revoked && ($0.expires.map { $0 > now } ?? true) }
+            .filter { $0.isLive(at: now) }
             .compactMap { CleonProduct(rawValue: $0.productID) }
             .max { ($0.tier, $0.kind.rank) < ($1.tier, $1.kind.rank) }
+    }
+
+    /// When the plan may next change by itself: the earliest end (expiry, or grace end when later)
+    /// among live subscriptions. The store reads what is owned again then, so a subscription that
+    /// ends while the app stays open is noticed without a relaunch. Nil with nothing to end.
+    public static func nextChange(_ owned: [OwnedProduct], now: Date) -> Date? {
+        owned
+            .filter { $0.isLive(at: now) }
+            .compactMap { product -> Date? in
+                guard let expires = product.expires else { return nil }
+                return max(expires, product.graceUntil ?? expires)
+            }
+            .filter { $0 > now }
+            .min()
     }
 
     /// True only in builds that ship through the stores (`CLEON_STORE_BUILD = YES`). Every other

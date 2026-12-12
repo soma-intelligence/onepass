@@ -70,7 +70,7 @@ struct AddAccountSheet: View {
                         .accessibilityIdentifier("accounts.add.org.join")
                         if OrgConsole.isConsoleDevice {
                             Button {
-                                openOrgSheet(.create(look))
+                                openOrgSheet(.create(look, prefill: nil))
                             } label: {
                                 Label("accounts.add.org.create", systemImage: "building.2")
                             }

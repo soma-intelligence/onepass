@@ -1,3 +1,4 @@
+import DesignBridgeKit
 import DesignKit
 import SwiftUI
 
@@ -108,8 +109,8 @@ struct VaultDialRefresh: ViewModifier {
                             .allowsHitTesting(false)
                     }
                 }
-                .sensoryFeedback(.selection, trigger: notch) { old, new in old >= 0 && new > old }
-                .sensoryFeedback(.impact(weight: .medium), trigger: armed) { _, now in now }
+                .dbHaptic(trigger: notch) { old, new in old >= 0 && new > old ? .selection : nil }
+                .dbHaptic(trigger: armed) { _, now in now ? .commit : nil }
         }
     }
 

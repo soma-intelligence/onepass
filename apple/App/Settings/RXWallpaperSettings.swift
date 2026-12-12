@@ -1,3 +1,4 @@
+import DesignBridgeKit
 import DesignKit
 import OSLog
 #if os(iOS)
@@ -396,7 +397,7 @@ struct RXWallpaperPicker: View {
             .alert(Text("rx.wallpaper.importFailed"), isPresented: $importFailed) {
                 Button("OK", role: .cancel) {}
             }
-            .sensoryFeedback(.selection, trigger: selection)
+            .dbHaptic(.selection, trigger: selection)
             // A new tone applies at once to the picture chosen in the theme on screen.
             .onChange(of: tone) { _, tone in
                 let base = RXWallpaper.baseName(selection)

@@ -1,7 +1,7 @@
 import XCTest
 import notify
 
-/// The Cleon Pro paywall, reached from the first gate (Réglages > Travel Mode > Activer), on the
+/// The Cléon Pro paywall, reached from the first gate (Réglages > Travel Mode > Activer), on the
 /// demo account in a store build (`-CleonStoreBuild YES`). StoreKit is not driven: `-CleonStoreFake YES`
 /// offers the six products at their fallback prices and buys at once, `-CleonStoreNoProducts YES`
 /// offers none. Debug only.
@@ -21,7 +21,7 @@ final class PaywallUITests: XCTestCase {
     private func launch(
         _ storeArguments: [String], opening openingArguments: [String] = ["-OnePassDemoSettings", "YES", "-OnePassDemoSettingsPage", "travel"],
         ready: String = "settings.travel.enter", rx: Bool = false, reset: Bool = true,
-        openingSidebar: Bool = false, storeBuild: Bool = true
+        openingSidebar: Bool = false, storeBuild: Bool = true, scrollToReady: Bool = false
     ) {
         app = XCUIApplication()
         app.launchArguments += [
@@ -36,6 +36,8 @@ final class PaywallUITests: XCTestCase {
         let field = app.secureTextFields.firstMatch
         let deadline = Date().addingTimeInterval(Self.seedTimeout)
         var sidebarOpened = !openingSidebar
+        var swipes = 0
+        var waited = false
         while !enter.exists, Date() < deadline {
             if field.exists {
                 field.tap()
@@ -43,8 +45,15 @@ final class PaywallUITests: XCTestCase {
             } else if !sidebarOpened, app.searchFields.firstMatch.exists {
                 openSidebar()
                 sidebarOpened = true
+            } else if scrollToReady, waited, swipes < 6 {
+                // A row low on the page (Général > Fond d'écran on the folded iPhone Duo) is not
+                // built until the list scrolls to it.
+                app.swipeUp()
+                swipes += 1
+                continue
             }
             _ = enter.waitForExistence(timeout: 5)
+            waited = true
         }
         XCTAssertTrue(enter.exists, "\(ready) not shown")
     }
@@ -76,14 +85,14 @@ final class PaywallUITests: XCTestCase {
         waitForPaywall()
         let context = element("pro.paywall.context")
         XCTAssertTrue(context.waitForExistence(timeout: Self.uiTimeout))
-        XCTAssertEqual(context.label, "Travel Mode fait partie de Cleon Pro.")
+        XCTAssertEqual(context.label, "Travel Mode fait partie de Cléon Pro.")
     }
 
     /// "Tu voyages ? > Oui" opens Travel Mode in a sheet of its own: the paywall must appear over it.
     func testTravelSheetOpensPaywall() throws {
         launch(["-CleonStoreFake", "YES"], opening: ["-OnePassDemoPage", "travelEnter"])
         waitForPaywall()
-        XCTAssertEqual(element("pro.paywall.context").label, "Travel Mode fait partie de Cleon Pro.")
+        XCTAssertEqual(element("pro.paywall.context").label, "Travel Mode fait partie de Cléon Pro.")
         element("pro.paywall.close").tap()
         XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout), "paywall still open after Fermer")
     }
@@ -102,15 +111,62 @@ final class PaywallUITests: XCTestCase {
         XCTAssertFalse(element("pro.paywall").exists, "the paywall came back after buying")
     }
 
-    func testNoProductsShowsFallbackAndDisabledBuy() throws {
+    /// Prices come from the App Store only: until it answers, the cards show a placeholder that
+    /// VoiceOver reads as loading, never a made-up amount, and the buy button stays off.
+    func testNoProductsHidesPricesAndDisablesBuy() throws {
         launch(["-CleonStoreNoProducts", "YES"])
         tapTurnOnTravel()
         waitForPaywall()
         let annual = element("pro.paywall.card.annual")
         XCTAssertTrue(annual.waitForExistence(timeout: Self.uiTimeout))
-        XCTAssertTrue(annual.label.contains("34,99"), "no fallback price in: \(annual.label)")
+        XCTAssertTrue(annual.label.contains("Prix en cours de chargement"), "no loading price in: \(annual.label)")
+        for amount in ["34,99", "€", "$", "0000"] {
+            XCTAssertFalse(annual.label.contains(amount), "a price shows before the store answered: \(annual.label)")
+        }
+        XCTAssertTrue(element("pro.paywall.unavailable").exists, "no line saying purchases are unavailable")
         XCTAssertFalse(element("pro.paywall.buy").isEnabled, "buy is enabled with no product")
         XCTAssertTrue(element("pro.paywall.restore").isEnabled)
+    }
+
+    /// A failed purchase brings its problem card on screen (on a short screen it sits under the
+    /// plans, below the fold) with Réessayer and "Signaler le problème".
+    func testFailedPurchaseShowsProblemCardOnScreen() throws {
+        launch(["-CleonStoreFake", "YES", "-CleonStoreFakeFail", "YES"])
+        tapTurnOnTravel()
+        waitForPaywall()
+        shot("cleon-paywall-v2")
+        element("pro.paywall.buy").tap()
+        let card = element("pro.paywall.error")
+        XCTAssertTrue(card.waitForExistence(timeout: Self.uiTimeout), "no problem card after a failed purchase")
+        let retry = element("pro.paywall.error.retry")
+        XCTAssertTrue(waitUntilHittable(retry), "the problem card stayed below the fold")
+        // Above the buy bar, not hidden under it.
+        let buy = element("pro.paywall.buy")
+        XCTAssertLessThanOrEqual(retry.frame.maxY, buy.frame.minY, "Réessayer sits under the buy bar")
+        XCTAssertTrue(element("pro.paywall").exists, "the paywall closed on a failure")
+        XCTAssertTrue(element("pro.paywall.close").isHittable, "Fermer went away with the scroll")
+        shot("cleon-paywall-failure-v2")
+    }
+
+    /// Fermer stays on screen while the plans scroll (it used to leave with the navigation bar).
+    func testScrollingKeepsClose() throws {
+        launch(["-CleonStoreFake", "YES"])
+        tapTurnOnTravel()
+        waitForPaywall()
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(waitUntilHittable(element("pro.paywall.close")), "Fermer went away with the scroll")
+        element("pro.paywall.close").tap()
+        XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout), "paywall still open after Fermer")
+    }
+
+    private func waitUntilHittable(_ element: XCUIElement) -> Bool {
+        let deadline = Date().addingTimeInterval(Self.uiTimeout)
+        while Date() < deadline {
+            if element.exists, element.isHittable { return true }
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        return false
     }
 
     func testRestoreButtonExists() throws {
@@ -166,7 +222,8 @@ final class PaywallUITests: XCTestCase {
     func testAcceptingAShareInvitationStaysFree() throws {
         launch(
             ["-CleonStoreFake", "YES", "-OnePassDemoSharing", "YES"],
-            opening: ["-OnePassDemoSettings", "YES", "-OnePassDemoSettingsPage", "contacts"], ready: "sharing.invites")
+            opening: ["-OnePassDemoSettings", "YES", "-OnePassDemoSettingsPage", "contacts"], ready: "sharing.invites",
+            scrollToReady: true)
         element("sharing.invites").tap()
         let accept = element("sharing.invites.accept")
         XCTAssertTrue(accept.waitForExistence(timeout: Self.uiTimeout), "no invitation to accept")
@@ -207,7 +264,7 @@ final class PaywallUITests: XCTestCase {
         element("pro.paywall.buy").tap()
         XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout), "paywall still open after the purchase")
         let card = card()
-        XCTAssertTrue(card.label.contains("Cleon Pro · annuel"), "card reads: \(card.label)")
+        XCTAssertTrue(card.label.contains("Cléon Pro · annuel"), "card reads: \(card.label)")
         XCTAssertFalse(card.label.contains("Passer à Pro"), "still offers the upgrade: \(card.label)")
         XCTAssertTrue(element("settings.plan.manage").waitForExistence(timeout: Self.uiTimeout), "no manage row on a paid plan")
     }
@@ -222,7 +279,7 @@ final class PaywallUITests: XCTestCase {
         element("pro.paywall.buy").tap()
         XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout), "paywall still open after the purchase")
         let paid = self.card()
-        XCTAssertTrue(paid.label.contains("Cleon Pro · annuel"), "card reads: \(paid.label)")
+        XCTAssertTrue(paid.label.contains("Cléon Pro · annuel"), "card reads: \(paid.label)")
         paid.tap()
         XCTAssertTrue(element("rx.plan").waitForExistence(timeout: Self.uiTimeout), "plan page not pushed")
         XCTAssertTrue(element("rx.plan.manage").waitForExistence(timeout: Self.uiTimeout), "no manage row on the plan page")
@@ -259,7 +316,7 @@ final class PaywallUITests: XCTestCase {
     func testPlanExpiryResetsWallpaperAndKeepsVaultOpen() throws {
         launch(
             ["-CleonStoreFake", "YES", "-CleonStoreFakeTier", "pro"], opening: Self.generalArguments, ready: "settings.wallpaper",
-            rx: true)
+            rx: true, scrollToReady: true)
         let row = element("settings.wallpaper")
         XCTAssertEqual(row.value as? String, "auto")
         row.tap()
@@ -279,7 +336,7 @@ final class PaywallUITests: XCTestCase {
     /// Free plan: the picker opens, the default wallpaper is free to pick, any other one opens the
     /// paywall over the picker (the picker is a sheet with its own host).
     func testFreePlanPicksDefaultWallpaperButNotOthers() throws {
-        launch(["-CleonStoreFake", "YES"], opening: Self.generalArguments, ready: "settings.wallpaper", rx: true)
+        launch(["-CleonStoreFake", "YES"], opening: Self.generalArguments, ready: "settings.wallpaper", rx: true, scrollToReady: true)
         element("settings.wallpaper").tap()
         let other = element("rx.wallpaper.wp-soma-2")
         XCTAssertTrue(other.waitForExistence(timeout: Self.uiTimeout), "the picker did not open on the free plan")
@@ -321,7 +378,7 @@ final class PaywallUITests: XCTestCase {
         launchHome()
         element("pro.offer.open").tap()
         waitForPaywall()
-        XCTAssertEqual(element("pro.paywall.context").label, "Plus de partage, de voyage et d'outils.")
+        XCTAssertTrue(element("pro.paywall.context").label.hasPrefix("Mots de passe, passkeys"), "context reads: \(element("pro.paywall.context").label)")
         element("pro.paywall.close").tap()
         XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout), "paywall still open after Fermer")
         XCTAssertTrue(element("pro.offer").exists, "the card left without being closed")

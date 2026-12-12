@@ -120,6 +120,13 @@ struct ItemEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         #endif
+        #if os(iOS)
+        // iOS 27 minimizes the navigation bar on scroll: Annuler and Enregistrer slid away as soon as
+        // the form scrolled (a Return moving to the next field is enough). The editor keeps its bar,
+        // and gives the tab bar's room to the form.
+        .modifier(EditorBarStaysPut())
+        .toolbar(.hidden, for: .tabBar)
+        #endif
         .toolbar {
             #if os(macOS)
             // Right of the detail column: Annuler as quiet text, Enregistrer as one accent capsule. Each
@@ -484,3 +491,16 @@ private struct OptionToggle: View {
 enum EditorKeyboardChain {
     static let titleID = "title"
 }
+
+#if os(iOS)
+/// The editor's navigation bar never minimizes on scroll (iOS 27 and later).
+private struct EditorBarStaysPut: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 27.0, *) {
+            content.toolbarMinimizationBehavior(.never, for: .navigationBar)
+        } else {
+            content
+        }
+    }
+}
+#endif

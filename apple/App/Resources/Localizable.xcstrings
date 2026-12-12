@@ -764,6 +764,246 @@
         }
       }
     },
+    "browse.sync.failed.line" : {
+      "comment" : "iPhone Accueil / Éléments: quiet one-line status while sync keeps failing, after the full card was seen or closed; a Réessayer button follows",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Synchronisierung hat nicht geklappt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync didn't go through."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización no se ha completado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La synchronisation n'a pas abouti."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronizzazione non è andata a buon fine."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화가 완료되지 않았어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步未完成。"
+          }
+        }
+      }
+    },
+    "browse.sync.failed.title" : {
+      "comment" : "iPhone Accueil and Éléments: card title when sync failed (the message under it comes from the sync engine)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Synchronisierung fehlgeschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync Failed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización ha fallado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La synchronisation a échoué"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronizzazione non è riuscita"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "동기화하지 못했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同步失败"
+          }
+        }
+      }
+    },
+    "browse.sync.offline.line" : {
+      "comment" : "iPhone Accueil / Éléments: quiet one-line status shown while offline, after the full offline card was seen or closed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline. Deine Änderungen werden synchronisiert, sobald du wieder online bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline. Your changes will sync when you're back online."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión. Tus cambios se sincronizarán cuando vuelva la red."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hors ligne. Tes changements partiront au retour du réseau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline. Le tue modifiche si sincronizzeranno quando torna la rete."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오프라인이에요. 다시 연결되면 변경 사항이 동기화돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线。恢复联网后，你的更改会同步。"
+          }
+        }
+      }
+    },
+    "browse.sync.offline.message" : {
+      "comment" : "iPhone Accueil and Éléments: what offline means for the user's changes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Alles bleibt nutzbar. Deine Änderungen bleiben auf diesem iPhone und werden synchronisiert, sobald du wieder online bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything still works. Your changes stay on this iPhone and sync as soon as you're back online."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo sigue funcionando. Tus cambios se quedan en este iPhone y se sincronizarán en cuanto vuelva la conexión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout reste utilisable. Tes changements restent sur cet iPhone et se synchroniseront dès le retour du réseau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutto resta utilizzabile. Le tue modifiche restano su questo iPhone e verranno sincronizzate appena torna la rete."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "모든 기능을 계속 사용할 수 있어요. 변경 사항은 이 iPhone에 남아 있다가 다시 연결되면 바로 동기화돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一切仍可正常使用。你的更改会保留在这台 iPhone 上，恢复联网后立即同步。"
+          }
+        }
+      }
+    },
+    "browse.sync.offline.title" : {
+      "comment" : "iPhone Accueil and Éléments: card title while sync is offline",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Offline"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hors ligne"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "오프라인"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "离线"
+          }
+        }
+      }
+    },
     "common.close" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9330,48 +9570,49 @@
       }
     },
     "browse.archivedItemsWillAppear" : {
+      "comment" : "Empty Archive list: message under the title",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Archivierte Objekte erscheinen hier."
+            "value" : "Archiviere, was du nicht mehr nutzt, ohne es zu löschen: Es verschwindet aus Listen und Vorschlägen und wartet hier auf dich."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Archived items will appear here."
+            "value" : "Archive what you no longer use without deleting it: it leaves your lists and suggestions and waits for you here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aquí aparecerán los elementos archivados."
+            "value" : "Archiva lo que ya no usas sin eliminarlo: sale de las listas y las sugerencias, y te espera aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les éléments archivés apparaîtront ici."
+            "value" : "Archive ce que tu n'utilises plus sans le supprimer : il quitte les listes et les suggestions, et t'attend ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gli elementi archiviati compariranno qui."
+            "value" : "Archivia ciò che non usi più senza eliminarlo: esce dagli elenchi e dai suggerimenti e ti aspetta qui."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "보관한 항목이 여기에 표시돼요."
+            "value" : "더 이상 쓰지 않는 항목을 삭제하지 않고 보관하세요. 목록과 제안에서 빠지고 여기에 남아 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "已归档的项目会显示在这里。"
+            "value" : "归档不再使用的项目而无需删除：它会从列表和建议中移除，并保留在这里。"
           }
         }
       }
@@ -11915,95 +12156,97 @@
       }
     },
     "browse.itemsMovedToTrash" : {
+      "comment" : "Empty Supprimés récemment list: message under the title",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Gelöschte Objekte bleiben 30 Tage hier."
+            "value" : "Was du löschst, bleibt 30 Tage hier, falls du es dir anders überlegst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deleted items stay here for 30 days."
+            "value" : "What you delete stays here for 30 days, in case you change your mind."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los elementos eliminados se quedan aquí 30 días."
+            "value" : "Lo que eliminas se queda aquí 30 días, por si cambias de opinión."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les éléments supprimés restent ici 30 jours."
+            "value" : "Ce que tu supprimes reste ici 30 jours, le temps de changer d'avis."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gli elementi eliminati restano qui 30 giorni."
+            "value" : "Ciò che elimini resta qui per 30 giorni, nel caso cambiassi idea."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "삭제된 항목은 30일 동안 여기에 남아 있어요."
+            "value" : "삭제한 항목은 마음이 바뀔 경우를 위해 30일 동안 여기에 남아 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "已删除的项目会在此保留 30 天。"
+            "value" : "删除的项目会在这里保留 30 天，以防你改变主意。"
           }
         }
       }
     },
     "browse.itemsOfTypeWill" : {
+      "comment" : "Empty category list: message under the title, above Nouvel élément",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Objekte dieses Typs erscheinen hier."
+            "value" : "Füge das erste hinzu, es wird hier abgelegt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Items of this type will appear here."
+            "value" : "Add the first one and it will live here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aquí aparecerán los elementos de este tipo."
+            "value" : "Añade el primero y quedará guardado aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les éléments de ce type apparaîtront ici."
+            "value" : "Ajoute le premier, il sera rangé ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gli elementi di questo tipo compariranno qui."
+            "value" : "Aggiungi il primo e lo troverai qui."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 유형의 항목이 여기에 표시돼요."
+            "value" : "첫 번째 항목을 추가하면 여기에 보관돼요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此类项目将显示在这里。"
+            "value" : "添加第一个，它会存放在这里。"
           }
         }
       }
@@ -24714,7 +24957,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Accesibilidad"
           }
         },
@@ -24726,7 +24969,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Accessibilità"
           }
         },
@@ -24761,7 +25004,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cleon Fill necesita acceso a Accesibilidad para detectar el campo en el que escribes y rellenar tus datos de inicio de sesión."
           }
         },
@@ -24773,7 +25016,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cleon Fill ha bisogno dell'accesso ad Accessibilità per rilevare il campo in cui scrivi e inserire le tue credenziali."
           }
         },
@@ -24808,7 +25051,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Autorizada"
           }
         },
@@ -24820,7 +25063,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Autorizzata"
           }
         },
@@ -24855,7 +25098,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "No autorizada"
           }
         },
@@ -24867,7 +25110,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Non autorizzata"
           }
         },
@@ -24902,7 +25145,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Abrir Ajustes"
           }
         },
@@ -24914,7 +25157,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apri Impostazioni"
           }
         },
@@ -24949,7 +25192,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Permitir en Ajustes del Sistema"
           }
         },
@@ -24961,7 +25204,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Autorizza in Impostazioni di Sistema"
           }
         },
@@ -24996,7 +25239,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Intervalo entre pulsaciones: %lld ms"
           }
         },
@@ -25008,7 +25251,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Intervallo tra i tasti: %lld ms"
           }
         },
@@ -25043,7 +25286,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Auméntalo si una app omite caracteres cuando Cleon Fill escribe."
           }
         },
@@ -25055,7 +25298,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Aumentalo se un'app perde caratteri mentre Cleon Fill scrive."
           }
         },
@@ -25090,7 +25333,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "No se ha podido activar Cleon Fill: %@"
           }
         },
@@ -25102,7 +25345,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Impossibile attivare Cleon Fill: %@"
           }
         },
@@ -25137,7 +25380,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "No se ha podido desactivar Cleon Fill: %@"
           }
         },
@@ -25149,7 +25392,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Impossibile disattivare Cleon Fill: %@"
           }
         },
@@ -25184,7 +25427,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Añadir una app…"
           }
         },
@@ -25196,7 +25439,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Aggiungi un'app…"
           }
         },
@@ -25231,7 +25474,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Siempre excluida"
           }
         },
@@ -25243,7 +25486,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Sempre esclusa"
           }
         },
@@ -25278,7 +25521,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "El botón nunca aparece en estas apps."
           }
         },
@@ -25290,7 +25533,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Il pulsante non viene mai mostrato in queste app."
           }
         },
@@ -25325,7 +25568,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apps excluidas"
           }
         },
@@ -25337,7 +25580,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "App escluse"
           }
         },
@@ -25372,7 +25615,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Excluir"
           }
         },
@@ -25384,7 +25627,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Escludi"
           }
         },
@@ -25419,7 +25662,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Quitar"
           }
         },
@@ -25431,7 +25674,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rimuovi"
           }
         },
@@ -25466,7 +25709,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Quitar %@"
           }
         },
@@ -25478,7 +25721,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rimuovi %@"
           }
         },
@@ -25513,7 +25756,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cleon Fill se ejecuta en segundo plano y te ofrece tus inicios de sesión en otras apps. No se rellena nada hasta que elijas uno."
           }
         },
@@ -25525,7 +25768,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cleon Fill funziona in background e ti propone le tue credenziali nelle altre app. Nessun campo viene compilato finché non scegli le credenziali."
           }
         },
@@ -25560,8 +25803,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Función rápida de teclado"
+            "state" : "translated",
+            "value" : "Atajo de teclado"
           }
         },
         "fr" : {
@@ -25572,7 +25815,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Abbreviazione da tastiera"
           }
         },
@@ -25607,8 +25850,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "La función rápida muestra tus inicios de sesión en el campo activo, incluso en las apps excluidas. Haz clic en las teclas para elegir otras."
+            "state" : "translated",
+            "value" : "El atajo muestra tus inicios de sesión en el campo activo, incluso en las apps excluidas. Haz clic en las teclas para elegir otras."
           }
         },
         "fr" : {
@@ -25619,7 +25862,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "L'abbreviazione mostra le tue credenziali nel campo attivo, anche nelle app escluse. Fai clic sui tasti per sceglierne altri."
           }
         },
@@ -25654,8 +25897,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Añade ⌘, ⌥ o ⌃ a tu función rápida."
+            "state" : "translated",
+            "value" : "Añade ⌘, ⌥ o ⌃ a tu atajo."
           }
         },
         "fr" : {
@@ -25666,7 +25909,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Aggiungi ⌘, ⌥ o ⌃ alla tua abbreviazione."
           }
         },
@@ -25701,7 +25944,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Teclas"
           }
         },
@@ -25713,7 +25956,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tasti"
           }
         },
@@ -25748,8 +25991,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Pulsa tu función rápida…"
+            "state" : "translated",
+            "value" : "Pulsa tu atajo…"
           }
         },
         "fr" : {
@@ -25760,7 +26003,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Premi i tasti dell'abbreviazione…"
           }
         },
@@ -25795,7 +26038,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Restablecer"
           }
         },
@@ -25807,7 +26050,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Ripristina"
           }
         },
@@ -25842,7 +26085,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rellena tus datos de inicio de sesión en las apps del Mac, fuera de los navegadores."
           }
         },
@@ -25854,8 +26097,8 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Compila con le tue credenziali nelle app del Mac, al di fuori dei browser."
+            "state" : "translated",
+            "value" : "Inserisci le tue credenziali nelle app del Mac, fuori dai browser."
           }
         },
         "ko" : {
@@ -25889,7 +26132,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Botón en los campos de contraseña"
           }
         },
@@ -25901,7 +26144,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Pulsante nei campi password"
           }
         },
@@ -25936,7 +26179,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Haz clic en el botón para ver tus inicios de sesión para esa app."
           }
         },
@@ -25948,7 +26191,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Fai clic sul pulsante per vedere le tue credenziali per quell'app."
           }
         },
@@ -25983,7 +26226,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Estado"
           }
         },
@@ -25995,7 +26238,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Stato"
           }
         },
@@ -26030,7 +26273,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Esperando tu autorización"
           }
         },
@@ -26042,7 +26285,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "In attesa della tua autorizzazione"
           }
         },
@@ -26077,7 +26320,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rellenar en cualquier lugar"
           }
         },
@@ -26089,7 +26332,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Compila ovunque"
           }
         },
@@ -26124,7 +26367,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rellenar en cualquier lugar"
           }
         },
@@ -26136,7 +26379,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Compila ovunque"
           }
         },
@@ -59411,7 +59654,7 @@
       }
     },
     "pro.feature.appearance" : {
-      "comment" : "Cleon Pro feature name: appearance",
+      "comment" : "Cléon Pro feature name: appearance",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59459,7 +59702,7 @@
       }
     },
     "pro.feature.attachments" : {
-      "comment" : "Cleon Pro feature name: attachments",
+      "comment" : "Cléon Pro feature name: attachments",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59507,7 +59750,7 @@
       }
     },
     "pro.feature.cleonServerSync" : {
-      "comment" : "Cleon Pro feature name: Cleon server sync",
+      "comment" : "Cléon Pro feature name: Cleon server sync",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59555,7 +59798,7 @@
       }
     },
     "pro.feature.continuousWatchtower" : {
-      "comment" : "Cleon Pro feature name: continuous Watchtower",
+      "comment" : "Cléon Pro feature name: continuous Watchtower",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59603,7 +59846,7 @@
       }
     },
     "pro.feature.developerTools" : {
-      "comment" : "Cleon Pro feature name: developer tools",
+      "comment" : "Cléon Pro feature name: developer tools",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59651,7 +59894,7 @@
       }
     },
     "pro.feature.familyRecovery" : {
-      "comment" : "Cleon Pro feature name: family recovery",
+      "comment" : "Cléon Pro feature name: family recovery",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59699,7 +59942,7 @@
       }
     },
     "pro.feature.familyVault" : {
-      "comment" : "Cleon Pro feature name: family vault",
+      "comment" : "Cléon Pro feature name: family vault",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59747,7 +59990,7 @@
       }
     },
     "pro.feature.maskedEmail" : {
-      "comment" : "Cleon Pro feature name: masked email",
+      "comment" : "Cléon Pro feature name: masked email",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59795,7 +60038,7 @@
       }
     },
     "pro.feature.organizations" : {
-      "comment" : "Cleon Pro feature name: organizations",
+      "comment" : "Cléon Pro feature name: organizations",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59843,7 +60086,7 @@
       }
     },
     "pro.feature.shareLink" : {
-      "comment" : "Cleon Pro feature name: share link",
+      "comment" : "Cléon Pro feature name: share link",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59891,7 +60134,7 @@
       }
     },
     "pro.feature.sharing" : {
-      "comment" : "Cleon Pro feature name: sharing",
+      "comment" : "Cléon Pro feature name: sharing",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -59939,7 +60182,7 @@
       }
     },
     "pro.feature.travelMode" : {
-      "comment" : "Cleon Pro feature name: travel mode",
+      "comment" : "Cléon Pro feature name: travel mode",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60371,7 +60614,7 @@
       }
     },
     "pro.offer.body" : {
-      "comment" : "Home card: one line, opens the Cleon Pro paywall",
+      "comment" : "Home card: one line, opens the Cléon Pro paywall",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60419,7 +60662,7 @@
       }
     },
     "pro.offer.cta" : {
-      "comment" : "Home card: button that opens the Cleon Pro paywall",
+      "comment" : "Home card: button that opens the Cléon Pro paywall",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60467,7 +60710,7 @@
       }
     },
     "pro.paywall.annual" : {
-      "comment" : "Paywall Cleon Pro: price card title",
+      "comment" : "Paywall Cléon Pro: price card title",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60514,152 +60757,632 @@
         }
       }
     },
-    "pro.paywall.context.default" : {
-      "comment" : "Paywall Cleon Pro: line under the title, opened from Réglages",
+    "pro.paywall.benefit.agents.detail" : {
+      "comment" : "Paywall benefit: line under the AI agents title",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Mehr Teilen, Reisen und Werkzeuge."
+            "state" : "translated",
+            "value" : "Claude oder Cursor melden sich für dich an. Jede heikle Aktion wartet auf deine Zustimmung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "More sharing, travel and tools."
+            "value" : "Claude or Cursor sign in for you. Every sensitive action waits for your approval."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Más para compartir, viajar y trabajar."
+            "value" : "Claude o Cursor inician sesión por ti. Cada acción delicada espera tu aprobación."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plus de partage, de voyage et d'outils."
+            "value" : "Claude ou Cursor se connectent pour toi. Chaque action sensible attend ton accord."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Più condivisione, viaggi e strumenti."
+            "value" : "Claude o Cursor accedono per te. Ogni azione delicata aspetta la tua approvazione."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "더 많은 공유, 여행, 도구."
+            "state" : "translated",
+            "value" : "Claude나 Cursor가 대신 로그인해요. 민감한 작업은 모두 네 승인을 기다려요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "更多共享、旅行和工具。"
+            "state" : "translated",
+            "value" : "Claude 或 Cursor 替你登录。每项敏感操作都需你批准。"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.agents.title" : {
+      "comment" : "Paywall benefit: title (AI agents use the vault without getting the key)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine KI-Agenten, ohne den Schlüssel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your AI Agents, Without the Key"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus agentes de IA, sin la clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes agents IA, sans la clé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I tuoi agenti IA, senza la chiave"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 에이전트에게 키는 주지 않고"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 AI 智能体，无需交出密钥"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.autofill.detail" : {
+      "comment" : "Paywall benefit: line under the autofill title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwörter und Passkeys auf iPhone, iPad, Mac und in Safari, Chrome oder Firefox."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwords and passkeys on iPhone, iPad, Mac and in Safari, Chrome or Firefox."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseñas y llaves de acceso en iPhone, iPad, Mac y en Safari, Chrome o Firefox."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots de passe et passkeys sur iPhone, iPad, Mac et dans Safari, Chrome ou Firefox."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password e passkey su iPhone, iPad, Mac e in Safari, Chrome o Firefox."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone, iPad, Mac과 Safari, Chrome, Firefox에서 암호와 패스키를 입력해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 iPhone、iPad、Mac 以及 Safari、Chrome 或 Firefox 中填充密码和通行密钥。"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.autofill.title" : {
+      "comment" : "Paywall benefit: title (autofill of passwords and passkeys)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überall mit einem Tippen ausfüllen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill Anywhere in One Tap"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rellena en todas partes con un toque"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplis partout en une touche"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compila ovunque con un tocco"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어디서나 한 번에 자동 입력"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随处一键填充"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.encryption.detail" : {
+      "comment" : "Paywall benefit: line under the encryption title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024 kombiniert mit X25519. Dein Tresor öffnet sich nur mit deinem Schlüssel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024 paired with X25519. Your vault opens only with your key."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024 junto con X25519. Tu bóveda solo se abre con tu clave."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024 doublé de X25519. Ton coffre ne s'ouvre qu'avec ta clé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024 abbinato a X25519. La tua cassaforte si apre solo con la tua chiave."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024와 X25519를 함께 써요. 보관함은 네 키로만 열려요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024 与 X25519 双重加密。你的保险库只有你的密钥能打开。"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.encryption.title" : {
+      "comment" : "Paywall benefit: title (post-quantum encryption)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschlüsselt für das Quantenzeitalter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted for the Quantum Era"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifrado para la era cuántica"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffré pour l'ère quantique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifrato per l'era quantistica"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "양자 시대를 대비한 암호화"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "面向量子时代的加密"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.family.detail" : {
+      "comment" : "Paywall benefit (Famille plan): line under the family title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis zu 6 Personen, mit Kontowiederherstellung unter Angehörigen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to 6 people, with account recovery between family members."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta 6 personas, con recuperación de cuenta entre familiares."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jusqu'à 6 personnes, avec une récupération de compte entre proches."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fino a 6 persone, con il recupero dell'account tra familiari."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최대 6명, 가족끼리 계정 복구도 가능해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多 6 人，家人之间可互相恢复账户。"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.family.title" : {
+      "comment" : "Paywall benefit (Famille plan): title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Tresor für die ganze Familie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One Vault for the Whole Family"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una bóveda para toda la familia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un coffre pour toute la famille"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cassaforte per tutta la famiglia"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "온 가족을 위한 보관함"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全家共用一个保险库"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.watchtower.detail" : {
+      "comment" : "Paywall benefit: line under the Watchtower title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenlecks, wiederverwendete oder schwache Passwörter, fehlende 2FA: Du weißt, was zu ändern ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breaches, reused or weak passwords, missing 2FA: you know what to change."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtraciones, contraseñas reutilizadas o débiles, 2FA ausente: sabes qué cambiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuites, mots de passe réutilisés ou faibles, 2FA manquante : tu sais quoi changer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Violazioni, password riutilizzate o deboli, 2FA mancante: sai cosa cambiare."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유출, 재사용되거나 약한 암호, 빠진 2FA까지. 무엇을 바꿔야 할지 알려 줘요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "泄露、重复使用或弱密码、未开启 2FA：你清楚该改什么。"
+          }
+        }
+      }
+    },
+    "pro.paywall.benefit.watchtower.title" : {
+      "comment" : "Paywall benefit: title (Watchtower, keep the brand)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower passt für dich auf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower Keeps Watch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower vigila por ti"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower veille pour toi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower veglia per te"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower가 지켜봐요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchtower 替你守护"
+          }
+        }
+      }
+    },
+    "pro.paywall.context.default" : {
+      "comment" : "Paywall: line under the headline when opened from Réglages (no specific feature)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwörter, Passkeys, Karten und Dokumente, verschlüsselt auf deinen Geräten. Niemand sonst kann sie lesen, nicht einmal wir."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwords, passkeys, cards and documents, encrypted on your devices. No one else can read them, not even us."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseñas, llaves de acceso, tarjetas y documentos, cifrados en tus dispositivos. Nadie más puede leerlos, ni siquiera nosotros."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots de passe, passkeys, cartes et papiers, chiffrés sur tes appareils. Personne d'autre ne peut les lire, pas même nous."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password, passkey, carte e documenti, cifrati sui tuoi dispositivi. Nessun altro può leggerli, nemmeno noi."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "암호, 패스키, 카드와 문서를 네 기기에서 암호화해요. 우리를 포함해 누구도 읽을 수 없어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密码、通行密钥、卡片和证件都在你的设备上加密。除你之外，没人能读取，我们也不能。"
           }
         }
       }
     },
     "pro.paywall.context.family" : {
-      "comment" : "Paywall Cleon Pro: line under the title, opened from a family feature",
+      "comment" : "Paywall: line under the headline, opened from a family feature",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Der Familientresor ist Teil von Cleon Familie."
+            "state" : "translated",
+            "value" : "Der Familientresor ist Teil von Cléon Familie."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The family vault is part of Cleon Family."
+            "value" : "The family vault is part of Cléon Family."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La bóveda familiar forma parte de Cleon Familia."
+            "value" : "La bóveda familiar forma parte de Cléon Familia."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le coffre familial fait partie de Cleon Famille."
+            "value" : "Le coffre familial fait partie de Cléon Famille."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cassaforte di famiglia fa parte di Cleon Famiglia."
+            "value" : "La cassaforte di famiglia fa parte di Cléon Famiglia."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "가족 보관함은 Cleon 패밀리에 포함되어 있어요."
+            "state" : "translated",
+            "value" : "가족 보관함은 Cléon 패밀리에 포함되어 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "家庭保险库属于 Cleon 家庭版。"
+            "state" : "translated",
+            "value" : "家庭保险库属于 Cléon 家庭版。"
           }
         }
       }
     },
     "pro.paywall.context.feature %@" : {
-      "comment" : "Paywall Cleon Pro: line under the title, opened from a locked feature (%@ = its name)",
+      "comment" : "Paywall: line under the headline, opened from a locked feature (%@ = its name)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ ist Teil von Cleon Pro."
+            "state" : "translated",
+            "value" : "%@ ist Teil von Cléon Pro."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ is part of Cleon Pro."
+            "value" : "%@ is part of Cléon Pro."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ forma parte de Cleon Pro."
+            "value" : "%@ forma parte de Cléon Pro."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fait partie de Cleon Pro."
+            "value" : "%@ fait partie de Cléon Pro."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fa parte di Cleon Pro."
+            "value" : "%@ fa parte di Cléon Pro."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@은(는) Cleon Pro에 포함되어 있어요."
+            "state" : "translated",
+            "value" : "%@은(는) Cléon Pro에 포함되어 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 属于 Cleon Pro。"
+            "state" : "translated",
+            "value" : "%@ 属于 Cléon Pro。"
           }
         }
       }
     },
     "pro.paywall.cta.buy" : {
-      "comment" : "Paywall Cleon Pro: main button for a subscription",
+      "comment" : "Paywall Cléon Pro: main button for a subscription",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60707,7 +61430,7 @@
       }
     },
     "pro.paywall.cta.lifetime" : {
-      "comment" : "Paywall Cleon Pro: main button for the lifetime purchase",
+      "comment" : "Paywall Cléon Pro: main button for the lifetime purchase",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -60755,295 +61478,103 @@
       }
     },
     "pro.paywall.cta.trial" : {
-      "comment" : "Paywall Cleon Pro: main button when the trial applies",
+      "comment" : "Paywall: main button when StoreKit offers a free trial on the selected plan",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "14 Tage kostenlos testen"
+            "state" : "translated",
+            "value" : "Gratis-Test starten"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Try Free for 14 Days"
+            "value" : "Start Free Trial"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Probar 14 días gratis"
+            "value" : "Empezar la prueba gratuita"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Essayer 14 jours gratuits"
+            "value" : "Commencer l'essai gratuit"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prova 14 giorni gratis"
+            "value" : "Inizia la prova gratuita"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "14일 무료 체험"
+            "state" : "translated",
+            "value" : "무료 체험 시작하기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "免费试用 14 天"
+            "state" : "translated",
+            "value" : "开始免费试用"
           }
         }
       }
     },
-    "pro.paywall.error.purchase" : {
-      "comment" : "Paywall Cleon Pro: error line",
+    "pro.paywall.headline" : {
+      "comment" : "Paywall: large headline, the product promise (shown when StoreKit offers no free trial)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Der Kauf ist nicht zustande gekommen. Versuche es gleich noch einmal."
+            "state" : "translated",
+            "value" : "Deine Geheimnisse, nur für dich."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The purchase did not go through. Try again in a moment."
+            "value" : "Your secrets, yours alone."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La compra no se ha completado. Inténtalo de nuevo en un momento."
+            "value" : "Tus secretos, solo tuyos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L'achat n'a pas abouti. Réessaie dans un instant."
+            "value" : "Tes secrets, à toi seul."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L'acquisto non è andato a buon fine. Riprova tra un attimo."
+            "value" : "I tuoi segreti, solo tuoi."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "구입이 완료되지 않았어요. 잠시 후 다시 시도해 주세요."
+            "state" : "translated",
+            "value" : "너의 비밀은 오직 너만의 것."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "购买未完成。请稍后再试。"
-          }
-        }
-      }
-    },
-    "pro.paywall.error.restore" : {
-      "comment" : "Paywall Cleon Pro: error line",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Deine Käufe konnten gerade nicht wiederhergestellt werden."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
             "state" : "translated",
-            "value" : "Your purchases could not be restored right now."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se han podido restaurar tus compras por ahora."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de restaurer tes achats pour le moment."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non è stato possibile ripristinare i tuoi acquisti al momento."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "지금은 구입 항목을 복원할 수 없어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "暂时无法恢复你的购买。"
-          }
-        }
-      }
-    },
-    "pro.paywall.error.store" : {
-      "comment" : "Paywall Cleon Pro: error line",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Der App Store ist nicht erreichbar. Versuche es später noch einmal."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The App Store is not reachable. Try again later."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se puede conectar con el App Store. Inténtalo más tarde."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'App Store n'est pas joignable. Réessaie plus tard."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'App Store non è raggiungibile. Riprova più tardi."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "App Store에 연결할 수 없어요. 나중에 다시 시도해 주세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "无法连接 App Store。请稍后再试。"
-          }
-        }
-      }
-    },
-    "pro.paywall.error.verification" : {
-      "comment" : "Paywall Cleon Pro: error line",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Der App Store konnte diesen Kauf nicht überprüfen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The App Store could not verify this purchase."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El App Store no ha podido verificar esta compra."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'App Store n'a pas pu vérifier cet achat."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'App Store non ha potuto verificare questo acquisto."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "App Store에서 이 구입을 확인하지 못했어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "App Store 无法验证此次购买。"
-          }
-        }
-      }
-    },
-    "pro.paywall.family.people" : {
-      "comment" : "Paywall Cleon Pro: caption under the plan picker, family plan",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Bis zu 6 Personen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up to 6 people"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hasta 6 personas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jusqu'à 6 personnes"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fino a 6 persone"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "최대 6명"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "最多 6 人"
+            "value" : "你的秘密，只属于你。"
           }
         }
       }
     },
     "pro.paywall.included" : {
-      "comment" : "Paywall Cleon Pro: the person already owns the top plan",
+      "comment" : "Paywall Cléon Pro: the person already owns the top plan",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61091,7 +61622,7 @@
       }
     },
     "pro.paywall.legal" : {
-      "comment" : "Paywall Cleon Pro: auto-renew legal text",
+      "comment" : "Paywall Cléon Pro: auto-renew legal text",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61139,7 +61670,7 @@
       }
     },
     "pro.paywall.lifetime" : {
-      "comment" : "Paywall Cleon Pro: price card title",
+      "comment" : "Paywall Cléon Pro: price card title",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61186,8 +61717,56 @@
         }
       }
     },
+    "pro.paywall.lifetime.detail" : {
+      "comment" : "Paywall: under À vie on the lifetime card",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine einzige Zahlung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One payment"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un solo pago"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un seul paiement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un solo pagamento"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 번만 결제"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一次付清"
+          }
+        }
+      }
+    },
     "pro.paywall.lifetime.renewing" : {
-      "comment" : "Paywall Cleon Pro: under the lifetime card while a subscription is still live",
+      "comment" : "Paywall Cléon Pro: under the lifetime card while a subscription is still live",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61235,7 +61814,7 @@
       }
     },
     "pro.paywall.monthly" : {
-      "comment" : "Paywall Cleon Pro: price card title",
+      "comment" : "Paywall Cléon Pro: price card title",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61282,56 +61861,104 @@
         }
       }
     },
-    "pro.paywall.once %@" : {
-      "comment" : "Paywall Cleon Pro: price line, one payment (%@ = price)",
+    "pro.paywall.monthly.detail" : {
+      "comment" : "Paywall: under Mensuel on the monthly plan card",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ einmalig"
+            "state" : "translated",
+            "value" : "Jederzeit kündbar"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ one time"
+            "value" : "Cancel anytime"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ un solo pago"
+            "value" : "Sin permanencia"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ une seule fois"
+            "value" : "Sans engagement"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ una tantum"
+            "value" : "Senza vincoli"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 한 번 결제"
+            "state" : "translated",
+            "value" : "언제든 해지 가능"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "一次性 %@"
+            "state" : "translated",
+            "value" : "随时可取消"
+          }
+        }
+      }
+    },
+    "pro.paywall.once.short" : {
+      "comment" : "Paywall plan card: small unit under the lifetime price",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "einmalig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "once"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "une fois"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una volta"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1회"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一次性"
           }
         }
       }
     },
     "pro.paywall.pending" : {
-      "comment" : "Paywall Cleon Pro: a purchase waits for an approval (Ask to Buy)",
+      "comment" : "Paywall Cléon Pro: a purchase waits for an approval (Ask to Buy)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61378,56 +62005,56 @@
         }
       }
     },
-    "pro.paywall.perMonth %@" : {
-      "comment" : "Paywall Cleon Pro: price line (%@ = price)",
+    "pro.paywall.perMonth.short" : {
+      "comment" : "Paywall plan card: small unit under the large price (annual shown per month, and monthly)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ pro Monat"
+            "state" : "translated",
+            "value" : "pro Monat"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ per month"
+            "value" : "per month"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ al mes"
+            "value" : "al mes"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ par mois"
+            "value" : "par mois"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ al mese"
+            "value" : "al mese"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "월 %@"
+            "state" : "translated",
+            "value" : "월"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "每月 %@"
+            "state" : "translated",
+            "value" : "每月"
           }
         }
       }
     },
     "pro.paywall.perYear %@" : {
-      "comment" : "Paywall Cleon Pro: price line (%@ = price)",
+      "comment" : "Paywall Cléon Pro: price line (%@ = price)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61475,7 +62102,7 @@
       }
     },
     "pro.paywall.plan.family" : {
-      "comment" : "Paywall Cleon Pro: plan picker, second segment",
+      "comment" : "Paywall Cléon Pro: plan picker, second segment",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61523,7 +62150,7 @@
       }
     },
     "pro.paywall.plan.label" : {
-      "comment" : "Paywall Cleon Pro: accessibility label of the plan picker",
+      "comment" : "Paywall Cléon Pro: accessibility label of the plan picker",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61571,7 +62198,7 @@
       }
     },
     "pro.paywall.plan.pro" : {
-      "comment" : "Paywall Cleon Pro: plan picker, first segment",
+      "comment" : "Paywall Cléon Pro: plan picker, first segment",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61618,8 +62245,56 @@
         }
       }
     },
+    "pro.paywall.price.loading" : {
+      "comment" : "Paywall: VoiceOver label of a price while the App Store has not answered yet",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preis wird geladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading price"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando el precio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix en cours de chargement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caricamento del prezzo"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격을 불러오는 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在加载价格"
+          }
+        }
+      }
+    },
     "pro.paywall.privacy" : {
-      "comment" : "Paywall Cleon Pro: link to the privacy policy",
+      "comment" : "Paywall Cléon Pro: link to the privacy policy",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61666,8 +62341,392 @@
         }
       }
     },
+    "pro.paywall.problem.purchase.message" : {
+      "comment" : "Paywall error card: what to check after a failed purchase",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Prüfe deine Verbindung und die Zahlungsmethode deines Apple Accounts und versuche es dann erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your connection and the payment method on your Apple Account, then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba tu conexión y el método de pago de tu cuenta de Apple, y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie ta connexion et le moyen de paiement de ton compte Apple, puis réessaie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla la connessione e il metodo di pagamento del tuo account Apple, poi riprova."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "연결 상태와 Apple 계정의 결제 수단을 확인한 다음 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "请检查网络连接和 Apple 账户的付款方式，然后重试。"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.purchase.title" : {
+      "comment" : "Paywall error card: title when a purchase failed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Kauf ist nicht zustande gekommen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Purchase Didn't Go Through"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La compra no se ha completado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'achat n'a pas abouti"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'acquisto non è andato a buon fine"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "구입이 완료되지 않았어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "购买未完成"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.restore.message" : {
+      "comment" : "Paywall error card: what to check after a failed restore",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Prüfe, ob du mit dem Apple Account angemeldet bist, mit dem gekauft wurde, und versuche es dann erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make sure you're signed in to the Apple Account that made the purchase, then try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba que has iniciado sesión con la cuenta de Apple que hizo la compra y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie que cet appareil utilise le compte Apple qui a fait l'achat, puis réessaie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica di aver effettuato l'accesso con l'account Apple che ha fatto l'acquisto, poi riprova."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "구입한 Apple 계정으로 로그인되어 있는지 확인한 다음 다시 시도해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "请确认你已登录进行购买的 Apple 账户，然后重试。"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.restore.title" : {
+      "comment" : "Paywall error card: title when restoring purchases failed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wiederherstellen nicht möglich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Restore Purchases"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido restaurar las compras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restauration impossible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile ripristinare gli acquisti"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "구입 항목을 복원할 수 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "无法恢复购买"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.store.message" : {
+      "comment" : "Paywall error card: what to check when the App Store does not answer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Prüfe deine Internetverbindung und versuche es dann erneut. Deine Daten bleiben so lange verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your internet connection, then try again. Your data stays available in the meantime."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba tu conexión a Internet y vuelve a intentarlo. Mientras tanto, tus datos siguen disponibles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie ta connexion à Internet, puis réessaie. Tes données restent accessibles en attendant."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla la connessione a Internet, poi riprova. Nel frattempo i tuoi dati restano accessibili."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "인터넷 연결을 확인한 다음 다시 시도해 주세요. 그동안에도 데이터는 그대로 이용할 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "请检查网络连接，然后重试。在此期间，你的数据仍可正常访问。"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.store.title" : {
+      "comment" : "Paywall error card: title when the App Store does not answer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App Store nicht erreichbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store Unavailable"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store no disponible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store injoignable"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store non raggiungibile"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App Store에 연결할 수 없어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "无法连接 App Store"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.verification.message" : {
+      "comment" : "Paywall error card: what to do when the App Store could not verify a purchase",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der App Store konnte diesen Kauf nicht bestätigen. Versuche es gleich noch einmal: Wurde er bezahlt, wird er wiederhergestellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store couldn't confirm this purchase. Try again in a moment: if it was paid, it will be restored."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El App Store no ha podido confirmar esta compra. Vuelve a intentarlo en un momento: si se pagó, se restaurará."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'App Store n'a pas pu confirmer cet achat. Réessaie dans un instant : s'il a bien été payé, il sera restauré."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'App Store non è riuscito a confermare questo acquisto. Riprova tra un attimo: se è stato pagato, verrà ripristinato."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App Store에서 이 구입을 확인하지 못했어요. 잠시 후 다시 시도해 주세요. 결제가 완료되었다면 복원됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App Store 无法确认此次购买。请稍后重试：如果已付款，购买将被恢复。"
+          }
+        }
+      }
+    },
+    "pro.paywall.problem.verification.title" : {
+      "comment" : "Paywall error card: title when the App Store could not verify a purchase",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Kauf nicht bestätigt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchase Not Confirmed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compra no confirmada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achat non confirmé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acquisto non confermato"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "구입이 확인되지 않았어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "购买未确认"
+          }
+        }
+      }
+    },
     "pro.paywall.restore" : {
-      "comment" : "Paywall Cleon Pro: restore purchases button",
+      "comment" : "Paywall Cléon Pro: restore purchases button",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61714,8 +62773,104 @@
         }
       }
     },
+    "pro.paywall.restore.done" : {
+      "comment" : "Paywall: line under the buttons after Restaurer mes achats found purchases",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Käufe wiederhergestellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchases restored."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compras restauradas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achats restaurés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acquisti ripristinati."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "구입 항목을 복원했어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已恢复购买。"
+          }
+        }
+      }
+    },
+    "pro.paywall.restore.nothing" : {
+      "comment" : "Paywall: line under the buttons after Restaurer mes achats found nothing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Keine Käufe zum Wiederherstellen in diesem Apple Account."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No purchases to restore on this Apple Account."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay compras que restaurar en esta cuenta de Apple."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun achat à restaurer sur ce compte Apple."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun acquisto da ripristinare su questo account Apple."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Apple 계정에는 복원할 구입 항목이 없어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "此 Apple 账户没有可恢复的购买。"
+          }
+        }
+      }
+    },
     "pro.paywall.saving %lld" : {
-      "comment" : "Paywall Cleon Pro: saving badge on the annual card (%lld = percent, the sign is U+2212)",
+      "comment" : "Paywall Cléon Pro: saving badge on the annual card (%lld = percent, the sign is U+2212)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61763,7 +62918,7 @@
       }
     },
     "pro.paywall.team" : {
-      "comment" : "Paywall Cleon Pro: link for teams",
+      "comment" : "Paywall Cléon Pro: link for teams",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61811,7 +62966,7 @@
       }
     },
     "pro.paywall.terms" : {
-      "comment" : "Paywall Cleon Pro: link to the terms of use",
+      "comment" : "Paywall Cléon Pro: link to the terms of use",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -61859,103 +63014,427 @@
       }
     },
     "pro.paywall.title" : {
-      "comment" : "Paywall Cleon Pro: title",
+      "comment" : "Paywall: plan name beside the app glyph, above the headline (Pro plan)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon Pro"
+            "state" : "translated",
+            "value" : "Cléon Pro"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon Pro"
+            "state" : "translated",
+            "value" : "Cléon Pro"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon Pro"
+            "state" : "translated",
+            "value" : "Cléon Pro"
           }
         }
       }
     },
-    "pro.paywall.trial %@" : {
-      "comment" : "Paywall Cleon Pro: trial line under the annual price (%@ = price)",
+    "pro.paywall.title.family" : {
+      "comment" : "Paywall: plan name beside the app glyph, above the headline (Famille plan)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "14 Tage kostenlos, danach %@ pro Jahr"
+            "state" : "translated",
+            "value" : "Cléon Familie"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "14 days free, then %@ per year"
+            "value" : "Cléon Family"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "14 días gratis, luego %@ al año"
+            "value" : "Cléon Familia"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "14 jours gratuits, puis %@ par an"
+            "value" : "Cléon Famille"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "14 giorni gratis, poi %@ all'anno"
+            "value" : "Cléon Famiglia"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "14일 무료, 이후 연 %@"
+            "state" : "translated",
+            "value" : "Cléon 패밀리"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "免费试用 14 天，之后每年 %@"
+            "state" : "translated",
+            "value" : "Cléon 家庭版"
+          }
+        }
+      }
+    },
+    "pro.paywall.trial.end.detail" : {
+      "comment" : "Paywall trial timeline: under the trial's end date (the date is the step's title)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Abo beginnt, außer du kündigst vorher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your subscription starts, unless you cancel before."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza la suscripción, salvo que la canceles antes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'abonnement commence, sauf si tu l'arrêtes avant."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inizia l'abbonamento, a meno che tu non lo annulli prima."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그전에 취소하지 않으면 구독이 시작돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "订阅开始，除非你在此之前取消。"
+          }
+        }
+      }
+    },
+    "pro.paywall.trial.headline %lld" : {
+      "comment" : "Paywall: large headline when StoreKit offers a free trial (%lld = trial length in days, from the App Store offer)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tag, um alles auszuprobieren"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tage, um alles auszuprobieren"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Day to Try Everything"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Days to Try Everything"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld día para probarlo todo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld días para probarlo todo"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jour pour tout essayer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jours pour tout essayer"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld giorno per provare tutto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld giorni per provare tutto"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld일 동안 모두 써 보기"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld일 동안 모두 써 보기"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 天，尽情体验全部功能"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 天，尽情体验全部功能"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "pro.paywall.trial.note %@ %@" : {
+      "comment" : "Paywall: line above the main button when the selected plan has a free trial (first %@ = trial end date, e.g. 20 décembre; second %@ = yearly price from the App Store)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis bis %1$@, danach %2$@ pro Jahr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free until %1$@, then %2$@ per year."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis hasta el %1$@, después %2$@ al año."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratuit jusqu'au %1$@, puis %2$@ par an."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis fino al %1$@, poi %2$@ all'anno."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@까지 무료, 이후 연 %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 前免费，之后每年 %2$@。"
+          }
+        }
+      }
+    },
+    "pro.paywall.trial.today.detail" : {
+      "comment" : "Paywall trial timeline: under Aujourd'hui",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ganz Cléon, ohne Grenzen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All of Cléon, no limits."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo Cléon, sin límites."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout Cléon, sans limite."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutto Cléon, senza limiti."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon의 모든 기능을 제한 없이."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon 全部功能，不受限制。"
+          }
+        }
+      }
+    },
+    "pro.paywall.trial.today.title" : {
+      "comment" : "Paywall trial timeline: first step, today",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd'hui"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oggi"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
           }
         }
       }
     },
     "pro.paywall.unavailable" : {
-      "comment" : "Paywall Cleon Pro: shown when the store returned no product",
+      "comment" : "Paywall Cléon Pro: shown when the store returned no product",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -62002,344 +63481,56 @@
         }
       }
     },
-    "pro.perk.appearance" : {
-      "comment" : "Paywall perk: appearance",
+    "pro.paywall.unlocked" : {
+      "comment" : "Paywall: the buy button, turned into a check once the plan is owned, just before the sheet closes",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Designs und App-Symbole nach deiner Wahl."
+            "value" : "Freigeschaltet"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Themes and app icons of your choice."
+            "value" : "Unlocked"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Temas e iconos de la app a tu gusto."
+            "value" : "Desbloqueado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Des thèmes et des icônes d'app au choix."
+            "value" : "C'est débloqué"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Temi e icone dell'app a tua scelta."
+            "value" : "Sbloccato"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "원하는 테마와 앱 아이콘."
+            "value" : "잠금 해제됨"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "可选的主题和应用图标。"
-          }
-        }
-      }
-    },
-    "pro.perk.attachments" : {
-      "comment" : "Paywall perk: attachments",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Verschlüsselte Anhänge an deinen Einträgen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Encrypted attachments on your items."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archivos adjuntos cifrados en tus elementos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Des pièces jointes chiffrées dans tes éléments."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allegati cifrati nei tuoi elementi."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "항목에 암호화된 첨부 파일을 넣어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "在条目中添加加密附件。"
-          }
-        }
-      }
-    },
-    "pro.perk.developerTools" : {
-      "comment" : "Paywall perk: developer tools",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Entwicklerwerkzeuge: CLI, SSH und API-Schlüssel."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Developer tools: CLI, SSH and API keys."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Herramientas para desarrolladores: CLI, SSH y claves de API."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les outils développeur : CLI, SSH et clés d'API."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Strumenti per sviluppatori: CLI, SSH e chiavi API."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "개발자 도구: CLI, SSH, API 키."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "开发者工具：CLI、SSH 和 API 密钥。"
-          }
-        }
-      }
-    },
-    "pro.perk.familyRecovery" : {
-      "comment" : "Paywall perk: family recovery",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Kontowiederherstellung unter Familienmitgliedern."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Account recovery between family members."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recuperación de cuenta entre familiares."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une récupération de compte entre proches."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recupero dell'account tra familiari."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "가족 간 계정 복구."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "家人之间的账户恢复。"
-          }
-        }
-      }
-    },
-    "pro.perk.familyVault" : {
-      "comment" : "Paywall perk: family vault",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Ein Tresor für die ganze Familie."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A vault shared by the whole family."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una bóveda compartida por toda la familia."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un coffre partagé par toute la famille."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una cassaforte condivisa da tutta la famiglia."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "온 가족이 함께 쓰는 보관함."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "全家共用的保险库。"
-          }
-        }
-      }
-    },
-    "pro.perk.sharing" : {
-      "comment" : "Paywall perk: sharing",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Teile deine Tresore mit Menschen deiner Wahl."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share vaults with the people you choose."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comparte tus bóvedas con quien quieras."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Partage tes coffres avec les personnes de ton choix."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Condividi le tue casseforti con chi vuoi."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "원하는 사람과 보관함을 공유해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "与你选择的人共享保险库。"
-          }
-        }
-      }
-    },
-    "pro.perk.travel" : {
-      "comment" : "Paywall perk: travel mode",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Travel Mode, um ohne deine sensiblen Tresore über die Grenze zu reisen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Travel Mode to cross a border without your sensitive vaults."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Travel Mode para cruzar una frontera sin tus bóvedas sensibles."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Travel Mode pour passer la frontière sans tes coffres sensibles."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Travel Mode per passare una frontiera senza le tue casseforti sensibili."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Travel Mode로 민감한 보관함 없이 국경을 넘어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Travel Mode 让你过境时不带敏感保险库。"
+            "value" : "已解锁"
           }
         }
       }
     },
     "pro.settings.upgrade" : {
-      "comment" : "Réglages plan card, free plan: opens the Cleon Pro paywall",
+      "comment" : "Réglages plan card, free plan: opens the Cléon Pro paywall",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -66195,6 +67386,54 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "在 Mac 或 iPad 上使用 Cleon 管理成员。"
+          }
+        }
+      }
+    },
+    "org.create.badLink" : {
+      "comment" : "Create an organisation: the link from the Business welcome page could not be used (malformed, or another server).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit diesem Link lässt sich in dieser App keine Organisation erstellen. Schreib dem Cleon-Support."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link can't create an organisation in this app. Write to Cleon support."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este enlace no puede crear una organización en esta app. Escribe al soporte de Cleon."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce lien ne peut pas créer d'organisation dans cette app. Écris au support de Cleon."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo link non può creare un'organizzazione in questa app. Scrivi al supporto di Cleon."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 링크로는 이 앱에서 조직을 만들 수 없어요. Cleon 지원팀에 문의해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此链接无法在此 App 中创建组织。请联系 Cleon 支持团队。"
           }
         }
       }
@@ -116332,31 +117571,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Hol mehr aus Cleon Pro heraus"
+            "value" : "Hol mehr aus Cléon Pro heraus"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get More from Cleon Pro"
+            "value" : "Get More from Cléon Pro"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aprovecha más Cleon Pro"
+            "value" : "Aprovecha más Cléon Pro"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profite plus de Cleon Pro"
+            "value" : "Profite plus de Cléon Pro"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ottieni di più da Cleon Pro"
+            "value" : "Ottieni di più da Cléon Pro"
           }
         },
         "ko" : {
@@ -116368,7 +117607,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "充分利用 Cleon Pro"
+            "value" : "充分利用 Cléon Pro"
           }
         }
       }
@@ -120477,7 +121716,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Soma"
           }
         },
@@ -120489,7 +121728,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Soma"
           }
         },
@@ -120524,7 +121763,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Degradados"
           }
         },
@@ -120536,7 +121775,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Sfumature"
           }
         },
@@ -120571,7 +121810,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Fotos"
           }
         },
@@ -120583,7 +121822,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Foto"
           }
         },
@@ -120618,7 +121857,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tus fotos"
           }
         },
@@ -120630,7 +121869,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Le tue foto"
           }
         },
@@ -120665,7 +121904,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Soma"
           }
         },
@@ -120677,7 +121916,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Soma"
           }
         },
@@ -120712,7 +121951,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Bruma"
           }
         },
@@ -120724,7 +121963,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Bruma"
           }
         },
@@ -120759,7 +121998,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Alba"
           }
         },
@@ -120771,7 +122010,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Alba"
           }
         },
@@ -120806,7 +122045,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Aurora"
           }
         },
@@ -120818,7 +122057,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Aurora"
           }
         },
@@ -120853,7 +122092,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Duna"
           }
         },
@@ -120865,7 +122104,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Duna"
           }
         },
@@ -120900,7 +122139,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Halo"
           }
         },
@@ -120912,7 +122151,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Alone"
           }
         },
@@ -120947,7 +122186,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Marea"
           }
         },
@@ -120959,7 +122198,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Marea"
           }
         },
@@ -120994,7 +122233,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Se adaptan al modo claro u oscuro de tu dispositivo."
           }
         },
@@ -121006,7 +122245,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Seguono l'aspetto chiaro o scuro del tuo dispositivo."
           }
         },
@@ -121041,7 +122280,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tu foto se queda en este dispositivo."
           }
         },
@@ -121053,7 +122292,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "La tua foto resta su questo dispositivo."
           }
         },
@@ -121088,7 +122327,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Vista previa de Inicio con este fondo de pantalla"
           }
         },
@@ -121100,7 +122339,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Anteprima della schermata iniziale con questo sfondo"
           }
         },
@@ -121135,7 +122374,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "¿Tienes una idea para Cleon?"
           }
         },
@@ -121147,7 +122386,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Hai un'idea per Cleon?"
           }
         },
@@ -121182,7 +122421,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cuéntanos qué te haría la vida más fácil. Leemos todos los mensajes."
           }
         },
@@ -121194,7 +122433,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Dicci cosa ti semplificherebbe la vita. Leggiamo ogni messaggio."
           }
         },
@@ -121229,7 +122468,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "¿De qué se trata?"
           }
         },
@@ -121241,7 +122480,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Di cosa si tratta?"
           }
         },
@@ -121276,7 +122515,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nueva idea"
           }
         },
@@ -121288,7 +122527,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nuova idea"
           }
         },
@@ -121323,7 +122562,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Mejora"
           }
         },
@@ -121335,7 +122574,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Miglioramento"
           }
         },
@@ -121370,7 +122609,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Error"
           }
         },
@@ -121382,7 +122621,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Bug"
           }
         },
@@ -121417,7 +122656,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Otro"
           }
         },
@@ -121429,7 +122668,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Altro"
           }
         },
@@ -121464,7 +122703,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "¡Gracias!"
           }
         },
@@ -121476,7 +122715,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Grazie!"
           }
         },
@@ -121511,7 +122750,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "1 llave de acceso se ha quedado en 1Password"
           }
         },
@@ -121523,7 +122762,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "1 passkey è rimasta in 1Password"
           }
         },
@@ -121558,7 +122797,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%lld llaves de acceso se han quedado en 1Password"
           }
         },
@@ -121570,7 +122809,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%lld passkey sono rimaste in 1Password"
           }
         },
@@ -121605,7 +122844,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Un archivo 1PUX nunca contiene la clave privada de una llave de acceso. Cleon ha importado estas cuentas con su nombre de usuario y contraseña, pero no la llave de acceso. Tienes dos formas de recuperarla."
           }
         },
@@ -121617,7 +122856,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Un file 1PUX non contiene mai la chiave privata di una passkey. Cleon ha importato questi account con il nome utente e la password, ma non la passkey stessa. Hai due modi per recuperarla."
           }
         },
@@ -121652,7 +122891,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Transferir desde 1Password"
           }
         },
@@ -121664,7 +122903,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Trasferisci da 1Password"
           }
         },
@@ -121699,7 +122938,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Abre 1Password en este dispositivo y busca la opción de exportar a otra app, si tu versión de 1Password la ofrece."
           }
         },
@@ -121711,7 +122950,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apri 1Password su questo dispositivo e cerca l'opzione per esportare in un'altra app, se la tua versione di 1Password la offre."
           }
         },
@@ -121746,7 +122985,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Elige Cleon como destino. Esta transferencia se realiza a través del sistema, de una app a otra, e incluye las llaves de acceso originales."
           }
         },
@@ -121758,7 +122997,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Scegli Cleon come destinazione. Questo trasferimento avviene tramite il sistema, da un'app all'altra, e include le passkey vere e proprie."
           }
         },
@@ -121793,7 +123032,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Revisa lo que recibe Cleon y luego impórtalo. Si una cuenta ya existe, Cleon te ofrece fusionarlas."
           }
         },
@@ -121805,7 +123044,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Controlla cosa riceve Cleon, poi importa. Se un account è già presente, Cleon ti propone di unirli."
           }
         },
@@ -121840,7 +123079,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Si 1Password no ofrece esta opción, vuelve a crear cada llave de acceso en su sitio web."
           }
         },
@@ -121852,7 +123091,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Se questa opzione non è disponibile in 1Password, ricrea ogni passkey sul relativo sito."
           }
         },
@@ -121887,7 +123126,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "O vuelve a crear cada llave de acceso"
           }
         },
@@ -121899,7 +123138,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Oppure ricrea ogni passkey"
           }
         },
@@ -121934,7 +123173,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Inicia sesión en el sitio con tu contraseña y añade una llave de acceso en los ajustes de seguridad de tu cuenta. Cleon la guarda en el elemento."
           }
         },
@@ -121946,7 +123185,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Accedi al sito con la tua password, poi aggiungi una passkey nelle impostazioni di sicurezza del tuo account. Cleon la salva nell'elemento."
           }
         },
@@ -121981,7 +123220,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "La fila desaparece en cuanto el elemento contiene una llave de acceso real."
           }
         },
@@ -121993,7 +123232,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "La riga scompare non appena l'elemento contiene una vera passkey."
           }
         },
@@ -122028,7 +123267,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Todas estas llaves de acceso ya están en Cleon."
           }
         },
@@ -122040,7 +123279,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tutte queste passkey sono ora in Cleon."
           }
         },
@@ -122075,7 +123314,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cleon no ha podido encontrar los elementos correspondientes. Busca los inicios de sesión importados de estos sitios."
           }
         },
@@ -122087,7 +123326,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cleon non ha trovato gli elementi interessati. Cerca i login importati di questi siti."
           }
         },
@@ -122122,7 +123361,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Llave de acceso que debes volver a crear"
           }
         },
@@ -122134,7 +123373,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Passkey da ricreare"
           }
         },
@@ -122169,7 +123408,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Abre el elemento en Cleon."
           }
         },
@@ -122181,7 +123420,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apri l'elemento in Cleon."
           }
         },
@@ -122216,7 +123455,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Abrir el sitio"
           }
         },
@@ -122228,7 +123467,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apri il sito"
           }
         },
@@ -122263,7 +123502,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Llaves de acceso que debes volver a crear"
           }
         },
@@ -122275,7 +123514,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Passkey da ricreare"
           }
         },
@@ -122310,7 +123549,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "1 llave de acceso que debes volver a crear"
           }
         },
@@ -122322,7 +123561,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "1 passkey da ricreare"
           }
         },
@@ -122357,7 +123596,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%lld llaves de acceso que debes volver a crear"
           }
         },
@@ -122369,7 +123608,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%lld passkey da ricreare"
           }
         },
@@ -122404,7 +123643,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Se quedaron en 1Password durante la importación"
           }
         },
@@ -122416,7 +123655,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Rimaste in 1Password durante l'importazione"
           }
         },
@@ -122451,7 +123690,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Las cuentas se han importado, pero un archivo 1PUX nunca incluye la clave de una llave de acceso."
           }
         },
@@ -122463,7 +123702,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Gli account sono stati importati, ma un file 1PUX non include mai la chiave di una passkey."
           }
         },
@@ -122498,7 +123737,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Recuperar mis llaves de acceso"
           }
         },
@@ -122510,7 +123749,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Recupera le mie passkey"
           }
         },
@@ -122545,7 +123784,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tus llaves de acceso, también aquí"
           }
         },
@@ -122557,7 +123796,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Le tue passkey, anche qui"
           }
         },
@@ -122592,7 +123831,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Inicia sesión con Face ID o Touch ID, sin contraseñas que recordar. ¿Vienes de otra app, incluida Contraseñas de Apple? Todo se transfiere de una vez."
           }
         },
@@ -122604,7 +123843,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Accedi con Face ID o Touch ID, senza password da ricordare. Passi da un'altra app, anche Password di Apple? Trasferisci tutto in un solo gesto."
           }
         },
@@ -122639,7 +123878,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Watchtower cuida de ti"
           }
         },
@@ -122651,7 +123890,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Watchtower veglia su di te"
           }
         },
@@ -122686,7 +123925,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "¿Una contraseña débil, reutilizada o expuesta en una filtración? Lo sabrás al instante y sabrás qué cambiar."
           }
         },
@@ -122698,7 +123937,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Una password debole, riutilizzata o trovata in una fuga di dati? Lo sai subito e sai cosa cambiare."
           }
         },
@@ -122733,7 +123972,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Y muchos pequeños detalles"
           }
         },
@@ -122745,7 +123984,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "E tante piccole attenzioni"
           }
         },
@@ -122780,7 +124019,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Lo que hemos añadido últimamente. Descúbrelo cuando quieras."
           }
         },
@@ -122792,7 +124031,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Ecco cosa abbiamo aggiunto di recente. Scoprilo quando vuoi."
           }
         },
@@ -122827,7 +124066,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cerca de ti"
           }
         },
@@ -122839,7 +124078,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nelle vicinanze"
           }
         },
@@ -122874,7 +124113,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Los códigos del lugar donde estás"
           }
         },
@@ -122886,7 +124125,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "I codici del luogo in cui ti trovi"
           }
         },
@@ -122921,7 +124160,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Travel Mode"
           }
         },
@@ -122933,7 +124172,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Travel Mode"
           }
         },
@@ -122968,7 +124207,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Bóvedas que se quedan en casa"
           }
         },
@@ -122980,7 +124219,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Casseforti che restano a casa"
           }
         },
@@ -123015,7 +124254,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Familia"
           }
         },
@@ -123027,7 +124266,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Famiglia"
           }
         },
@@ -123062,7 +124301,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Compartir y recuperar con los tuyos"
           }
         },
@@ -123074,7 +124313,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Condivisione e recupero con i tuoi cari"
           }
         },
@@ -123109,7 +124348,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Wi-Fi"
           }
         },
@@ -123121,7 +124360,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Wi-Fi"
           }
         },
@@ -123156,7 +124395,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Conexión automática a tus redes"
           }
         },
@@ -123168,7 +124407,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Connessione automatica alle tue reti"
           }
         },
@@ -123203,7 +124442,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apple Watch"
           }
         },
@@ -123215,7 +124454,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Apple Watch"
           }
         },
@@ -123250,7 +124489,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tus códigos en la muñeca"
           }
         },
@@ -123262,7 +124501,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "I tuoi codici al polso"
           }
         },
@@ -123297,7 +124536,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Desarrolladores"
           }
         },
@@ -123309,7 +124548,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Sviluppatori"
           }
         },
@@ -123344,7 +124583,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Agente SSH y MCP, con tu permiso"
           }
         },
@@ -123356,7 +124595,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Agente SSH e MCP, con il tuo consenso"
           }
         },
@@ -123391,7 +124630,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Tu bóveda se cifra en tu dispositivo y se sincroniza a través de tu iCloud. Ni siquiera nosotros podemos abrirla. En tu próximo dispositivo, solo necesitarás tu contraseña maestra."
           }
         },
@@ -123403,7 +124642,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "La tua cassaforte viene crittografata sul tuo dispositivo e sincronizzata tramite il tuo iCloud. Nemmeno noi possiamo aprirla. Sul tuo prossimo dispositivo basta la tua password principale."
           }
         },
@@ -123438,7 +124677,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Novedades"
           }
         },
@@ -123450,7 +124689,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Novità"
           }
         },
@@ -123485,7 +124724,7 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Empezar"
           }
         },
@@ -123497,7 +124736,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Iniziamo"
           }
         },
@@ -123563,12 +124802,13 @@
       }
     },
     "editor.unsaved.title" : {
+      "comment" : "Item editor: alert title when closing with unsaved changes",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save Your Changes?"
+            "state" : "translated",
+            "value" : "Änderungen sichern?"
           }
         },
         "en" : {
@@ -123579,8 +124819,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save Your Changes?"
+            "state" : "translated",
+            "value" : "¿Guardar los cambios?"
           }
         },
         "fr" : {
@@ -123591,31 +124831,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save Your Changes?"
+            "state" : "translated",
+            "value" : "Salvare le modifiche?"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save Your Changes?"
+            "state" : "translated",
+            "value" : "변경 사항을 저장할까요?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save Your Changes?"
+            "state" : "translated",
+            "value" : "要存储你的更改吗？"
           }
         }
       }
     },
     "editor.unsaved.save" : {
+      "comment" : "Item editor: unsaved changes alert, save button",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save"
+            "state" : "translated",
+            "value" : "Sichern"
           }
         },
         "en" : {
@@ -123626,8 +124867,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save"
+            "state" : "translated",
+            "value" : "Guardar"
           }
         },
         "fr" : {
@@ -123638,31 +124879,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save"
+            "state" : "translated",
+            "value" : "Salva"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save"
+            "state" : "translated",
+            "value" : "저장"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Save"
+            "state" : "translated",
+            "value" : "存储"
           }
         }
       }
     },
     "editor.unsaved.discard" : {
+      "comment" : "Item editor: unsaved changes alert, discard button",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard Changes"
+            "state" : "translated",
+            "value" : "Änderungen verwerfen"
           }
         },
         "en" : {
@@ -123673,8 +124915,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard Changes"
+            "state" : "translated",
+            "value" : "Descartar los cambios"
           }
         },
         "fr" : {
@@ -123685,31 +124927,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard Changes"
+            "state" : "translated",
+            "value" : "Annulla le modifiche"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard Changes"
+            "state" : "translated",
+            "value" : "변경 사항 버리기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard Changes"
+            "state" : "translated",
+            "value" : "放弃更改"
           }
         }
       }
     },
     "editor.unsaved.discardAndQuit" : {
+      "comment" : "Item editor (Mac): unsaved changes alert when quitting, discard and quit button",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard and Quit"
+            "state" : "translated",
+            "value" : "Verwerfen und beenden"
           }
         },
         "en" : {
@@ -123720,8 +124963,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard and Quit"
+            "state" : "translated",
+            "value" : "Descartar y salir"
           }
         },
         "fr" : {
@@ -123732,31 +124975,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard and Quit"
+            "state" : "translated",
+            "value" : "Annulla e esci"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard and Quit"
+            "state" : "translated",
+            "value" : "버리고 종료"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Discard and Quit"
+            "state" : "translated",
+            "value" : "放弃并退出"
           }
         }
       }
     },
     "lock.notLocked" : {
+      "comment" : "Toast when a lock request did not lock the app",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon didn't lock. Try again."
+            "state" : "translated",
+            "value" : "Cleon wurde nicht gesperrt. Versuch es noch einmal."
           }
         },
         "en" : {
@@ -123767,8 +125011,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon didn't lock. Try again."
+            "state" : "translated",
+            "value" : "Cleon no se ha bloqueado. Inténtalo de nuevo."
           }
         },
         "fr" : {
@@ -123779,31 +125023,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon didn't lock. Try again."
+            "state" : "translated",
+            "value" : "Cleon non si è bloccato. Riprova."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon didn't lock. Try again."
+            "state" : "translated",
+            "value" : "Cleon이 잠기지 않았어요. 다시 시도해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon didn't lock. Try again."
+            "state" : "translated",
+            "value" : "Cleon 未能锁定。请重试。"
           }
         }
       }
     },
     "copy.command.password" : {
+      "comment" : "Menu command / shortcut: copy the selected item's password",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Password"
+            "state" : "translated",
+            "value" : "Passwort kopieren"
           }
         },
         "en" : {
@@ -123814,8 +125059,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Password"
+            "state" : "translated",
+            "value" : "Copiar contraseña"
           }
         },
         "fr" : {
@@ -123826,31 +125071,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Password"
+            "state" : "translated",
+            "value" : "Copia password"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Password"
+            "state" : "translated",
+            "value" : "암호 복사"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Password"
+            "state" : "translated",
+            "value" : "拷贝密码"
           }
         }
       }
     },
     "copy.command.code" : {
+      "comment" : "Menu command / shortcut: copy the selected item's verification code",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Verification Code"
+            "state" : "translated",
+            "value" : "Bestätigungscode kopieren"
           }
         },
         "en" : {
@@ -123861,8 +125107,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Verification Code"
+            "state" : "translated",
+            "value" : "Copiar código de verificación"
           }
         },
         "fr" : {
@@ -123873,31 +125119,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Verification Code"
+            "state" : "translated",
+            "value" : "Copia codice di verifica"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Verification Code"
+            "state" : "translated",
+            "value" : "인증 코드 복사"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy Verification Code"
+            "state" : "translated",
+            "value" : "拷贝验证码"
           }
         }
       }
     },
     "copy.command.nothing" : {
+      "comment" : "Toast: copy command on an item with nothing to copy",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nothing to copy from this item."
+            "state" : "translated",
+            "value" : "In diesem Objekt gibt es nichts zu kopieren."
           }
         },
         "en" : {
@@ -123908,8 +125155,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nothing to copy from this item."
+            "state" : "translated",
+            "value" : "No hay nada que copiar en este elemento."
           }
         },
         "fr" : {
@@ -123920,31 +125167,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nothing to copy from this item."
+            "state" : "translated",
+            "value" : "Niente da copiare in questo elemento."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nothing to copy from this item."
+            "state" : "translated",
+            "value" : "이 항목에는 복사할 내용이 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nothing to copy from this item."
+            "state" : "translated",
+            "value" : "此项目中没有可拷贝的内容。"
           }
         }
       }
     },
     "copy.command.noPassword" : {
+      "comment" : "Toast: copy password command on an item without a password",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "This item has no password."
+            "state" : "translated",
+            "value" : "Dieses Objekt hat kein Passwort."
           }
         },
         "en" : {
@@ -123955,8 +125203,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "This item has no password."
+            "state" : "translated",
+            "value" : "Este elemento no tiene contraseña."
           }
         },
         "fr" : {
@@ -123967,31 +125215,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "This item has no password."
+            "state" : "translated",
+            "value" : "Questo elemento non ha una password."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "This item has no password."
+            "state" : "translated",
+            "value" : "이 항목에는 암호가 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "This item has no password."
+            "state" : "translated",
+            "value" : "此项目没有密码。"
           }
         }
       }
     },
     "copy.command.openToCopy" : {
+      "comment" : "Toast: the value can only be copied from the opened item",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Open the item to copy it."
+            "state" : "translated",
+            "value" : "Öffne das Objekt, um es zu kopieren."
           }
         },
         "en" : {
@@ -124002,8 +125251,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Open the item to copy it."
+            "state" : "translated",
+            "value" : "Abre el elemento para copiarlo."
           }
         },
         "fr" : {
@@ -124014,20 +125263,20 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Open the item to copy it."
+            "state" : "translated",
+            "value" : "Apri l'elemento per copiarlo."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Open the item to copy it."
+            "state" : "translated",
+            "value" : "복사하려면 항목을 열어 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Open the item to copy it."
+            "state" : "translated",
+            "value" : "请打开项目以拷贝。"
           }
         }
       }
@@ -124080,12 +125329,13 @@
       }
     },
     "item.changedMeanwhile.title" : {
+      "comment" : "Item editor: alert title when the item was changed elsewhere while editing",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Item Changed Meanwhile"
+            "state" : "translated",
+            "value" : "Objekt wurde inzwischen geändert"
           }
         },
         "en" : {
@@ -124096,8 +125346,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Item Changed Meanwhile"
+            "state" : "translated",
+            "value" : "El elemento ha cambiado mientras tanto"
           }
         },
         "fr" : {
@@ -124108,31 +125358,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Item Changed Meanwhile"
+            "state" : "translated",
+            "value" : "Elemento modificato nel frattempo"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Item Changed Meanwhile"
+            "state" : "translated",
+            "value" : "그사이 항목이 변경됐어요"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Item Changed Meanwhile"
+            "state" : "translated",
+            "value" : "项目已在此期间被更改"
           }
         }
       }
     },
     "onboarding.kit.fallback" : {
+      "comment" : "Onboarding, Emergency Kit: when saving the kit failed",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Try again, or copy your Secret Key and write it down by hand on a sheet of paper."
+            "state" : "translated",
+            "value" : "Versuch es noch einmal oder kopiere deinen Secret Key und schreib ihn von Hand auf ein Blatt Papier."
           }
         },
         "en" : {
@@ -124143,8 +125394,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Try again, or copy your Secret Key and write it down by hand on a sheet of paper."
+            "state" : "translated",
+            "value" : "Inténtalo de nuevo, o copia tu Secret Key y escríbela a mano en una hoja."
           }
         },
         "fr" : {
@@ -124155,31 +125406,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Try again, or copy your Secret Key and write it down by hand on a sheet of paper."
+            "state" : "translated",
+            "value" : "Riprova, oppure copia la tua Secret Key e trascrivila a mano su un foglio."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Try again, or copy your Secret Key and write it down by hand on a sheet of paper."
+            "state" : "translated",
+            "value" : "다시 시도하거나, Secret Key를 복사해 종이에 직접 적어 두세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Try again, or copy your Secret Key and write it down by hand on a sheet of paper."
+            "state" : "translated",
+            "value" : "请重试，或拷贝你的 Secret Key 并手写在一张纸上。"
           }
         }
       }
     },
     "onboarding.kit.copySecretKey" : {
+      "comment" : "Onboarding, Emergency Kit: button that copies the Secret Key",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy the Secret Key"
+            "state" : "translated",
+            "value" : "Secret Key kopieren"
           }
         },
         "en" : {
@@ -124190,8 +125442,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy the Secret Key"
+            "state" : "translated",
+            "value" : "Copiar la Secret Key"
           }
         },
         "fr" : {
@@ -124202,31 +125454,32 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy the Secret Key"
+            "state" : "translated",
+            "value" : "Copia la Secret Key"
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy the Secret Key"
+            "state" : "translated",
+            "value" : "Secret Key 복사"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copy the Secret Key"
+            "state" : "translated",
+            "value" : "拷贝 Secret Key"
           }
         }
       }
     },
     "onboarding.kit.copied" : {
+      "comment" : "Onboarding, Emergency Kit: confirmation after copying the Secret Key",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copied. The clipboard clears itself in 90 seconds and when Cleon locks."
+            "state" : "translated",
+            "value" : "Kopiert. Die Zwischenablage leert sich nach 90 Sekunden und beim Sperren von Cleon von selbst."
           }
         },
         "en" : {
@@ -124237,8 +125490,8 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copied. The clipboard clears itself in 90 seconds and when Cleon locks."
+            "state" : "translated",
+            "value" : "Copiada. El portapapeles se borra solo a los 90 segundos y al bloquear Cleon."
           }
         },
         "fr" : {
@@ -124249,20 +125502,20 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copied. The clipboard clears itself in 90 seconds and when Cleon locks."
+            "state" : "translated",
+            "value" : "Copiata. Gli appunti si cancellano da soli dopo 90 secondi e quando Cleon si blocca."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copied. The clipboard clears itself in 90 seconds and when Cleon locks."
+            "state" : "translated",
+            "value" : "복사했어요. 클립보드는 90초 후, 그리고 Cleon이 잠기면 자동으로 지워져요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Copied. The clipboard clears itself in 90 seconds and when Cleon locks."
+            "state" : "translated",
+            "value" : "已拷贝。剪贴板会在 90 秒后以及 Cleon 锁定时自动清除。"
           }
         }
       }
@@ -124503,12 +125756,13 @@
       }
     },
     "Quitter OnePass" : {
+      "comment" : "Mac menu: quit the app",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Quit Cleon"
+            "state" : "translated",
+            "value" : "Cleon beenden"
           }
         },
         "en" : {
@@ -124537,14 +125791,14 @@
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Quit Cleon"
+            "state" : "translated",
+            "value" : "Cleon 종료"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Quit Cleon"
+            "state" : "translated",
+            "value" : "退出 Cleon"
           }
         }
       }
@@ -126248,43 +127502,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro"
+            "value" : "Cléon Pro"
           }
         }
       }
@@ -126296,31 +127550,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Familie"
+            "value" : "Cléon Familie"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Family"
+            "value" : "Cléon Family"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Familia"
+            "value" : "Cléon Familia"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Famille"
+            "value" : "Cléon Famille"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Famiglia"
+            "value" : "Cléon Famiglia"
           }
         },
         "ko" : {
@@ -126344,43 +127598,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Business"
+            "value" : "Cléon Business"
           }
         }
       }
@@ -126392,43 +127646,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · monatlich"
+            "value" : "Cléon Pro · monatlich"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · Monthly"
+            "value" : "Cléon Pro · Monthly"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · mensual"
+            "value" : "Cléon Pro · mensual"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · mensuel"
+            "value" : "Cléon Pro · mensuel"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · mensile"
+            "value" : "Cléon Pro · mensile"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · 월간"
+            "value" : "Cléon Pro · 월간"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · 按月"
+            "value" : "Cléon Pro · 按月"
           }
         }
       }
@@ -126440,43 +127694,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · jährlich"
+            "value" : "Cléon Pro · jährlich"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · Annual"
+            "value" : "Cléon Pro · Annual"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · anual"
+            "value" : "Cléon Pro · anual"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · annuel"
+            "value" : "Cléon Pro · annuel"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · annuale"
+            "value" : "Cléon Pro · annuale"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · 연간"
+            "value" : "Cléon Pro · 연간"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · 按年"
+            "value" : "Cléon Pro · 按年"
           }
         }
       }
@@ -126488,43 +127742,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · lebenslang"
+            "value" : "Cléon Pro · lebenslang"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · Lifetime"
+            "value" : "Cléon Pro · Lifetime"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · de por vida"
+            "value" : "Cléon Pro · de por vida"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · à vie"
+            "value" : "Cléon Pro · à vie"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Pro · a vita"
+            "value" : "Cléon Pro · a vita"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · 평생"
+            "value" : "Cléon Pro · 평생"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Pro · 终身"
+            "value" : "Cléon Pro · 终身"
           }
         }
       }
@@ -126536,31 +127790,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Familie, mit dir geteilt"
+            "value" : "Cléon Familie, mit dir geteilt"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Family, shared with you"
+            "value" : "Cléon Family, shared with you"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Familia, compartido contigo"
+            "value" : "Cléon Familia, compartido contigo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Famille, partagé avec toi"
+            "value" : "Cléon Famille, partagé avec toi"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Famiglia, condiviso con te"
+            "value" : "Cléon Famiglia, condiviso con te"
           }
         },
         "ko" : {
@@ -126584,43 +127838,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Business · %@"
+            "value" : "Cléon Business · %@"
           }
         }
       }
@@ -126674,7 +127928,7 @@
       }
     },
     "pro.sync.serverBanner.title" : {
-      "comment" : "Paywall Cleon Pro: Réglages > Sync banner when the plan lost the Cleon server",
+      "comment" : "Paywall Cléon Pro: Réglages > Sync banner when the plan lost the Cleon server",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -126722,37 +127976,37 @@
       }
     },
     "pro.sync.serverBanner.detail" : {
-      "comment" : "Paywall Cleon Pro: Réglages > Sync banner detail",
+      "comment" : "Paywall Cléon Pro: Réglages > Sync banner detail",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Die Synchronisierung läuft weiter, nichts geht verloren. Hol dir Cleon Pro zurück, um diesen Server zu behalten."
+            "value" : "Die Synchronisierung läuft weiter, nichts geht verloren. Hol dir Cléon Pro zurück, um diesen Server zu behalten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sync keeps working and nothing is lost. Get Cleon Pro back to keep this server."
+            "value" : "Sync keeps working and nothing is lost. Get Cléon Pro back to keep this server."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La sincronización sigue funcionando y no se pierde nada. Recupera Cleon Pro para conservar este servidor."
+            "value" : "La sincronización sigue funcionando y no se pierde nada. Recupera Cléon Pro para conservar este servidor."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La synchro continue, rien n'est perdu. Reprends Cleon Pro pour garder ce serveur."
+            "value" : "La synchro continue, rien n'est perdu. Reprends Cléon Pro pour garder ce serveur."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La sincronizzazione continua e non si perde nulla. Riprendi Cleon Pro per tenere questo server."
+            "value" : "La sincronizzazione continua e non si perde nulla. Riprendi Cléon Pro per tenere questo server."
           }
         },
         "ko" : {
@@ -126764,13 +128018,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "同步仍会继续，不会丢失任何内容。重新订阅 Cleon Pro 即可继续使用此服务器。"
+            "value" : "同步仍会继续，不会丢失任何内容。重新订阅 Cléon Pro 即可继续使用此服务器。"
           }
         }
       }
     },
     "pro.sync.serverBanner.action" : {
-      "comment" : "Paywall Cleon Pro: Réglages > Sync banner button",
+      "comment" : "Paywall Cléon Pro: Réglages > Sync banner button",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -126818,97 +128072,97 @@
       }
     },
     "pro.paywall.context.business" : {
-      "comment" : "Paywall Cleon Pro: context line for organisations",
+      "comment" : "Paywall: line under the headline for organisations",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Organisationen gehören zu Cleon für Teams."
+            "state" : "translated",
+            "value" : "Organisationen gehören zu Cléon für Teams."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Organizations are part of Cleon for teams."
+            "value" : "Organizations are part of Cléon for teams."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las organizaciones forman parte de Cleon para equipos."
+            "value" : "Las organizaciones forman parte de Cléon para equipos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les organisations font partie de Cleon pour les équipes."
+            "value" : "Les organisations font partie de Cléon pour les équipes."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le organizzazioni fanno parte di Cleon per i team."
+            "value" : "Le organizzazioni fanno parte di Cléon per i team."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "조직은 팀용 Cleon에 포함되어 있어요."
+            "state" : "translated",
+            "value" : "조직은 팀용 Cléon에 포함되어 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "组织功能包含在团队版 Cleon 中。"
+            "state" : "translated",
+            "value" : "组织功能包含在团队版 Cléon 中。"
           }
         }
       }
     },
     "pro.paywall.business.line" : {
-      "comment" : "Paywall Cleon Pro: organisations are not sold in the app",
+      "comment" : "Paywall, organisations variant: Business is not sold in the app (no link or call to buy elsewhere in store builds, guideline 3.1.1)",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon für Teams richtest du mit deinem Team auf der Website ein. Hier gibt es nichts zu kaufen."
+            "state" : "translated",
+            "value" : "Cléon für Teams wird von deiner Organisation eingerichtet. Bitte ihren Administrator um eine Einladung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon for teams is set up with your team, on the website. Nothing to buy here."
+            "value" : "Cléon for teams is set up by your organization. Ask its administrator for an invitation."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon para equipos se contrata con tu equipo, en el sitio web. No hay nada que comprar aquí."
+            "value" : "Cléon para equipos lo activa tu organización. Pide una invitación a su administrador."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon pour les équipes se prend avec ton équipe, sur le site. Pas besoin d'achat ici."
+            "value" : "Cléon pour les équipes s'active par ton organisation. Demande une invitation à son administrateur."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon per i team si attiva con il tuo team, sul sito web. Qui non c'è nulla da acquistare."
+            "value" : "Cléon per i team viene attivato dalla tua organizzazione. Chiedi un invito al suo amministratore."
           }
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "팀용 Cleon은 웹사이트에서 팀과 함께 설정해요. 여기서 구매할 것은 없어요."
+            "state" : "translated",
+            "value" : "팀용 Cléon은 소속 조직에서 설정해요. 조직 관리자에게 초대를 요청해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "团队版 Cleon 请与你的团队在网站上开通。这里无需购买。"
+            "state" : "translated",
+            "value" : "团队版 Cléon 由你的组织开通。请向组织管理员索取邀请。"
           }
         }
       }

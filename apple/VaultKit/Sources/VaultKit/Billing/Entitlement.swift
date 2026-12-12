@@ -11,11 +11,6 @@ public struct OrgStanding: Sendable, Equatable {
         self.billingActive = billingActive
     }
 
-    /// Whether an organization's plan can be paid up at all. False until Business billing exists
-    /// (spec step 5: Stripe and the organization billing webhook): until then membership of any
-    /// organization, including one on a self-hosted server, unlocks nothing in a store build.
-    public static let businessBillingExists = false
-
     /// Whether this standing grants Business.
     public var grantsBusiness: Bool { memberActive && billingActive }
 

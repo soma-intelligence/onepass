@@ -47,6 +47,14 @@ final class AppModel {
     @ObservationIgnored var orgSessions: [String: OrgSession] = [:]
     /// The org client of each managed slot, under its org session.
     @ObservationIgnored var orgBackends: [String: any OrgBackend] = [:]
+    /// The billing standing of each managed organisation, by org mailbox id (`refreshOrgBilling`).
+    /// Observed: the entitlement recomputes when one changes.
+    var orgBilling: [String: OrgBillingStanding] = [:]
+    /// Bumped when a grace period ends (`scheduleGraceRecompute`): observed, so the entitlement
+    /// recomputes on a long-running app although no standing changed.
+    var orgBillingEpoch = 0
+    /// Sleeps until the earliest grace end of `orgBilling`, then bumps `orgBillingEpoch`.
+    @ObservationIgnored var orgBillingGraceTimer: Task<Void, Never>?
     /// Managed slots whose org session a background load is reading (`loadOtherOrgSessions`).
     @ObservationIgnored var orgLoading: Set<String> = []
     #if DEBUG
@@ -105,7 +113,12 @@ final class AppModel {
 
     /// Built with `ONEPASS_CLOUDKIT` (signed Release-CloudKit configuration, ruling R8).
     let cloudKitEnabled: Bool
-    private(set) var syncStatus: SyncStatus = .disabled
+    private(set) var syncStatus: SyncStatus = .disabled {
+        didSet { syncNotice.update(syncStatus) }
+    }
+    /// How loud the iPhone's offline and failed-sync notices are (a card once per session, then a
+    /// quiet line). Kept for the life of the process.
+    let syncNotice = SyncNoticeCenter()
     /// Remote deletions the store refused (core log, 100 at most), for Réglages > Sync.
     private(set) var ignoredDeletionCount = 0
     /// Where the onboarding starts after "Restaurer avec mon Emergency Kit" (read once by the
@@ -847,6 +860,8 @@ final class AppModel {
             iconEpoch &+= 1
             // A subscription that ran out while the app was away.
             Task { await store.refresh() }
+            // An organisation that paid or lapsed while the app was away (at most once an hour).
+            Task { await refreshOrgBilling() }
             biometricAutoPrompt.scenePhaseChanged(.active)
             accounts.scenePhaseChanged(.active)
             // A lock asked by a Control while the app was in the background or not notified.
@@ -1670,7 +1685,7 @@ final class AppModel {
             case .otpLink:
                 showToast(String(localized: "root.verificationCodeLinkExpired"), kind: .error)
                 return
-            case .orgJoin:
+            case .orgJoin, .orgCreate:
                 showToast(String(localized: "org.join.linkExpired"), kind: .error)
                 return
             case .link, .settings:
@@ -1705,6 +1720,12 @@ final class AppModel {
             Task { await presentOtpLink(link, source: .link) }
         case .orgJoin(let link):
             Task { await openOrgJoinLink(link) }
+        case .orgCreate(let link):
+            guard OrgConsole.isConsoleDevice else {
+                showToast(String(localized: "org.console.elsewhere"), kind: .error)
+                return
+            }
+            Task { await presentOrgSheet(.create(nil, prefill: link)) }
         case .settings(let page, let focus):
             openSettingsPage(page, focus: focus)
         }

@@ -8,6 +8,8 @@ import VaultKit
 struct OrgCreateSheet: View {
     /// The name and colour chosen in "Add an account", if the sheet came from there.
     var look: OrgAccountLook? = nil
+    /// The invite and server of an `onepass://org/create` link (after a Business payment).
+    var prefill: OrgCreateLink? = nil
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -71,14 +73,17 @@ struct OrgCreateSheet: View {
         .frame(minWidth: 460, minHeight: 440)
         #endif
         .onAppear {
-            if server.isEmpty { server = Self.defaultServer() }
+            if server.isEmpty { server = Self.defaultServer(prefill: prefill) }
+            if serverInvite.isEmpty, let prefill { serverInvite = prefill.invite }
         }
         .paywallHost()
     }
 
     /// The server the device management profile names, else the hosted one.
-    static func defaultServer() -> String {
+    /// A link's server comes after the profile's (the management profile keeps precedence).
+    static func defaultServer(prefill: OrgCreateLink? = nil) -> String {
         if case .valid(let config) = ManagedOrgConfig.read() { return config.serverURL.absoluteString }
+        if let prefill { return prefill.server.absoluteString }
         return MailboxEndpoints.hosted()?.absoluteString ?? ""
     }
 

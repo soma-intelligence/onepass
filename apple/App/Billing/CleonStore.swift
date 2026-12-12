@@ -29,6 +29,12 @@ final class CleonStore {
     private(set) var lastError: Failure?
 
     enum Failure: Sendable { case purchase, restore, verification, storeUnreachable }
+    /// What the last "Restaurer mes achats" found, so the paywall can say it (nil until one ends
+    /// without an error). A restore that finds nothing is not a failure, but it must not look like a
+    /// button that did nothing.
+    private(set) var restoreOutcome: RestoreOutcome?
+
+    enum RestoreOutcome: Sendable, Equatable { case restored, nothingFound }
     /// The last purchase waits for an approval (Ask to Buy): nothing is owned yet, nothing failed.
     private(set) var awaitingApproval = false
     /// True when the live family purchase is shared by a family organizer, not bought here.
@@ -47,6 +53,7 @@ final class CleonStore {
     @ObservationIgnored private let cache: EntitlementCache
     @ObservationIgnored private let log = Logger(subsystem: "me.somalabs.onepass", category: "billing")
     @ObservationIgnored private var listener: Task<Void, Never>?
+    @ObservationIgnored private var recheck: Task<Void, Never>?
     @ObservationIgnored private var started = false
 
     init(defaults: UserDefaults = UserDefaults(suiteName: AppGroup.identifier) ?? .standard) {
@@ -72,7 +79,10 @@ final class CleonStore {
         storeTier = cache.read(now: .now)
     }
 
-    isolated deinit { listener?.cancel() }
+    isolated deinit {
+        listener?.cancel()
+        recheck?.cancel()
+    }
 
     /// The products a buy button can act on: the store's, or all six with the fake source.
     var available: Set<CleonProduct> {
@@ -115,9 +125,15 @@ final class CleonStore {
     func buy(_ product: CleonProduct) async {
         guard !purchasing else { return }
         lastError = nil
+        restoreOutcome = nil
         awaitingApproval = false
         #if DEBUG
         if fake {
+            if UserDefaults.standard.bool(forKey: "CleonStoreFakeFail") {
+                // UI tests and manual checks (`-CleonStoreFakeFail YES`): every purchase fails.
+                lastError = .purchase
+                return
+            }
             storeTier = product.tier
             ownedProduct = product
             cache.write(storeTier, checkedAt: .now)
@@ -139,6 +155,8 @@ final class CleonStore {
                 break
             }
         } catch {
+            // Closing the App Store sheet can arrive as an error: a choice, never a failure.
+            if Self.isCancellation(error) { return }
             log.error("purchase_failed error=\(error.localizedDescription, privacy: .public)")
             lastError = .purchase
         }
@@ -170,32 +188,82 @@ final class CleonStore {
     /// "Restore purchases": asks the App Store to sync, then reads what is owned again.
     func restore() async {
         lastError = nil
+        restoreOutcome = nil
         #if DEBUG
-        if fake { return }
+        if fake {
+            restoreOutcome = storeTier > .free ? .restored : .nothingFound
+            return
+        }
         #endif
         do {
             try await AppStore.sync()
         } catch {
+            // Cancelling the Apple Account sign-in the sync asks for: nothing to say.
+            if Self.isCancellation(error) { return }
             log.error("restore_failed error=\(error.localizedDescription, privacy: .public)")
             lastError = .restore
         }
         await refreshOwned()
+        if lastError == nil { restoreOutcome = storeTier > .free ? .restored : .nothingFound }
     }
 
-    /// Whether the 14-day trial still applies to this product (annual only, once per group).
-    func trialAvailable(_ product: CleonProduct) async -> Bool {
-        guard product.hasTrial else { return false }
+    /// Asks the App Store for the products again, after it did not answer (the paywall's Réessayer).
+    func reloadProducts() async {
+        lastError = nil
         #if DEBUG
-        if fake { return true }
+        if fake || noProducts { return }
         #endif
-        guard let info = products[product]?.subscription else { return false }
-        return await info.isEligibleForIntroOffer
+        await loadProducts()
     }
 
-    /// The store's localized price, or the USD fallback while the store has not answered.
-    func displayPrice(_ product: CleonProduct, locale: Locale) -> String {
+    /// The free trial StoreKit offers this person on `product`, nil when there is none (not an
+    /// annual product, already used in the group, or the store has not answered). The paywall words
+    /// the trial only from this: its length and its exact end date.
+    func trial(_ product: CleonProduct, from start: Date = .now, calendar: Calendar = .current) async -> TrialOffer? {
+        guard product.hasTrial else { return nil }
+        #if DEBUG
+        if fake {
+            let end = calendar.date(byAdding: .day, value: 14, to: start) ?? start
+            return TrialOffer(days: 14, ends: end)
+        }
+        #endif
+        guard let info = products[product]?.subscription, let offer = info.introductoryOffer,
+            offer.paymentMode == .freeTrial, await info.isEligibleForIntroOffer
+        else { return nil }
+        return TrialOffer(period: offer.period, from: start, calendar: calendar)
+    }
+
+    /// The store's localized price, nil until the store answered. Prices are never written in the
+    /// app: a price shows only as the App Store gives it.
+    func displayPrice(_ product: CleonProduct) -> String? {
         if let price = products[product]?.displayPrice { return price }
-        return product.fallbackPrice.formatted(.currency(code: "USD").locale(locale))
+        #if DEBUG
+        // UI tests and screenshots without StoreKit: the catalog's prices, in USD.
+        if fake { return product.fallbackPrice.formatted(.currency(code: "USD")) }
+        #endif
+        return nil
+    }
+
+    /// An annual price spread over twelve months, in the store's currency and format; nil for the
+    /// other periods or until the store answered.
+    func monthlyEquivalent(_ product: CleonProduct) -> String? {
+        guard product.kind == .annual else { return nil }
+        if let store = products[product] {
+            return (store.price / 12).formatted(store.priceFormatStyle)
+        }
+        #if DEBUG
+        if fake { return (product.fallbackPrice / 12).formatted(.currency(code: "USD")) }
+        #endif
+        return nil
+    }
+
+    /// The store's price as a number, for the annual saving; nil until the store answered.
+    func priceValue(_ product: CleonProduct) -> Decimal? {
+        if let price = products[product]?.price { return price }
+        #if DEBUG
+        if fake { return product.fallbackPrice }
+        #endif
+        return nil
     }
 
     #if DEBUG
@@ -218,6 +286,13 @@ final class CleonStore {
     #endif
 
     // MARK: - Private
+
+    /// The person closed the App Store sheet or the sign-in: StoreKit reports it as an error on
+    /// some paths (`StoreKitError.userCancelled`), as `.userCancelled` on others.
+    private static func isCancellation(_ error: any Error) -> Bool {
+        if case StoreKitError.userCancelled = error { return true }
+        return false
+    }
 
     private func loadProducts() async {
         do {
@@ -246,6 +321,16 @@ final class CleonStore {
         }
     }
 
+    /// The end of the billing grace period when this subscription's renewal failed and the App
+    /// Store still grants access (App Store Connect billing grace period). Nil otherwise: billing
+    /// retry without grace, expired, lifetime, or a status that does not verify.
+    private static func graceEnd(of transaction: Transaction) async -> Date? {
+        guard transaction.productType == .autoRenewable, let status = await transaction.subscriptionStatus,
+            status.state == .inGracePeriod, case .verified(let renewal) = status.renewalInfo
+        else { return nil }
+        return renewal.gracePeriodExpirationDate
+    }
+
     /// Recomputes the tier from the verified current entitlements and caches it.
     private func refreshOwned() async {
         var owned: [OwnedProduct] = []
@@ -256,7 +341,8 @@ final class CleonStore {
                 OwnedProduct(
                     productID: transaction.productID,
                     revoked: transaction.revocationDate != nil,
-                    expires: transaction.expirationDate))
+                    expires: transaction.expirationDate,
+                    graceUntil: await Self.graceEnd(of: transaction)))
             if transaction.ownershipType == .familyShared, transaction.revocationDate == nil,
                 CleonProduct(rawValue: transaction.productID)?.tier == .family
             {
@@ -270,5 +356,45 @@ final class CleonStore {
         familySharedBy = shared && storeTier == .family
         cache.write(storeTier, checkedAt: now)
         firstCheckDone = true
+        scheduleRecheck(at: CleonProduct.nextChange(owned, now: now))
+    }
+
+    /// Reads what is owned again when a live subscription ends (expiry or grace end), so the plan
+    /// follows while the app stays open. One pending check at a time.
+    private func scheduleRecheck(at date: Date?) {
+        recheck?.cancel()
+        guard let date else { return }
+        recheck = Task { [weak self] in
+            let delay = max(1, date.timeIntervalSinceNow + 1)
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            await self?.refreshOwned()
+        }
+    }
+}
+
+/// A free trial as StoreKit offers it: how many days, and the day it ends (when the first payment
+/// is taken unless the person stops it before).
+struct TrialOffer: Equatable, Sendable {
+    let days: Int
+    let ends: Date
+
+    init(days: Int, ends: Date) {
+        self.days = days
+        self.ends = ends
+    }
+
+    init(period: Product.SubscriptionPeriod, from start: Date, calendar: Calendar) {
+        let component: Calendar.Component =
+            switch period.unit {
+            case .day: .day
+            case .week: .weekOfYear
+            case .month: .month
+            case .year: .year
+            @unknown default: .day
+            }
+        let end = calendar.date(byAdding: component, value: period.value, to: start) ?? start
+        self.ends = end
+        self.days = max(1, calendar.dateComponents([.day], from: start, to: end).day ?? 1)
     }
 }
