@@ -384,36 +384,32 @@ struct PlanStep: View {
     }
 
     private func projection(from: Int, to: Int) -> some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
+        ZStack {
+            PlanRing(from: from, segments: segments, drawn: drawn, dot: dot)
+                .frame(width: 168, height: 168)
+            VStack(spacing: 2) {
                 Text(from, format: .number)
                     .font(.system(size: 44, weight: .bold))
                     .tracking(-1.6)
                     .monospacedDigit()
                     .matchedScore()
-                Text("onboarding.v2.plan.today")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-            ProjectionChart(from: from, to: to, drawn: drawn, dot: dot)
-                .frame(height: 70)
-                .padding(.bottom, 18)
-            VStack(alignment: .trailing, spacing: 4) {
-                Text(target, format: .number)
-                    .font(.system(size: 44, weight: .bold))
-                    .tracking(-1.6)
-                    .monospacedDigit()
-                    .foregroundStyle(PersonalLook.positive)
-                    .contentTransition(.numericText(value: Double(target)))
-                    .accessibilityIdentifier("onboarding.v2.plan.to")
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.right")
+                        .font(.caption.weight(.bold))
+                    Text(target, format: .number)
+                        .monospacedDigit()
+                        .contentTransition(.numericText(value: Double(target)))
+                        .accessibilityIdentifier("onboarding.v2.plan.to")
+                }
+                .font(.headline.weight(.bold))
+                .foregroundStyle(PersonalLook.positive)
                 Text("onboarding.v2.plan.inSevenDays")
-                    .font(.footnote.weight(.semibold))
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 18)
-        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 18)
         .background(PersonalLook.card, in: RoundedRectangle(cornerRadius: PersonalLook.cardRadius, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("onboarding.v2.plan.projectionLabel \(from) \(to)"))
@@ -438,61 +434,76 @@ struct PlanStep: View {
             withAnimation(PersonalLook.bouncy) { dot = true }
         }
     }
+
+    /// The steps that raise the score, in the plan's order, in their step's color (`PlanRing`).
+    private var segments: [PlanRing.Segment] {
+        (plan?.steps ?? []).filter { $0.points > 0 }.map {
+            PlanRing.Segment(id: $0.id, points: $0.points, color: PlanStepText.color($0.kind))
+        }
+    }
 }
 
-/// The 7-day line from today's score to the plan's, easing upward, drawn with a trim; the area
-/// under it fades in, a dot pops at the end.
-private struct ProjectionChart: View {
+/// The Wow's ring carried onto the plan: today's score in the accent, then one segment per step that
+/// raises it, in that step's color (the same as its tile in the list below, which names it and
+/// gives its points), with a small gap between them. The segments sweep in with `drawn`; a dot
+/// pops where the plan ends.
+struct PlanRing: View {
+    struct Segment: Identifiable {
+        let id: String
+        let points: Int
+        let color: Color
+    }
+
     let from: Int
-    let to: Int
+    let segments: [Segment]
     let drawn: CGFloat
     let dot: Bool
 
-    private func points(in size: CGSize) -> [CGPoint] {
-        (0...7).map { i in
-            let k = Double(i) / 7
-            let v = Double(from) + Double(to - from) * (1 - pow(1 - k, 2))
-            let low = Double(min(from, 50))
-            let y = size.height - 6 - (v - low) / max(100 - low, 1) * (size.height - 12)
-            return CGPoint(x: 4 + k * (size.width - 8), y: y)
+    private static let width: CGFloat = 13
+    private static let gap = 0.006
+
+    /// Start and end of each segment on the ring (0...1), capped at 100.
+    private var spans: [(segment: Segment, start: Double, end: Double)] {
+        var cursor = Double(from) / 100
+        return segments.compactMap { segment in
+            let start = cursor
+            let end = min(1, start + Double(segment.points) / 100)
+            cursor = end
+            return end > start ? (segment, start, end) : nil
         }
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let pts = points(in: proxy.size)
-            let line = Path { p in p.addLines(pts) }
-            ZStack(alignment: .topLeading) {
-                Path { p in
-                    p.addLines(pts)
-                    p.addLine(to: CGPoint(x: pts.last!.x, y: proxy.size.height))
-                    p.addLine(to: CGPoint(x: pts[0].x, y: proxy.size.height))
-                    p.closeSubpath()
-                }
-                .fill(LinearGradient(
-                    colors: [PersonalLook.gauge(90).opacity(0.22), PersonalLook.gauge(90).opacity(0)],
-                    startPoint: .top, endPoint: .bottom))
-                .opacity(drawn >= 1 ? 1 : 0)
-                .animation(.smooth(duration: 0.4).delay(0.6), value: drawn)
-                line
-                    .trim(from: 0, to: drawn)
-                    .stroke(
-                        LinearGradient(
-                            stops: [
-                                .init(color: PersonalLook.gauge(50), location: 0),
-                                .init(color: PersonalLook.gauge(70), location: 0.55),
-                                .init(color: PersonalLook.gauge(90), location: 1),
-                            ],
-                            startPoint: .leading, endPoint: .trailing),
-                        style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+        let spans = spans
+        let today = Double(from) / 100
+        let goal = spans.last?.end ?? today
+        let reach = today + (goal - today) * Double(drawn)
+        ZStack {
+            Circle()
+                .stroke(Color.secondary.opacity(0.15), lineWidth: Self.width)
+            Circle()
+                .trim(from: 0, to: max(today - Self.gap / 2, 0))
+                .stroke(PersonalLook.accent, style: StrokeStyle(lineWidth: Self.width, lineCap: .butt))
+                .rotationEffect(.degrees(-90))
+            ForEach(spans, id: \.segment.id) { span in
                 Circle()
-                    .fill(PersonalLook.gauge(90))
-                    .frame(width: 10, height: 10)
+                    .trim(from: span.start + Self.gap / 2, to: max(span.start + Self.gap / 2, min(span.end - Self.gap / 2, reach)))
+                    .stroke(span.segment.color, style: StrokeStyle(lineWidth: Self.width, lineCap: .butt))
+                    .rotationEffect(.degrees(-90))
+            }
+            GeometryReader { proxy in
+                let r = min(proxy.size.width, proxy.size.height) / 2
+                let angle = goal * 2 * .pi
+                Circle()
+                    .fill(PersonalLook.positive)
+                    .overlay(Circle().stroke(PersonalLook.card, lineWidth: 2.5))
+                    .frame(width: Self.width + 4, height: Self.width + 4)
+                    .position(x: r + sin(angle) * r, y: r - cos(angle) * r)
                     .scaleEffect(dot ? 1 : 0.01)
                     .opacity(dot ? 1 : 0)
-                    .position(pts.last!)
             }
         }
+        .padding(Self.width / 2)
         .accessibilityHidden(true)
     }
 }

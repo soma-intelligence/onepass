@@ -171,7 +171,7 @@ struct RXMacHome: View {
                     greeting
                         .rxFont(.calloutMedium)
                         .foregroundStyle(Self.ink(light).opacity(0.8))
-                    Text(Self.headline(status))
+                    headlineText(status)
                         .font(RX.Typography.displaySmall.font(size: headlineSize))
                         .tracking(RX.Typography.displaySmall.spec.tracking * headlineSize / RX.Typography.displaySmall.spec.size)
                         .foregroundStyle(Self.ink(light))
@@ -243,6 +243,17 @@ struct RXMacHome: View {
     private var greeting: Text {
         let first = model.settings.displayName.split(separator: " ").first.map(String.init) ?? ""
         return first.isEmpty ? Text("rx.home.hello") : Text("rx.home.hi \(first)")
+    }
+
+    /// Watchtower's red checks with items: while one is open the headline says so, as on iPhone.
+    private var alerts: Int {
+        guard let report = model.watchtower.report else { return 0 }
+        return WatchtowerCard.all.filter { $0.isAlert && $0.isFlagged(in: report) }.count
+    }
+
+    private func headlineText(_ status: RXScoreStatus) -> Text {
+        if alerts > 0, status.score != nil { return Text("rx.watchtower.toFix \(alerts)") }
+        return Text(Self.headline(status))
     }
 
     /// The state in words (same keys as the iPhone hero).

@@ -147,6 +147,8 @@ struct RXMacWatchtowerContent<Status: View>: View {
                 tile(stat)
             }
         }
+        // Every tile as tall as the tallest.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func statTiles(_ report: FfiWatchtowerReport) -> some View {

@@ -386,18 +386,50 @@ struct ClearChecksCard: View {
     let report: FfiWatchtowerReport
     let checkBreaches: Bool
     let breachCatalog: Bool
+    /// Folded by default (owner request 2026-12-11): ten green lines said one thing. A check that
+    /// did not run keeps its row, folded or not, since its note is news.
+    @State private var expanded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var passed: Int { cards.filter { note($0) == nil }.count }
 
     var body: some View {
         EditorCard {
             VStack(alignment: .leading, spacing: 0) {
-                Text("browse.nothingToReport")
-                    .font(.headline)
-                    .padding(.horizontal, Theme.Space.l)
-                    .padding(.top, Theme.Space.l)
-                    .padding(.bottom, Theme.Space.s)
-                ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                Button {
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { expanded.toggle() }
+                } label: {
+                    HStack(spacing: Theme.Space.m) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.title3)
+                            .foregroundStyle(.green)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("browse.nothingToReport")
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+                            Text("rx.watchtower.checksOK \(passed)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.down")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .rotationEffect(.degrees(expanded ? 180 : 0))
+                            .accessibilityHidden(true)
+                    }
+                    .padding(Theme.Space.l)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityValue(Text(expanded ? "browse.expanded" : "browse.collapsed"))
+                .accessibilityIdentifier("watchtower.clearChecks.toggle")
+                let shown = expanded ? cards : cards.filter { note($0) != nil }
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, card in
                     // Starts at the row title: padding, the 26 pt tile, spacing.
-                    if index > 0 { Divider().padding(.leading, Theme.Space.l + 26 + Theme.Space.m) }
+                    Divider().padding(.leading, index == 0 ? Theme.Space.l : Theme.Space.l + 26 + Theme.Space.m)
                     HStack(spacing: Theme.Space.m) {
                         WatchtowerArtwork(card: card, size: 26)
                         VStack(alignment: .leading, spacing: Theme.Space.xxs) {
@@ -415,11 +447,12 @@ struct ClearChecksCard: View {
                     }
                     .padding(.horizontal, Theme.Space.l)
                     .padding(.vertical, Theme.Space.s)
+                    .transition(.opacity)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("watchtower.card.\(card.id)")
                 }
+                if !shown.isEmpty { Color.clear.frame(height: Theme.Space.s) }
             }
-            .padding(.bottom, Theme.Space.s)
         }
     }
 

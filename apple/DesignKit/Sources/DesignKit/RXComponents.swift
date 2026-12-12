@@ -380,7 +380,9 @@ public struct RXStatTile: View {
                 .dbText(maxLines: 3)
         }
         .padding(RX.Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // As tall as the row allows: a label on two lines no longer leaves its neighbours shorter
+        // (the row fixes its height to the tallest tile).
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(RX.Palette.cardBackground.color, in: RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
     }

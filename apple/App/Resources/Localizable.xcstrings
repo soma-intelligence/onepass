@@ -60598,31 +60598,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Du hast mir erzählt, dass du vor allem %@ willst."
+            "value" : "Du hast uns erzählt, dass du vor allem %@ willst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You told me that above all you wanted to %@."
+            "value" : "You told us that above all you wanted to %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Me dijiste que, sobre todo, querías %@."
+            "value" : "Nos dijiste que, sobre todo, querías %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu m'as dit que tu voulais surtout %@."
+            "value" : "Tu nous as dit que tu voulais surtout %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mi hai detto che volevi soprattutto %@."
+            "value" : "Ci hai detto che volevi soprattutto %@."
           }
         },
         "ko" : {
@@ -60634,7 +60634,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "你说你最想%@。"
+            "value" : "你告诉我们，你最想%@。"
           }
         }
       }
@@ -61105,31 +61105,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "P.S. Wenn dir ein Bildschirm kompliziert vorkam, sag es mir."
+            "value" : "P.S. Wenn dir ein Bildschirm kompliziert vorkam, sag es uns."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "P.S. If a screen felt complicated, tell me."
+            "value" : "P.S. If a screen felt complicated, tell us."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "P.D. Si alguna pantalla te pareció complicada, dímelo."
+            "value" : "P.D. Si alguna pantalla te pareció complicada, dínoslo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "P.S. Si un écran t'a paru compliqué, dis-le-moi."
+            "value" : "P.S. Si un écran t'a paru compliqué, dis-le-nous."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "P.S. Se una schermata ti è sembrata complicata, dimmelo."
+            "value" : "P.S. Se una schermata ti è sembrata complicata, diccelo."
           }
         },
         "ko" : {
@@ -61141,7 +61141,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "附言：如果哪个页面让你觉得复杂，请告诉我。"
+            "value" : "附言：如果哪个页面让你觉得复杂，请告诉我们。"
           }
         }
       }
@@ -61152,31 +61152,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "P.S. Wenn deine Familie dazukommt, erzähl mir, wie es läuft."
+            "value" : "P.S. Wenn deine Familie dazukommt, erzähl uns, wie es läuft."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "P.S. When your family joins you, tell me how it goes."
+            "value" : "P.S. When your family joins you, tell us how it goes."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "P.D. Cuando tu familia se una, cuéntame qué tal va."
+            "value" : "P.D. Cuando tu familia se una, cuéntanos qué tal va."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "P.S. Quand ta famille te rejoint, raconte-moi comment ça se passe."
+            "value" : "P.S. Quand ta famille te rejoint, raconte-nous comment ça se passe."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "P.S. Quando la tua famiglia ti raggiunge, raccontami come va."
+            "value" : "P.S. Quando la tua famiglia ti raggiunge, raccontaci come va."
           }
         },
         "ko" : {
@@ -61188,7 +61188,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "附言：家人加入后，告诉我感觉如何。"
+            "value" : "附言：家人加入后，告诉我们感觉如何。"
           }
         }
       }
@@ -61202,13 +61202,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "P.S. Du dachtest, du verwendest nie ein Passwort doppelt. Cléon hat eins gefunden. Das passiert jedem, mir auch."
+                  "value" : "P.S. Du dachtest, du verwendest nie ein Passwort doppelt. Cléon hat eins gefunden. Das passiert jedem, uns auch."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "P.S. Du dachtest, du verwendest nie ein Passwort doppelt. Cléon hat %lld gefunden. Das passiert jedem, mir auch."
+                  "value" : "P.S. Du dachtest, du verwendest nie ein Passwort doppelt. Cléon hat %lld gefunden. Das passiert jedem, uns auch."
                 }
               }
             }
@@ -61220,13 +61220,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "P.S. You thought you never reused a password. Cléon found one. It happens to everyone, me included."
+                  "value" : "P.S. You thought you never reused a password. Cléon found one. It happens to everyone, us included."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "P.S. You thought you never reused a password. Cléon found %lld. It happens to everyone, me included."
+                  "value" : "P.S. You thought you never reused a password. Cléon found %lld. It happens to everyone, us included."
                 }
               }
             }
@@ -61238,13 +61238,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "P.D. Creías que nunca reutilizabas una contraseña. Cléon encontró una. Nos pasa a todos, a mí también."
+                  "value" : "P.D. Creías que nunca reutilizabas una contraseña. Cléon encontró una. Nos pasa a todos, a nosotros también."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "P.D. Creías que nunca reutilizabas una contraseña. Cléon encontró %lld. Nos pasa a todos, a mí también."
+                  "value" : "P.D. Creías que nunca reutilizabas una contraseña. Cléon encontró %lld. Nos pasa a todos, a nosotros también."
                 }
               }
             }
@@ -61256,13 +61256,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "P.S. Tu pensais ne jamais réutiliser un mot de passe. Cléon en a trouvé un. Ça arrive à tout le monde, moi compris."
+                  "value" : "P.S. Tu pensais ne jamais réutiliser un mot de passe. Cléon en a trouvé un. Ça arrive à tout le monde, nous compris."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "P.S. Tu pensais ne jamais réutiliser un mot de passe. Cléon en a trouvé %lld. Ça arrive à tout le monde, moi compris."
+                  "value" : "P.S. Tu pensais ne jamais réutiliser un mot de passe. Cléon en a trouvé %lld. Ça arrive à tout le monde, nous compris."
                 }
               }
             }
@@ -61274,13 +61274,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "P.S. Pensavi di non riutilizzare mai una password. Cléon ne ha trovata una. Succede a tutti, anche a me."
+                  "value" : "P.S. Pensavi di non riutilizzare mai una password. Cléon ne ha trovata una. Succede a tutti, anche a noi."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "P.S. Pensavi di non riutilizzare mai una password. Cléon ne ha trovate %lld. Succede a tutti, anche a me."
+                  "value" : "P.S. Pensavi di non riutilizzare mai una password. Cléon ne ha trovate %lld. Succede a tutti, anche a noi."
                 }
               }
             }
@@ -61292,13 +61292,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "추신. 암호를 재사용한 적이 없다고 생각하셨죠. Cléon이 %lld개를 찾았어요. 누구에게나 있는 일이에요. 저도요."
+                  "value" : "추신. 암호를 재사용한 적이 없다고 생각하셨죠. Cléon이 %lld개를 찾았어요. 누구에게나 있는 일이에요. 저희도요."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "추신. 암호를 재사용한 적이 없다고 생각하셨죠. Cléon이 %lld개를 찾았어요. 누구에게나 있는 일이에요. 저도요."
+                  "value" : "추신. 암호를 재사용한 적이 없다고 생각하셨죠. Cléon이 %lld개를 찾았어요. 누구에게나 있는 일이에요. 저희도요."
                 }
               }
             }
@@ -61310,13 +61310,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "附言：你以为自己从不重复使用密码。Cléon 找到了 %lld 个。每个人都会这样，我也一样。"
+                  "value" : "附言：你以为自己从不重复使用密码。Cléon 找到了 %lld 个。每个人都会这样，我们也一样。"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "附言：你以为自己从不重复使用密码。Cléon 找到了 %lld 个。每个人都会这样，我也一样。"
+                  "value" : "附言：你以为自己从不重复使用密码。Cléon 找到了 %lld 个。每个人都会这样，我们也一样。"
                 }
               }
             }
@@ -61377,43 +61377,90 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Quentin antworten"
+            "value" : "Dem Team antworten"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reply to Quentin"
+            "value" : "Reply to the team"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Responder a Quentin"
+            "value" : "Responder al equipo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Répondre à Quentin"
+            "value" : "Répondre à l'équipe"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rispondi a Quentin"
+            "value" : "Rispondi al team"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Quentin에게 답장"
+            "value" : "팀에게 답장"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "回复 Quentin"
+            "value" : "回复团队"
+          }
+        }
+      }
+    },
+    "onboarding.v2.letter.signature" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Soma Labs Team"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Soma Labs team"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El equipo de Soma Labs"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'équipe Soma Labs"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il team di Soma Labs"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Soma Labs 팀"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Soma Labs 团队"
           }
         }
       }
@@ -61424,31 +61471,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Du hast mir erzählt, dass deine Passwörter in %1$@ stecken und du vor allem %2$@ willst."
+            "value" : "Du hast uns erzählt, dass deine Passwörter in %1$@ stecken und du vor allem %2$@ willst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You told me your passwords lived in %1$@, and that above all you wanted to %2$@."
+            "value" : "You told us your passwords lived in %1$@, and that above all you wanted to %2$@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Me dijiste que tus contraseñas vivían en %1$@ y que, sobre todo, querías %2$@."
+            "value" : "Nos dijiste que tus contraseñas vivían en %1$@ y que, sobre todo, querías %2$@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu m'as dit que tes mots de passe vivaient dans %1$@, et que tu voulais surtout %2$@."
+            "value" : "Tu nous as dit que tes mots de passe vivaient dans %1$@, et que tu voulais surtout %2$@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mi hai detto che le tue password stavano in %1$@ e che volevi soprattutto %2$@."
+            "value" : "Ci hai detto che le tue password stavano in %1$@ e che volevi soprattutto %2$@."
           }
         },
         "ko" : {
@@ -61460,7 +61507,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "你说你的密码放在%1$@，而你最想%2$@。"
+            "value" : "你告诉我们，你的密码放在%1$@，而你最想%2$@。"
           }
         }
       }
@@ -61471,31 +61518,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Du hast mir erzählt, dass deine Passwörter in %@ stecken."
+            "value" : "Du hast uns erzählt, dass deine Passwörter in %@ stecken."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You told me your passwords lived in %@."
+            "value" : "You told us your passwords lived in %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Me dijiste que tus contraseñas vivían en %@."
+            "value" : "Nos dijiste que tus contraseñas vivían en %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu m'as dit que tes mots de passe vivaient dans %@."
+            "value" : "Tu nous as dit que tes mots de passe vivaient dans %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mi hai detto che le tue password stavano in %@."
+            "value" : "Ci hai detto che le tue password stavano in %@."
           }
         },
         "ko" : {
@@ -61507,7 +61554,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "你说你的密码放在%@。"
+            "value" : "你告诉我们，你的密码放在%@。"
           }
         }
       }
@@ -61800,43 +61847,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ich habe Cléon gebaut, damit niemand außer dir deine Geheimnisse lesen kann. Nicht einmal wir."
+            "value" : "Wir haben Cléon gebaut, damit niemand außer dir deine Geheimnisse lesen kann. Nicht einmal wir."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I made Cléon so that no one but you can read your secrets. Not even us."
+            "value" : "We made Cléon so that no one but you can read your secrets. Not even us."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hice Cléon para que nadie más que tú pueda leer tus secretos. Ni siquiera nosotros."
+            "value" : "Hicimos Cléon para que nadie más que tú pueda leer tus secretos. Ni siquiera nosotros."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "J'ai fait Cléon pour que personne d'autre que toi ne puisse lire tes secrets. Pas même nous."
+            "value" : "Nous avons fait Cléon pour que personne d'autre que toi ne puisse lire tes secrets. Pas même nous."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ho creato Cléon perché nessuno tranne te possa leggere i tuoi segreti. Nemmeno noi."
+            "value" : "Abbiamo creato Cléon perché nessuno tranne te possa leggere i tuoi segreti. Nemmeno noi."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "당신 말고는 아무도 당신의 비밀을 읽을 수 없도록 Cléon을 만들었어요. 저희조차도요."
+            "value" : "당신 말고는 아무도 당신의 비밀을 읽을 수 없도록 저희가 Cléon을 만들었어요. 저희조차도요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "我做 Cléon，是为了除了你没有人能读到你的秘密。连我们也不能。"
+            "value" : "我们做 Cléon，是为了除了你没有人能读到你的秘密。连我们也不能。"
           }
         }
       }
@@ -85581,6 +85628,184 @@
         }
       }
     },
+    "rx.watchtower.alert.providerExposed.short" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Websites, bei denen du dich damit anmeldest, sind gefährdet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sites you sign in to with it are at risk."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los sitios donde inicias sesión con ella están en riesgo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les sites où tu te connectes avec lui sont à risque."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I siti in cui accedi con questo account sono a rischio."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 계정으로 로그인하는 사이트가 위험합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你用它登录的网站都有风险。"
+          }
+        }
+      }
+    },
+    "rx.watchtower.checksOK %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "1 Prüfung bestanden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld Prüfungen bestanden"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "1 check passed"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld checks passed"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "1 control superado"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld controles superados"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "1 contrôle OK"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld contrôles OK"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "1 controllo superato"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld controlli superati"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "통과한 검사 %lld개"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "통과한 검사 %lld개"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld 项检查通过"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld 项检查通过"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "rx.watchtower.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -85906,6 +86131,53 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "通知权限已被拒绝。请在“设置”中允许通知以接收提醒。"
+          }
+        }
+      }
+    },
+    "rx.watchtower.outOf100" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "von 100"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "out of 100"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de 100"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sur 100"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "su 100"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "100점 만점"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "满分 100"
           }
         }
       }
@@ -123363,6 +123635,53 @@
         }
       }
     },
+    "rx.watchtower.stat.exposed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Gefährdet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exposed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expuestos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exposés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esposti"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "노출됨"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已暴露"
+          }
+        }
+      }
+    },
     "rx.watchtower.stat.weak" : {
       "comment" : "Watchtower (new design): label of the weak passwords tile.",
       "extractionState" : "manual",
@@ -133755,6 +134074,137 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "团队版 Cleon 请与你的团队在网站上开通。这里无需购买。"
+          }
+        }
+      }
+    },
+    "rx.watchtower.toFix %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "1 offene Warnung"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld offene Warnungen"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "1 alert to handle"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alerts to handle"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "1 alerta pendiente"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alertas pendientes"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "1 alerte à traiter"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alertes à traiter"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "1 avviso da gestire"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld avvisi da gestire"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "처리할 알림 %lld개"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "처리할 알림 %lld개"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld 个待处理提醒"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld 个待处理提醒"
+                }
+              }
+            }
           }
         }
       }

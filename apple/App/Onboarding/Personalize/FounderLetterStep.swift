@@ -5,12 +5,12 @@ import SwiftUI
 import UIKit
 import VaultKit
 
-/// The founder letter: a sealed envelope drops in ("Pour Camille", a wax seal with the Lattice).
+/// The welcome letter from the Soma Labs team: a sealed envelope drops in (indigo night, "Pour Camille", the Lattice seal in glass).
 /// A tap pops the seal, opens the flap and lets the envelope fall away; the letter rises, dated
 /// "Palo Alto", and writes itself line by line, quoting the answers and the plan, with a P.S. from
 /// the answers. The signature is drawn last (its outline traced, then filled, then underlined).
 /// Tapping the letter finishes the writing at once; Reduce Motion shows it at once. Its two
-/// buttons ("Ouvrir Cléon", "Répondre à Quentin") are the bottom bar's, once it is signed.
+/// buttons ("Ouvrir Cléon", "Répondre à l'équipe") are the bottom bar's, once it is signed.
 struct FounderLetterStep: View {
     @Bindable var model: OnboardingModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,6 +32,10 @@ struct FounderLetterStep: View {
     static let ink = Color(red: 0.137, green: 0.129, blue: 0.373)
     static let paper = Color(red: 0.984, green: 0.969, blue: 0.933)
     static let handFont = "Noteworthy-Light"
+    /// The envelope's indigo night (the brand accent, deepened) and its flap.
+    static let nightTop = Color(red: 0.231, green: 0.227, blue: 0.659)
+    static let nightBottom = Color(red: 0.114, green: 0.11, blue: 0.361)
+    static let flapTop = Color(red: 0.282, green: 0.275, blue: 0.741)
     static let handSize: CGFloat = 16
 
     var body: some View {
@@ -62,21 +66,34 @@ struct FounderLetterStep: View {
     private var envelope: some View {
         Button(action: open) {
             ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color(red: 0.937, green: 0.898, blue: 0.812))
-                    .overlay(PaperGrain().clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)))
-                    .shadow(color: Color(red: 0.27, green: 0.2, blue: 0.04).opacity(0.3), radius: 22, y: 24)
+                // Nuit indigo: the brand's indigo, a faint grid of dots, the Lattice seal in glass.
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(LinearGradient(colors: [Self.nightTop, Self.nightBottom],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay(NightDots().clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)))
+                    .shadow(color: Self.nightBottom.opacity(0.45), radius: 24, y: 22)
                 EnvelopeFront()
-                    .fill(Color(red: 0.965, green: 0.933, blue: 0.859))
-                    .overlay(PaperGrain().clipShape(EnvelopeFront()))
-                Text("onboarding.v2.letter.to \(name)")
-                    .font(.custom(Self.handFont, size: 24))
-                    .foregroundStyle(Self.ink)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .padding(.leading, 26)
-                    .padding(.bottom, 20)
+                    .fill(Color.white.opacity(0.035))
+                EnvelopeFront()
+                    .stroke(Color.white.opacity(0.14), lineWidth: 1)
+                HStack(alignment: .lastTextBaseline) {
+                    Text("onboarding.v2.letter.to \(name)")
+                        .font(.custom(Self.handFont, size: 24))
+                        .foregroundStyle(Color(red: 0.914, green: 0.906, blue: 1))
+                    Spacer(minLength: 8)
+                    // swiftlint:disable:next db_unlocalized_string - company name, the same in every language
+                    Text(verbatim: "SOMA LABS")
+                        .font(.caption2.weight(.semibold))
+                        .tracking(1.4)
+                        .foregroundStyle(Color(red: 0.718, green: 0.71, blue: 0.949))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 20)
                 EnvelopeFlap()
-                    .fill(Color(red: 0.918, green: 0.875, blue: 0.776))
+                    .fill(LinearGradient(colors: [Self.flapTop, Self.nightTop],
+                                         startPoint: .top, endPoint: .bottom))
+                    .overlay(EnvelopeFlap().stroke(Color.white.opacity(0.16), lineWidth: 1))
                     .frame(height: 220 * 0.66)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .rotation3DEffect(.degrees(flapOpen ? 180 : 0), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.6)
@@ -185,16 +202,16 @@ struct FounderLetterStep: View {
         .contentShape(Rectangle())
         .onTapGesture { finishWritingNow() }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(FounderLetter.paragraphs(model: model).joined(separator: "\n") + "\nQuentin"))
+        .accessibilityLabel(Text(FounderLetter.paragraphs(model: model).joined(separator: "\n") + "\n" + FounderLetter.signature))
         .accessibilityIdentifier("onboarding.v2.letter")
     }
 
     private var signature: some View {
         ZStack(alignment: .topLeading) {
-            SignatureShape(text: "Quentin")
+            SignatureShape(text: FounderLetter.signature)
                 .trim(from: 0, to: signatureTrace)
                 .stroke(Self.ink, lineWidth: 0.8)
-            SignatureShape(text: "Quentin")
+            SignatureShape(text: FounderLetter.signature)
                 .fill(Self.ink)
                 .opacity(signatureFill ? 1 : 0)
             UnderlineShape()
@@ -203,7 +220,7 @@ struct FounderLetterStep: View {
                 .frame(width: 190, height: 20)
                 .offset(y: 46)
         }
-        .frame(width: 200, height: 64, alignment: .topLeading)
+        .frame(maxWidth: 280, minHeight: 64, maxHeight: 64, alignment: .topLeading)
         .accessibilityHidden(true)
     }
 
@@ -286,8 +303,11 @@ private struct HandLine: View {
 }
 
 /// The letter's text from the answers and the plan.
-// DRAFT: Quentin rewrites this text
+// DRAFT: the team rewrites this text
 enum FounderLetter {
+    /// "L'équipe Soma Labs": the letter is signed by the team, not one person.
+    static var signature: String { String(localized: "onboarding.v2.letter.signature") }
+
     @MainActor static func paragraphs(model: OnboardingModel) -> [String] {
         let answers = model.personal.answers
         let plan = model.personal.plan
@@ -346,8 +366,8 @@ enum FounderLetter {
         }
     }
 
-    /// The reply opens Mail to Quentin; it carries no data of the person.
-    static let replyURL = URL(string: "mailto:quentin@somalabs.me?subject=Cl%C3%A9on")!
+    /// The reply opens Mail to the Soma Labs team; it carries no data of the person.
+    static let replyURL = URL(string: "mailto:support@somalabs.me?subject=Cl%C3%A9on")!
 }
 
 /// Breaks a paragraph into the lines it takes at a width (Core Text, the letter's font).
@@ -369,7 +389,8 @@ enum HandLines {
 }
 
 /// The signature as a path: the outlines of the name in a script face, so it can be traced with a
-/// trim before it fills. A recorded stroke of Quentin's hand can replace it later.
+/// trim before it fills. It shrinks to fit the width it gets (the team name is longer than a first
+/// name in some languages).
 private struct SignatureShape: Shape {
     let text: String
 
@@ -380,19 +401,29 @@ private struct SignatureShape: Shape {
         let combined = CGMutablePath()
         guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return Path() }
         for run in runs {
+            // Korean or Chinese glyphs come from a fallback face, not the script one: outline each
+            // run with the font Core Text picked for it.
+            let attributes = CTRunGetAttributes(run) as NSDictionary
+            var runFont = font
+            if let value = attributes[kCTFontAttributeName] as CFTypeRef?,
+               CFGetTypeID(value) == CTFontGetTypeID() {
+                runFont = unsafeDowncast(value, to: CTFont.self)
+            }
             let count = CTRunGetGlyphCount(run)
             var glyphs = [CGGlyph](repeating: 0, count: count)
             var positions = [CGPoint](repeating: .zero, count: count)
             CTRunGetGlyphs(run, CFRange(location: 0, length: count), &glyphs)
             CTRunGetPositions(run, CFRange(location: 0, length: count), &positions)
             for (glyph, position) in zip(glyphs, positions) {
-                guard let outline = CTFontCreatePathForGlyph(font, glyph, nil) else { continue }
+                guard let outline = CTFontCreatePathForGlyph(runFont, glyph, nil) else { continue }
                 let move = CGAffineTransform(translationX: position.x, y: position.y)
                 combined.addPath(outline, transform: move)
             }
         }
-        // Core Text draws upward: flip, and sit the baseline 44 pt down.
-        let flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: rect.minX, ty: rect.minY + 44)
+        // Core Text draws upward: flip, shrink to the width, and sit the baseline 44 pt down.
+        let width = combined.boundingBoxOfPath.maxX
+        let scale = width > rect.width && width > 0 ? rect.width / width : 1
+        let flip = CGAffineTransform(a: scale, b: 0, c: 0, d: -scale, tx: rect.minX, ty: rect.minY + 44)
         return Path(combined).applying(flip)
     }
 }
@@ -436,22 +467,52 @@ private struct EnvelopeFlap: Shape {
     }
 }
 
-/// The wax seal: an indigo disc with the Lattice pressed in.
+/// The seal: a disc of indigo glass with the Lattice in white, lit from the top left.
 private struct WaxSeal: View {
     var body: some View {
         Circle()
             .fill(RadialGradient(
-                colors: [Color(red: 0.612, green: 0.604, blue: 0.969), Theme.accent, Color(red: 0.22, green: 0.212, blue: 0.624)],
-                center: UnitPoint(x: 0.34, y: 0.3), startRadius: 1, endRadius: 40))
-            .frame(width: 60, height: 60)
+                colors: [Color(red: 0.557, green: 0.549, blue: 0.941), Color(red: 0.294, green: 0.286, blue: 0.769)],
+                center: UnitPoint(x: 0.35, y: 0.3), startRadius: 1, endRadius: 36))
+            .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
+            .overlay(alignment: .top) {
+                // The glass's highlight.
+                Ellipse()
+                    .fill(LinearGradient(colors: [Color.white.opacity(0.35), Color.white.opacity(0)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 40, height: 20)
+                    .padding(.top, 5)
+            }
+            .frame(width: 58, height: 58)
             .overlay {
                 ZStack {
-                    AppGlyph.Lattice.Dots().fill(Color.white.opacity(0.55))
+                    AppGlyph.Lattice.Dots().fill(Color.white.opacity(0.7))
                     AppGlyph.Lattice.Bar().fill(Color.white)
                 }
-                .frame(width: 30, height: 30)
+                .frame(width: 28, height: 28)
             }
-            .shadow(color: Color(red: 0.157, green: 0.118, blue: 0.47).opacity(0.45), radius: 5, y: 4)
+            .shadow(color: Color(red: 0.08, green: 0.07, blue: 0.3).opacity(0.55), radius: 8, y: 5)
+    }
+}
+
+/// The envelope's faint grid of dots, the Lattice as a pattern.
+private struct NightDots: View {
+    var body: some View {
+        Canvas { context, size in
+            let step: CGFloat = 12
+            var y: CGFloat = step / 2
+            while y < size.height {
+                var x: CGFloat = step / 2
+                while x < size.width {
+                    context.fill(Path(ellipseIn: CGRect(x: x - 0.9, y: y - 0.9, width: 1.8, height: 1.8)),
+                                 with: .color(.white.opacity(0.08)))
+                    x += step
+                }
+                y += step
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

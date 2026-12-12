@@ -325,6 +325,20 @@ struct RXHomeScore: View {
         return token.tracking * headlineSize / token.size
     }
 
+    /// The red checks Watchtower flags (a leak, a breached site, an exposed sign-in account, an
+    /// expiring document): while one is open, the headline says so whatever the score, so Accueil
+    /// never reads "Tout va bien" over Watchtower's red alert.
+    private var alerts: Int {
+        guard let report = model.watchtower.report else { return 0 }
+        return WatchtowerCard.all.filter { $0.isAlert && $0.isFlagged(in: report) }.count
+    }
+
+    /// The headline: the alerts left to handle when there are any, else the score in words.
+    private func headline(_ status: RXScoreStatus) -> Text {
+        if alerts > 0, status.score != nil { return Text("rx.watchtower.toFix \(alerts)") }
+        return Text(Self.status(status))
+    }
+
     var body: some View {
         let status = RXScoreStatus.of(model.watchtower)
         VStack(spacing: RX.Space.m) {
@@ -337,7 +351,7 @@ struct RXHomeScore: View {
                         .rxFont(.calloutMedium)
                         .foregroundStyle(.primary)
                         .dbText(maxLines: 2)
-                    Text(Self.status(status))
+                    headline(status)
                         .font(RX.Typography.displaySmall.font(size: headlineSize))
                         .tracking(headlineTracking)
                         .foregroundStyle(.primary)
@@ -375,6 +389,7 @@ struct RXHomeScore: View {
             }
         }
         .animation(.smooth(duration: 0.35), value: status)
+        .animation(.smooth(duration: 0.35), value: alerts)
         // The score comes from the Watchtower report: computed here too when the tab was not opened.
         .task(id: model.session.summariesRevision) { model.watchtower.refreshIfNeeded(model.session) }
     }
@@ -382,8 +397,8 @@ struct RXHomeScore: View {
     /// The score as a glass chip: the shield, then the figure in rolling digits.
     private func scoreChip(_ score: Int) -> some View {
         HStack(spacing: RX.Space.s) {
-            Image(systemName: "checkmark.shield.fill")
-                .foregroundStyle(ScoreGauge.color(score))
+            Image(systemName: alerts > 0 ? "exclamationmark.shield.fill" : "checkmark.shield.fill")
+                .foregroundStyle(alerts > 0 ? Theme.RX.Hue.red : ScoreGauge.color(score))
                 .accessibilityHidden(true)
             Text("rx.home.score")
                 .rxFont(.footnoteBold)

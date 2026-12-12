@@ -1422,6 +1422,7 @@ private struct PhoneOnboardingLayout: View {
     @Bindable var model: OnboardingModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var onboardingNamespace
+    private static let bottomID = "onboarding.scroll.bottom"
 
     /// The v2 steps whose content spreads over the page (a centered welcome, the hold button at the
     /// bottom, the envelope in the middle).
@@ -1449,21 +1450,35 @@ private struct PhoneOnboardingLayout: View {
                 // On iPad (regular width) a short step sits in the middle of the screen, not glued to
                 // the top over an empty two thirds; a long one scrolls as before.
                 GeometryReader { proxy in
-                    ScrollView {
-                        OnboardingStepContent(model: model)
-                            .frame(maxWidth: 520, alignment: .leading)
-                            .padding(.horizontal, 24)
-                            .padding(.top, 20)
-                            .padding(.bottom, 32)
-                            .frame(maxWidth: .infinity)
-                            .frame(
-                                minHeight: centersSteps || fillsHeight ? proxy.size.height : nil,
-                                alignment: centersSteps && !fillsHeight ? .center : .top)
+                    ScrollViewReader { reader in
+                        ScrollView {
+                            OnboardingStepContent(model: model)
+                                .frame(maxWidth: 520, alignment: .leading)
+                                .padding(.horizontal, 24)
+                                .padding(.top, 20)
+                                .padding(.bottom, 32)
+                                .frame(maxWidth: .infinity)
+                                .frame(
+                                    minHeight: centersSteps || fillsHeight ? proxy.size.height : nil,
+                                    alignment: centersSteps && !fillsHeight ? .center : .top)
+                                .overlay(alignment: .bottom) { Color.clear.frame(height: 1).id(Self.bottomID) }
+                        }
+                    #if os(iOS)
+                    .scrollDismissesKeyboard(.interactively)
+                    #endif
+                        .scrollBounceBehavior(.basedOnSize)
+                        // Signing the letter brings in the buttons, which push the signature under
+                        // the bottom bar: show it once the bar has settled.
+                        .onChange(of: model.personal.letterDone) { _, done in
+                            guard done, model.step == .letter else { return }
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(350))
+                                withAnimation(reduceMotion ? nil : .smooth(duration: 0.5)) {
+                                    reader.scrollTo(Self.bottomID, anchor: .bottom)
+                                }
+                            }
+                        }
                     }
-                #if os(iOS)
-                .scrollDismissesKeyboard(.interactively)
-                #endif
-                    .scrollBounceBehavior(.basedOnSize)
                 }
                 .id(model.step)
                 .transition(stepTransition)
@@ -1583,7 +1598,7 @@ private struct PhoneOnboardingLayout: View {
             }
             #if os(iOS)
             if model.step == .letter, model.personal.letterDone {
-                // DRAFT: Quentin rewrites this text
+                // Replies go to the team (support@somalabs.me).
                 Link(destination: FounderLetter.replyURL) {
                     Text("onboarding.v2.letter.reply")
                         .font(.body.weight(.medium))
