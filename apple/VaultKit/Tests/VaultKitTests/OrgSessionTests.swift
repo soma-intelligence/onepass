@@ -71,7 +71,7 @@ actor FakeOrgBackend: OrgBackend {
         now: Int64
     ) async throws -> FfiJoinPosted {
         record("postJoinRequest")
-        return FfiJoinPosted(codeWords: ["a", "b", "c", "d", "e"])
+        return FfiJoinPosted(codeWords: ["a", "b", "c", "d", "e"], ssoNonce: "")
     }
 
     func revokeOwnCredential() async throws { record("revokeOwnCredential") }

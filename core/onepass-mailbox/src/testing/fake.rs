@@ -355,6 +355,11 @@ struct State {
     used_tickets: HashSet<Sha256>,
     /// (locator, mailbox) in registration order; at most 2 per mailbox.
     locators: Vec<([u8; 16], MailboxId)>,
+    /// Org SSO (Business E5a): the signed blob and the gate's fields per
+    /// org mailbox. The fake keeps them; it runs no gate.
+    org_sso: HashMap<MailboxId, (Vec<u8>, crate::OrgSsoServerConfig)>,
+    /// Credentials a manager gated on the org's SSO session (not enforced).
+    sso_gated: HashSet<CredentialId>,
     /// Storage: object name to bytes.
     objects: HashMap<String, Vec<u8>>,
     next_gen: u64,
@@ -1272,6 +1277,8 @@ impl FakeMailbox {
                 credentials: HashMap::new(),
                 used_tickets: HashSet::new(),
                 locators: Vec::new(),
+                org_sso: HashMap::new(),
+                sso_gated: HashSet::new(),
                 objects: HashMap::new(),
                 next_gen: 0,
                 fail_next: VecDeque::new(),
@@ -1325,6 +1332,16 @@ impl FakeMailbox {
             .credentials
             .get(&id)
             .map(|c| CredentialKey::from_bytes(c.key))
+    }
+
+    /// Whether a manager gated this credential on the org's SSO session.
+    pub fn sso_gated(&self, id: CredentialId) -> bool {
+        self.lock().sso_gated.contains(&id)
+    }
+
+    /// The gate fields a manager published for an org mailbox.
+    pub fn org_sso_config(&self, mailbox: MailboxId) -> Option<crate::OrgSsoServerConfig> {
+        self.lock().org_sso.get(&mailbox).map(|(_, c)| c.clone())
     }
 
     /// The 90 day maintenance, for every tombstone of every mailbox whose
@@ -2014,6 +2031,55 @@ impl MailboxApi for FakeMailboxClient {
                 .position(|(_, o)| *o == m)
                 .expect("a row of m");
             s.locators.remove(oldest);
+        }
+        Ok(())
+    }
+
+    fn org_sso(&self) -> Result<Option<Vec<u8>>, MailboxError> {
+        let (s, m) = self.signed()?;
+        Ok(s.org_sso.get(&m).map(|(b, _)| b.clone()))
+    }
+
+    fn set_org_sso(
+        &self,
+        signed: &[u8],
+        config: &crate::OrgSsoServerConfig,
+    ) -> Result<(), MailboxError> {
+        let (mut s, m) = self.signed()?;
+        if s.caller(&self.credential.id()).role != CredentialRole::Manage
+            || s.mailboxes[&m].kind != ACCOUNT
+        {
+            return refused(ErrorCode::Forbidden);
+        }
+        if signed.is_empty() || signed.len() > crate::SSO_BLOB_MAX {
+            return refused(ErrorCode::Malformed);
+        }
+        s.org_sso.insert(m, (signed.to_vec(), config.clone()));
+        Ok(())
+    }
+
+    fn set_sso_gate(&self, credential: CredentialId, gated: bool) -> Result<(), MailboxError> {
+        let (mut s, m) = self.signed()?;
+        if s.caller(&self.credential.id()).role != CredentialRole::Manage
+            || s.mailboxes[&m].kind != ACCOUNT
+        {
+            return refused(ErrorCode::Forbidden);
+        }
+        let Some(t) = s
+            .credentials
+            .get(&credential)
+            .filter(|c| c.mailbox == m && !c.revoked)
+        else {
+            return refused(ErrorCode::NotFound);
+        };
+        // A manager is never gated; ungating one is fine.
+        if gated && t.role == CredentialRole::Manage {
+            return refused(ErrorCode::Forbidden);
+        }
+        if gated {
+            s.sso_gated.insert(credential);
+        } else {
+            s.sso_gated.remove(&credential);
         }
         Ok(())
     }

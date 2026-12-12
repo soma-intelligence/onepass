@@ -190,6 +190,7 @@
 		88855E27AFF53DF2C4EA1589 /* AgentsSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A148525A5253544CE1AB8D /* AgentsSettings.swift */; };
 		8B6690A39AC908F73D53ED5C /* CryptoReceiveSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B93AA639B4849F20B357AE9 /* CryptoReceiveSheet.swift */; };
 		8D68026B30C2595903E55A88 /* TravelActivityIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A450604B499FCD4168D7C63 /* TravelActivityIntents.swift */; };
+		8D06CD932755EE2046E889F4 /* OrgSsoSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CBBF1483C17C88FD7285B04 /* OrgSsoSettingsView.swift */; };
 		8DA415577E16E2A2EC1F29F0 /* VaultEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 530DC4BC2A94EFF67DD9F0EF /* VaultEditorView.swift */; };
 		8E58D5C9CA425543DB6FB41B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A655F824DD0D172750F0A12C /* PrivacyInfo.xcprivacy */; };
 		8E5D3E3040D82CCEA923B8DC /* PrivacyEntryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 338A8CA1F99F8D2357AC64A1 /* PrivacyEntryCard.swift */; };
@@ -298,6 +299,7 @@
 		CEA2C838B6D1EA13CFFB72E2 /* HotKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = A08BF33705BE0B102855D9E9 /* HotKey.swift */; };
 		CF053700F315CA00546962B2 /* ProfileUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 598C991D4D92485187F7DEBE /* ProfileUITests.swift */; };
 		CF73FB2BBE079C9B233D5544 /* SecretRotationSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D411F9AABD054E0030F26F20 /* SecretRotationSection.swift */; };
+		D07AA52E3BB86B5B9C72A6A9 /* OrgSsoWebAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDEA1D8AD47BC55879D093DA /* OrgSsoWebAuth.swift */; };
 		D09283BD32DDA65DBC4BD2BE /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 17FDCEFF95D8CB4ED8362F26 /* AppShortcuts.xcstrings */; };
 		D0DF1CC20B088C7C36E85415 /* IconLibraryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 422181E1C469D47ED766E877 /* IconLibraryUITests.swift */; };
 		D18C0E463A40804B41C67332 /* BridgeLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77DE6568258CC7B70B348D12 /* BridgeLink.swift */; };
@@ -536,6 +538,7 @@
 		0BD7A17DB13CA04B2F0C4933 /* AddressEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressEditor.swift; sourceTree = "<group>"; };
 		0C58541193889A75520499FE /* HostDeviceSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostDeviceSheet.swift; sourceTree = "<group>"; };
 		0CBA904F1F157D072B427852 /* ReadOnlyFieldView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadOnlyFieldView.swift; sourceTree = "<group>"; };
+		0CBBF1483C17C88FD7285B04 /* OrgSsoSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrgSsoSettingsView.swift; sourceTree = "<group>"; };
 		0D2CBC8A40BF965B7FA9A227 /* WatchtowerTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchtowerTab.swift; sourceTree = "<group>"; };
 		0D56CF52DAEF0D523C7885B3 /* InsightsWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightsWidgets.swift; sourceTree = "<group>"; };
 		0D64EBFE57E2DE8181340998 /* OnePassApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnePassApp.swift; sourceTree = "<group>"; };
@@ -828,6 +831,7 @@
 		DC05A20330BF45D2A58F81FD /* FillSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FillSettings.swift; sourceTree = "<group>"; };
 		DCDA2384BE1D7375EE1EABFA /* PrivacyShield.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyShield.swift; sourceTree = "<group>"; };
 		DDA85AFA08E05EC86B1C9684 /* PassportScanModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassportScanModel.swift; sourceTree = "<group>"; };
+		DDEA1D8AD47BC55879D093DA /* OrgSsoWebAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrgSsoWebAuth.swift; sourceTree = "<group>"; };
 		DE732F4D473E8768C899CD4A /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		DEA82A154C720FD93A58D638 /* DocumentReminderScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentReminderScheduler.swift; sourceTree = "<group>"; };
 		DEAEF541C8152605CBB075BE /* ProOfferCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProOfferCard.swift; sourceTree = "<group>"; };
@@ -1185,6 +1189,8 @@
 				6F77019132D074662752A1FC /* OrgJoinSheet.swift */,
 				3D5711D02DE27FEE3611DA1E /* OrgMemberDetailView.swift */,
 				1FCE2DECE5899A4DD9F923C4 /* OrgMemberRow.swift */,
+				0CBBF1483C17C88FD7285B04 /* OrgSsoSettingsView.swift */,
+				DDEA1D8AD47BC55879D093DA /* OrgSsoWebAuth.swift */,
 			);
 			path = Org;
 			sourceTree = "<group>";
@@ -2747,6 +2753,8 @@
 				260F123BEC343D0BBD07F502 /* OrgJoinSheet.swift in Sources */,
 				9A139DB4499A65B483B84648 /* OrgMemberDetailView.swift in Sources */,
 				7DBB7C517094C7437C51CD1F /* OrgMemberRow.swift in Sources */,
+				8D06CD932755EE2046E889F4 /* OrgSsoSettingsView.swift in Sources */,
+				D07AA52E3BB86B5B9C72A6A9 /* OrgSsoWebAuth.swift in Sources */,
 				B276AB0AD778228B92AE1643 /* OrganisationSettings.swift in Sources */,
 				B677A1398E6D4F1C5FEE2B18 /* OtpRow.swift in Sources */,
 				63AF1BAAAF2E157DFE4DE771 /* OtpScanButton.swift in Sources */,

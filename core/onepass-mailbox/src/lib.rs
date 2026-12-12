@@ -25,6 +25,7 @@ mod http;
 mod links;
 pub mod org;
 mod rendezvous;
+mod sso;
 #[cfg(feature = "testing")]
 pub mod testing;
 mod wake;
@@ -49,6 +50,7 @@ pub use links::{
 pub use onepass_mailbox_proto::ErrorCode;
 pub use org::{OrgStore, OrgStoreApi, OrgStoreError};
 pub use rendezvous::{RDV_FRAMES_MAX, RDV_SESSION_BYTES_MAX, RdvRole, Rendezvous};
+pub use sso::{OrgSsoServerConfig, SSO_BLOB_MAX};
 pub use wake::WakeListener;
 
 /// What a mailbox call can end with, besides its answer.

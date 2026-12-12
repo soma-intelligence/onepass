@@ -2871,6 +2871,9 @@ fn cause_code(e: IntegrityError) -> u8 {
         IntegrityError::OrgRosterFork => 31,
         IntegrityError::OrgRoleDenied => 32,
         IntegrityError::OrgPinMismatch => 33,
+        IntegrityError::OrgSsoToken => 34,
+        IntegrityError::OrgSsoRollback => 35,
+        IntegrityError::OrgSsoRequired => 36,
     }
 }
 
@@ -2910,6 +2913,9 @@ fn cause_of(code: u8) -> Option<IntegrityError> {
         31 => IntegrityError::OrgRosterFork,
         32 => IntegrityError::OrgRoleDenied,
         33 => IntegrityError::OrgPinMismatch,
+        34 => IntegrityError::OrgSsoToken,
+        35 => IntegrityError::OrgSsoRollback,
+        36 => IntegrityError::OrgSsoRequired,
         _ => return None,
     })
 }
@@ -6293,6 +6299,9 @@ mod tests {
         OrgRosterFork,
         OrgRoleDenied,
         OrgPinMismatch,
+        OrgSsoToken,
+        OrgSsoRollback,
+        OrgSsoRequired,
     );
 
     #[test]
@@ -6358,7 +6367,7 @@ mod tests {
     #[test]
     fn health_cause_codes_round_trip_and_fail_closed() {
         let mut codes = std::collections::BTreeSet::new();
-        assert_eq!(ALL_CAUSES.len(), 34);
+        assert_eq!(ALL_CAUSES.len(), 37);
         assert_eq!(cause_code(IntegrityError::OrgPinMismatch), 33);
         for &cause in ALL_CAUSES {
             exhaustive(cause);

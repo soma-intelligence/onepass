@@ -20,13 +20,23 @@ export type SqlType =
   | "bigint"
   | "boolean"
   | "timestamptz"
+  | "text"
   | "bytea[]"
   | "smallint[]"
   | "integer[]"
-  | "bigint[]";
+  | "bigint[]"
+  | "text[]";
 
 export interface Arg {
-  value: Uint8Array | number | bigint | boolean | Date | null | (Uint8Array | number | bigint | null)[];
+  value:
+    | Uint8Array
+    | number
+    | bigint
+    | boolean
+    | Date
+    | string
+    | null
+    | (Uint8Array | number | bigint | string | null)[];
   type: SqlType;
 }
 
@@ -46,6 +56,11 @@ export const FUNCTIONS = [
   "api_delete_mailbox",
   "api_create_child",
   "api_org_invite",
+  "org_sso_lookup",
+  "api_org_sso_set",
+  "api_org_sso_get",
+  "api_org_sso_session",
+  "api_org_sso_gate",
   "locate",
   "api_changes",
   "api_commit",
@@ -86,10 +101,12 @@ export const a = {
   bigint: (value: bigint | null): Arg => ({ value, type: "bigint" }),
   boolean: (value: boolean | null): Arg => ({ value, type: "boolean" }),
   timestamptz: (value: Date | null): Arg => ({ value, type: "timestamptz" }),
+  text: (value: string | null): Arg => ({ value, type: "text" }),
   byteaArray: (value: (Uint8Array | null)[]): Arg => ({ value, type: "bytea[]" }),
   smallintArray: (value: (number | null)[]): Arg => ({ value, type: "smallint[]" }),
   integerArray: (value: (number | null)[]): Arg => ({ value, type: "integer[]" }),
   bigintArray: (value: (bigint | null)[]): Arg => ({ value, type: "bigint[]" }),
+  textArray: (value: (string | null)[]): Arg => ({ value, type: "text[]" }),
 };
 
 /** The refusal an error from a SQL call stands for. */
@@ -125,9 +142,10 @@ function hex(b: Uint8Array): string {
  * the server: postgres.js infers an array's type from its first element and
  * mangles NULLs in bytea and bigint arrays.
  */
-function arrayLiteral(values: (Uint8Array | number | bigint | null)[]): string {
+function arrayLiteral(values: (Uint8Array | number | bigint | string | null)[]): string {
   return "{" + values.map((v) => {
     if (v === null) return "NULL";
+    if (typeof v === "string") return `"${v.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
     if (v instanceof Uint8Array) return `"\\\\x${hex(v)}"`;
     if (typeof v === "bigint" || (typeof v === "number" && Number.isSafeInteger(v))) return String(v);
     throw new TypeError("bad array element");

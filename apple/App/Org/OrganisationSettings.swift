@@ -210,6 +210,7 @@ private struct OrgPage: View {
                 Text("org.join.sendFooter")
             }
         } else if settings.orgJoinPosted {
+            OrgSsoMemberSection(org: org, joining: true)
             Section {
                 if let code = settings.orgJoinCode {
                     OrgCodeWords(words: code)
@@ -242,7 +243,22 @@ private struct OrgPage: View {
     @ViewBuilder private var ready: some View {
         if let state = org.state {
             header(state)
+            if !org.canManageMembers { OrgSsoMemberSection(org: org, joining: false) }
             members(state)
+            if console, org.canManageSso {
+                Section {
+                    NavigationLink {
+                        OrgSsoSettingsView(org: org)
+                    } label: {
+                        LabeledContent {
+                            Text(org.sso.map { OrgSso.displayName($0.settings) } ?? String(localized: "org.sso.off"))
+                        } label: {
+                            Label("org.sso.title", systemImage: "person.badge.key")
+                        }
+                    }
+                    .accessibilityIdentifier("org.sso")
+                }
+            }
             if console, org.canManageMembers {
                 if !org.joinRequests.isEmpty { joinRequests }
                 Section {

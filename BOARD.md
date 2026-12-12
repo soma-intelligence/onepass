@@ -9,7 +9,7 @@
 - OP-3 P2 Configuration 2FA et passkeys par site (vague 2, pack de sites) `since:2026-11-15`
   Reste : Tâches 1-8 et 10 en place (pack, parseur, FFI, store, bandeaux, 14 sites en brouillon non vérifiés). Reste : clé de signature (OP-9), captures pour Quentin (tâche 9), vérifier les URLs et poser verified, 6 sites sans URL (discord, x, reddit, notion, openai, aws).
 - OP-4 P2 OnePass Business E0 + E1 (organisations) `since:2026-11-13`
-  Reste : branche feat/business-e0-e1 non poussée, migrations non appliquées, pas de deno check, CI org_e2e en échec (wasm proto à recommiter), clé d'appareil à lier au roster (E2).
+  Reste : PR #36 open, not merged; OAuth clients, hosted migration and edge function deploy wait on Quentin; E5b crypto unlock and managed mailbox gating later
 - OP-5 P2 Guarded Kit : serveur de realms `since:2026-11-20`
   Reste : serveur de realms écrit (PR feat/guarded-kit-realm), IaC validé non appliqué ; à faire : helpers de libération du secret par cloud, ancres cloud (R1), certificats, déploiement, pinned_realms() ; Quentin valide le coût (voir guarded-kit-cost.md, ~312 USD/mois attendu)
 - OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27`

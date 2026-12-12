@@ -200,6 +200,11 @@ pub(crate) fn save_access(dir: &Path, access: LocalAccess) -> Result<(), OnePass
     write_atomic(dir, ACCESS_FILE, &bytes).map_err(|_| OnePassError::Store)
 }
 
+/// `bytes` as `dir/name`, atomically (the SSO configuration file).
+pub(crate) fn write_file(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), OnePassError> {
+    write_atomic(dir, name, bytes).map_err(|_| OnePassError::Store)
+}
+
 fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<()> {
     create_private_dir(dir)?;
     // A name of its own per write: two writers never share a temporary file.

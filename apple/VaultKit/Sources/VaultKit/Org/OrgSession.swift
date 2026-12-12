@@ -79,6 +79,8 @@ public enum OrgActionError: Error, Equatable, Sendable {
         case "org_pin_mismatch": .refused(.pinMismatch)
         case "org_quorum": .refused(.quorum)
         case "org_role_denied": .notAllowed
+        case "org_sso_required": .other(String(localized: "org.error.ssoRequired", bundle: VaultKitStrings.bundle))
+        case "org_sso_token": .other(String(localized: "org.error.ssoToken", bundle: VaultKitStrings.bundle))
         case _ where kind.hasPrefix("org_") && kind.hasSuffix("_rollback"): .refused(.rollback)
         case _ where kind.hasPrefix("org_") && kind.hasSuffix("_fork"): .refused(.fork)
         default: .refused(.unreadable)
@@ -125,6 +127,10 @@ public final class OrgSession {
     /// Accounts whose last edit was signed but whose org mailbox access the server did not take
     /// (R38 (e)): the app says so and offers `retryServerAccess`.
     public private(set) var serverAccessPending: Set<String> = []
+    /// The SSO configuration this device accepted (Business E5a), nil when the org has none.
+    public private(set) var sso: FfiSsoConfig?
+    /// IdP identities this device verified for join requests, by account id.
+    public private(set) var ssoIdentities: [String: FfiSsoIdentity] = [:]
 
     @ObservationIgnored private let vault: VaultSession
     @ObservationIgnored private let backend: any OrgBackend
@@ -195,6 +201,9 @@ public final class OrgSession {
     /// and keeps `state`; any other failure only sets `refreshError`.
     public func refresh() async {
         guard state != nil else { return }
+        // First, and best effort: a member the org gates reads the SSO configuration even without a
+        // session (to know where to sign in); a server that lost it keeps the last accepted one.
+        if let config = try? await backend.refreshSso() { sso = config }
         do {
             state = try await backend.refresh()
             joinRequests = canManageMembers ? try await backend.joinRequests() : []
@@ -341,6 +350,95 @@ public final class OrgSession {
             try await backend.setOwners(session: session, keys: pair, owners: accountIDs, now: at)
         }
         await refresh()
+    }
+
+    // MARK: - SSO (Business E5a)
+
+    /// Owner or Admin, Active: may publish the SSO configuration (ruling S5).
+    public var canManageSso: Bool {
+        guard let me, me.state == .active else { return false }
+        return !myRoles.isDisjoint(with: [.owner, .admin])
+    }
+
+    /// Signs `settings` as the org's next SSO configuration after a presence check.
+    public func publishSso(_ settings: FfiSsoSettings, password: SecretBytes?) async throws(OrgActionError) {
+        guard canManageSso else { throw .notAllowed }
+        let (session, pair) = try signer()
+        try await confirmPresence(password: password)
+        let at = timestamp
+        sso = try await mapped {
+            try await backend.publishSso(session: session, keys: pair, settings: settings, now: at)
+        }
+    }
+
+    /// Checks `request`'s SSO proof against the IdP's keys, fetched here from the signed issuer.
+    public func verifySsoProof(
+        _ request: FfiJoinRequest, fetch: @escaping OrgSso.Fetch = OrgSso.urlSession
+    ) async throws(OrgActionError) -> FfiSsoIdentity {
+        guard let sso else { throw .other(String(localized: "org.error.ssoRequired", bundle: VaultKitStrings.bundle)) }
+        let jwks = try await idp { () async throws(OrgSso.Failure) in
+            try await OrgSso.keys(try await OrgSso.discover(issuer: sso.settings.issuer, fetch: fetch), fetch: fetch)
+        }
+        let identity = try await mapped { try await backend.verifyJoinSso(accountID: request.accountId, jwks: jwks) }
+        ssoIdentities[request.accountId] = identity
+        return identity
+    }
+
+    /// Runs the IdP sign-in for this device's join request and attaches the proof (nonce of the
+    /// request's body). `authenticate` opens the URL in the system's web sheet and returns the callback.
+    public func proveJoinWithSso(
+        authenticate: @escaping @Sendable (URL) async throws -> URL, fetch: @escaping OrgSso.Fetch = OrgSso.urlSession
+    ) async throws(OrgActionError) {
+        guard let nonce = await backend.joinSsoNonce() else {
+            throw .other(String(localized: "org.sso.notPosted", bundle: VaultKitStrings.bundle))
+        }
+        let token = try await signIn(nonce: nonce, authenticate: authenticate, fetch: fetch)
+        try await mapped { try await backend.attachJoinSsoProof(idToken: token) }
+    }
+
+    /// Opens this credential's SSO session (the org asks for one before its mailbox is read).
+    /// Returns its end.
+    public func openSsoSession(
+        authenticate: @escaping @Sendable (URL) async throws -> URL, fetch: @escaping OrgSso.Fetch = OrgSso.urlSession
+    ) async throws(OrgActionError) -> Date {
+        let request = try await mapped { try await backend.ssoSessionRequest() }
+        let token = try await signIn(nonce: request.nonce, authenticate: authenticate, fetch: fetch)
+        let end = try await mapped { try await backend.openSsoSession(idToken: token, challenge: request.challenge) }
+        await refresh()
+        return Date(timeIntervalSince1970: TimeInterval(end))
+    }
+
+    private func signIn(
+        nonce: String, authenticate: @escaping @Sendable (URL) async throws -> URL, fetch: @escaping OrgSso.Fetch
+    ) async throws(OrgActionError) -> String {
+        guard let settings = sso?.settings else {
+            throw .other(String(localized: "org.error.ssoRequired", bundle: VaultKitStrings.bundle))
+        }
+        let discovery = try await idp { () async throws(OrgSso.Failure) in
+            try await OrgSso.discover(issuer: settings.issuer, fetch: fetch)
+        }
+        let request = OrgSso.request(discovery, settings: settings, nonce: nonce)
+        let callback: URL
+        do {
+            callback = try await authenticate(request.url)
+        } catch {
+            throw .other(String(localized: "org.sso.cancelled", bundle: VaultKitStrings.bundle))
+        }
+        return try await idp { () async throws(OrgSso.Failure) in
+            let code = try OrgSso.code(from: callback, for: request)
+            return try await OrgSso.idToken(
+                code: code, request: request, discovery: discovery, settings: settings, fetch: fetch)
+        }
+    }
+
+    private func idp<T>(_ work: () async throws(OrgSso.Failure) -> T) async throws(OrgActionError) -> T {
+        do {
+            return try await work()
+        } catch .cancelled {
+            throw .other(String(localized: "org.sso.cancelled", bundle: VaultKitStrings.bundle))
+        } catch {
+            throw .other(String(localized: "org.sso.idpUnavailable", bundle: VaultKitStrings.bundle))
+        }
     }
 
     // MARK: - Support

@@ -67,6 +67,15 @@ pub enum IntegrityError {
     OrgRoleDenied,
     /// The org fingerprint changed from the pinned one.
     OrgPinMismatch,
+    /// An OIDC ID token refused (signature, issuer, audience, time, nonce
+    /// or domain), with no detail on purpose.
+    OrgSsoToken,
+    /// An org SSO configuration older than the one this device already
+    /// accepted, or a fork of it.
+    OrgSsoRollback,
+    /// The org's SSO configuration requires an IdP proof the join request
+    /// does not carry or that does not verify.
+    OrgSsoRequired,
 }
 
 impl fmt::Display for IntegrityError {
@@ -106,6 +115,9 @@ impl fmt::Display for IntegrityError {
             Self::OrgRosterFork => "org roster fork detected",
             Self::OrgRoleDenied => "org role does not allow this change",
             Self::OrgPinMismatch => "org fingerprint does not match the pinned one",
+            Self::OrgSsoToken => "identity provider token refused",
+            Self::OrgSsoRollback => "org sso configuration rollback detected",
+            Self::OrgSsoRequired => "org requires a verified sso proof",
         };
         f.write_str(s)
     }

@@ -10,10 +10,12 @@ mod identity;
 mod join;
 mod keyset;
 mod lineage;
+mod oidc;
 mod pin;
 mod rebase;
 mod roster;
 mod rules;
+mod sso;
 
 pub use identity::{OrgIdentityPublic, OrgSecrets, fingerprint_words, org_fingerprint};
 pub use join::{
@@ -27,6 +29,10 @@ pub use lineage::{
     OrgRecordBody, RosterCheckpoint, SignedOrgRecord, add_owner_signature, quorum, sign_org_change,
     sign_org_genesis, verify_org_chain, verify_org_genesis,
 };
+pub use oidc::{
+    GOOGLE_ISSUER, MAX_ID_TOKEN_BYTES, MAX_JWKS_BYTES, OIDC_SKEW_SECS, VerifiedIdentity,
+    verify_id_token,
+};
 pub use pin::{
     OrgPin, PinSource, dns_fingerprint, dns_txt_value, fingerprint_base32, parse_dns_txt, pin_org,
 };
@@ -37,6 +43,10 @@ pub use roster::{
 };
 pub use rules::{
     accept_first_roster, accept_next_roster, accept_roster_chain, check_transition, founding_roster,
+};
+pub use sso::{
+    MAX_SSO_DOMAINS, MAX_SSO_FIELD_BYTES, MAX_SSO_SESSION_HOURS, SignedSsoConfig, SsoConfigBody,
+    SsoJoin, SsoProvider, accept_sso_config, sign_sso_config, sso_join_nonce, sso_session_nonce,
 };
 
 /// The id of an organization: 16 random bytes fixed at its genesis.
@@ -63,11 +73,14 @@ pub const ORG_WORDS_PREFIX: &[u8] = b"onepass/org-words/v1";
 pub const ORG_INVITE_PREFIX: &[u8] = b"onepass/org-invite/v1";
 pub const ORG_MEMBER_KEM_PREFIX: &[u8] = b"onepass/org-member-kem/v1";
 pub const ORG_JOIN_CODE_PREFIX: &[u8] = b"onepass/org-join-code/v1";
+pub const ORG_SSO_DOMAIN: &[u8] = b"onepass/org-sso/v1";
+pub const ORG_SSO_JOIN_PREFIX: &[u8] = b"onepass/org-sso-join/v1";
+pub const ORG_SSO_SESSION_PREFIX: &[u8] = b"onepass/org-sso-session/v1";
 pub const ORG_PIN_VERSION: u8 = 1;
 pub const MAX_DISPLAY_NAME_BYTES: usize = 64;
 pub const MAX_ORG_OWNERS: usize = 8;
 pub const MAX_MEMBER_DEVICES: usize = 8;
-pub const MAX_ROSTER_MEMBERS: usize = 2000;
+pub const MAX_ROSTER_MEMBERS: usize = 1900;
 pub const MAX_ORG_NAME_CHARS: usize = 128;
 /// The org mailbox's per-record cap.
 pub const MAX_ORG_RECORD_BYTES: usize = 900 * 1024;
@@ -108,6 +121,9 @@ mod tests {
         assert_eq!(ORG_INVITE_PREFIX, b"onepass/org-invite/v1");
         assert_eq!(ORG_MEMBER_KEM_PREFIX, b"onepass/org-member-kem/v1");
         assert_eq!(ORG_JOIN_CODE_PREFIX, b"onepass/org-join-code/v1");
+        assert_eq!(ORG_SSO_DOMAIN, b"onepass/org-sso/v1");
+        assert_eq!(ORG_SSO_JOIN_PREFIX, b"onepass/org-sso-join/v1");
+        assert_eq!(ORG_SSO_SESSION_PREFIX, b"onepass/org-sso-session/v1");
     }
 
     #[test]
