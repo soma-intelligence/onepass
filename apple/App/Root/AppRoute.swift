@@ -22,12 +22,14 @@ enum AppRoute: Equatable {
     /// A settings page, and the part of it to open (`AppModel.settingsFocusRequest`): the Mac's
     /// `onepass://settings/fill-anywhere` from OnePass Fill (`FillAnywhereLink`).
     case settings(SettingsPage, focus: String?)
+    /// "Présenter un document" (Shortcuts): the item's detail, then its present view.
+    case present(ItemRef)
 
     /// The route holds a secret: it never waits long, nor past a lock.
     var holdsSecret: Bool {
         switch self {
         case .otpLink, .orgJoin, .orgCreate: true
-        case .link, .copyTotp, .settings: false
+        case .link, .copyTotp, .settings, .present: false
         }
     }
 }

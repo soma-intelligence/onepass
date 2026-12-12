@@ -245,6 +245,9 @@ struct ItemDetailView: View {
                         SiteSetupBanner(offer: offer) { setWatchtowerExclusion(offer.kind.rawValue, excluded: true, item) }
                             .id(offer.kind)
                     }
+                    if let warning = tripWarning(item) {
+                        TripDocumentBanner(warning: warning)
+                    }
                     if item.itemType == .document {
                         ForEach(DocumentCard.attachments(of: item), id: \.id) { attachment in
                             DocumentCard(attachment: attachment)
@@ -344,6 +347,14 @@ struct ItemDetailView: View {
         let site = signInURL(item).flatMap(FieldValueView.openable)
         let ref = ItemRef(vaultID: item.vaultId, itemID: item.id)
         QuickActionRow {
+            if DocumentDeadlines.isPaper(item.itemType) {
+                Button {
+                    model.presentDocument(ref)
+                } label: {
+                    QuickActionLabel(Text("documents.present.action"), systemImage: "person.text.rectangle")
+                }
+                .accessibilityIdentifier("rx.item.present")
+            }
             if let site {
                 Button {
                     model.noteItemUse(ref, action: nil, field: "")
@@ -361,6 +372,17 @@ struct ItemDetailView: View {
         .rxPress()
     }
     #endif
+
+    /// The soonest planned trip this passport or ID card will not do for (spec 2026-12-04
+    /// documents-ready, section 3.1). Trips come from Travel Mode's local list only.
+    private func tripWarning(_ item: FfiItem) -> TripDocumentWarning? {
+        guard item.trashedAt == nil, !item.archived, TripDocumentCheck.types.contains(item.itemType),
+            let deadline = DocumentDeadlines.deadline(of: item)
+        else { return nil }
+        let warnings = TripDocumentCheck.warnings(
+            deadlines: [deadline], trips: model.travel.trips, now: .now, calendar: .current)
+        return TripDocumentCheck.first(for: item.id, in: warnings)
+    }
 
     private func banner(_ text: LocalizedStringKey, systemImage: String) -> some View {
         Label(text, systemImage: systemImage)
@@ -871,6 +893,13 @@ struct ItemDetailView: View {
                 Divider()
             }
             #endif
+            if DocumentDeadlines.isPaper(item.itemType), !locked(item) {
+                Button("documents.present.action", systemImage: "person.text.rectangle") {
+                    model.presentDocument(ItemRef(vaultID: item.vaultId, itemID: item.id))
+                }
+                .accessibilityIdentifier("item.present")
+                Divider()
+            }
             if let itemID = signInItemID(item), let site = signInURL(item) {
                 Button("item.openAndSignIn", systemImage: "person.badge.key") {
                     WebsiteRow.openAndSignIn(itemID: itemID, rawURL: site, openURL: openURL) { showToast($0) }
@@ -1084,6 +1113,7 @@ struct ItemDetailView: View {
         shownRef = savedRef
         if savedRef != ref, model.selectedItem == ref { model.selectedItem = savedRef }
         showToast(String(localized: "item.saved"))
+        model.documents.paperSaved(saved, session: model.primarySession)
     }
 
     private func load() async {

@@ -31,6 +31,12 @@ struct RootView: View {
     /// Credentials handed over by another app (Credential Exchange), waiting for the unlock.
     @State private var credentialExchange: CredentialExchangeRequest?
 
+    private var presentedDocument: Binding<ItemRef?> {
+        Binding(
+            get: { model.session.state == .unlocked ? model.presentedDocument : nil },
+            set: { model.presentedDocument = $0 })
+    }
+
     var body: some View {
         content
             // Sharing notices. iPhone: on the lock screen only, the home shows them in its blocks
@@ -76,6 +82,12 @@ struct RootView: View {
             // Wi-Fi automatique: a router item added, edited or synced, or the unlock.
             .onChange(of: model.primarySession.summariesRevision) {
                 model.wifi.schedule(model)
+                // The papers' expiry reminders: a paper added, edited, trashed or synced.
+                model.documents.refresh(model.primarySession)
+            }
+            // A vault hidden or shown again: its papers' reminders follow.
+            .onChange(of: model.primarySession.hiddenVaultIDs) {
+                model.documents.refresh(model.primarySession)
             }
             // A vault hidden on this device leaves the widgets too.
             .onChange(of: model.session.hiddenVaultIDs) {
@@ -180,6 +192,17 @@ struct RootView: View {
             }
             // The one paywall of Cleon Pro, opened by `AppModel.unlock(_:)` (`PaywallHost`).
             .paywallHost()
+            // "Présenter": a paper full screen (spec 2026-12-04 documents-ready), only unlocked.
+            #if os(iOS)
+            .fullScreenCover(item: presentedDocument) { ref in
+                DocumentPresentView(ref: ref)
+            }
+            #else
+            .sheet(item: presentedDocument) { ref in
+                DocumentPresentView(ref: ref)
+                    .frame(minWidth: 480, minHeight: 640)
+            }
+            #endif
             .sheet(isPresented: Binding(
                 get: { model.showAllAccountsSearch && model.accounts.unifiedSearch },
                 set: { model.showAllAccountsSearch = $0 })) {
