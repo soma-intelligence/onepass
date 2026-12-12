@@ -17,6 +17,7 @@ extension ProFeature {
         case .familyVault: String(localized: "pro.feature.familyVault")
         case .familyRecovery: String(localized: "pro.feature.familyRecovery")
         case .organizations: String(localized: "pro.feature.organizations")
+        case .privacySuite: String(localized: "pro.feature.privacySuite")
         }
     }
 }

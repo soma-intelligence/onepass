@@ -461,6 +461,8 @@ Autofill history stays on the device. To put the account you use on a site first
 
 Crypto balances are off by default. Once you turn them on, the iPhone and iPad apps send your wallets' public addresses to the blockchain explorers you pick (mempool.space, PublicNode and the Solana Foundation by default, or your own), and ask CoinGecko for prices unless you turn prices off. Those services see your addresses and your IP address. The recovery phrase and private keys never leave the device.
 
+The privacy suite (Watchtower > Privacy, Cleon Pro) is off until you use it. The email breach check sends one address you pick to the Soma privacy server, which emails you a code to prove you own it, then asks Have I Been Pwned. The server keeps the address only as a keyed hash plus an encrypted copy, with the breach names found, and never logs it. Letters to data brokers are written on the device and sent by you from your own mail app; their tracking is an end-to-end encrypted vault item. The optional managed service sends them for you under a signed mandate, with your profile sealed on the device to the service's key. The over-sharing view stays on the device, under the same rules as the autofill history. Details: [email breach check](docs/guides/email-breach-check.md), [data broker removal](docs/guides/data-broker-removal.md).
+
 ## Install
 
 | Platform | Where |
@@ -654,7 +656,7 @@ Check `SHA256SUMS`, then the SLSA provenance with `gh attestation verify`, and f
 | Topic | Guide |
 |---|---|
 | Getting started | [Import from another password manager](docs/guides/import-from-other-password-managers.md) · [Add a new device](docs/guides/add-a-device.md) · [Export or back up a vault](docs/guides/export-and-backup.md) |
-| Everyday use | [Passkeys](docs/guides/passkeys.md) · [2FA codes and QR setup](docs/guides/two-factor-codes-totp.md) · [Browser extension](docs/guides/browser-extension.md) · [Watchtower and breached passwords](docs/guides/breached-password-check.md) · [Travel Mode](docs/guides/travel-mode.md) · [Apple Watch, Vision Pro, widgets](docs/guides/apple-watch-vision-pro-widgets.md) |
+| Everyday use | [Passkeys](docs/guides/passkeys.md) · [2FA codes and QR setup](docs/guides/two-factor-codes-totp.md) · [Browser extension](docs/guides/browser-extension.md) · [Watchtower and breached passwords](docs/guides/breached-password-check.md) · [Email breach check](docs/guides/email-breach-check.md) · [Data broker removal](docs/guides/data-broker-removal.md) · [Travel Mode](docs/guides/travel-mode.md) · [Apple Watch, Vision Pro, widgets](docs/guides/apple-watch-vision-pro-widgets.md) |
 | Developers | [MCP server for AI agents](docs/guides/mcp-server-ai-agents.md) · [Approve an agent's actions](docs/guides/agent-action-approval.md) · [SSH agent](docs/guides/ssh-agent.md) · [Command line](docs/guides/command-line-cli.md) |
 | Security | [Threat model](docs/guides/threat-model.md) · [Post-quantum cryptography](docs/guides/post-quantum-encryption.md) · [Master password, Secret Key, Emergency Kit](docs/guides/master-password-secret-key-emergency-kit.md) · [Audit status](docs/guides/security-audit-status.md) · [Verify a download](docs/guides/verify-a-download.md) |
 | Sync and platforms | [iCloud sync](docs/guides/icloud-sync.md) · [Self-hosting](docs/guides/self-hosted-sync-server.md) · [Android, Windows, Linux](docs/guides/android-windows-linux.md) |

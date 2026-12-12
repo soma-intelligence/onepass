@@ -66,6 +66,7 @@ struct RXWatchtowerContent<Scan: View, Status: View>: View {
             } placeholder: {
                 placeholder
             }
+            PrivacyEntryCard()
             BreachSettingCard()
         }
         .environment(\.rxCards, true)

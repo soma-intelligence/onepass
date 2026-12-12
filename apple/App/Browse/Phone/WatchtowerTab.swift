@@ -123,6 +123,7 @@ struct WatchtowerTab: View {
                         breachCatalog: watchtower.breachCatalogUsed)
                 }
             }
+            PrivacyEntryCard()
             BreachSettingCard()
         }
         .padding(.horizontal, Theme.Space.gutter(regularWidth: sizeClass == .regular))

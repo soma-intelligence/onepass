@@ -363,3 +363,24 @@ path = "fuzz_targets/guard_realm.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "broker_pack"
+path = "fuzz_targets/broker_pack.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "privacy_breach_answer"
+path = "fuzz_targets/privacy_breach_answer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "privacy_tracker"
+path = "fuzz_targets/privacy_tracker.rs"
+test = false
+doc = false
+bench = false

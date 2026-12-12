@@ -7,6 +7,8 @@ use onepass_bridge::service::{AccountTag, VaultAccess, VaultInfo, VaultStatus};
 use onepass_bridge::{AppErrorCode, BridgeError, Result};
 use onepass_core::Id;
 use onepass_core::autofill_history::{AutofillEvent, ClientContext};
+use onepass_core::fill_plan::context::FieldRole;
+use onepass_core::fill_plan::intent::Intent;
 use onepass_core::model::usage::SiteUsage;
 use onepass_core::model::{
     Address, FieldValue, Item, ItemType, ItemUrl, LoginMethod, MatchRule, PasskeyCredential,
@@ -87,6 +89,8 @@ pub struct FakeVault {
     pub pending: Option<PendingStore>,
     /// Key usage log writes: item, channel, action, client, field.
     pub key_uses: Vec<(Id, KeyUseChannel, KeyUseAction, String, String)>,
+    /// Over-sharing notes: site, item, roles, intent.
+    pub shared: Vec<(String, Id, Vec<FieldRole>, Intent)>,
 }
 
 /// Account key and label of the fixture's second account (`two_accounts`).
@@ -326,6 +330,7 @@ impl FakeVault {
         let vault = FakeVault {
             pending: None,
             key_uses: Vec::new(),
+            shared: Vec::new(),
             locked: false,
             approve_reprompt: false,
             history: Vec::new(),
@@ -613,6 +618,18 @@ impl VaultAccess for FakeVault {
             }
         }
         Ok(rewritten)
+    }
+    fn record_shared_fields(
+        &mut self,
+        site: &str,
+        item_id: Id,
+        roles: &[FieldRole],
+        intent: Intent,
+        _: OffsetDateTime,
+    ) -> Result<bool> {
+        self.shared
+            .push((site.to_owned(), item_id, roles.to_vec(), intent));
+        Ok(true)
     }
     fn record_autofill_event(&mut self, ev: AutofillEvent) -> Result<bool> {
         let ev = ev

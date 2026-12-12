@@ -544,7 +544,7 @@ fn password(item: &Item) -> Option<&str> {
 
 /// Same type, same first site, same username, same password.
 fn exact_key(item: &Item) -> Option<(ItemType, String, String, String)> {
-    if item.archived || item.trashed_at.is_some() || item.is_profile() || item.is_pending() {
+    if item.archived || item.trashed_at.is_some() || item.is_hidden_system() || item.is_pending() {
         return None;
     }
     if !matches!(item.item_type, ItemType::Login | ItemType::Password) {
@@ -794,7 +794,7 @@ fn find_rule<'a>(
 ) -> Option<(&'a Item, u8)> {
     let open: Vec<&Item> = existing
         .iter()
-        .filter(|e| e.trashed_at.is_none() && !claimed.contains(&e.id) && !e.is_profile())
+        .filter(|e| e.trashed_at.is_none() && !claimed.contains(&e.id) && !e.is_hidden_system())
         .collect();
     if let Some(tag) = source_tag(item)
         && let Some(e) = open.iter().find(|e| e.tags.iter().any(|t| t == tag))

@@ -35,6 +35,7 @@ pub mod manifest;
 pub mod model;
 pub mod org;
 pub mod pairing;
+pub mod privacy;
 pub mod profiles;
 pub mod recovery;
 pub mod reference;

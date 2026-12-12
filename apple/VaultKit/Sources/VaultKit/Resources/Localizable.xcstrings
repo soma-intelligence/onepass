@@ -6856,6 +6856,147 @@
         }
       }
     },
+    "privacy.reminder.due" : {
+      "comment" : "Privacy suite reminders (OP-19): neutral, never a broker name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Heute ist eine Antwort fällig. Öffne Cleon, um den Stand zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An answer is due today. Open Cleon to see where it stands."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy vence una respuesta. Abre Cleon para ver cómo va."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une réponse est due aujourd'hui. Ouvre Cleon pour voir où elle en est."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oggi scade una risposta. Apri Cleon per vedere a che punto è."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "오늘 답변 기한입니다. Cleon에서 진행 상황을 확인하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "今天有一项答复到期。打开 Cleon 查看进度。"
+          }
+        }
+      }
+    },
+    "privacy.reminder.outerLimit" : {
+      "comment" : "Privacy suite reminders (OP-19): neutral, never a broker name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die gesetzliche Frist ist abgelaufen. Cleon hilft dir beim Nachfassen oder bei einer Beschwerde."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The legal deadline has passed. Cleon can help you follow up or go to the authority."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El plazo legal ha pasado. Cleon puede ayudarte a reclamar o acudir a la autoridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le délai légal est passé. Cleon peut t'aider à relancer ou à saisir l'autorité."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il termine legale è scaduto. Cleon può aiutarti a sollecitare o rivolgerti all'autorità."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "법정 기한이 지났습니다. Cleon이 후속 조치나 감독 기관 신고를 도와드립니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "法定期限已过。Cleon 可以帮你跟进或向监管机构投诉。"
+          }
+        }
+      }
+    },
+    "privacy.reminder.title" : {
+      "comment" : "Privacy suite reminders (OP-19): neutral, never a broker name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Datenschutzanfrage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy request"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitud de privacidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande de confidentialité"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richiesta privacy"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "개인정보 요청"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "隐私请求"
+          }
+        }
+      }
+    },
     "profile.facts.kind.business" : {
       "comment" : "Profile, Account card: kind of account",
       "extractionState" : "manual",

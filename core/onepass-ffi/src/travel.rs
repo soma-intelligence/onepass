@@ -286,7 +286,7 @@ impl Session {
             let marked = marked_items(repo)?;
             let hidden: Vec<_> = marked
                 .iter()
-                .filter(|(_, i)| i.travel_hidden() && !i.is_profile())
+                .filter(|(_, i)| i.travel_hidden() && !i.is_hidden_system())
                 .collect();
             if leaving.is_empty() && marked.is_empty() {
                 return Err(invalid("nothing leaves"));

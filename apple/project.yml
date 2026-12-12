@@ -113,6 +113,10 @@ targets:
         buildPhase: resources
       - path: SitePack/site-pack-manifest.json
         buildPhase: resources
+      # Data broker catalog of the privacy suite (data/brokers/README.md): the bundled pack only,
+      # built by scripts/broker_pack.py; downloads wait for the signing key (BrokerPackStore).
+      - path: PrivacyPack/cleon-brokers.json
+        buildPhase: resources
       # The OnePass Fill settings names and defaults, shared with the helper (which compiles the
       # same file from its `Fill` sources): the "Remplir partout" page writes what the helper reads.
       - path: Fill/FillDefaults.swift

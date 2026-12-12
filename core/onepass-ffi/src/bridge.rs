@@ -52,6 +52,8 @@ use onepass_bridge::service::{AccountTag, ClientKind, VaultAccess, VaultInfo, Va
 use onepass_bridge::{AppErrorCode, BridgeError};
 use onepass_core::Id;
 use onepass_core::autofill_history::{AutofillEvent, ClientContext};
+use onepass_core::fill_plan::context::FieldRole;
+use onepass_core::fill_plan::intent::Intent;
 use onepass_core::model::usage::SiteUsage;
 use onepass_core::model::{Item, KeyUseAction, KeyUseChannel};
 use onepass_core::profiles::{AccountDirectory, Slot};
@@ -919,6 +921,34 @@ impl VaultAccess for AppVault<'_> {
         account
             .session
             .with(|repo| Ok(repo.record_autofill_event(ev.clone())?))
+            .map_err(bridge_error)
+    }
+
+    fn record_shared_fields(
+        &mut self,
+        site: &str,
+        item_id: Id,
+        roles: &[FieldRole],
+        intent: Intent,
+        at: OffsetDateTime,
+    ) -> onepass_bridge::Result<bool> {
+        // Kept by the account that holds the item, like the history.
+        let mut accounts = self.accounts()?;
+        let account = if accounts.len() > 1 {
+            let Some((account, _)) = self
+                .item_ids()?
+                .into_iter()
+                .find(|(_, ids)| ids.contains(&item_id))
+            else {
+                return Ok(false);
+            };
+            account
+        } else {
+            accounts.remove(0)
+        };
+        account
+            .session
+            .with(|repo| Ok(repo.record_shared_fields(site, item_id, roles, intent, at)?))
             .map_err(bridge_error)
     }
 

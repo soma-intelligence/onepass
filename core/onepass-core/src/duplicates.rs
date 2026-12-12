@@ -129,7 +129,7 @@ fn eligible(item: &Item) -> bool {
 /// A live item the duplicates flows may group and merge: not archived,
 /// trashed, pending or a profile.
 pub fn mergeable(item: &Item) -> bool {
-    !item.archived && item.trashed_at.is_none() && !item.is_pending() && !item.is_profile()
+    !item.archived && item.trashed_at.is_none() && !item.is_pending() && !item.is_hidden_system()
 }
 
 fn text<'a>(item: &'a Item, id: &str) -> Option<&'a str> {
