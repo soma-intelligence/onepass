@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:48 -->
+<!-- board v1 prefix:OP next:52 -->
 
 ## Roadmap
 
@@ -46,6 +46,12 @@
   Reste : Commits et PR #34 sous l'ancien ID OP-41 (ID réutilisé par l'onboarding v2). Fusionné dans main le 2026-12-11 (consolidation). Build pas confirmé sur appareil, écran « Apple Watch introuvable » à vérifier.
 - OP-47 P1 Watchtower chiffrement post-quantique des sites et agent Changer pour moi `since:2026-12-11`
   Reste : Commits et PR #42 sous l'ancien ID OP-43 (ID réutilisé par la connexion sans QR). Partie A fusionnée dans main le 2026-12-11. Partie B (Changer pour moi) sur feat/change-for-me, PR #44 en brouillon.
+- OP-48 P2 Carte bancaire depuis une capture d'écran ou le presse-papiers (iOS) `since:2026-12-11`
+  Reste : Commits sous l'ancien ID OP-32 (clone card-scan). Fusionné dans main le 2026-12-11. Tests Rust et VaultKit et build iOS à confirmer, essai sur iPhone, vérifier les 7 langues des chaînes contre docs/i18n.md.
+- OP-49 P2 Mac : look Verre liquide dark (direction A) `since:2026-12-11`
+  Reste : Commit sous l'ancien ID OP-35 (clone land). Fusionné dans main le 2026-12-11. Revue Quentin ; en-tête de liste en safeAreaBar (vérifier iPad) ; dernière ligne de liste sous le panneau.
+- OP-50 P2 Accueil : mise en page 2, page Récents, synchro du fond d'écran `since:2026-12-11`
+  Reste : Commits sous l'ancien ID OP-33 (clone land). Fusionné dans main le 2026-12-11, la recherche de OP-38 gardée. Synchro du fond d'écran jamais testée sur un vrai compte iCloud ; E1 contraste titre et avatar ; M2 police, F2 rayons, F6 mots à trancher ; UI tests à relancer.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -75,6 +81,8 @@
   Les tests du core bloquent 4 à 6 h et l'émulateur Android adb est instable ; trouver et corriger.
 - OP-30 P2 VaultKit : comparer les 144 échecs de tests à main
   Reste : suite complète 1231 tests, 144 échecs (sync, unlock distant, délais), lancés pendant le build Mac, pas comparés à main. Test éditeur `preparedForSaveDropsEmptyAndRel...` échoué une fois, à revérifier isolé.
+- OP-51 P2 Page Statistiques : même disposition qu'Aujourd'hui, mieux agencée
+  Reste : Demande de Quentin notée le 2026-12-03 sous l'ancien ID OP-34 (clone land) ; pas commencée.
 
 ## Later
 
