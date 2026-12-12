@@ -44,7 +44,8 @@ Soma Labs, Inc. (Cléon)
 }
 
 function clean(s: unknown, max = 200): string {
-  // deno-lint-ignore no-control-regex: control characters are what this strips.
+  // control characters are what this strips.
+  // deno-lint-ignore no-control-regex
   return typeof s === "string" ? s.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "";
 }
 

@@ -102,7 +102,8 @@ export function normalizeEmail(raw: unknown): string | null {
   if (!s || s.length > 254) return null;
   const at = s.indexOf("@");
   if (at < 1 || at !== s.lastIndexOf("@") || at > 64) return null;
-  // deno-lint-ignore no-control-regex: control characters are what this strips.
+  // control characters are what this strips.
+  // deno-lint-ignore no-control-regex
   if (/[\s"<>()[\],;:\\\u0000-\u001f\u007f]/.test(s)) return null;
   const labels = s.slice(at + 1).split(".");
   if (labels.length < 2) return null;
