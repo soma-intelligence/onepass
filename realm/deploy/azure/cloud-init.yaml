@@ -1,0 +1,39 @@
+#cloud-config
+# Starts the realm container. The master secret is fetched by the
+# release helper after the VM attests (see realm/README.md); until then
+# the unit waits and the realm does not answer.
+packages:
+  - docker.io
+write_files:
+  - path: /etc/onepass-realm.env
+    permissions: "0600"
+    content: |
+      REALM_ID=${realm_id}
+      REALM_LISTEN=0.0.0.0:443
+      REALM_DATA_DIR=/data
+      REALM_SECRET_FILE=/run/realm/secret
+      REALM_TLS_CERT=/run/realm/tls.crt
+      REALM_TLS_KEY=/run/realm/tls.key
+      REALM_ANCHOR=file:/anchor/anchor
+      REALM_KEY_VAULT_URL=${key_vault_url}
+      REALM_ANCHOR_TABLE=${anchor_table}
+      REALM_HOSTNAME=${hostname}
+  - path: /etc/systemd/system/onepass-realm.service
+    content: |
+      [Unit]
+      Description=Guarded Kit realm
+      After=docker.service network-online.target
+      Requires=docker.service
+      [Service]
+      Restart=always
+      ExecStartPre=-/usr/bin/docker rm -f realm
+      ExecStart=/usr/bin/docker run --name realm --env-file /etc/onepass-realm.env \
+        --read-only --cap-drop ALL --security-opt no-new-privileges \
+        -p 443:443 -v /var/lib/realm/data:/data -v /var/lib/realm/anchor:/anchor \
+        -v /run/realm:/run/realm:ro ${image}
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - mkdir -p /var/lib/realm/data /var/lib/realm/anchor /run/realm
+  - systemctl daemon-reload
+  - systemctl enable --now onepass-realm
