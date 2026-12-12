@@ -552,8 +552,10 @@ fn relay(socket: PathBuf, hello: RelayToApp) -> Result<(), String> {
         let wait = if s.conn.is_some() || s.client_ended {
             Duration::from_secs(3600)
         } else {
-            s.next_try
-                .map_or(RETRY, |t| t.saturating_duration_since(Instant::now()).max(Duration::from_millis(10)))
+            s.next_try.map_or(RETRY, |t| {
+                t.saturating_duration_since(Instant::now())
+                    .max(Duration::from_millis(10))
+            })
         };
         let event = match inbox.recv_timeout(wait) {
             Ok(e) => e,
@@ -582,8 +584,15 @@ fn relay(socket: PathBuf, hello: RelayToApp) -> Result<(), String> {
             }
             Event::App(g, msg) if s.is_current(g) => s.app(msg),
             Event::AppGone(g) if s.is_current(g) => {
-                let lived = s.connected_at.take().map_or(Duration::ZERO, |t| t.elapsed());
-                s.quick_drops = if lived < SHORT_LIVED { s.quick_drops.saturating_add(1) } else { 0 };
+                let lived = s
+                    .connected_at
+                    .take()
+                    .map_or(Duration::ZERO, |t| t.elapsed());
+                s.quick_drops = if lived < SHORT_LIVED {
+                    s.quick_drops.saturating_add(1)
+                } else {
+                    0
+                };
                 if let Err(e) = s.app_gone() {
                     Err(e)
                 } else if s.client_ended {

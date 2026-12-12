@@ -210,7 +210,8 @@ pub fn wrong_key() -> Error {
 }
 
 fn open_key(kek: &SymmetricKey, vault_id: Id, sealed: &[u8]) -> Result<GateKey> {
-    let plain = open(kek, BlobKind::HardwareGate, &aad(vault_id), sealed).map_err(|_| wrong_key())?;
+    let plain =
+        open(kek, BlobKind::HardwareGate, &aad(vault_id), sealed).map_err(|_| wrong_key())?;
     if plain.len() != 32 {
         return Err(BAD);
     }
@@ -462,7 +463,10 @@ mod tests {
         let v = Id::new();
         let out = prf(1);
         let (env, _, _) = gate(v, ENV, slot(b"cred-1", &out)).unwrap();
-        assert_eq!(env.open_with_prf(b"cred-1", &prf(2)).err(), Some(wrong_key()));
+        assert_eq!(
+            env.open_with_prf(b"cred-1", &prf(2)).err(),
+            Some(wrong_key())
+        );
         assert_eq!(
             env.open_with_prf(b"cred-2", &out).err(),
             Some(Error::NotFound)

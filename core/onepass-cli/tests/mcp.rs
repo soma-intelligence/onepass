@@ -266,7 +266,7 @@ fn mcp_stdio_end_to_end() {
     ] {
         assert!(names.contains(&tool), "{tool} missing from {names:?}");
     }
-    assert_eq!(names.len(), 13);
+    assert_eq!(names.len(), 14);
 
     let items = s.call("list_items", json!({}));
     assert_eq!(items["isError"], false, "{items}");

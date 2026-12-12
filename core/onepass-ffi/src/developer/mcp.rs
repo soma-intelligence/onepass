@@ -220,7 +220,10 @@ impl Parking {
     /// Closes the connections parked for `PARK_FOR` or longer.
     fn sweep(&self) {
         let mut slots = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        while slots.front().is_some_and(|(at, _)| at.elapsed() >= PARK_FOR) {
+        while slots
+            .front()
+            .is_some_and(|(at, _)| at.elapsed() >= PARK_FOR)
+        {
             slots.pop_front();
         }
     }
@@ -1920,7 +1923,10 @@ mod tests {
         }
         // A parked one is still open: its peer would block.
         peers[3].set_nonblocking(true).unwrap();
-        assert_eq!(peers[3].read(&mut buf).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(
+            peers[3].read(&mut buf).unwrap_err().kind(),
+            io::ErrorKind::WouldBlock
+        );
         // Fresh ones survive a sweep.
         parking.sweep();
         assert_eq!(parking.len(), PARK_MAX);

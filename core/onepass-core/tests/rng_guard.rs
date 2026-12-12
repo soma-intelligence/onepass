@@ -137,6 +137,29 @@ const ALLOWED: &[(&str, usize, &str)] = &[
         1,
         "zone push target tag: an opaque routing label for the relay, not a secret",
     ),
+    (
+        "core/onepass-core/src/watchtower/transport/wire.rs",
+        3,
+        "throwaway ML-KEM and X25519 key shares of the transport probe's ClientHello: the \
+         handshake stops at the ServerHello, no key is derived, nothing is sealed",
+    ),
+    (
+        "apple/App/Billing/SomaOneAccount.swift",
+        1,
+        "Sign in with Apple request nonce (freshness, not a secret)",
+    ),
+    (
+        "apple/VaultKit/Sources/VaultKit/Org/OrgSso.swift",
+        2,
+        "OIDC state and PKCE verifier of one browser sign-in: single use, bound to that \
+         request, never stored; VaultKit draws them before any core session exists",
+    ),
+    (
+        "apple/VaultKit/Sources/VaultKit/Session/HardwareKeyPRF.swift",
+        1,
+        "WebAuthn challenge of a local PRF assertion: nobody checks it (no server), it only \
+         keeps two requests apart",
+    ),
 ];
 
 fn repo_root() -> PathBuf {

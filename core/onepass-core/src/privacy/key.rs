@@ -165,13 +165,13 @@ pub fn seal_to(recipient: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>> {
     if plaintext.len() > MAX_SEAL_PLAINTEXT {
         return Err(Error::InvalidFormat("sealed profile too large"));
     }
-    let eph = PrivateKey::generate(&X25519).map_err(|_| Error::Crypto)?;
+    let eph = PrivateKey::from_private_key(&X25519, &*crate::crypto::kem::x25519_generate()?)
+        .map_err(|_| Error::Crypto)?;
     let eph_pub = eph.compute_public_key().map_err(|_| Error::Crypto)?;
     let eph_pub = eph_pub.as_ref().to_vec();
     let shared = agree(&eph, recipient)?;
     let key = seal_key(&shared, &eph_pub, recipient)?;
-    let mut nonce = [0u8; NONCE_LEN];
-    aws_lc_rs::rand::fill(&mut nonce).map_err(|_| Error::Crypto)?;
+    let nonce = crate::crypto::random_array::<NONCE_LEN>()?;
     let mut aad = vec![SEAL_VERSION];
     aad.extend_from_slice(&eph_pub);
     let mut body = plaintext.to_vec();

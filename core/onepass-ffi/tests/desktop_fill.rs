@@ -746,11 +746,7 @@ fn probe(
 }
 
 /// `probe`, answered with the Atlas page of Arc.
-fn probed(
-    c: &Arc<DesktopFillClient>,
-    hub: &Arc<AgentHub>,
-    client: &'static str,
-) -> u64 {
+fn probed(c: &Arc<DesktopFillClient>, hub: &Arc<AgentHub>, client: &'static str) -> u64 {
     let (rid, prober) = probe(c, hub, client, "https://atlas-cloud.test/login");
     c.agent_probe_ok(
         rid,
@@ -924,7 +920,8 @@ fn agent_values_refused_second_time() {
         c.agent_values(rid, card.clone(), true).unwrap_err(),
         not_allowed()
     );
-    c.agent_fill_done(rid, vec!["number".into()], false).unwrap();
+    c.agent_fill_done(rid, vec!["number".into()], false)
+        .unwrap();
     assert_eq!(filler.join().unwrap().unwrap().filled, ["number"]);
     // The request is over: nothing more for it.
     assert!(c.agent_values(rid, card, true).is_err());

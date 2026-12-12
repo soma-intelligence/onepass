@@ -3381,14 +3381,22 @@ mod agent {
         // The probe failures the helper names.
         let tool = Arc::clone(&hub);
         let prober = thread::spawn(move || {
-            tool.probe("claude", ListenerKind::App, "https://atlas-cloud.test/", LONG)
+            tool.probe(
+                "claude",
+                ListenerKind::App,
+                "https://atlas-cloud.test/",
+                LONG,
+            )
         });
         let v = h.call(wait());
         let rid = ok(&v)["job"]["request_id"].as_u64().unwrap();
         let r = json!({"op":"agent_probe_result","request_id":rid,
                        "result":{"err":"app_not_allowed"}});
         assert_eq!(ok(&h.call(r)), &json!({}));
-        assert_eq!(prober.join().unwrap().unwrap_err(), AgentError::AppNotAllowed);
+        assert_eq!(
+            prober.join().unwrap().unwrap_err(),
+            AgentError::AppNotAllowed
+        );
     }
 
     /// The agent loop opens no other request to the helper: every context

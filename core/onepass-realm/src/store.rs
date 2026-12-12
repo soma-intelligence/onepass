@@ -143,7 +143,8 @@ fn seal_entry(key: &LessSafeKey, entry: &Entry) -> Result<Vec<u8>, StoreError> {
     );
     let mut nonce = [0u8; NONCE_LEN];
     nonce[..8].copy_from_slice(&entry.generation.to_be_bytes());
-    aws_lc_rs::rand::fill(&mut nonce[8..]).map_err(|_| StoreError::Corrupt("random"))?;
+    onepass_core::crypto::fill_random(&mut nonce[8..])
+        .map_err(|_| StoreError::Corrupt("random"))?;
     let mut buf = plain.to_vec();
     key.seal_in_place_append_tag(
         Nonce::assume_unique_for_key(nonce),
