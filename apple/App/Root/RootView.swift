@@ -98,6 +98,8 @@ struct RootView: View {
                 guard !inProgress else { return }
                 // A new account's onboarding ended: its account is bound to its slot.
                 model.finishAddingAccountIfNeeded()
+                // "C'est prêt" picked another account found in iCloud Keychain: it opens next.
+                model.joinQueuedFoundAccount()
                 model.consumePendingRoute()
             }
             #if DEBUG

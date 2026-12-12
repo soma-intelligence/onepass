@@ -25,7 +25,7 @@ pub use join::{
 };
 pub use keyset::{OrgKeyset, SealedOrgKeyset, open_org_keyset, seal_org_keyset};
 pub use lineage::{
-    MemberRef, OrgChangeBody, OrgChangeKind, OrgGenesisBody, OrgHeadInfo, OrgLineage,
+    MemberRef, OrgChangeBody, OrgChangeKind, OrgGenesisBody, OrgHeadInfo, OrgLineage, OrgLineageV1,
     OrgRecordBody, RosterCheckpoint, SignedOrgRecord, add_owner_signature, quorum, sign_org_change,
     sign_org_genesis, verify_org_chain, verify_org_genesis,
 };
@@ -76,7 +76,7 @@ pub const ORG_JOIN_CODE_PREFIX: &[u8] = b"onepass/org-join-code/v1";
 pub const ORG_SSO_DOMAIN: &[u8] = b"onepass/org-sso/v1";
 pub const ORG_SSO_JOIN_PREFIX: &[u8] = b"onepass/org-sso-join/v1";
 pub const ORG_SSO_SESSION_PREFIX: &[u8] = b"onepass/org-sso-session/v1";
-pub const ORG_PIN_VERSION: u8 = 1;
+pub const ORG_PIN_VERSION: u8 = 2;
 pub const MAX_DISPLAY_NAME_BYTES: usize = 64;
 pub const MAX_ORG_OWNERS: usize = 8;
 pub const MAX_MEMBER_DEVICES: usize = 8;

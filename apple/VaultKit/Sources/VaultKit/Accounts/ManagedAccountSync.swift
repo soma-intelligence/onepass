@@ -259,6 +259,12 @@ public actor ManagedOrgBackend: OrgBackend {
         try await client().setOwners(session: session, keys: keys, owners: owners, now: now)
     }
 
+    public func setSecretKeyCopyPolicy(session: Session, keys: DeviceKeyPair, allow: Bool, now: Int64) async throws
+        -> FfiOrgState
+    {
+        try await client().setSecretKeyCopyPolicy(session: session, keys: keys, allow: allow, now: now)
+    }
+
     /// A one-use `managed` token for this account's own mailbox (the creator's, R32).
     public func mintMemberToken() async throws -> SecretBytes {
         var token = try await client().mintMemberToken()
@@ -304,6 +310,11 @@ public struct UnfinishedOrgBackend: OrgBackend {
         throw OnePassError.NotFound
     }
     public func setOwners(session: Session, keys: DeviceKeyPair, owners: [String], now: Int64) async throws -> FfiOrgState {
+        throw OnePassError.NotFound
+    }
+    public func setSecretKeyCopyPolicy(session: Session, keys: DeviceKeyPair, allow: Bool, now: Int64) async throws
+        -> FfiOrgState
+    {
         throw OnePassError.NotFound
     }
 }

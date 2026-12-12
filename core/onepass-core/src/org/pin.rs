@@ -18,7 +18,8 @@
 //!
 //! Local storage: `[ORG_PIN_VERSION] || postcard((source, lineage,
 //! roster))`, decoded strictly and re-checked so corrupted storage is an
-//! error, never a panic.
+//! error, never a panic. Version 1 (a lineage without the Secret Key copy
+//! policy) still decodes, the policy on.
 
 use std::collections::BTreeMap;
 
@@ -29,9 +30,9 @@ use super::lineage::{
     check_identity_pub, check_kem, check_name, check_owners, fork_or_bad_signature,
 };
 use super::{
-    ORG_PIN_VERSION, OrgHeadInfo, OrgLineage, OrgRecordBody, RosterBody, RosterCheckpoint,
-    SignedOrgRecord, SignedRoster, accept_first_roster, accept_next_roster, org_fingerprint,
-    verify_org_genesis,
+    ORG_PIN_VERSION, OrgHeadInfo, OrgLineage, OrgLineageV1, OrgRecordBody, RosterBody,
+    RosterCheckpoint, SignedOrgRecord, SignedRoster, accept_first_roster, accept_next_roster,
+    org_fingerprint, verify_org_genesis,
 };
 use crate::lineage::decode_strict_with;
 use crate::{Error, IntegrityError, Result, ValidationError};
@@ -40,6 +41,8 @@ use crate::{Error, IntegrityError, Result, ValidationError};
 const MAX_DNS_TXT_BYTES: usize = 255;
 /// `BASE32_NOPAD` of 32 bytes.
 const FPR_BASE32_CHARS: usize = 52;
+/// Pins stored before the Secret Key copy policy.
+const ORG_PIN_VERSION_V1: u8 = 1;
 /// The cap on an encoded pin: the roster (at most one org record) plus a
 /// lineage of several hundred full generations.
 const MAX_ORG_PIN_BYTES: usize = 16 * 1024 * 1024;
@@ -502,14 +505,20 @@ impl OrgPin {
     /// the whole state (`check_state`).
     pub fn decode(b: &[u8]) -> Result<OrgPin> {
         let (version, body) = b.split_first().ok_or(bad("org pin"))?;
-        if *version != ORG_PIN_VERSION {
+        if *version != ORG_PIN_VERSION && *version != ORG_PIN_VERSION_V1 {
             return Err(bad("org pin version"));
         }
         if b.len() > MAX_ORG_PIN_BYTES {
             return Err(bad("org pin size"));
         }
         let (source, lineage, roster): (PinSource, OrgLineage, Option<RosterBody>) =
-            decode_strict_with(body, bad("org pin"))?;
+            if *version == ORG_PIN_VERSION_V1 {
+                let (source, lineage, roster): (PinSource, OrgLineageV1, Option<RosterBody>) =
+                    decode_strict_with(body, bad("org pin"))?;
+                (source, lineage.into(), roster)
+            } else {
+                decode_strict_with(body, bad("org pin"))?
+            };
         let pin = OrgPin {
             source,
             lineage,

@@ -96,6 +96,14 @@ actor DemoOrgBackend: OrgBackend {
         return current
     }
 
+    func setSecretKeyCopyPolicy(session: Session, keys: DeviceKeyPair, allow: Bool, now: Int64) async throws
+        -> FfiOrgState
+    {
+        current.secretKeyIcloudCopy = allow
+        current.lineageGeneration += 1
+        return current
+    }
+
     // MARK: - Fixed data
 
     private static let joinCode = ["harbor", "velvet", "simmer", "outfit", "lagoon"]

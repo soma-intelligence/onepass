@@ -15,13 +15,13 @@ use onepass_core::generator::Wordlist;
 use onepass_core::lineage::{GenesisBody, LineageRecord, RotationBody, RotationReason, Signed};
 use onepass_core::org::{
     Invitation, JoinRequestBody, MAX_ORG_RECORD_BYTES, MemberState, ORG_JOIN_CODE_PREFIX,
-    ORG_JOIN_DOMAIN, OrgChangeBody, OrgChangeKind, OrgGenesisBody, OrgId, OrgLineage, OrgMember,
-    OrgPin, OrgRecordBody, OrgSecrets, PinSource, Role, RoleSet, RosterBody, RosterCheckpoint,
-    SignedJoinRequest, SignedOrgRecord, SignedRoster, accept_next_roster, activate_member,
-    dns_fingerprint, dns_txt_value, fingerprint_base32, fingerprint_words, founding_roster,
-    invite_commit, invite_member, join_code, join_code_of, member_kem_hash, parse_dns_txt, pin_org,
-    scim_id_hash, sign_join_request, sign_org_change, sign_org_genesis, sign_roster,
-    verify_join_request, verify_org_genesis,
+    ORG_JOIN_DOMAIN, OrgChangeBody, OrgChangeKind, OrgGenesisBody, OrgId, OrgLineage, OrgLineageV1,
+    OrgMember, OrgPin, OrgRecordBody, OrgSecrets, PinSource, Role, RoleSet, RosterBody,
+    RosterCheckpoint, SignedJoinRequest, SignedOrgRecord, SignedRoster, accept_next_roster,
+    activate_member, dns_fingerprint, dns_txt_value, fingerprint_base32, fingerprint_words,
+    founding_roster, invite_commit, invite_member, join_code, join_code_of, member_kem_hash,
+    parse_dns_txt, pin_org, scim_id_hash, sign_join_request, sign_org_change, sign_org_genesis,
+    sign_roster, verify_join_request, verify_org_genesis,
 };
 use onepass_core::repo::ManagedGenesis;
 use onepass_core::{Error, Id, IntegrityError};
@@ -1160,14 +1160,29 @@ fn pin_round_trips() {
     ];
     for pin in &pins {
         let b = pin.encode();
-        assert_eq!(b[0], 1);
+        assert_eq!(b[0], 2);
         assert_eq!(&OrgPin::decode(&b).unwrap(), pin);
-        let mut v2 = b.clone();
-        v2[0] = 2;
+        let mut v3 = b.clone();
+        v3[0] = 3;
         assert!(matches!(
-            OrgPin::decode(&v2),
+            OrgPin::decode(&v3),
             Err(Error::InvalidFormat("org pin version"))
         ));
+        // A pin stored before the Secret Key copy policy reads with it on.
+        let l = pin.lineage();
+        let old = OrgLineageV1 {
+            org_id: l.org_id,
+            fingerprint: l.fingerprint,
+            name: l.name.clone(),
+            identity_pub: l.identity_pub.clone(),
+            audit_kem_pub: l.audit_kem_pub.clone(),
+            heads: l.heads.clone(),
+        };
+        let mut v1 = vec![1u8];
+        v1.extend(postcard::to_allocvec(&(pin.source(), &old, pin.roster())).unwrap());
+        let read = OrgPin::decode(&v1).unwrap();
+        assert!(read.lineage().secret_key_icloud_copy);
+        assert_eq!(&read, pin);
         let mut trailing = b.clone();
         trailing.push(0);
         invalid_format(OrgPin::decode(&trailing), "trailing byte");
@@ -1178,7 +1193,7 @@ fn pin_round_trips() {
     // Corrupted local state never panics and is refused.
     let pin = &pins[2];
     let state = |lineage: &OrgLineage, roster: Option<&RosterBody>| {
-        let mut out = vec![1u8];
+        let mut out = vec![2u8];
         out.extend(postcard::to_allocvec(&(pin.source(), lineage, roster)).unwrap());
         out
     };
@@ -1614,4 +1629,36 @@ mod sso_proof {
         let binary = with_proof(vec![0xFF, 0xFE]).encode();
         assert!(SignedJoinRequest::decode(&binary).is_err());
     }
+}
+
+#[test]
+fn pin_follows_the_secret_key_copy_policy() {
+    let f = pin_fx();
+    let pin = mdm_pin()
+        .advance(&lineage_list(&[0, 1]), &rosters(&[1, 2]))
+        .unwrap();
+    assert!(pin.lineage().secret_key_icloud_copy);
+    let g1 = SignedOrgRecord::decode(&f.g1).unwrap();
+    let off = sign_org_change(
+        OrgChangeBody {
+            format: 1,
+            org_id: ORG,
+            generation: 2,
+            parent: g1.hash(),
+            kind: OrgChangeKind::SecretKeyCopyPolicy {
+                icloud_keychain: false,
+            },
+            issued_at: 1_700_000_200,
+        },
+        &org_secrets().identity,
+        &[(&f.p.public, &f.p.keys)],
+    )
+    .unwrap();
+    let next = pin
+        .advance(&[(1, f.g1.clone()), (2, off.encode())], &rosters(&[2]))
+        .unwrap();
+    assert!(!next.lineage().secret_key_icloud_copy);
+    let read = OrgPin::decode(&next.encode()).unwrap();
+    assert!(!read.lineage().secret_key_icloud_copy);
+    assert_eq!(read, next);
 }

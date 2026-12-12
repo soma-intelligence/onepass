@@ -124,6 +124,15 @@ final class AppModel {
     /// Where the onboarding starts after "Restaurer avec mon Emergency Kit" (read once by the
     /// onboarding model).
     var onboardingStart: OnboardingPath?
+    /// An account found in iCloud Keychain that opens in its own slot (an organisation account, or
+    /// a personal account in its own iCloud zone): the onboarding of that slot asks its password at
+    /// once (read once by the onboarding model, password-only join).
+    var foundAccountToJoin: SyncedSecretKeyEntry?
+    /// The other accounts found in iCloud Keychain, offered one after the other once the first one
+    /// is open (each skippable). `queuedFoundAccount`: the one picked on "C'est prêt", joined once
+    /// that onboarding has ended.
+    var otherFoundAccounts: [SyncedSecretKeyEntry] = []
+    var queuedFoundAccount: SyncedSecretKeyEntry?
 
     /// The onboarding stays on screen until "Ouvrir Cleon", even though the account creation
     /// already unlocked the session.

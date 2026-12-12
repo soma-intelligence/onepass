@@ -97,6 +97,7 @@ public final class VaultSettings: @unchecked Sendable {
         static let orgJoinCode = "onepass.org.joinCode"
         static let orgDomain = "onepass.org.domain"
         static let orgInviteDomain = "onepass.org.inviteDomain"
+        static let orgSecretKeyCopy = "onepass.org.secretKeyCopy"
     }
 
     // MARK: - Managed account (Cleon Business)
@@ -153,6 +154,14 @@ public final class VaultSettings: @unchecked Sendable {
         set {
             if let newValue { defaults.set(newValue, forKey: Key.orgJoinCode) } else { defaults.removeObject(forKey: Key.orgJoinCode) }
         }
+    }
+
+    /// The organisation's Secret Key copy policy, as its signed lineage last said
+    /// (`FfiOrgState.secretKeyIcloudCopy`): off, this managed account keeps no copy of its Secret
+    /// Key in iCloud Keychain. On until the organisation says otherwise.
+    public var orgSecretKeyCopyAllowed: Bool {
+        get { defaults.object(forKey: Key.orgSecretKeyCopy) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: Key.orgSecretKeyCopy) }
     }
 
     /// The domain of the invitation this account joined with: the one its DNS pin checked, shown on

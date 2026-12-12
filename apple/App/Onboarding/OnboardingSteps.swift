@@ -340,6 +340,10 @@ private struct WelcomeStep: View {
         }
         VStack(spacing: 14) {
             switch model.iCloudVault {
+            case .joinable where model.foundAccounts.count > 1:
+                // Several accounts in iCloud Keychain: one row each, its password next.
+                FoundAccountsList(model: model)
+                otherChoices(pairFirst: true)
             case .joinable:
                 // The account and its key are in iCloud: one tap, then the master password.
                 mainButton(
@@ -1179,7 +1183,11 @@ private struct ICloudJoinStep: View {
         HStack(spacing: 14) {
             ZStack {
                 Circle().fill(Theme.accent.opacity(0.16))
-                if let initial = model.iCloudOwner?.first {
+                if model.chosenAccount?.label.kind == .org {
+                    Image(systemName: "building.2.fill")
+                        .font(.system(size: Platform.isMac ? 18 : 20))
+                        .foregroundStyle(Theme.accent)
+                } else if let initial = model.iCloudOwner?.first {
                     Text(String(initial).uppercased())
                         .font(.system(size: Platform.isMac ? 20 : 22, weight: .semibold))
                         .foregroundStyle(Theme.accent)
@@ -1193,16 +1201,24 @@ private struct ICloudJoinStep: View {
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Group {
-                    if let owner = model.iCloudOwner {
+                    if let chosen = model.chosenAccount {
+                        Text(chosen.onboardingTitle)
+                    } else if let owner = model.iCloudOwner {
                         Text(owner)
                     } else {
                         Text("onboarding.iCloudJoin.yourVault")
                     }
                 }
                 .font(Platform.isMac ? .system(size: 15, weight: .semibold) : .headline)
-                Label("onboarding.iCloudJoin.accountDetail", systemImage: "icloud.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                if let chosen = model.chosenAccount, chosen.label.syncHome != .iCloud {
+                    Label(chosen.onboardingDetail, systemImage: "key.icloud.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Label("onboarding.iCloudJoin.accountDetail", systemImage: "icloud.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 0)
         }
@@ -1387,6 +1403,10 @@ private struct DoneStep: View {
                 withAnimation(.spring(duration: 0.6, bounce: 0).delay(0.55)) { settled = true }
             }
         }
+        if !model.otherFoundAccounts.isEmpty {
+            OtherFoundAccounts(model: model)
+                .opacity(settled ? 1 : 0)
+        }
         if model.autoFillAsked, !model.autoFillEnabled {
             Text("onboarding.autoFill.settingsHint")
                 .font(.footnote)
@@ -1518,5 +1538,158 @@ private struct CheckShape: Shape {
         path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.37, y: rect.maxY))
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
         return path
+    }
+}
+
+// MARK: - Accounts found in iCloud Keychain
+
+extension SyncedSecretKeyEntry {
+    /// "Coffre de Quentin", "Soma Labs (pro)".
+    var onboardingTitle: String {
+        switch label.kind {
+        case .org:
+            guard let name = label.orgName, !name.isEmpty else { return String(localized: "onboarding.found.orgUnnamed") }
+            return String(localized: "onboarding.found.org \(name)")
+        case .personal:
+            guard let owner = label.owner, !owner.isEmpty else { return String(localized: "onboarding.iCloudJoin.yourVault") }
+            return String(localized: "onboarding.found.personal \(owner)")
+        }
+    }
+
+    /// Where it syncs: iCloud, the Cleon server, or the server's name.
+    var onboardingDetail: String {
+        if let server = label.server.flatMap(URL.init(string:))?.host(), !server.isEmpty {
+            return String(localized: "onboarding.found.onServer \(server)")
+        }
+        switch label.syncHome {
+        case .iCloud, .unknown: return String(localized: "onboarding.found.inICloud")
+        case .mailbox: return String(localized: "onboarding.found.onCleonServer")
+        }
+    }
+}
+
+/// The avatar of a found account: the owner's initial, or a building for an organisation.
+private struct FoundAccountAvatar: View {
+    let entry: SyncedSecretKeyEntry
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Theme.accent.opacity(0.16))
+            if entry.label.kind == .org {
+                Image(systemName: "building.2.fill").font(.system(size: 15, weight: .semibold))
+            } else if let initial = entry.label.owner?.first {
+                Text(String(initial).uppercased()).font(.system(size: 17, weight: .semibold))
+            } else {
+                Image(systemName: "person.fill").font(.system(size: 15))
+            }
+        }
+        .foregroundStyle(Theme.accent)
+        .frame(width: 40, height: 40)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The welcome's list when iCloud Keychain holds several accounts (spec 2026-12-05): one row each,
+/// tap one, then its master password.
+struct FoundAccountsList: View {
+    let model: OnboardingModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("onboarding.found.title")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+                .padding(.leading, 4)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(Array(model.foundAccounts.enumerated()), id: \.element.id) { index, entry in
+                    if index > 0 { Divider().padding(.leading, 68) }
+                    row(entry)
+                }
+            }
+            .card()
+            if let error = model.errorMessage, !Platform.isMac {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityIdentifier("onboarding.foundAccounts")
+    }
+
+    private func row(_ entry: SyncedSecretKeyEntry) -> some View {
+        Button {
+            Task { await model.chooseFoundAccount(entry) }
+        } label: {
+            HStack(spacing: 14) {
+                FoundAccountAvatar(entry: entry)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.onboardingTitle)
+                        .font(.system(size: Platform.isMac ? 15 : 17, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Text(entry.onboardingDetail)
+                        .font(.system(size: Platform.isMac ? 12.5 : 13.5))
+                        .foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if model.resolvingAccount == entry.accountID {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(minHeight: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.resolvingAccount != nil || model.busy)
+        .accessibilityIdentifier("onboarding.foundAccount.\(entry.accountID)")
+    }
+}
+
+/// "C'est prêt": the other accounts found in iCloud Keychain, each opened with its own password
+/// next, or left for later.
+private struct OtherFoundAccounts: View {
+    let model: OnboardingModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("onboarding.found.others.title")
+                .font(Platform.isMac ? .system(size: 15, weight: .semibold) : .headline)
+                .accessibilityAddTraits(.isHeader)
+            Text("onboarding.found.others.detail")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) {
+                ForEach(Array(model.otherFoundAccounts.enumerated()), id: \.element.id) { index, entry in
+                    if index > 0 { Divider().padding(.leading, 68) }
+                    HStack(spacing: 14) {
+                        FoundAccountAvatar(entry: entry)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.onboardingTitle).font(.system(size: Platform.isMac ? 14 : 16, weight: .semibold))
+                            Text(entry.onboardingDetail).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Button("onboarding.found.open") { Task { await model.openFoundAccountNext(entry) } }
+                            .buttonStyle(.glass)
+                            .controlSize(Platform.isMac ? .regular : .small)
+                            .accessibilityIdentifier("onboarding.openFoundAccount.\(entry.accountID)")
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                }
+            }
+            .card()
+        }
+        .padding(.top, 6)
+        .accessibilityIdentifier("onboarding.otherFoundAccounts")
     }
 }

@@ -795,6 +795,20 @@ public final class VaultSession {
         return try? synced.owner(accountID: accountID)
     }
 
+    /// The account the store holds (fetched from iCloud or a mailbox), nil when none or unreadable.
+    public func storeAccountID() async -> String? {
+        let path = dbPath
+        return try? await CoreThread.run { try storeAccountId(dbPath: path) }
+    }
+
+    /// Every Secret Key copy in iCloud Keychain, wherever its account syncs (iCloud, the Cleon
+    /// server, an organisation's server), attributes only: no key is read before the user picks an
+    /// account. Personal accounts first. Empty without iCloud Keychain or on any refusal.
+    public func iCloudKeychainAccounts() -> [SyncedSecretKeyEntry] {
+        guard let synced = environment.syncedSecretKeys, let entries = try? synced.entries() else { return [] }
+        return SyncedSecretKeyEntry.listed(entries)
+    }
+
     /// A new device joining the account the store holds: the Secret Key comes from iCloud Keychain,
     /// the user types the master password. Same outcome as `restore(secretKey:password:)` (the key is
     /// stored device-only). Throws `.passwordRequired`-free errors: a missing synced key is
@@ -804,15 +818,39 @@ public final class VaultSession {
         try checkStoreUsable()
         try checkLockout()
         let path = dbPath
-        guard let synced = environment.syncedSecretKeys,
-            let accountID = try? await CoreThread.run({ try storeAccountId(dbPath: path) }),
-            var data = try synced.read(accountID: accountID)
-        else {
+        guard let accountID = try? await CoreThread.run({ try storeAccountId(dbPath: path) }) else {
             throw fail(.other(Self.secretKeyNotInICloud))
         }
-        let key = SecretBytes(taking: &data)
+        try await restoreFromICloudKeychain(accountID: accountID, password: password)
+    }
+
+    /// `restoreFromICloudKeychain(password:)` for the account the user picked among
+    /// `iCloudKeychainAccounts()`, once the store holds it (fetched from iCloud or from its mailbox).
+    public func restoreFromICloudKeychain(accountID: String, password: SecretBytes) async throws {
+        if state == .unlocked { return }
+        try checkStoreUsable()
+        try checkLockout()
+        let key = try iCloudKeychainSecretKey(accountID: accountID)
         defer { key.wipe() }
         try await passwordUnlock(password: password, secretKey: key, storeSecretKey: true)
+    }
+
+    /// The Secret Key copy of `accountID`, read once the user picked the account (a mailbox restore
+    /// derives the account's locator from it). The caller wipes it. `secretKeyNotInICloud` without it.
+    public func iCloudKeychainSecretKey(accountID: String) throws -> SecretBytes {
+        guard let synced = environment.syncedSecretKeys, var data = try? synced.read(accountID: accountID) else {
+            throw fail(.other(Self.secretKeyNotInICloud))
+        }
+        return SecretBytes(taking: &data)
+    }
+
+    /// `restore(secretKey:password:)` with the Secret Key already in a wipeable buffer (the iCloud
+    /// Keychain copy). The caller wipes both.
+    public func restore(secretKeyBytes: SecretBytes, password: SecretBytes) async throws {
+        if state == .unlocked { return }
+        try checkStoreUsable()
+        try checkLockout()
+        try await passwordUnlock(password: password, secretKey: secretKeyBytes, storeSecretKey: true)
     }
 
     /// Réglages > Sécurité: turning it off deletes the iCloud Keychain copy (every device of the Apple
@@ -833,26 +871,82 @@ public final class VaultSession {
         }
     }
 
+    /// What the iCloud Keychain copy says about this account besides its owner: personal or
+    /// organisation (set by `AccountSessions` from the account's kind; the primary account is
+    /// personal).
+    public var syncedKeyAccount = SyncedKeyAccount.personal
+
+    /// The organisation's Secret Key copy policy, read from its signed lineage (a managed account
+    /// only). Off: the copy is deleted now and never written again while it stays off. On: the next
+    /// unlock writes it.
+    public func applyOrgSecretKeyCopyPolicy(allowed: Bool) {
+        guard syncedKeyAccount.kind == .org else { return }
+        settings.orgSecretKeyCopyAllowed = allowed
+        guard !allowed, let accountID = settings.accountID else { return }
+        do {
+            try environment.syncedSecretKeys?.delete(accountID: accountID)
+        } catch {
+            Self.log.error("Secret Key copy not deleted after the organisation policy")
+        }
+    }
+
     /// Best effort, after an unlock, a creation, a restore or a pairing: writes the iCloud Keychain
-    /// copy when it is missing or different, on a personal device with the setting on. A failure is
-    /// logged and never blocks what called it.
+    /// copy when it is missing or different, on a personal device with the setting on and, for an
+    /// organisation account, the organisation allowing it (off: an existing copy is deleted). A
+    /// failure is logged and never blocks what called it.
     func publishSecretKeyToICloud(_ secretKey: SecretBytes, accountID: String) {
         guard settings.secretKeyInICloud, settings.deviceMode == .personal,
             let synced = environment.syncedSecretKeys
         else { return }
-        let name = settings.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let owner = name.isEmpty ? nil : name
+        if syncedKeyAccount.kind == .org, !settings.orgSecretKeyCopyAllowed {
+            do {
+                try synced.delete(accountID: accountID)
+            } catch {
+                Self.log.error("Secret Key copy not deleted after the organisation policy")
+            }
+            return
+        }
+        let label = syncedKeyLabel()
         do {
             try secretKey.withData { data in
                 if var current = try synced.read(accountID: accountID) {
                     defer { current.withUnsafeMutableBytes { SecretBytes.zero($0) } }
-                    if current == data, try synced.owner(accountID: accountID) == owner { return }
+                    if current == data, try synced.label(accountID: accountID) == label { return }
                 }
-                try synced.write(accountID: accountID, data, owner: owner)
+                try synced.write(accountID: accountID, data, label: label)
             }
         } catch {
             Self.log.error("Secret Key copy not written to iCloud Keychain")
         }
+    }
+
+    /// The label written beside the copy: the owner's first name, the account's kind and its sync
+    /// home as the store records it (an organisation account syncs with its org server).
+    func syncedKeyLabel() -> SyncedSecretKeyLabel {
+        let name = settings.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        var label = SyncedSecretKeyLabel(
+            owner: name.isEmpty ? nil : name, kind: syncedKeyAccount.kind, orgName: syncedKeyAccount.orgName,
+            orgID: syncedKeyAccount.orgID, server: syncedKeyAccount.server, syncHome: .unknown)
+        if label.kind == .org {
+            label.syncHome = .mailbox
+            return label
+        }
+        let backend = (try? openSyncStore(dbPath: dbPath)).flatMap { try? SyncBackendState.readNow(store: $0) }
+        switch backend {
+        case .mailbox(let home)?:
+            label.syncHome = .mailbox
+            if let hosted = MailboxEndpoints.hosted(), home.baseURL == hosted {
+                label.server = nil
+            } else {
+                label.server = home.baseURL.absoluteString
+            }
+        case .iCloud?, .pendingSetup(.iCloud)?:
+            label.syncHome = .iCloud
+        default:
+            // No backend recorded: a store the iCloud sync fills (or no sync at all).
+            label.syncHome = environment.sync is NoSync ? .unknown : .iCloud
+        }
+        return label
     }
 
     nonisolated static var secretKeyNotInICloud: String {

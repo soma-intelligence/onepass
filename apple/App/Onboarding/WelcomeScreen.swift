@@ -87,6 +87,10 @@ struct WelcomeScreen: View {
             case .unknown where model.lookingInICloudFirst, .checking where model.lookingInICloudFirst:
                 // A few seconds at most: a found vault replaces this screen (spec 2026-11-25).
                 lookingInICloud(compact: false)
+            case .joinable where model.foundAccounts.count > 1:
+                // Several accounts in iCloud Keychain: tap one, then its master password.
+                FoundAccountsList(model: model)
+                otherWaysButton
             case .joinable:
                 primaryButton("onboarding.welcome.iCloudJoin", symbol: "icloud", identifier: "onboarding.iCloudJoin") {
                     model.choose(.iCloud)

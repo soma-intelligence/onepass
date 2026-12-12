@@ -118,8 +118,13 @@ public enum OrgActionError: Error, Equatable, Sendable {
 @Observable
 public final class OrgSession {
     public private(set) var phase: OrgPhase = .loading
-    /// The last state the pin verified. Kept when a later answer is refused.
-    public private(set) var state: FfiOrgState?
+    /// The last state the pin verified. Kept when a later answer is refused. Its Secret Key copy
+    /// policy reaches the account at once (`applyOrgSecretKeyCopyPolicy`).
+    public private(set) var state: FfiOrgState? {
+        didSet {
+            if let state { vault.applyOrgSecretKeyCopyPolicy(allowed: state.secretKeyIcloudCopy) }
+        }
+    }
     /// Pending join requests (read only when this account can manage members).
     public private(set) var joinRequests: [FfiJoinRequest] = []
     /// The last refresh failed without a refusal (offline, server down). Nil after a good one.
@@ -439,6 +444,20 @@ public final class OrgSession {
         } catch {
             throw .other(String(localized: "org.sso.idpUnavailable", bundle: VaultKitStrings.bundle))
         }
+    }
+
+    /// "Secret Key dans le trousseau iCloud" for the whole organisation (owner only): off, the
+    /// members' apps delete their copy at their next unlock and write none.
+    public func setSecretKeyCopyPolicy(allow: Bool, password: SecretBytes?) async throws(OrgActionError) {
+        guard isOwner else { throw .notAllowed }
+        let (session, pair) = try signer()
+        try await confirmPresence(password: password)
+        let at = timestamp
+        state = try await mapped {
+            try await backend.setSecretKeyCopyPolicy(session: session, keys: pair, allow: allow, now: at)
+        }
+        vault.applyOrgSecretKeyCopyPolicy(allowed: allow)
+        await refresh()
     }
 
     // MARK: - Support

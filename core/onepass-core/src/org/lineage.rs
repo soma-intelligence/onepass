@@ -88,6 +88,13 @@ pub enum OrgChangeKind {
     AuditKeyRotated {
         audit_kem_pub: HybridKemPublic,
     },
+    /// Whether the members' apps keep a copy of the account Secret Key in
+    /// iCloud Keychain (a new Apple device of the member then joins with
+    /// the master password only). On until a change turns it off; off,
+    /// the apps write no copy and delete the one they find.
+    SecretKeyCopyPolicy {
+        icloud_keychain: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -260,6 +267,7 @@ fn check_change_body(c: &OrgChangeBody) -> Result<()> {
         OrgChangeKind::AuditKeyRotated { audit_kem_pub } => {
             check_kem(audit_kem_pub, "org audit kem key")
         }
+        OrgChangeKind::SecretKeyCopyPolicy { .. } => Ok(()),
     }
 }
 
@@ -428,7 +436,8 @@ pub struct OrgHeadInfo {
 
 /// A verified org lineage. `fingerprint` is the genesis's, pinned for good;
 /// `audit_kem_pub` is the current one; `heads` holds every generation from
-/// the genesis on, in order.
+/// the genesis on, in order; `secret_key_icloud_copy` is the last
+/// `SecretKeyCopyPolicy` (true when none was signed).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OrgLineage {
     pub org_id: OrgId,
@@ -437,6 +446,33 @@ pub struct OrgLineage {
     pub identity_pub: IdentityVerifyingKey,
     pub audit_kem_pub: HybridKemPublic,
     pub heads: Vec<OrgHeadInfo>,
+    pub secret_key_icloud_copy: bool,
+}
+
+/// `OrgLineage` as pins of version 1 stored it (before the Secret Key
+/// copy policy): decoded, then read with the policy on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OrgLineageV1 {
+    pub org_id: OrgId,
+    pub fingerprint: [u8; 32],
+    pub name: String,
+    pub identity_pub: IdentityVerifyingKey,
+    pub audit_kem_pub: HybridKemPublic,
+    pub heads: Vec<OrgHeadInfo>,
+}
+
+impl From<OrgLineageV1> for OrgLineage {
+    fn from(v: OrgLineageV1) -> Self {
+        OrgLineage {
+            org_id: v.org_id,
+            fingerprint: v.fingerprint,
+            name: v.name,
+            identity_pub: v.identity_pub,
+            audit_kem_pub: v.audit_kem_pub,
+            heads: v.heads,
+            secret_key_icloud_copy: true,
+        }
+    }
 }
 
 impl OrgLineage {
@@ -496,6 +532,10 @@ impl OrgLineage {
                 out.audit_kem_pub = audit_kem_pub.clone();
                 (head.owners.clone(), None)
             }
+            OrgChangeKind::SecretKeyCopyPolicy { icloud_keychain } => {
+                out.secret_key_icloud_copy = *icloud_keychain;
+                (head.owners.clone(), None)
+            }
         };
         out.heads.push(OrgHeadInfo {
             generation: g,
@@ -528,6 +568,7 @@ pub fn verify_org_genesis(rec: &SignedOrgRecord) -> Result<OrgLineage> {
             owners: g.owners.clone(),
             roster_checkpoint: None,
         }],
+        secret_key_icloud_copy: true,
     })
 }
 

@@ -389,3 +389,107 @@ enum AccountStyle {
         }
     }
 }
+
+
+/// Password-only join of the accounts whose Secret Key copy is in iCloud Keychain (spec 2026-12-05,
+/// OP-43): the first one in the onboarding, the others one after the other, each in its slot.
+extension AppModel {
+    private static var foundLog: Logger { Logger(subsystem: "me.somalabs.onepass", category: "found-accounts") }
+
+    /// The accounts this device already holds, by account id.
+    var accountIDsOnDevice: Set<String> {
+        var ids = Set(accounts.profiles.compactMap(\.accountID))
+        if let primary = settings.accountID { ids.insert(primary) }
+        return ids
+    }
+
+    /// The slot kind an account found in iCloud Keychain opens in. Nil: an organisation label that
+    /// names no server or org (not joinable here).
+    static func slotKind(for entry: SyncedSecretKeyEntry) -> FfiAccountKind? {
+        guard entry.label.kind == .org else { return .personal }
+        guard let server = entry.label.server, URL(string: server) != nil, let orgID = entry.label.orgID,
+            SyncedSecretKeyEntry.isAccountID(orgID)
+        else { return nil }
+        return .managed(serverUrl: server, orgId: orgID)
+    }
+
+    /// Opens a new slot for `entry` and its onboarding on the password step (the Emergency Kit sign
+    /// in of "Ajouter un compte", the key coming from iCloud Keychain instead).
+    func beginFoundAccountJoin(_ entry: SyncedSecretKeyEntry) throws(AccountsError) {
+        guard let kind = Self.slotKind(for: entry) else { throw .directory(.notFound) }
+        // A personal account while the primary slot is still empty (an organisation account opened
+        // first): the primary slot takes it.
+        if case .personal = kind, primarySession.state == .noAccount,
+            primarySession.environment.settings.accountID == nil
+        {
+            switchAccount(to: AccountDirectoryStore.primarySlot)
+            foundAccountToJoin = entry
+            onboardingInProgress = true
+            return
+        }
+        let name = entry.label.kind == .org ? entry.label.orgName : entry.label.owner
+        try beginAddingAccount(
+            kind: kind, label: name ?? "", color: AccountProfile.defaultColor(for: kind), signIn: true)
+        // The iCloud zone of a personal account (ruling P8): named by its id, never guessed.
+        signInAccountID = entry.accountID
+        foundAccountToJoin = entry
+    }
+
+    /// After an onboarding ended: the account picked on "C'est prêt" opens next, if still not here.
+    func joinQueuedFoundAccount() {
+        guard let entry = queuedFoundAccount else { return }
+        queuedFoundAccount = nil
+        otherFoundAccounts.removeAll { $0.accountID == entry.accountID }
+        guard !accountIDsOnDevice.contains(entry.accountID) else { return }
+        do {
+            try beginFoundAccountJoin(entry)
+        } catch {
+            showToast(error.message, kind: .error)
+        }
+    }
+
+    /// An organisation account found in iCloud Keychain, in the managed slot shown: its mailbox on
+    /// the org server is found by the Secret Key's locator and fetched with the recovery credential,
+    /// then `password` unlocks it and this device gets its own credential (spec D.4, the Emergency
+    /// Kit restore with the key from iCloud Keychain). `FoundAccountJoinError` when the server does
+    /// not know the account or cannot be reached.
+    func restoreFoundManagedAccount(_ entry: SyncedSecretKeyEntry, password: SecretBytes) async throws {
+        let slot = accounts.activeSlot
+        guard let vault = accounts.session(for: slot), case .managed(let serverURL, _)? = accounts.profile(slot)?.kind,
+            let server = URL(string: serverURL)
+        else { throw VaultError.notFound }
+        let databaseURL = vault.environment.databaseURL
+        let keychain = vault.environment.keychain
+        guard let store = try? openSyncStore(dbPath: databaseURL.path) else { throw OnePassError.Store }
+        let key = try vault.iCloudKeychainSecretKey(accountID: entry.accountID)
+        defer { key.wipe() }
+        // The org server only: the account never lives on the Cleon server nor in iCloud.
+        let restore = MailboxRestore(
+            provisioning: FfiMailboxProvisioning(databasePath: databaseURL.path),
+            credentials: MailboxCredentialStore(keychain: keychain), hosted: nil)
+        switch await restore.locate(secretKey: key, kitServer: server, iCloudHasAccount: { false }) {
+        case .mailbox(let home):
+            _ = try await vault.restoreMailbox(restore, home: home, secretKey: key, store: store) {
+                try await vault.restore(secretKeyBytes: key, password: password)
+            }
+            attachManagedMailbox(home: home, databaseURL: databaseURL, keychain: keychain, slot: slot)
+        case .offline:
+            throw FoundAccountJoinError.offline
+        case .notFound, .iCloud:
+            Self.foundLog.error("found organisation account not on its server")
+            throw FoundAccountJoinError.notFound
+        }
+    }
+}
+
+/// Why an account found in iCloud Keychain could not be fetched (said with "Réessayer").
+enum FoundAccountJoinError: Error, Equatable {
+    case notFound, offline
+
+    var message: String {
+        switch self {
+        case .notFound: String(localized: "onboarding.restore.notFound")
+        case .offline: String(localized: "onboarding.restore.offline")
+        }
+    }
+}

@@ -36,7 +36,8 @@ enum ICloudVaultState: Equatable, Sendable {
     case unknown, checking
     /// No account in iCloud (or no iCloud, or a local build): create is offered first.
     case none
-    /// An account and its Secret Key in iCloud Keychain: "Ouvrir mon coffre iCloud".
+    /// One account or more whose Secret Key copy is in iCloud Keychain (`foundAccounts`), wherever
+    /// it syncs: its master password only.
     case joinable
     /// An account without its key in iCloud Keychain: the QR pairing first, then the Emergency Kit.
     case needsKey
@@ -152,6 +153,13 @@ final class OnboardingModel {
     /// The first name stored with the Secret Key in iCloud Keychain: the account the first screen
     /// proposes. Nil: unknown (an older copy), the screen says "Ton coffre Cleon".
     private(set) var iCloudOwner: String?
+    /// Every account whose Secret Key copy is in iCloud Keychain and that this device does not hold
+    /// yet (spec 2026-12-05): listed on the welcome when there are several.
+    private(set) var foundAccounts: [SyncedSecretKeyEntry] = []
+    /// The found account whose password `.iCloudJoin` asks (the only one, or the one tapped).
+    private(set) var chosenAccount: SyncedSecretKeyEntry?
+    /// The found account being looked up after a tap (its slot decided), for the row's spinner.
+    private(set) var resolvingAccount: String?
     /// The iCloud search takes long (slow network): the welcome shows its choices meanwhile.
     private(set) var iCloudLookupSlow = false
     /// The other accounts of this iCloud with their Secret Key in iCloud Keychain, offered beside the
@@ -274,6 +282,16 @@ final class OnboardingModel {
             step = .restore
         }
         model.onboardingStart = nil
+        // An account found in iCloud Keychain that opens in this new slot: its password at once.
+        if !restoreOnly, let entry = model.foundAccountToJoin {
+            model.foundAccountToJoin = nil
+            foundAccounts = [entry]
+            chosenAccount = entry
+            iCloudOwner = entry.label.owner
+            iCloudVault = .joinable
+            path = .iCloud
+            step = .iCloudJoin
+        }
         displayName = model.settings.displayName
         allowWatch = model.settings.allowWatchUnlock
         #if DEBUG
@@ -357,6 +375,8 @@ final class OnboardingModel {
         case .name, .askSources, .askGoals, .askReuse, .askDevices, .askPeople: return true
         case .importItems: return personal.importPhase != .reading
         case .restore: return !restoreOnly
+        // Several accounts found: back to the list.
+        case .iCloudJoin: return foundAccounts.count > 1 && model.addingAccount == nil
         case .pairing:
             // Until the account arrives: going back stops the pairing.
             switch pairing?.state {
@@ -371,11 +391,19 @@ final class OnboardingModel {
         errorMessage = nil
         offerRestore = false
         let index = stepIndex
-        guard canGoBack, index > 0 else { return }
+        guard canGoBack, index > 0 || step == .iCloudJoin else { return }
         if step == .pairing { stopPairing() }
         movingForward = false
+        if step == .iCloudJoin {
+            chosenAccount = nil
+            iCloudOwner = nil
+            restorePassword = ""
+            path = .create
+            step = .welcome
+            return
+        }
         // "Autre méthode" left the found account: back returns to it, never to the choices.
-        if iCloudVault == .joinable, step == .pairMode || step == .restore {
+        if iCloudVault == .joinable, chosenAccount != nil || foundAccounts.isEmpty, step == .pairMode || step == .restore {
             path = .iCloud
             step = .iCloudJoin
             return
@@ -416,14 +444,17 @@ final class OnboardingModel {
         choose(.create)
     }
 
-    /// The welcome (or the Emergency Kit screen of an account the sync brought) looks for an
-    /// account in iCloud and for its Secret Key in iCloud Keychain. Once per onboarding; never for
-    /// an organisation account or a second account being added.
+    /// The welcome (or the Emergency Kit screen of an account the sync brought) looks for the
+    /// accounts whose Secret Key copy is in iCloud Keychain (spec 2026-12-05): every copy, wherever
+    /// its account syncs (iCloud, the Cleon server, an organisation's server), attributes only. One
+    /// found: its password at once; several: the welcome lists them. None: an account in iCloud
+    /// without its key offers the QR code first. Once per onboarding; never while an organisation
+    /// account is being made or a second account added (that slot's account comes with it).
     func detectICloudVault() async {
         guard iCloudVault == .unknown else { return }
         #if DEBUG
-        // Screenshots: `-OnePassOnboardingICloud joinable|needsKey` (and
-        // `-OnePassOnboardingICloudName Camille`) shows that first screen.
+        // Screenshots: `-OnePassOnboardingICloud joinable|needsKey|accounts` (and
+        // `-OnePassOnboardingICloudName Camille`) shows that first screen; `accounts` lists two.
         switch UserDefaults.standard.string(forKey: "OnePassOnboardingICloud") {
         case "joinable":
             iCloudOwner = UserDefaults.standard.string(forKey: "OnePassOnboardingICloudName")
@@ -436,6 +467,20 @@ final class OnboardingModel {
             selectedICloudAccounts = Set(otherICloudAccounts.map(\.id))
             iCloudVault = .joinable
             openFoundAccount()
+            return
+        case "accounts":
+            let owner = UserDefaults.standard.string(forKey: "OnePassOnboardingICloudName") ?? "Quentin"
+            foundAccounts = [
+                SyncedSecretKeyEntry(
+                    accountID: String(repeating: "a", count: 32),
+                    label: SyncedSecretKeyLabel(owner: owner, syncHome: .iCloud)),
+                SyncedSecretKeyEntry(
+                    accountID: String(repeating: "b", count: 32),
+                    label: SyncedSecretKeyLabel(
+                        owner: owner, kind: .org, orgName: "Soma Labs", orgID: String(repeating: "c", count: 32),
+                        server: "https://org.somalabs.me", syncHome: .mailbox)),
+            ]
+            iCloudVault = .joinable
             return
         case "needsKey": iCloudVault = .needsKey; return
         default: break
@@ -450,6 +495,15 @@ final class OnboardingModel {
             iCloudVault = await session.iCloudKeychainHasSecretKey() ? .joinable : .needsKey
             if iCloudVault == .joinable { iCloudOwner = await session.iCloudKeychainOwner() }
             openFoundAccount()
+            return
+        }
+        // iCloud Keychain first: local, no network, and it finds the accounts that sync elsewhere.
+        let onDevice = model.accountIDsOnDevice
+        let found = session.iCloudKeychainAccounts().filter { !onDevice.contains($0.accountID) }
+        if !found.isEmpty {
+            foundAccounts = found
+            iCloudVault = .joinable
+            if found.count == 1 { await chooseFoundAccount(found[0]) }
             return
         }
         guard cloudKitEnabled else {
@@ -467,6 +521,7 @@ final class OnboardingModel {
             iCloudVault = .none
             return
         }
+        // An account in iCloud whose key iCloud Keychain does not hold (or not yet).
         guard await session.iCloudKeychainHasSecretKey() else {
             iCloudVault = .needsKey
             return
@@ -508,9 +563,60 @@ final class OnboardingModel {
         guard iCloudVault == .joinable, step == .welcome || step == .restore, !busy else { return }
         if let iCloudOwner, displayName.isEmpty { displayName = iCloudOwner }
         errorMessage = nil
-        movingForward = false
+        movingForward = !(chosenAccount != nil && foundAccounts.count > 1)
         path = .iCloud
         step = .iCloudJoin
+    }
+
+    /// A found account tapped on the welcome (or the only one found): the slot it opens in is
+    /// decided first. An organisation account, or a personal account in its own iCloud zone (an
+    /// added account on the other device), opens in a new slot, its password asked there; the
+    /// others here.
+    func chooseFoundAccount(_ entry: SyncedSecretKeyEntry) async {
+        guard !busy, resolvingAccount == nil else { return }
+        errorMessage = nil
+        if model.addingAccount == nil {
+            // The first account: the others are offered once it is open.
+            model.otherFoundAccounts = foundAccounts.filter { $0.accountID != entry.accountID }
+        }
+        if model.addingAccount == nil, await opensInOwnSlot(entry) {
+            do throws(AccountsError) {
+                try model.beginFoundAccountJoin(entry)
+            } catch {
+                fail(error.message, next: nil)
+            }
+            return
+        }
+        chosenAccount = entry
+        iCloudOwner = entry.label.owner
+        openFoundAccount()
+    }
+
+    /// Whether `entry` needs its own slot. A personal account syncing with iCloud is this slot's
+    /// when the primary iCloud zone holds it (fetched now, as the Emergency Kit restore does).
+    private func opensInOwnSlot(_ entry: SyncedSecretKeyEntry) async -> Bool {
+        if entry.label.kind == .org { return true }
+        guard entry.label.syncHome != .mailbox, cloudKitEnabled else { return false }
+        resolvingAccount = entry.accountID
+        defer { resolvingAccount = nil }
+        guard await model.iCloudAccountAvailable(), (try? await model.remoteHasAccount()) == true,
+            let here = await session.storeAccountID()
+        else { return false }
+        return here != entry.accountID
+    }
+
+    /// "C'est prêt": the other accounts found in iCloud Keychain, not on this device yet.
+    var otherFoundAccounts: [SyncedSecretKeyEntry] {
+        let onDevice = model.accountIDsOnDevice
+        return model.otherFoundAccounts.filter {
+            !onDevice.contains($0.accountID) && $0.accountID != chosenAccount?.accountID
+        }
+    }
+
+    /// One of them picked on "C'est prêt": this onboarding ends, that account's password comes next.
+    func openFoundAccountNext(_ entry: SyncedSecretKeyEntry) async {
+        model.queuedFoundAccount = entry
+        await primary()
     }
 
     /// "Autre méthode" on the found account: the QR code of another device.
@@ -954,7 +1060,25 @@ final class OnboardingModel {
         errorMessage = nil
         let typedPassword = credentials.submitRestore()
         defer { typedPassword.wipe() }
-        if !mainICloudAccountJoined {
+        if let entry = chosenAccount, !mainICloudAccountJoined {
+            // A found account tapped in the OP-43 list (an organisation account among them).
+            do {
+                try await joinFound(entry, password: typedPassword)
+            } catch let failure as FoundAccountJoinError {
+                fail(failure.message, next: .retry)
+                return
+            } catch {
+                errorMessage = VaultError(error).restoreMessage
+                return
+            }
+            mainICloudAccountJoined = true
+            credentials.restored(password: typedPassword, keepPasswordForBiometrics: biometricsOffered)
+            if !restoreOnly { session.setDeviceMode(mode) }
+            #if os(macOS)
+            let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !name.isEmpty { session.setProfile(name: name, photo: model.settings.profilePhoto) }
+            #endif
+        } else if !mainICloudAccountJoined {
             do {
                 try await session.restoreFromICloudKeychain(password: typedPassword)
             } catch {
@@ -988,6 +1112,45 @@ final class OnboardingModel {
         pendingICloudAccount = nil
         successPulse &+= 1
         advance()
+    }
+
+    /// The found account `entry` with its key from iCloud Keychain: an organisation account from its
+    /// org server (this slot is its managed slot); a personal account from iCloud when the store
+    /// holds it after the fetch, else from its mailbox (the Cleon server, or the server its label
+    /// names), as the Emergency Kit restore finds it (spec D.4). The key is read only now.
+    private func joinFound(_ entry: SyncedSecretKeyEntry, password: SecretBytes) async throws {
+        if entry.label.kind == .org {
+            busyMessage = String(localized: "onboarding.lookingForAccount")
+            try await model.restoreFoundManagedAccount(entry, password: password)
+            return
+        }
+        if entry.label.syncHome != .mailbox, cloudKitEnabled, await model.iCloudAccountAvailable(),
+            (try? await model.remoteHasAccount()) == true, await session.storeAccountID() == entry.accountID
+        {
+            try await session.restoreFromICloudKeychain(accountID: entry.accountID, password: password)
+            return
+        }
+        // An added personal account syncs with iCloud only.
+        guard model.addingAccount == nil else { throw FoundAccountJoinError.notFound }
+        busyMessage = String(localized: "onboarding.lookingForAccount")
+        let key = try session.iCloudKeychainSecretKey(accountID: entry.accountID)
+        defer { key.wipe() }
+        switch await model.locateAccount(secretKey: key, kitServer: entry.label.server.flatMap(URL.init(string:))) {
+        case .mailbox(let home):
+            busyMessage = String(localized: "onboarding.unlocking")
+            try await model.restoreFromMailbox(home: home, secretKey: key) { [session] in
+                try await session.restore(secretKeyBytes: key, password: password)
+            }
+        case .iCloud:
+            // The search fetched it from iCloud: this slot's account only.
+            guard await session.storeAccountID() == entry.accountID else { throw FoundAccountJoinError.notFound }
+            busyMessage = String(localized: "onboarding.unlocking")
+            try await session.restoreFromICloudKeychain(accountID: entry.accountID, password: password)
+        case .notFound:
+            throw FoundAccountJoinError.notFound
+        case .offline:
+            throw FoundAccountJoinError.offline
+        }
     }
 
     private func restore() async {
