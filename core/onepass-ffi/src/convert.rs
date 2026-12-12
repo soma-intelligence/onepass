@@ -63,7 +63,7 @@ pub(crate) fn from_ts(secs: i64) -> Result<OffsetDateTime, OnePassError> {
     OffsetDateTime::from_unix_timestamp(secs).map_err(|_| invalid("timestamp"))
 }
 
-fn date_to_ffi(d: Date) -> FfiDate {
+pub(crate) fn date_to_ffi(d: Date) -> FfiDate {
     FfiDate {
         year: d.year(),
         month: u8::from(d.month()),

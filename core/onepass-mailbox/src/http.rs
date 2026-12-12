@@ -269,6 +269,85 @@ impl OpaquePost {
     }
 }
 
+/// HTTPS to a third-party API (secret rotation, `onepass_core::
+/// secret_rotation`): the same TLS 1.3 agent as the mailbox (web roots, no
+/// redirect, 30 s deadline), any method, caller-chosen headers. The core
+/// builds the requests and reads the answers; this only carries them.
+/// Never logs a header or a body.
+pub struct ProviderHttp(Http);
+
+/// One answer of a provider.
+pub struct ProviderResponse {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+/// Most bytes read from a provider answer.
+const PROVIDER_MAX: u64 = 256 * 1024;
+
+/// Response headers a provider answer keeps (the rest is dropped).
+const PROVIDER_HEADERS: [&str; 2] = ["github-authentication-token-expiration", "content-type"];
+
+impl ProviderHttp {
+    pub fn new() -> Result<ProviderHttp, MailboxError> {
+        Ok(ProviderHttp(Http::new(&Endpoint {
+            base_url: String::new(),
+            extra_ca_pem: None,
+        })?))
+    }
+
+    /// One request. `https://` only (`check_url`, queries allowed).
+    pub fn send(
+        &self,
+        method: &str,
+        url: &str,
+        headers: &[(String, String)],
+        body: &[u8],
+    ) -> Result<ProviderResponse, MailboxError> {
+        check_url(url, true)?;
+        let agent = &self.0.agent;
+        macro_rules! with_headers {
+            ($b:expr) => {{
+                let mut b = $b;
+                for (n, v) in headers {
+                    b = b.header(n.as_str(), v.as_str());
+                }
+                b
+            }};
+        }
+        let result = match method {
+            "GET" => with_headers!(agent.get(url)).call(),
+            "DELETE" => with_headers!(agent.delete(url)).call(),
+            "POST" => with_headers!(agent.post(url)).send(body),
+            "PUT" => with_headers!(agent.put(url)).send(body),
+            _ => return Err(MailboxError::Malformed("method")),
+        };
+        let mut resp = result.map_err(map_error)?;
+        let kept = PROVIDER_HEADERS
+            .iter()
+            .filter_map(|name| {
+                resp.headers()
+                    .get(*name)
+                    .and_then(|v| v.to_str().ok())
+                    .map(|v| ((*name).to_string(), v.to_string()))
+            })
+            .collect();
+        let status = resp.status().as_u16();
+        let body = resp
+            .body_mut()
+            .with_config()
+            .limit(PROVIDER_MAX)
+            .read_to_vec()
+            .map_err(map_error)?;
+        Ok(ProviderResponse {
+            status,
+            headers: kept,
+            body,
+        })
+    }
+}
+
 /// A `rustls::Error` anywhere in an error's chain: the handshake (or a
 /// record) failed, as opposed to the network.
 fn tls_cause(e: &(dyn std::error::Error + 'static)) -> Option<String> {

@@ -128,7 +128,7 @@ class PasskeyActivity : Activity() {
         val clientData = if (given == null) WebAuthn.clientDataJson("webauthn.get", parsed.challenge, origin(req.callingAppInfo) ?: return cancel(), req.callingAppInfo.packageName) else null
         val hash = given ?: WebAuthn.sha256(clientData!!)
         worker.execute {
-            val r = runCatching { s.passkeyAssertion(vaultId, itemId, credentialId, hash) }
+            val r = runCatching { s.passkeyAssertion(vaultId, itemId, credentialId, hash, null) }
             runCatching { s.noteAutofillServiceUse("$vaultId:$itemId", FfiAutofillService.Site(parsed.rpId), emptyList()) }
             runOnUiThread {
                 r.onSuccess { a ->
@@ -192,7 +192,7 @@ class PasskeyActivity : Activity() {
             addView(ui.capsule(t("Enregistrer la passkey", "Save Passkey")) {
                 worker.execute {
                     val r = runCatching {
-                        s.createPasskey(FfiPasskeyCreation(vaultId, existing?.itemId, rpId, c.userName.ifBlank { c.userDisplayName }, c.userId, hash, c.excluded))
+                        s.createPasskey(FfiPasskeyCreation(vaultId, existing?.itemId, rpId, c.userName.ifBlank { c.userDisplayName }, c.userId, hash, c.excluded), null)
                     }
                     runOnUiThread {
                         r.onSuccess { reg ->

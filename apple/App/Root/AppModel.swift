@@ -152,6 +152,9 @@ final class AppModel {
     let cryptoWatch = CryptoWatch()
     /// "Are you travelling?" (spec 2026-11-02): learned places and the suggestion card.
     let travel = TravelDetection()
+    /// Expiry and rotation reminders of API keys (OP-26).
+    let secretRotationReminders: any SecretRotationReminderCenter = SystemSecretRotationReminderCenter()
+    @ObservationIgnored private var secretRotationRunning = false
     /// "Wi-Fi automatique" (spec 2026-11-04-wifi-auto): the vault's networks on the device, and on
     /// the Mac the networks it joins in the vault.
     let wifi = WifiAutoController()
@@ -1953,11 +1956,40 @@ final class AppModel {
     }
 
     /// Folds this device's key uses queued an hour ago or more into their items (at unlock and each
-    /// scene foreground). Best effort: an error leaves them queued for the next try.
+    /// scene foreground). Best effort: an error leaves them queued for the next try. The secret
+    /// rotation pass rides along (OP-26): due automatic rotations, revocations after the grace
+    /// period, then this device's expiry and rotation reminders.
     private func flushKeyUses() {
         let session = session
         guard session.state == .unlocked else { return }
         Task { _ = try? await session.flushKeyUseQueue() }
+        runSecretRotations()
+    }
+
+    /// Due rotations and revocations, best effort, then the reminders again. One pass at a time.
+    private func runSecretRotations() {
+        guard !secretRotationRunning else { return }
+        secretRotationRunning = true
+        let session = session
+        Task {
+            _ = try? await session.runDueSecretRotations()
+            secretRotationRunning = false
+            rescheduleSecretRotationReminders()
+        }
+    }
+
+    /// Schedules this device's local notifications for API keys that expire or are due for
+    /// rotation soon (spec 2026-11-29 section 5). With `askPermission`, asks for notifications once
+    /// when the user has not answered yet (a first rotation rule was saved).
+    func rescheduleSecretRotationReminders(askPermission: Bool = false) {
+        let session = session
+        let center = secretRotationReminders
+        Task {
+            if askPermission { await SystemSecretRotationReminderCenter.askOnce() }
+            guard let reminders = try? await session.secretRotationReminders() else { return }
+            let plan = SecretRotationReminders.plan(reminders, now: .now, calendar: .current)
+            await SecretRotationReminders.apply(plan, to: center)
+        }
     }
 
     /// Drops every item-bearing navigation state (the new item's draft holds typed values).

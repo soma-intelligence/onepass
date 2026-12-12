@@ -608,6 +608,10 @@ fn serve_stdio(
         Some(session.borrow().ctx().data_dir.clone()),
         guards,
     );
+    // `rotate_secret` (OP-26) calls the providers over HTTPS.
+    if let Ok(http) = super::rotate::CliHttp::new() {
+        tools = tools.with_rotation_http(Box::new(http));
+    }
     eprintln!("onepass mcp: ready ({visible} vaults)");
     let stdin = UntilTravelChange {
         inner: std::io::stdin().lock(),

@@ -10,6 +10,7 @@ use time::{Date, Duration, Month, UtcOffset};
 
 use crate::id::Id;
 use crate::model::{FieldValue, Item, ItemType};
+use crate::secret_rotation::{self, Policy, Status};
 
 use super::Options;
 use super::host::{host_of, is_local_host, scheme_of};
@@ -37,10 +38,16 @@ pub enum Check {
     WalletNoBackup,
     PendingUnused,
     Dormant,
+    /// Past its rotation interval, or within its warning window
+    /// (`secret_rotation`, spec 2026-11-29).
+    RotationDue,
+    /// The last rotation failed, or a replaced key waits for a revocation
+    /// by hand.
+    RotationFailed,
 }
 
 impl Check {
-    pub const ALL: [Check; 17] = [
+    pub const ALL: [Check; 19] = [
         Check::Compromised,
         Check::Reused,
         Check::Weak,
@@ -58,6 +65,8 @@ impl Check {
         Check::WalletNoBackup,
         Check::PendingUnused,
         Check::Dormant,
+        Check::RotationDue,
+        Check::RotationFailed,
     ];
 
     pub fn id(self) -> &'static str {
@@ -79,16 +88,24 @@ impl Check {
             Check::WalletNoBackup => "wallet_no_backup",
             Check::PendingUnused => "pending_unused",
             Check::Dormant => "dormant",
+            Check::RotationDue => "rotation_due",
+            Check::RotationFailed => "rotation_failed",
         }
     }
 
     pub fn severity(self) -> Severity {
         match self {
             Check::Compromised | Check::ProviderExposed => Severity::Critical,
-            Check::Reused | Check::Weak | Check::BreachedSite | Check::Expired => Severity::High,
-            Check::InsecureUrl | Check::WifiInsecure | Check::SshWeak | Check::Expiring => {
-                Severity::Medium
-            }
+            Check::Reused
+            | Check::Weak
+            | Check::BreachedSite
+            | Check::Expired
+            | Check::RotationFailed => Severity::High,
+            Check::InsecureUrl
+            | Check::WifiInsecure
+            | Check::SshWeak
+            | Check::Expiring
+            | Check::RotationDue => Severity::Medium,
             Check::Missing2fa
             | Check::OldPassword
             | Check::WalletNoBackup
@@ -271,6 +288,7 @@ pub(crate) fn local_findings(items: &[&Item], opts: &Options) -> Vec<Finding> {
         wallet_no_backup(item, &mut out);
         pending_unused(item, opts, &mut out);
         dormant(item, opts, &mut out);
+        rotation(item, opts, &mut out);
     }
     out
 }
@@ -526,9 +544,11 @@ fn date_of(v: &FieldValue) -> Option<Date> {
 
 fn expiry(item: &Item, opts: &Options, field_id: Option<&str>, on: Date, out: &mut Vec<Finding>) {
     let detail = Detail::Expiry { on };
+    // A rotating key warns with its own window (`rotation_warn_days`).
+    let warn = Policy::read(item).map_or(opts.expiry_warning_days, |p| p.warn_days);
     if on < opts.today {
         push(out, item, Check::Expired, field_id, detail);
-    } else if (on - opts.today).whole_days() <= i64::from(opts.expiry_warning_days) {
+    } else if (on - opts.today).whole_days() <= i64::from(warn) {
         push(out, item, Check::Expiring, field_id, detail);
     }
 }
@@ -648,6 +668,22 @@ fn dormant(item: &Item, opts: &Options, out: &mut Vec<Finding>) {
     if idle > limit {
         let days = u32::try_from(idle.whole_days()).unwrap_or(u32::MAX);
         push(out, item, Check::Dormant, None, Detail::Age { days });
+    }
+}
+
+/// Rotating secrets past (or near) their next rotation, and rotations that
+/// failed or left an old key to revoke by hand. The due date is the detail.
+fn rotation(item: &Item, opts: &Options, out: &mut Vec<Finding>) {
+    let Some(s) = secret_rotation::state(item, opts.today) else {
+        return;
+    };
+    if let Some(on) = s.next_due.filter(|_| s.due || s.soon) {
+        push(out, item, Check::RotationDue, None, Detail::Expiry { on });
+    }
+    let failed =
+        matches!(s.policy.status, Status::Failed(_) | Status::ManualRevoke) || s.revoke_pending > 0;
+    if failed {
+        push(out, item, Check::RotationFailed, None, Detail::None);
     }
 }
 
@@ -863,11 +899,74 @@ mod tests {
     }
 
     #[test]
+    fn rotation_checks() {
+        use crate::secret_rotation::{Policy, ProviderKind, Status};
+        // TODAY is 2026-10-15; items are created on 2026-10-01.
+        let mut due = item(ItemType::ApiCredential, "Due");
+        let mut p = Policy::new(ProviderKind::OpenAi);
+        p.interval_days = Some(10);
+        p.write(&mut due);
+        let mut soon = item(ItemType::ApiCredential, "Soon");
+        p.interval_days = Some(20);
+        p.write(&mut soon);
+        let mut quiet = item(ItemType::ApiCredential, "Quiet");
+        p.interval_days = Some(200);
+        p.write(&mut quiet);
+        let mut failed = item(ItemType::ApiCredential, "Failed");
+        p.status = Status::Failed("verify_failed".into());
+        p.write(&mut failed);
+        let mut manual = item(ItemType::ApiCredential, "Manual");
+        p.status = Status::ManualRevoke;
+        p.write(&mut manual);
+        let plain = item(ItemType::ApiCredential, "Plain");
+        let r = run(&[
+            due.clone(),
+            soon.clone(),
+            quiet,
+            failed.clone(),
+            manual.clone(),
+            plain,
+        ]);
+        let d = of(&r, Check::RotationDue);
+        assert_eq!(d.len(), 2);
+        assert_eq!(d[0].item_id, due.id);
+        assert_eq!(
+            d[0].detail,
+            Detail::Expiry {
+                on: date!(2026 - 10 - 11)
+            }
+        );
+        assert_eq!(d[1].item_id, soon.id);
+        let f = of(&r, Check::RotationFailed);
+        assert_eq!(
+            f.iter().map(|x| x.item_id).collect::<Vec<_>>(),
+            vec![failed.id, manual.id]
+        );
+        assert_eq!(Check::ALL[17].id(), "rotation_due");
+        assert_eq!(Check::ALL[18].id(), "rotation_failed");
+    }
+
+    #[test]
+    fn rotating_key_warns_with_its_window() {
+        use crate::secret_rotation::{Policy, ProviderKind};
+        let mut i = item(ItemType::ApiCredential, "K");
+        set(
+            &mut i,
+            "expires_on",
+            FieldValue::Date(date!(2026 - 11 - 05)),
+        );
+        // 21 days left: inside the default 30, outside a 14-day window.
+        assert_eq!(of(&run(&[i.clone()]), Check::Expiring).len(), 1);
+        Policy::new(ProviderKind::Manual).write(&mut i);
+        assert!(of(&run(&[i]), Check::Expiring).is_empty());
+    }
+
+    #[test]
     fn severities_match_spec() {
         use Severity::*;
         let expected = [
             Critical, High, High, Critical, High, Medium, Medium, Medium, High, Medium, Low, Info,
-            Low, Info, Low, Low, Low,
+            Low, Info, Low, Low, Low, Medium, High,
         ];
         for (c, s) in Check::ALL.into_iter().zip(expected) {
             assert_eq!(c.severity(), s, "{}", c.id());

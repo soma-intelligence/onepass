@@ -28,7 +28,7 @@ pub enum Scope {
     Use,
     /// Fill a login or a card into a web page (`fill_in_browser`), never returning values.
     Fill,
-    /// Create items (`create_login`).
+    /// Create items (`create_login`) and rotate API keys (`rotate_secret`).
     Write,
     /// Read current one-time codes.
     Totp,
