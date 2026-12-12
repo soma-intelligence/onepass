@@ -53,6 +53,19 @@ pub struct CompanionPayload {
     pub generation: u64,
     pub generated_at: i64,
     pub entries: Vec<CompanionEntry>,
+    /// The emergency sheet (`crate::emergency`, OP-40), read-only on the
+    /// Watch, at most `emergency::MAX_WATCH_ENTRIES`. Trailing: a payload
+    /// from an older phone has none (`open_payload` decodes it through
+    /// `LegacyPayload`), and an older watch ignores the extra bytes.
+    pub emergency: Vec<CompanionEntry>,
+}
+
+/// The payload before the emergency sheet (no trailing `emergency`).
+#[derive(Deserialize)]
+struct LegacyPayload {
+    generation: u64,
+    generated_at: i64,
+    entries: Vec<CompanionEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -284,7 +297,7 @@ fn item_totp(item: &Item) -> Option<TotpConfig> {
 }
 
 /// A value as display text, or `None` for an empty or non-text value.
-fn value_text(v: &FieldValue) -> Option<Zeroizing<String>> {
+pub(crate) fn value_text(v: &FieldValue) -> Option<Zeroizing<String>> {
     let s = match v {
         FieldValue::Text(s)
         | FieldValue::Url(s)
@@ -387,7 +400,7 @@ fn by_title(a: &Item, b: &Item) -> Ordering {
 
 /// The live items of every vault not in `excluded_vaults` that `keep`
 /// accepts, sorted by title.
-fn live_items<S: RecordStore>(
+pub(crate) fn live_items<S: RecordStore>(
     repo: &mut Repository<S>,
     excluded_vaults: &[Id],
     keep: impl Fn(&Item) -> bool,
@@ -443,10 +456,16 @@ pub fn build_payload<S: RecordStore>(
             fields,
         });
     }
+    let emergency = live_items(repo, excluded_vaults, Item::is_emergency)?
+        .iter()
+        .take(crate::emergency::MAX_WATCH_ENTRIES)
+        .map(crate::emergency::entry)
+        .collect();
     Ok(CompanionPayload {
         generation,
         generated_at: now.unix_timestamp(),
         entries,
+        emergency,
     })
 }
 
@@ -516,12 +535,25 @@ pub fn open_payload(secret: &HybridKemSecret, sealed: &[u8]) -> Result<Companion
     let fp = fingerprint(&secret.public()?);
     let key = kem::unwrap_key_labeled(secret, envelope, KEM_LABEL, &kem_context(&fp))?;
     let plain = open(&key, BlobKind::Companion, &blob_aad(generation, &fp), blob)?;
-    let payload: CompanionPayload =
-        postcard::from_bytes(&plain).map_err(|_| Error::InvalidFormat("companion payload"))?;
+    let payload: CompanionPayload = match postcard::from_bytes(&plain) {
+        Ok(p) => p,
+        Err(_) => {
+            let legacy: LegacyPayload = postcard::from_bytes(&plain)
+                .map_err(|_| Error::InvalidFormat("companion payload"))?;
+            CompanionPayload {
+                generation: legacy.generation,
+                generated_at: legacy.generated_at,
+                entries: legacy.entries,
+                emergency: Vec::new(),
+            }
+        }
+    };
     if payload.generation != generation {
         return Err(IntegrityError::WrongContext.into());
     }
-    if payload.entries.len() > MAX_ENTRIES {
+    if payload.entries.len() > MAX_ENTRIES
+        || payload.emergency.len() > crate::emergency::MAX_WATCH_ENTRIES
+    {
         return Err(Error::InvalidFormat("companion payload"));
     }
     Ok(payload)
@@ -739,6 +771,7 @@ mod tests {
             generation: 7,
             generated_at: 1_790_000_000,
             entries: vec![a, b],
+            emergency: Vec::new(),
         }
     }
 
@@ -1096,6 +1129,109 @@ mod tests {
         assert!(entry(&p, "Note TOTP").fields.is_empty());
         let all = build_payload(&mut repo, 1, NOW, &[]).unwrap();
         assert_eq!(all.entries.len(), 3);
+    }
+
+    // Emergency sheet (OP-40).
+
+    fn emergency_code(v: &Vault, title: &str) -> Item {
+        let mut it = new_item(ItemType::AccessCode, v.id, title);
+        set(&mut it, "code", concealed("1111"));
+        set(
+            &mut it,
+            "place",
+            FieldValue::Location(Location {
+                label: "Maison".into(),
+                address: None,
+                lat: 45.76,
+                lon: 4.83,
+                radius_m: 100,
+                suggest_nearby: false,
+            }),
+        );
+        set(&mut it, "alarm_code", concealed("4321"));
+        set(&mut it, "instructions", text("Porte bleue"));
+        it.set_emergency(true);
+        it.set_emergency_fields(&["alarm_code".into()]);
+        it
+    }
+
+    #[test]
+    fn payload_carries_the_emergency_sheet_with_marked_fields_only() {
+        let (mut repo, v) = fixture();
+        let hidden = repo.create_vault(vault_meta("Masqué")).unwrap();
+        let mut reprompt = emergency_code(&v, "Redemander");
+        reprompt.reprompt = true;
+        let mut trashed = emergency_code(&v, "Corbeille");
+        trashed.trashed_at = Some(NOW);
+        let mut unmarked = emergency_code(&v, "Pas urgence");
+        unmarked.set_emergency(false);
+        save(
+            &mut repo,
+            &v,
+            vec![emergency_code(&v, "Maison"), reprompt, trashed, unmarked],
+        );
+        save(&mut repo, &hidden, vec![emergency_code(&hidden, "Cachée")]);
+        let p = build_payload(&mut repo, 3, NOW, &[hidden.id]).unwrap();
+        // Not on_watch: absent from the entries, present on the sheet.
+        assert!(p.entries.is_empty());
+        let titles: Vec<_> = p.emergency.iter().map(|e| e.title.as_str()).collect();
+        assert_eq!(titles, vec!["Maison"]);
+        assert_eq!(
+            fields(&p.emergency[0]),
+            vec![("Code de l'alarme", "4321", CompanionFieldKind::Concealed)]
+        );
+        let sheet = crate::emergency::sheet(&mut repo, &[], 10).unwrap();
+        let titles: Vec<_> = sheet.iter().map(|e| e.title.as_str()).collect();
+        assert_eq!(titles, vec!["Cachée", "Maison"]);
+    }
+
+    #[test]
+    fn emergency_round_trip_and_cap() {
+        let (mut repo, v) = fixture();
+        let items: Vec<Item> = (0..25)
+            .map(|i| emergency_code(&v, &format!("Code {i:02}")))
+            .collect();
+        save(&mut repo, &v, items);
+        let p = build_payload(&mut repo, 9, NOW, &[]).unwrap();
+        assert_eq!(p.emergency.len(), crate::emergency::MAX_WATCH_ENTRIES);
+        assert_eq!(p.emergency[0].title, "Code 00");
+        let sk = HybridKemSecret::generate().unwrap();
+        let sealed = seal_payload(&p, &sk.public().unwrap()).unwrap();
+        assert_eq!(open_payload(&sk, &sealed).unwrap(), p);
+    }
+
+    #[test]
+    fn legacy_payload_without_emergency_still_opens() {
+        #[derive(Serialize)]
+        struct Old<'a> {
+            generation: u64,
+            generated_at: i64,
+            entries: &'a [CompanionEntry],
+        }
+        let sk = HybridKemSecret::generate().unwrap();
+        let p = sample_payload();
+        let fp = fingerprint(&sk.public().unwrap());
+        let key = SymmetricKey::generate().unwrap();
+        let envelope =
+            kem::wrap_key_labeled(&sk.public().unwrap(), &key, KEM_LABEL, &kem_context(&fp))
+                .unwrap();
+        let plain = postcard::to_allocvec(&Old {
+            generation: p.generation,
+            generated_at: p.generated_at,
+            entries: &p.entries,
+        })
+        .unwrap();
+        let blob = seal(
+            &key,
+            BlobKind::Companion,
+            &blob_aad(p.generation, &fp),
+            &plain,
+        )
+        .unwrap();
+        let sealed = [&MAGIC[..], &p.generation.to_be_bytes(), &envelope, &blob].concat();
+        let opened = open_payload(&sk, &sealed).unwrap();
+        assert_eq!(opened, p);
+        assert!(opened.emergency.is_empty());
     }
 
     #[test]

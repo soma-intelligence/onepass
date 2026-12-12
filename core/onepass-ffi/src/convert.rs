@@ -566,7 +566,8 @@ fn count(n: usize) -> u32 {
 fn visible_tags(tags: &[String]) -> Vec<String> {
     tags.iter()
         .filter(|t| {
-            *t != TRAVEL_HIDDEN_TAG
+            !onepass_core::model::is_emergency_tag(t)
+                && *t != TRAVEL_HIDDEN_TAG
                 && *t != TRAVEL_GUARD_TAG
                 && *t != ICON_CATEGORY_TAG
                 && !onepass_core::duplicates::is_distinct_tag(t)
@@ -617,6 +618,8 @@ pub(crate) fn item_to_ffi(i: &Item) -> FfiItem {
         travel_guard: i.travel_guarded(),
         icon_category: i.icon_category(),
         custom_icon_id: i.custom_icon.as_ref().map(|c| id_hex(c.id)),
+        emergency: i.is_emergency(),
+        emergency_fields: i.emergency_fields(),
     }
 }
 
@@ -662,6 +665,7 @@ pub(crate) fn summary(i: &Item) -> FfiItemSummary {
         uses: i.use_count(),
         last_use_at: i.last_used_at().map(ts),
         custom_icon_id: i.custom_icon.as_ref().map(|c| id_hex(c.id)),
+        emergency: i.is_emergency(),
     }
 }
 
@@ -783,6 +787,8 @@ pub(crate) fn item_to_core(
     item.set_travel_hidden(f.travel_hidden);
     item.set_travel_guarded(f.travel_guard);
     item.set_icon_category(f.icon_category);
+    item.set_emergency(f.emergency);
+    item.set_emergency_fields(&f.emergency_fields);
     if let Some(s) = stored {
         item.tags.extend(
             s.tags
@@ -877,6 +883,8 @@ mod tests {
             travel_guard: false,
             icon_category: true,
             custom_icon_id: None,
+            emergency: false,
+            emergency_fields: vec![],
         }
     }
 
@@ -914,6 +922,36 @@ mod tests {
         assert!(s.icon_category);
         assert_eq!(s.color.as_deref(), Some("teal"));
         assert_eq!(s.tags, vec!["travail".to_string()]);
+    }
+
+    #[test]
+    fn emergency_marks_round_trip_hidden_from_tags() {
+        let now = OffsetDateTime::from_unix_timestamp(1_790_000_100).unwrap();
+        let mut f = ffi_item(vec![section("main")], vec![]);
+        f.emergency = true;
+        f.emergency_fields = vec!["code".into(), "code".into(), "notes".into()];
+        let core = item_to_core(&f, &Kept::new(None, true), now).unwrap();
+        assert!(core.is_emergency());
+        assert_eq!(
+            core.emergency_fields(),
+            vec!["code".to_string(), "notes".to_string()]
+        );
+        let back = item_to_ffi(&core);
+        assert!(back.emergency);
+        assert_eq!(
+            back.emergency_fields,
+            vec!["code".to_string(), "notes".to_string()]
+        );
+        assert_eq!(back.tags, vec!["travail".to_string()]);
+        assert!(summary(&core).emergency);
+        assert_eq!(summary(&core).tags, vec!["travail".to_string()]);
+        // Turned off from Swift: both the tag and the marks go.
+        let mut off = back.clone();
+        off.emergency = false;
+        off.emergency_fields = vec![];
+        let core = item_to_core(&off, &Kept::new(Some(&core), true), now).unwrap();
+        assert!(!core.is_emergency());
+        assert!(core.emergency_fields().is_empty());
     }
 
     #[test]

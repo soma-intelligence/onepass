@@ -21,8 +21,9 @@ pub use field::{
     PasswordHistoryEntry, Section, SshKeyValue,
 };
 pub use item::{
-    ICON_CATEGORY_TAG, Item, ItemUrl, Location, LoginMethod, MatchRule, PENDING_TAG, PRIVACY_TAG,
-    PROFILE_TAG, Provider, TRAVEL_GUARD_TAG, TRAVEL_HIDDEN_TAG, WEAK_BY_SITE_TAG,
+    EMERGENCY_FIELD_TAG_PREFIX, EMERGENCY_TAG, ICON_CATEGORY_TAG, Item, ItemUrl, Location,
+    LoginMethod, MatchRule, PENDING_TAG, PRIVACY_TAG, PROFILE_TAG, Provider, TRAVEL_GUARD_TAG,
+    TRAVEL_HIDDEN_TAG, WEAK_BY_SITE_TAG, is_emergency_tag,
 };
 pub use key_use::{
     KEY_USE_TTL_DAYS, KeyUse, KeyUseAction, KeyUseChannel, KeyUseInput, KeyUseTrailer,

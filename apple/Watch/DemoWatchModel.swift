@@ -10,6 +10,15 @@
     @Observable
     final class DemoWatchModel: WatchEntriesModel {
         let entries: [FfiCompanionEntry]
+        let emergency: [FfiCompanionEntry] = [
+            FfiCompanionEntry(
+                itemId: "demo-alarm", vaultId: "demo", itemType: .accessCode,
+                title: "Maison", subtitle: "", hasTotp: false,
+                fields: [
+                    FfiCompanionField(label: "Code de l'alarme", value: "4821", kind: .concealed),
+                    FfiCompanionField(label: "Instructions", value: "Boîtier derrière la porte", kind: .text),
+                ])
+        ]
         let state: WatchVaultState = .ready
 
         /// Fake RFC 4648 seed, demo only.

@@ -86,6 +86,17 @@ pub const TRAVEL_GUARD_TAG: &str = "onepass:travel-guard";
 /// Tag of an item whose icon is its category artwork rather than its site's
 /// favicon (spec 2026-11-13, item editor in cards).
 pub const ICON_CATEGORY_TAG: &str = "onepass:icon-category";
+/// Tag of an item on the emergency sheet (spec 2026-12-04, OP-40).
+pub const EMERGENCY_TAG: &str = "onepass:emergency";
+/// Prefix of the tags naming the fields shown on the emergency sheet, one
+/// tag per field: `onepass:emergency-field:<field id>`.
+pub const EMERGENCY_FIELD_TAG_PREFIX: &str = "onepass:emergency-field:";
+
+/// True for the reserved emergency tags (`EMERGENCY_TAG` and the field
+/// marks): never listed as user tags.
+pub fn is_emergency_tag(tag: &str) -> bool {
+    tag == EMERGENCY_TAG || tag.starts_with(EMERGENCY_FIELD_TAG_PREFIX)
+}
 
 /// Add `tag` once when `on`, remove every copy otherwise.
 fn set_tag(tags: &mut Vec<String>, tag: &str, on: bool) {
@@ -203,6 +214,47 @@ impl Item {
     /// Add or remove `ICON_CATEGORY_TAG` (never twice).
     pub fn set_icon_category(&mut self, on: bool) {
         set_tag(&mut self.tags, ICON_CATEGORY_TAG, on);
+    }
+
+    /// Carries `EMERGENCY_TAG`: on the emergency sheet.
+    pub fn is_emergency(&self) -> bool {
+        self.tags.iter().any(|t| t == EMERGENCY_TAG)
+    }
+
+    /// Add or remove `EMERGENCY_TAG` (never twice). The field marks stay:
+    /// turning the sheet back on finds them again.
+    pub fn set_emergency(&mut self, on: bool) {
+        set_tag(&mut self.tags, EMERGENCY_TAG, on);
+    }
+
+    /// The ids of the fields marked for the emergency sheet, in tag order,
+    /// without duplicates.
+    pub fn emergency_fields(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for id in self
+            .tags
+            .iter()
+            .filter_map(|t| t.strip_prefix(EMERGENCY_FIELD_TAG_PREFIX))
+        {
+            if !id.is_empty() && !out.iter().any(|o| o == id) {
+                out.push(id.to_owned());
+            }
+        }
+        out
+    }
+
+    /// Replace the field marks by `ids` (empty and repeated ids dropped).
+    pub fn set_emergency_fields(&mut self, ids: &[String]) {
+        self.tags
+            .retain(|t| !t.starts_with(EMERGENCY_FIELD_TAG_PREFIX));
+        let mut seen: Vec<&str> = Vec::new();
+        for id in ids {
+            if id.is_empty() || seen.contains(&id.as_str()) {
+                continue;
+            }
+            seen.push(id);
+            self.tags.push(format!("{EMERGENCY_FIELD_TAG_PREFIX}{id}"));
+        }
     }
 
     /// First field with this id, searching sections in order.
@@ -330,6 +382,49 @@ mod tests {
             key_uses: KeyUseTrailer::default(),
             agent_policy: AgentPolicySlot::None,
         }
+    }
+
+    #[test]
+    fn emergency_tag_toggles_once_and_keeps_field_marks() {
+        let mut item = sample_login();
+        assert!(!item.is_emergency());
+        item.set_emergency(true);
+        item.set_emergency(true);
+        assert!(item.is_emergency());
+        assert_eq!(item.tags.iter().filter(|t| *t == EMERGENCY_TAG).count(), 1);
+        item.set_emergency_fields(&["username".into()]);
+        item.set_emergency(false);
+        assert!(!item.is_emergency());
+        assert_eq!(item.emergency_fields(), vec!["username".to_string()]);
+    }
+
+    #[test]
+    fn emergency_fields_replace_dedupe_and_skip_empty() {
+        let mut item = sample_login();
+        item.set_emergency_fields(&[
+            "username".into(),
+            String::new(),
+            "password".into(),
+            "username".into(),
+        ]);
+        assert_eq!(
+            item.emergency_fields(),
+            vec!["username".to_string(), "password".to_string()]
+        );
+        item.set_emergency_fields(&["otp".into()]);
+        assert_eq!(item.emergency_fields(), vec!["otp".to_string()]);
+        assert!(item.tags.contains(&"dev".to_string()));
+        item.set_emergency_fields(&[]);
+        assert!(item.emergency_fields().is_empty());
+        assert!(!item.tags.iter().any(|t| is_emergency_tag(t)));
+    }
+
+    #[test]
+    fn emergency_tags_are_reserved() {
+        assert!(is_emergency_tag(EMERGENCY_TAG));
+        assert!(is_emergency_tag("onepass:emergency-field:pin"));
+        assert!(!is_emergency_tag("emergency"));
+        assert!(!is_emergency_tag("onepass:travel-hidden"));
     }
 
     #[test]

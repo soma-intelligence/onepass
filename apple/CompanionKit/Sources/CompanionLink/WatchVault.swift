@@ -17,6 +17,8 @@ public enum WatchVaultState: Equatable, Sendable {
 @MainActor
 public protocol WatchEntriesModel: AnyObject, Observable {
     var entries: [FfiCompanionEntry] { get }
+    /// The emergency sheet the phone sent (OP-40), read-only. Empty while closed.
+    var emergency: [FfiCompanionEntry] { get }
     var state: WatchVaultState { get }
     func code(for itemID: String, at date: Date) -> FfiTotpCode?
 }
@@ -28,6 +30,7 @@ public protocol WatchEntriesModel: AnyObject, Observable {
 @Observable
 public final class WatchVault: WatchEntriesModel {
     public private(set) var entries: [FfiCompanionEntry] = []
+    public private(set) var emergency: [FfiCompanionEntry] = []
     public private(set) var state: WatchVaultState = .closed
 
     /// The approval messages from the iPhone (OP-42), handed to the approval model.
@@ -285,12 +288,14 @@ public final class WatchVault: WatchEntriesModel {
     private func open(_ opened: CompanionVault) {
         vault = opened
         entries = opened.entries()
+        emergency = opened.emergencyEntries()
         state = .ready
     }
 
     private func close(to newState: WatchVaultState) {
         vault = nil
         entries = []
+        emergency = []
         state = newState
     }
 }

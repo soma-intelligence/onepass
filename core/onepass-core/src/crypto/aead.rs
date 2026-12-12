@@ -61,6 +61,9 @@ pub enum BlobKind {
     /// The Guarded Kit's guard and locator, kept for the devices under a
     /// key of the account keyset (`guarded_kit::params`).
     GuardKeep = 23,
+    /// A temporary share link's snapshot, sealed under the key of its
+    /// link fragment (`crate::link_share`, OP-40).
+    LinkShare = 24,
 }
 
 /// Context a blob is bound to. Opening under any other context fails.
@@ -325,6 +328,7 @@ mod tests {
             (BlobKind::GuardShare, 21),
             (BlobKind::GuardLocator, 22),
             (BlobKind::GuardKeep, 23),
+            (BlobKind::LinkShare, 24),
         ];
         for (kind, code) in all {
             assert_eq!(kind as u8, code);

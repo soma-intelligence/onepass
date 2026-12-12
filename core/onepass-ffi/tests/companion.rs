@@ -144,3 +144,51 @@ fn locked_session_errors() {
         Err(OnePassError::Locked)
     ));
 }
+
+#[test]
+fn emergency_sheet_shows_marked_fields_in_app_and_on_the_watch() {
+    let fx = fx();
+    let item = save_login(&fx, false, false);
+    // Not on the sheet yet.
+    assert!(fx.session.emergency_sheet(vec![]).unwrap().is_empty());
+    fx.session
+        .set_emergency(
+            item.vault_id.clone(),
+            item.id.clone(),
+            true,
+            vec!["username".into(), "totp".into()],
+        )
+        .unwrap();
+    let back = fx
+        .session
+        .item(item.vault_id.clone(), item.id.clone())
+        .unwrap();
+    assert!(back.emergency);
+    assert!(back.tags.iter().all(|t| !t.starts_with("onepass:")));
+    let sheet = fx.session.emergency_sheet(vec![]).unwrap();
+    assert_eq!(sheet.len(), 1);
+    // The username only: a one-time code seed is never on the sheet.
+    assert_eq!(sheet[0].fields.len(), 1);
+    assert_eq!(sheet[0].fields[0].value, "camille@exemple.fr");
+    assert!(!sheet[0].has_totp);
+    // Hidden vaults are left out.
+    assert!(
+        fx.session
+            .emergency_sheet(vec![fx.vault_id.clone()])
+            .unwrap()
+            .is_empty()
+    );
+    let key = companion_generate_key().unwrap();
+    let sealed = fx
+        .session
+        .companion_payload(key.public.clone(), 1, 1_000, vec![])
+        .unwrap();
+    let vault = CompanionVault::open(key.secret, sealed).unwrap();
+    assert!(vault.entries().is_empty());
+    assert_eq!(vault.emergency_entries(), sheet);
+    // Off: the sheet empties.
+    fx.session
+        .set_emergency(item.vault_id, item.id, false, vec![])
+        .unwrap();
+    assert!(fx.session.emergency_sheet(vec![]).unwrap().is_empty());
+}

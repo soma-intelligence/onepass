@@ -887,6 +887,99 @@ async function dropDelete(c: Ctx): Promise<Response> {
   return empty(204);
 }
 
+// ------------------------------------------------------- temporary share links
+
+/** Largest sealed link (OP-40, spec 2026-12-04). */
+export const LINK_MAX = 16 * 1024;
+/** PUT body header: owner hash (32), ttl seconds (u32 BE), open limit (u8). */
+export const LINK_HEADER = 37;
+/** Status body: opens (u8), open limit (u8), expires_at (i64 BE, unix seconds), state (u8). */
+export const LINK_STATES = ["active", "expired", "used_up", "revoked"] as const;
+
+function linkId(c: Ctx): Arg {
+  return a.bytea(unhex(c.groups[0]));
+}
+
+/** An owner token body: exactly 32 bytes. */
+function ownerToken(c: Ctx): Uint8Array {
+  if (c.body.length !== 32) throw new Refusal("malformed");
+  return c.body;
+}
+
+async function linkPut(c: Ctx): Promise<Response> {
+  if (c.body.length <= LINK_HEADER) throw new Refusal("malformed");
+  const view = new DataView(c.body.buffer, c.body.byteOffset, c.body.byteLength);
+  const ownerHash = c.body.slice(0, 32);
+  const ttl = view.getUint32(32);
+  const maxOpens = view.getUint8(36);
+  const data = c.body.slice(LINK_HEADER);
+  if (ttl > 0x7fffffff) throw new Refusal("malformed");
+  const ipk = await c.ipKey();
+  const rows = await call(c.deps.db, "link_put", [
+    linkId(c),
+    a.bytea(ownerHash),
+    a.bytea(data),
+    a.integer(ttl),
+    a.smallint(maxOpens),
+    a.bytea(ipk),
+  ]);
+  if (rows[0]?.status === "conflict") return empty(409);
+  const refused = inBand(rows[0]);
+  if (refused) throw refused;
+  return empty(204);
+}
+
+/** 200 with the sealed bytes (opens and limit in headers); 404 once the link is dead. */
+async function linkOpen(c: Ctx): Promise<Response> {
+  requireEmpty(c);
+  const ipk = await c.ipKey();
+  const rows = await call(c.deps.db, "link_open", [linkId(c), a.bytea(ipk)]);
+  const refused = inBand(rows[0]);
+  if (refused) throw refused;
+  const data = rows[0].data;
+  if (!(data instanceof Uint8Array)) throw new Refusal("retry");
+  return new Response(data as BodyInit, {
+    status: 200,
+    headers: {
+      "content-type": "application/octet-stream",
+      "x-onepass-opens": String(rows[0].opens),
+      "x-onepass-max-opens": String(rows[0].max_opens),
+      ...NO_STORE,
+    },
+  });
+}
+
+async function linkStatus(c: Ctx): Promise<Response> {
+  const token = ownerToken(c);
+  const ipk = await c.ipKey();
+  const rows = await call(c.deps.db, "link_status", [linkId(c), a.bytea(token), a.bytea(ipk)]);
+  const refused = inBand(rows[0]);
+  if (refused) throw refused;
+  const row = rows[0];
+  const state = LINK_STATES.indexOf(row.state as (typeof LINK_STATES)[number]);
+  const expires = row.expires_at instanceof Date ? row.expires_at.getTime() : NaN;
+  if (state < 0 || !Number.isFinite(expires)) throw new Refusal("retry");
+  const out = new Uint8Array(11);
+  const view = new DataView(out.buffer);
+  view.setUint8(0, Number(row.opens));
+  view.setUint8(1, Number(row.max_opens));
+  view.setBigInt64(2, BigInt(Math.floor(expires / 1000)));
+  view.setUint8(10, state);
+  return new Response(out as BodyInit, {
+    status: 200,
+    headers: { "content-type": "application/octet-stream", ...NO_STORE },
+  });
+}
+
+async function linkRevoke(c: Ctx): Promise<Response> {
+  const token = ownerToken(c);
+  const ipk = await c.ipKey();
+  const rows = await call(c.deps.db, "link_revoke", [linkId(c), a.bytea(token), a.bytea(ipk)]);
+  const refused = inBand(rows[0]);
+  if (refused) throw refused;
+  return empty(204);
+}
+
 const MAX = proto.COMMIT_BODY_MAX;
 /** No body at all: every GET and DELETE. */
 const NONE = 0;
@@ -1035,6 +1128,38 @@ const ROUTES: Route[] = [
     query: "none",
     maxBody: NONE,
     run: dropDelete,
+  },
+  {
+    method: "PUT",
+    re: new RegExp(`^/v1/links/${H}$`),
+    auth: "none",
+    query: "none",
+    maxBody: LINK_HEADER + LINK_MAX,
+    run: linkPut,
+  },
+  {
+    method: "POST",
+    re: new RegExp(`^/v1/links/${H}/open$`),
+    auth: "none",
+    query: "none",
+    maxBody: NONE,
+    run: linkOpen,
+  },
+  {
+    method: "POST",
+    re: new RegExp(`^/v1/links/${H}/status$`),
+    auth: "none",
+    query: "none",
+    maxBody: 32,
+    run: linkStatus,
+  },
+  {
+    method: "POST",
+    re: new RegExp(`^/v1/links/${H}/revoke$`),
+    auth: "none",
+    query: "none",
+    maxBody: 32,
+    run: linkRevoke,
   },
 ];
 

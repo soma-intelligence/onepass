@@ -31,7 +31,7 @@ struct WatchRootView: View {
                 message: "watchRootView.markItemsOnApple"
             )
         case .ready:
-            if model.entries.isEmpty {
+            if model.entries.isEmpty, model.emergency.isEmpty {
                 WatchMessageView(
                     systemImage: "applewatch",
                     message: "watchRootView.markItemsOnApple"
