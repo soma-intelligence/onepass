@@ -4,7 +4,7 @@ Idées validées par le fondateur mais pas encore planifiées. Chacune passera p
 
 ## Transfert sans fil vers un appareil hors écosystème Apple
 
-Noté le 2026-10-26. Pas commencé.
+Noté le 2026-10-26. Phase 1 faite le 2026-12-04 (OP-18) : envoi d'éléments par QR codes chiffrés, lus par une page web statique ou `onepass transfer open`, sans service Apple ni serveur ; spec `docs/superpowers/specs/2026-12-04-wireless-transfer-design.md`. Le transfert du coffre complet décrit ci-dessous reste à faire.
 
 **Besoin.** Ouvrir OnePass sur un appareil qui n'est pas Apple (PC Windows, Linux, Android) et y faire arriver ses données en sans fil, directement depuis un appareil Apple déjà connecté. iCloud n'est pas disponible sur ces appareils.
 

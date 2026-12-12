@@ -88,7 +88,7 @@ pub fn csv_plaintext(vaults: &[ArchivedVault]) -> Result<Zeroizing<Vec<u8>>> {
 
 /// Plain text of a value, `None` when empty or not exportable (files keep
 /// their name, locations are dropped).
-fn plain(v: &FieldValue) -> Option<Zeroizing<String>> {
+pub(crate) fn plain(v: &FieldValue) -> Option<Zeroizing<String>> {
     let s = match v {
         FieldValue::Text(s)
         | FieldValue::Url(s)

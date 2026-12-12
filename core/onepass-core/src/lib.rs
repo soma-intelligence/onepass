@@ -55,6 +55,7 @@ pub mod store;
 pub mod sync;
 pub mod synchome;
 pub mod totp;
+pub mod transfer_link;
 pub mod trust;
 pub mod vault;
 pub mod vaultlist;

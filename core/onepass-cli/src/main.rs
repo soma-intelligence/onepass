@@ -32,6 +32,7 @@ use commands::item::ItemCmd;
 use commands::mcp::McpCmd;
 use commands::ssh_agent::SshAgentArgs;
 use commands::ssh_key::SshKeyCmd;
+use commands::transfer::TransferCmd;
 use commands::travel::TravelCmd;
 use commands::vault::VaultCmd;
 use commands::watchtower::WatchtowerArgs;
@@ -75,6 +76,9 @@ enum Command {
     Read { reference: String },
     /// Generate a password, passphrase or PIN (no account needed).
     Generate(GenerateArgs),
+    /// Open a Cleon transfer link read on standard input (no account needed).
+    #[command(subcommand)]
+    Transfer(TransferCmd),
     /// Print the current one-time code of an item.
     Totp {
         /// Item id or title.
@@ -164,6 +168,7 @@ fn run(cli: Cli) -> Result<(), CliError> {
     };
     let command = match cli.command {
         Command::Generate(args) => return commands::generate::run(&detached, args),
+        Command::Transfer(c) => return commands::transfer::run(&detached, c),
         // No data directory, no banner: the relay asks the app.
         Command::Approve { args } => {
             let code = commands::approve::exec(&args);
@@ -208,7 +213,9 @@ fn run(cli: Cli) -> Result<(), CliError> {
         Command::Wifi(c) => commands::wifi::run(&ctx, c),
         Command::Guard(c) => commands::guard::run(&ctx, c),
         Command::Rotate(a) => commands::rotate::run(&ctx, a),
-        Command::Generate(_) | Command::Approve { .. } => unreachable!("handled above"),
+        Command::Generate(_) | Command::Transfer(_) | Command::Approve { .. } => {
+            unreachable!("handled above")
+        }
     }
 }
 
