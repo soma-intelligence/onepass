@@ -1410,6 +1410,9 @@ struct OnboardingFlow: View {
                 #else
                 if showIntro {
                     OnboardingIntro(finish: finishIntro).transition(.opacity)
+                } else if model.step == .welcome {
+                    // The sign-in screen: full bleed, one action, the other ways in a sheet.
+                    WelcomeScreen(model: model).transition(.opacity)
                 } else {
                     PhoneOnboardingLayout(model: model).transition(.opacity)
                 }
