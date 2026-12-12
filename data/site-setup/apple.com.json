@@ -1,0 +1,7 @@
+{
+  "domain": "apple.com",
+  "setup_totp": {
+    "url": "https://account.apple.com/account/manage",
+    "steps": []
+  }
+}

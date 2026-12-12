@@ -1,0 +1,7 @@
+{
+  "domain": "dropbox.com",
+  "setup_totp": {
+    "url": "https://www.dropbox.com/account/security",
+    "steps": []
+  }
+}

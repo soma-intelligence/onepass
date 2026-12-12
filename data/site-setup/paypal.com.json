@@ -1,0 +1,7 @@
+{
+  "domain": "paypal.com",
+  "setup_totp": {
+    "url": "https://www.paypal.com/myaccount/security/",
+    "steps": []
+  }
+}

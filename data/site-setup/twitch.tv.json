@@ -1,0 +1,7 @@
+{
+  "domain": "twitch.tv",
+  "setup_totp": {
+    "url": "https://www.twitch.tv/settings/security",
+    "steps": []
+  }
+}

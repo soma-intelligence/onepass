@@ -1,0 +1,7 @@
+{
+  "domain": "amazon.com",
+  "setup_totp": {
+    "url": "https://www.amazon.com/a/settings/approval",
+    "steps": []
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "domain": "cloudflare.com",
+  "setup_totp": {
+    "url": "https://dash.cloudflare.com/profile/authentication",
+    "steps": []
+  }
+}
