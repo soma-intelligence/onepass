@@ -1,4 +1,6 @@
 #!/bin/bash
+# eif_url, realm_id, table and key_id come from Terraform's templatefile.
+# shellcheck disable=SC2154
 # Parent instance: fetch the published EIF, check its measurement, run the
 # enclave and proxy vsock <-> 443. The enclave holds TLS, the realm and the
 # journal (kept on the parent disk, sealed under the state key, so the parent
