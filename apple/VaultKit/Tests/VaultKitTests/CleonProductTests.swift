@@ -202,7 +202,11 @@ struct CleonProductTests {
         let renewable = subscriptions.compactMap { $0["productID"] as? String }
         #expect(groups.count == 1, "one subscription group, so an upgrade replaces the plan instead of adding one")
         #expect(Set(oneTime) == Set(CleonProduct.allCases.filter { $0.kind == .lifetime }.map(\.rawValue)))
-        #expect(Set(renewable) == Set(CleonProduct.allCases.filter { $0.kind != .lifetime }.map(\.rawValue)))
+        // Soma One's subscriptions share the group (OP-2): one plan at a time across Cléon and Soma One.
+        #expect(
+            Set(renewable)
+                == Set(CleonProduct.allCases.filter { $0.kind != .lifetime }.map(\.rawValue))
+                .union(SomaOneProduct.allCases.map(\.rawValue)))
         // Famille ranks above Pro in the group (level 1 is the highest).
         func level(_ product: CleonProduct) -> Int? {
             subscriptions.first { $0["productID"] as? String == product.rawValue }?["groupNumber"] as? Int
@@ -215,6 +219,7 @@ struct CleonProductTests {
         // A free trial exists only where the app may word one (annual products).
         for subscription in subscriptions {
             let id = try #require(subscription["productID"] as? String)
+            if SomaOneProduct(rawValue: id) != nil { continue }
             let product = try #require(CleonProduct(rawValue: id))
             if subscription["introductoryOffer"] is [String: Any] {
                 #expect(product.hasTrial, "\(id) has a trial the paywall does not expect")

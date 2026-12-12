@@ -20,7 +20,7 @@ struct PasskeyMigrationTests {
              "passkey":{"credentialId":"AQIDBA","rpId":"atlas-fictif.fr","userName":"camille"}}},
           {"uuid":"b1","state":"active","categoryUuid":"001",
            "overview":{"title":"Exemple Borée","url":"https://boree-fictif.fr"},
-           "details":{"passkey":{"credentialId":"AQIDBA","privateKey":"AQIDBAUG","rpId":"boree-fictif.fr"}}},
+           "details":{"passkey":{"credentialId":"AQIDBA","privateKey":"MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgpCI7ScB6Q0aGhvV2LRZyqsyjSMSulOD0bZzTPCDLoduhRANCAARRuxaauY6DfxjDPU3_MV-VnzsXtfU7zSsFmbbP6khJ4MWJXACddTC9k53AZeRS_Dwq92y4HgadJ7NKHEuf3fI1","rpId":"boree-fictif.fr"}}},
           {"uuid":"c1","state":"active","categoryUuid":"001",
            "overview":{"title":"Exemple Cyan","urls":[{"url":"cyan-fictif.fr"}]},
            "details":{"sections":[{"fields":[{"id":"pk","value":{"Passkey":[{"credentialId":"AQID","username":"cam"}]}}]}]}},
