@@ -50,6 +50,10 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
     private(set) var lastAutoError: String?
     /// How many usual places are known (Réglages).
     private(set) var usualCount = 0
+    /// Travel Mode as last seen by this object (the session's own state, kept while locked).
+    var travelActive: Bool { places.travelActive }
+    /// After every save: the trips or the Travel Mode state may have changed (the Live Activity).
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
     /// The clock of every planner call (`-travel-now` in DEBUG).
     @ObservationIgnored var now: () -> Date = { .now }
@@ -444,6 +448,7 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
 
     private func save() {
         trips = places.trips
+        defer { onChange?() }
         guard loaded else {
             Self.log.notice("travel places not read yet: not saved")
             return

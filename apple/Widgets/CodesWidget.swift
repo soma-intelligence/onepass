@@ -48,7 +48,7 @@ struct CodesWidgetView: View {
         case .accessoryRectangular:
             if let first = shown.first { accessory(first) }
         case .systemSmall:
-            if let first = shown.first { small(first, more: all.count - 1) }
+            if let first = shown.first { CodeSmallView(codes: first, date: entry.date) }
         default:
             VStack(alignment: .leading, spacing: family == .systemLarge ? 10 : 6) {
                 ForEach(shown) { codes in
@@ -60,40 +60,6 @@ struct CodesWidgetView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-    }
-
-    private func small(_ codes: GlanceCodes, more: Int) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                GlanceTile(item: codes.item, size: 20)
-                Text(codes.item.title)
-                    .font(.caption.weight(.medium))
-                    .lineLimit(1)
-                    .privacySensitive()
-            }
-            Spacer(minLength: 0)
-            if let code = codes.code(at: entry.date) {
-                Text(CodeFormat.grouped(code.code))
-                    .font(.title2.monospacedDigit().weight(.semibold))
-                    .minimumScaleFactor(0.7)
-                    .lineLimit(1)
-                    .privacySensitive()
-                Text(timerInterval: entry.date...code.end, countsDown: true)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("widgets.openOnepassToRefresh")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            if more > 0 {
-                Text("widgets.more \(more)")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .widgetURL(codes.item.link.url)
     }
 
     private func accessory(_ codes: GlanceCodes) -> some View {
@@ -121,4 +87,88 @@ struct CodesWidgetView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .widgetURL(codes.item.link.url)
     }
+}
+
+/// The small "Code" widget, variant B of the approved mockup: the tile and title, the code in
+/// large digits that roll when it changes, then a countdown ring and the time left.
+struct CodeSmallView: View {
+    let codes: GlanceCodes
+    let date: Date
+    @Environment(\.isLuminanceReduced) private var luminanceReduced
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                GlanceTile(item: codes.item, size: 22)
+                Text(codes.item.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                    .privacySensitive()
+            }
+            Spacer(minLength: 0)
+            if let code = codes.code(at: date) {
+                Text(CodeFormat.grouped(code.code))
+                    .font(.system(size: 30, weight: .medium).monospacedDigit())
+                    .tracking(1)
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                    .privacySensitive()
+                    .contentTransition(rollsDigits ? .numericText() : .identity)
+                    .animation(rollsDigits ? .spring(duration: 0.45, bounce: 0.3) : nil, value: code.code)
+                Spacer(minLength: 0)
+                HStack(spacing: 8) {
+                    CodeCountdownRing(code: code)
+                    Text(timerInterval: date...code.end, countsDown: true)
+                        .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text("widgets.openOnepassToRefresh")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .invalidatableContent()
+        .widgetURL(codes.item.link.url)
+    }
+
+    /// Digits roll between entries, except in Always-On and with Reduce Motion.
+    private var rollsDigits: Bool { !luminanceReduced && !reduceMotion }
+}
+
+/// The 22 pt ring that empties over the code's period, by itself between entries.
+struct CodeCountdownRing: View {
+    let code: GlanceCode
+
+    var body: some View {
+        ProgressView(timerInterval: code.start...code.end, countsDown: true) {
+            EmptyView()
+        } currentValueLabel: {
+            EmptyView()
+        }
+        .progressViewStyle(.circular)
+        .tint(Color(red: 0x58 / 255, green: 0x56 / 255, blue: 0xD6 / 255))
+        .frame(width: 22, height: 22)
+        .accessibilityHidden(true)
+    }
+}
+
+#Preview("Code", as: .systemSmall) {
+    CodesWidget()
+} timeline: {
+    let now = Date.now
+    let item = GlanceItem(
+        vaultID: String(repeating: "a", count: 32), itemID: String(repeating: "b", count: 32), title: "GitHub",
+        symbol: "chevron.left.forwardslash.chevron.right", tint: GlanceTint(red: 0.09, green: 0.09, blue: 0.09))
+    let codes = ["482913", "307554"].enumerated().map { index, code in
+        GlanceCode(start: now.addingTimeInterval(Double(index) * 30), end: now.addingTimeInterval(Double(index + 1) * 30), code: code)
+    }
+    let snapshot = GlanceSnapshot(
+        generatedAt: now, validUntil: now.addingTimeInterval(3_600), favorites: [item],
+        codes: [GlanceCodes(item: item, period: 30, codes: codes)])
+    GlanceEntry(date: now, state: .available(snapshot))
+    GlanceEntry(date: now.addingTimeInterval(30), state: .available(snapshot))
 }

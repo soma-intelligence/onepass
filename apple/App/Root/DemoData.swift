@@ -14,6 +14,8 @@ import UIKit
 /// Nothing touches the real store, settings or keychain: the database lives in a fresh temporary
 /// folder, the settings in their own defaults suite, the Secret Key in an in-memory keychain.
 ///
+/// - `-OnePassDemoOnboarding YES`: no account is made; the onboarding v2 runs on the empty demo
+///   store, with a fictional export on its import step.
 /// - `-OnePassDemoItem <title>`: selects that item once the data is there.
 /// - `-OnePassDebugEdit YES`: also opens its editor.
 /// - `-OnePassDemoLocked YES`: locks once the data is there (lock screen captures).
@@ -202,6 +204,12 @@ extension AppModel {
             return
         }
         let defaults = UserDefaults.standard
+        // `-OnePassDemoOnboarding YES`: the demo store stays empty and the onboarding runs on it,
+        // its import step offering a fictional export (`OnboardingDemoExport`).
+        if defaults.bool(forKey: "OnePassDemoOnboarding") {
+            demoPreparing = false
+            return
+        }
         Task {
             do {
                 _ = try await session.createAccount(
