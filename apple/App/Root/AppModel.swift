@@ -776,6 +776,8 @@ final class AppModel {
     /// A background push (CloudKit or the mailbox's silent wake): one round through the router,
     /// cut at the push budget.
     func silentPush() async -> Bool {
+        // Any push of the private database may be another device's wallpaper (OP-33).
+        HomeWallpaperSync.shared.sync()
         #if os(macOS)
         // A phone's agent order (revoke, suspend, stop) wakes the Mac too: read it now.
         if let coordinator = phoneApprovals.coordinator {
@@ -908,6 +910,8 @@ final class AppModel {
             }
             // The provider may have been turned on or off in the system settings meanwhile.
             Task { await refreshAutoFillStatus() }
+            // At launch and on each return: the newer Accueil wallpaper of the user's devices (OP-33).
+            HomeWallpaperSync.shared.sync()
             #if os(macOS)
             // A browser installed or launched for the first time meanwhile gets its manifest.
             if let browserBridge, browserBridge.isRunning { browserBridge.refreshManifests() }

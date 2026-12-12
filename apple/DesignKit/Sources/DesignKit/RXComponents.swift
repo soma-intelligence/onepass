@@ -122,16 +122,21 @@ public struct RXItemRow<Lead: View>: View {
     let subtitle: Text?
     let value: AnyView?
     let valueColor: Color?
+    /// The trailing value's typography: Body medium for a figure, Footnote for a date (as Apple's
+    /// lists set a timestamp, small and secondary, so it never outweighs the title).
+    var valueTypography: Theme.RX.Typography = .bodyMedium
     let chevron: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(title: Text, subtitle: Text? = nil, value: Text? = nil, valueColor: Color? = nil,
+                valueTypography: Theme.RX.Typography = .bodyMedium,
                 chevron: Bool = false, @ViewBuilder lead: () -> Lead) {
         self.lead = lead()
         self.title = title
         self.subtitle = subtitle
         self.value = value.map { AnyView($0.dbText(maxLines: 1)) }
         self.valueColor = valueColor
+        self.valueTypography = valueTypography
         self.chevron = chevron
     }
 
@@ -156,6 +161,8 @@ public struct RXItemRow<Lead: View>: View {
                     valueView
                 }
                 Spacer(minLength: 0)
+            } else if valueBesideTitle {
+                texts
             } else {
                 texts
                 Spacer(minLength: RX.Space.s)
@@ -170,12 +177,21 @@ public struct RXItemRow<Lead: View>: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// A small value (a date) sits on the title's line, as Mail and Messages set a timestamp: the
+    /// subtitle under them then has the row's whole width, so an address is rarely cut.
+    private var valueBesideTitle: Bool { valueTypography != .bodyMedium && !dynamicTypeSize.isAccessibilitySize }
+
     private var texts: some View {
         VStack(alignment: .leading, spacing: RX.Space.xxs) {
-            title
-                .rxFont(.bodyMedium)
-                .foregroundStyle(RX.Palette.textPrimary.color)
-                .dbText(maxLines: 2)
+            if valueBesideTitle {
+                HStack(alignment: .firstTextBaseline, spacing: RX.Space.s) {
+                    titleView
+                    Spacer(minLength: 0)
+                    valueView
+                }
+            } else {
+                titleView
+            }
             if let subtitle {
                 // Usernames and addresses: one line cut in the middle (UX-TEXT-02), never broken
                 // between two letters; at accessibility sizes the row has room for two.
@@ -188,12 +204,20 @@ public struct RXItemRow<Lead: View>: View {
         }
     }
 
+    private var titleView: some View {
+        title
+            .rxFont(.bodyMedium)
+            .foregroundStyle(RX.Palette.textPrimary.color)
+            .dbText(maxLines: valueBesideTitle ? 1 : 2)
+    }
+
     @ViewBuilder private var valueView: some View {
         if let value {
             value
-                .rxFont(.bodyMedium)
+                .rxFont(valueTypography)
                 .monospacedDigit()
                 .foregroundStyle(valueColor ?? RX.Palette.textPrimary.color)
+                .layoutPriority(1)
         }
     }
 }
@@ -424,10 +448,12 @@ public struct QuickActionLabel: View {
                 .rxFont(.calloutMedium)
                 .foregroundStyle(onPhoto ? Color.white : RX.Palette.textPrimary.color)
                 .multilineTextAlignment(stacked ? .center : .leading)
-                .dbText(maxLines: stacked ? 2 : nil, minimumScale: 0.8)
+                // One line under each disc, so the three labels share a baseline (owner polish
+                // 2026-12-02): the label shrinks a little before it would wrap.
+                .dbText(maxLines: stacked ? 1 : nil, minimumScale: 0.75)
             if !stacked { Spacer(minLength: 0) }
         }
-        .frame(maxWidth: stacked ? RX.Metrics.actionWidth : .infinity)
+        // Equal columns: each action takes a third of the row, the label its whole width.
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
     }
@@ -935,6 +961,8 @@ public struct RXHeroPage<Hero: View, Sheet: View>: View {
                     .padding(.top, RX.Space.xs)
                     .padding(.horizontal, RX.Space.l)
                     .padding(.bottom, RX.Space.xl)
+                    // Wider windows (iPad compact, Duo unfolded): the hero keeps a phone's measure.
+                    .frame(maxWidth: Self.maxContentWidth)
                     .frame(maxWidth: .infinity)
                     .background(alignment: .bottom) {
                         // The photo belongs to the hero: it scrolls with it. Taller than the hero
@@ -942,15 +970,18 @@ public struct RXHeroPage<Hero: View, Sheet: View>: View {
                         backdrop
                             .frame(maxWidth: .infinity)
                             .frame(height: heroHeight + geometry.topInset + radius + max(0, -geometry.offset))
+                            .overlay(alignment: .bottom) { melt }
                             .clipped()
                             .offset(y: radius)
                             .accessibilityHidden(true)
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                 sheet
-                    .padding(.top, RX.Space.xl)
+                    // The same 16 pt above the first card as on its sides (one token, F1).
+                    .padding(.top, RX.Space.gutter)
                     .padding(.horizontal, RX.Space.gutter)
                     .padding(.bottom, RX.Space.xl)
+                    .frame(maxWidth: Self.maxContentWidth)
                     .frame(maxWidth: .infinity, alignment: .top)
                     .frame(minHeight: max(0, geometry.containerHeight - radius), alignment: .top)
                     .background(
@@ -961,6 +992,11 @@ public struct RXHeroPage<Hero: View, Sheet: View>: View {
         }
         .scrollPosition($position)
         .background(RX.Palette.pageBackground.color.ignoresSafeArea())
+        #if os(iOS)
+        // While the photo is under the navigation bar, the header fade washes with the veil's
+        // colour instead of the page's milky one; once the sheet is under the bar, the page's.
+        .headerFadeTint(sheetUnderBar ? nil : (lightPhoto ? Color.white : Color.black))
+        #endif
         .onScrollGeometryChange(for: HeroScroll.self) { scroll in
             HeroScroll(
                 offset: scroll.contentOffset.y + scroll.contentInsets.top,
@@ -976,6 +1012,41 @@ public struct RXHeroPage<Hero: View, Sheet: View>: View {
         }
         .onChange(of: scrollToTop) {
             withDBAnimation(.smooth, reduceMotion: reduceMotion) { position.scrollTo(edge: .top) }
+        }
+    }
+
+    /// A phone's measure for the hero and the sheet on wider compact windows.
+    static var maxContentWidth: CGFloat { 560 }
+
+    /// The sheet has reached the bottom of the navigation bar.
+    private var sheetUnderBar: Bool { heroHeight > 0 && geometry.offset >= heroHeight - RX.Space.s }
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// How far above the sheet the photo melts into the page colour. Long when the hero's words
+    /// have the page's tone (white words on a black page, dark words on a light one): the photo
+    /// then fades out under the actions and the sheet edge disappears. Short when they differ, so
+    /// the fade stays under the labels and never takes their contrast.
+    private var meltHeight: CGFloat {
+        lightPhoto == (colorScheme == .light) ? 150 : RX.Space.xxl + RX.Space.s
+    }
+
+    @ViewBuilder private var melt: some View {
+        // The photo melts into the page colour above the sheet (eased, so no line shows),
+        // then the page colour runs under the sheet's corners: no hard cut photo / sheet.
+        let page = RX.Palette.pageBackground.color
+        VStack(spacing: 0) {
+            LinearGradient(
+                stops: [
+                    .init(color: page.opacity(0), location: 0),
+                    .init(color: page.opacity(0.1), location: 0.3),
+                    .init(color: page.opacity(0.35), location: 0.55),
+                    .init(color: page.opacity(0.72), location: 0.8),
+                    .init(color: page, location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom)
+                .frame(height: meltHeight)
+            page.frame(height: RX.Radius.pageSheet)
         }
     }
 

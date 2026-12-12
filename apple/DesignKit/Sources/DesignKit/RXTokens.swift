@@ -294,9 +294,11 @@ extension Theme {
         /// opacity. Code-owned.
         public enum Veil {
             /// The dark scrim of a hero photo: top, middle, bottom.
-            public static func hero(flat: Bool) -> [Double] { flat ? [0.55, 0.5, 0.75] : [0.25, 0.05, 0.55] }
+            /// The middle stop sits where the greeting, the status and the score chip are: it keeps
+            /// white Callout text near 4.5:1 over misty photos (audit E2, was 0.05).
+            public static func hero(flat: Bool) -> [Double] { flat ? [0.55, 0.5, 0.75] : [0.3, 0.3, 0.45] }
             /// The white veil of a light hero photo: top, middle, bottom.
-            public static func lightHero(flat: Bool) -> [Double] { flat ? [0.6, 0.55, 0.75] : [0.15, 0.1, 0.35] }
+            public static func lightHero(flat: Bool) -> [Double] { flat ? [0.6, 0.55, 0.75] : [0.2, 0.3, 0.4] }
             /// The dark gradient over a perk tile's art: at its middle and at its bottom.
             public static func perk(flat: Bool) -> (middle: Double, bottom: Double) { flat ? (0.45, 0.8) : (0, 0.62) }
             /// The even scrim of the Mac Settings banner.

@@ -173,7 +173,7 @@ struct RXMacHome: View {
                     greeting
                         .rxFont(.calloutMedium)
                         .foregroundStyle(Self.ink(light).opacity(0.8))
-                    Text(Self.headline(status))
+                    Text(status.headline)
                         .font(RX.Typography.displaySmall.font(size: headlineSize))
                         .tracking(RX.Typography.displaySmall.spec.tracking * headlineSize / RX.Typography.displaySmall.spec.size)
                         .foregroundStyle(Self.ink(light))
@@ -245,18 +245,6 @@ struct RXMacHome: View {
     private var greeting: Text {
         let first = model.settings.displayName.split(separator: " ").first.map(String.init) ?? ""
         return first.isEmpty ? Text("rx.home.hello") : Text("rx.home.hi \(first)")
-    }
-
-    /// The state in words (same keys as the iPhone hero).
-    private static func headline(_ status: RXScoreStatus) -> LocalizedStringKey {
-        switch status {
-        case .checking: "rx.home.status.checking"
-        case .failed: "rx.home.status.failed"
-        case .stale: "rx.home.status.stale"
-        case .score(80...): "rx.home.status.good"
-        case .score(60..<80): "rx.home.status.almost"
-        case .score: "rx.home.status.attention"
-        }
     }
 
     /// The score as a glass chip: the shield in the score's colour, then the figure over 100. It

@@ -5,8 +5,8 @@ import SwiftUI
 import VaultKit
 
 /// Rechercher (spec 6.2, mockup `PhoneSearch`): the search tab (role `.search`) searches every
-/// active item. The search field belongs to the tab view (`PhoneTabsView`): iOS 26 shows it in
-/// the tab bar only when `searchable` is applied there.
+/// active item. The search field is set on this tab's stack (`PhoneTabsView`): iOS 26 draws it at
+/// the bottom, beside the tab bar, when the tab is chosen.
 ///
 /// Before anything is typed the screen helps start: the recent searches of this session (memory
 /// only, gone on lock), the items opened lately, and the categories to browse. Once a word is typed

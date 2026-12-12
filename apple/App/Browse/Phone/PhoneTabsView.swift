@@ -23,6 +23,8 @@ enum PhoneRoute: Hashable {
     case watchtowerPage
     /// "Urgence" (OP-40): the emergency sheet.
     case emergency
+    /// Accueil > Récents > Tout voir: the items used last, in that order.
+    case recents
 
     var itemRef: ItemRef? {
         if case .item(let ref) = self { return ref }
@@ -138,7 +140,7 @@ struct PhoneTabsView: View {
         .onChange(of: searching) { _, presented in
             if presented { showSearchPage() }
         }
-        .environment(\.phoneSearchActive, searching)
+        .environment(\.phoneSearchActive, tab == .search)
         // RX: logos fill their tiles (rows, tiles and the item header).
         .environment(\.itemIconMarkScale, rxDesign ? ItemIcon.rxMarkScale : 1)
         .environment(\.openPhoneTab) { tab = $0 }
@@ -188,8 +190,8 @@ struct PhoneTabsView: View {
                 }
                 tab = .items
             case .search:
-                searching = true
                 showSearchPage()
+                searching = true
             }
         }
         #if DEBUG
@@ -219,6 +221,8 @@ struct PhoneTabsView: View {
                             DuplicatesReviewView()
                         case .profile:
                             ProfileView()
+                        case .recents:
+                            RXRecentsPage()
                         case .watchtowerPage:
                             WatchtowerTab()
                                 .environment(\.watchtowerPushed, true)
@@ -262,6 +266,7 @@ struct PhoneTabsView: View {
     }
 
     private func reselect(_ which: PhoneTab) {
+        guard which != .search else { return }
         if paths[which]?.isEmpty ?? true {
             scrollToTop[which, default: 0] += 1
         } else {

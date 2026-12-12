@@ -26,6 +26,9 @@ struct HeaderFade: ViewModifier {
     let header: CGFloat?
     /// How far the content has gone under the header, in points.
     @State private var scrolled: CGFloat = 0
+    /// A colour the screen asks for while something other than its page is under the bar (a
+    /// photo hero: its veil's colour), set with `headerFadeTint(_:)`.
+    @State private var tint: Color?
 
     @MainActor static var statusBarHeight: CGFloat {
         let scene = UIApplication.shared.connectedScenes.first { $0.activationState == .foregroundActive } as? UIWindowScene
@@ -57,8 +60,10 @@ struct HeaderFade: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let stops = Self.curve.map { Gradient.Stop(color: color.opacity($0.opacity), location: $0.location) }
+        let washColor = tint ?? color
+        let stops = Self.curve.map { Gradient.Stop(color: washColor.opacity($0.opacity), location: $0.location) }
         content
+            .onPreferenceChange(HeaderFadeTintKey.self) { tint = $0 }
             .scrollEdgeEffectStyle(.soft, for: .top)
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top
@@ -72,6 +77,7 @@ struct HeaderFade: ViewModifier {
                         .ignoresSafeArea(edges: .top)
                         .opacity(Self.presence(scrolled: scrolled))
                         .animation(.easeOut(duration: 0.15), value: scrolled > 0)
+                        .animation(.easeOut(duration: 0.2), value: washColor)
                 }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -99,7 +105,21 @@ extension HeaderFade {
     static var screenColor: Color { Theme.page }
 }
 
+/// The colour a screen asks the header fade to wash with (nil: its page colour).
+struct HeaderFadeTintKey: PreferenceKey {
+    static let defaultValue: Color? = nil
+    static func reduce(value: inout Color?, nextValue: () -> Color?) {
+        value = nextValue() ?? value
+    }
+}
+
 extension View {
+    /// Asks the header fade around this screen to wash with `color` (a photo hero's veil) instead
+    /// of the page colour; nil gives the page colour back.
+    public func headerFadeTint(_ color: Color?) -> some View {
+        preference(key: HeaderFadeTintKey.self, value: color)
+    }
+
     /// The fade under a navigation bar (or under a screen's own `header`, its height in points from
     /// the top of the scroll view), the same on every iPhone and iPad screen. `color`: the screen's
     /// background.

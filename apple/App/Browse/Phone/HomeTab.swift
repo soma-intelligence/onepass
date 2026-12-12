@@ -44,7 +44,7 @@ struct HomeTab: View {
         let frequent = session.frequentlyUsed(limit: Self.usedLimit).filter { $0.trashedAt == nil }
         let recents = session.recentlyUsed(limit: Self.usedLimit).filter { $0.trashedAt == nil }
         Group {
-            if counts.all == 0 {
+            if counts.all == 0, !rxDesign {
                 firstItemState
             } else if rxDesign {
                 RXHomePage(itemCount: counts.all, recents: recents, favorites: favorites) {
@@ -119,9 +119,10 @@ struct HomeTab: View {
         .toolbar {
             if rxDesign {
                 // RX: only the account menu. A new item is the hero's first quick action
-                // (D-HOME-ACTIONS). As a bar item it stays pinned above the header fade, on the
-                // title's leading edge, where a copy drawn in the hero washed out then jumped.
-                ToolbarItem(placement: .topBarLeading) {
+                // (D-HOME-ACTIONS). As a bar item it stays pinned above the header fade, where a
+                // copy drawn in the hero washed out then jumped. On the trailing edge, across from
+                // the large title (owner pick 2026-12-02, layout 2 "Titre en ligne").
+                ToolbarItem(placement: .topBarTrailing) {
                     AccountMenu()
                 }
                 .sharedBackgroundVisibility(.hidden)

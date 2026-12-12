@@ -12,9 +12,10 @@ import SwiftUI
 #if os(iOS) || os(macOS)
 /// The wallpaper behind the Accueil hero: the default art (Soma Brume, which follows the
 /// appearance), one of the bundled pictures (`Assets.xcassets/Wallpapers`) or a photo the user
-/// imported (iPhone and iPad). The choice is one string in the browse defaults, so every stored
-/// name stays valid across releases: "auto", "upload" and "wp-<theme>-<n>[-noir|-clair]".
-/// The Mac has no default art nor imported photo: nothing stored, or either of them, is Lava 3.
+/// imported (picked on iPhone and iPad). The choice is one string in the browse defaults, so every
+/// stored name stays valid across releases: "auto", "upload" and "wp-<theme>-<n>[-noir|-clair]".
+/// It syncs across the user's devices (`HomeWallpaperSync`, OP-33). The Mac shows Lava 3 while
+/// nothing is stored, and the photo or the default art once another device chose them.
 @MainActor
 enum RXWallpaper {
     static let storageKey = "rx.home.wallpaper"
@@ -28,9 +29,8 @@ enum RXWallpaper {
     #else
     static let platformDefault = automatic
     #endif
-    /// The imported photo, stored in Application Support.
+    /// The imported photo, stored in Application Support (`WallpaperPhoto`).
     static let uploaded = "upload"
-    private static let uploadLightKey = "rx.home.wallpaper.uploadLight"
     /// Whether the wallpaper drifts (`RXLiveWallpaper`), on Accueil and the lock screen. On by default.
     static let liveKey = "rx.home.wallpaper.live"
 
@@ -126,14 +126,12 @@ enum RXWallpaper {
         // Captures: `-OnePassDemoWallpaper <name>` shows that wallpaper whatever is stored.
         let id = UserDefaults.standard.string(forKey: "OnePassDemoWallpaper") ?? id
         #endif
-        #if os(iOS)
-        if id == uploaded, let photo = UploadCache.image() {
-            return Resolved(image: Image(uiImage: photo), isLight: AppModel.browseDefaults.bool(forKey: uploadLightKey), flows: false)
+        if id == uploaded, let photo = WallpaperPhoto.image() {
+            return Resolved(image: Image(wallpaper: photo), isLight: WallpaperPhoto.isLight, flows: false)
         }
         if id == automatic, isBundled(automaticArt) {
             return Resolved(image: Image(automaticArt), isLight: colorScheme == .light)
         }
-        #endif
         if id.hasPrefix("wp-"), isBundled(id) {
             // Soma pictures swap with the appearance, so their words do too. A Clair picture is
             // light, a Noir one dark unless its sky stays pale (misty photos).
@@ -148,7 +146,7 @@ enum RXWallpaper {
             return Resolved(image: Image(id), isLight: light, flows: !id.hasPrefix("wp-landscape-"))
         }
         #if os(macOS)
-        // The default art, an imported photo or a name no longer bundled: the Mac's own default.
+        // A photo not received yet or a name no longer bundled: the Mac's own default.
         if id != platformDefault { return resolve(platformDefault, colorScheme: colorScheme) }
         #endif
         let light = colorScheme == .light
@@ -169,13 +167,6 @@ enum RXWallpaper {
     #if os(iOS)
     // MARK: Imported photo
 
-    static var uploadURL: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("Wallpaper", isDirectory: true).appendingPathComponent("home.jpg")
-    }
-
-    static var hasUpload: Bool { FileManager.default.fileExists(atPath: uploadURL.path) }
-
     /// Scales the photo to the hero's width, stores it as JPEG and records whether it is light.
     static func storeUpload(_ data: Data) throws {
         guard let source = UIImage(data: data) else { throw CocoaError(.fileReadCorruptFile) }
@@ -188,10 +179,7 @@ enum RXWallpaper {
             source.draw(in: CGRect(origin: .zero, size: size))
         }
         guard let jpeg = image.jpegData(compressionQuality: 0.85) else { throw CocoaError(.fileWriteUnknown) }
-        try FileManager.default.createDirectory(at: uploadURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try jpeg.write(to: uploadURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        AppModel.browseDefaults.set(topHalfIsLight(image), forKey: uploadLightKey)
-        UploadCache.reset()
+        try WallpaperPhoto.write(jpeg, isLight: topHalfIsLight(image))
     }
 
     /// Mean luminance of the top half above 0.55: dark words read better there.
@@ -214,20 +202,6 @@ enum RXWallpaper {
             total += 0.2126 * Double(pixels[index]) + 0.7152 * Double(pixels[index + 1]) + 0.0722 * Double(pixels[index + 2])
         }
         return total / Double(side * side / 2) / 255 > 0.55
-    }
-
-    /// The imported photo, decoded once per stored file.
-    @MainActor
-    enum UploadCache {
-        private static var cached: UIImage?
-
-        static func image() -> UIImage? {
-            if let cached { return cached }
-            cached = UIImage(contentsOfFile: uploadURL.path)
-            return cached
-        }
-
-        static func reset() { cached = nil }
     }
 
     /// Width over height of the window the hero fills, so every preview has the screen's shape.
@@ -320,7 +294,7 @@ struct RXWallpaperPicker: View {
     @State private var tone: RXWallpaper.Tone
     @State private var photoItem: PhotosPickerItem?
     @State private var choosingPhoto = false
-    @State private var hasUpload = RXWallpaper.hasUpload
+    @State private var hasUpload = WallpaperPhoto.exists
     @State private var importFailed = false
 
     private typealias RX = Theme.RX
@@ -398,6 +372,8 @@ struct RXWallpaperPicker: View {
                 Button("OK", role: .cancel) {}
             }
             .dbHaptic(.selection, trigger: selection)
+            // Every device of the iCloud account follows (OP-33).
+            .onChange(of: selection) { HomeWallpaperSync.shared.choiceChanged() }
             // A new tone applies at once to the picture chosen in the theme on screen.
             .onChange(of: tone) { _, tone in
                 let base = RXWallpaper.baseName(selection)
@@ -633,8 +609,8 @@ struct RXWallpaperPicker: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("rx.wallpaper.upload")
-        if hasUpload, let photo = RXWallpaper.UploadCache.image() {
-            tile(id: RXWallpaper.uploaded, isSelected: selection == RXWallpaper.uploaded, image: Image(uiImage: photo),
+        if hasUpload, let photo = WallpaperPhoto.image() {
+            tile(id: RXWallpaper.uploaded, isSelected: selection == RXWallpaper.uploaded, image: Image(wallpaper: photo),
                  label: Text("rx.wallpaper.uploaded"), showsCaption: true)
         }
     }
@@ -717,6 +693,8 @@ struct RXWallpaperPicker: View {
             hasUpload = true
             group = .mine
             selection = RXWallpaper.uploaded
+            // A new stamp even when the photo was already the choice: the new photo travels.
+            HomeWallpaperSync.shared.photoChanged()
         } catch {
             Logger(subsystem: "me.somalabs.onepass", category: "wallpaper").error("Import failed: \(error.localizedDescription, privacy: .public)")
             importFailed = true
@@ -797,6 +775,8 @@ struct MacWallpaperSection: View {
                 selection = base + tone.suffix
             }
         }
+        // Every device of the iCloud account follows (OP-33).
+        .onChange(of: selection) { HomeWallpaperSync.shared.choiceChanged() }
     }
 
     private var currentTheme: RXWallpaper.Category? {

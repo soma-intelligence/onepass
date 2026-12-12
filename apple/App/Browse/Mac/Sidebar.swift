@@ -663,9 +663,12 @@ struct AccountAvatar: View {
     var size: CGFloat = 28
     /// The account's color (multi-account spec 7), the accent for the primary account.
     var tint: Color = Theme.accent
+    /// A round picture, as the account button of Apple's iOS apps (the iPhone bars); the Mac keeps
+    /// its rounded square.
+    var circle = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: circle ? size / 2 : size * 0.28, style: .continuous)
         Group {
             if let photo {
                 photo.resizable().scaledToFill()

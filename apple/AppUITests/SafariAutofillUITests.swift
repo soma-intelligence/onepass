@@ -867,9 +867,9 @@ final class SafariAutofillUITests: XCTestCase {
             field.typeText(Self.masterPassword + "\n")
         }
         XCTAssertTrue(home.waitForExistence(timeout: Self.kdfTimeout), "app not unlocked")
-        // Home's header search field, the only search since the search tab left.
-        let search = onePass.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: Self.uiTimeout), "no search field")
+        // The search tab, the round button beside the tab bar: choosing it opens its field.
+        let search = onePass.buttons["tab.search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: Self.uiTimeout), "no search tab")
         search.tap()
         let query = onePass.searchFields.firstMatch
         if !query.waitForExistence(timeout: 3) { search.tap() }

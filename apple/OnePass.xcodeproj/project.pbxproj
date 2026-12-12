@@ -104,6 +104,7 @@
 		3B5912DB886A1E8510C4F27E /* BrowseRoot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8A0A14957792EE5EDF2DCD /* BrowseRoot.swift */; };
 		3BA390E406586A30AE2B1F1A /* SafeExitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D01023E7F8B52E18C675B84F /* SafeExitViews.swift */; };
 		3DA9195F5E3C77FBE22E96EE /* HomeTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E5A4B3BD06C13AC7742D5DB /* HomeTab.swift */; };
+		3DCB229AFF4D9BA710B0A84E /* WallpaperSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 075135A8D48B2C6FA79F2D99 /* WallpaperSync.swift */; };
 		3DE3CD55A4E8F4D47BBB186A /* TotpFieldView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30039937E6F1542ACCE29B1D /* TotpFieldView.swift */; };
 		40E80294CFC9BF9009C94460 /* ProBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 007F0444AE653966B6EEB2C0 /* ProBadge.swift */; };
 		42700330B6EEC92BE7F45846 /* site-pack-manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = B6C0F7A8465CB2F22FBD375B /* site-pack-manifest.json */; };
@@ -543,6 +544,7 @@
 		0629736662C4143CF229997B /* TagEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagEditor.swift; sourceTree = "<group>"; };
 		063D005E39A84279670853E7 /* RXWallpaperSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RXWallpaperSettings.swift; sourceTree = "<group>"; };
 		0678ACD447C474D9C9FA95CA /* AppModel+Accounts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Accounts.swift"; sourceTree = "<group>"; };
+		075135A8D48B2C6FA79F2D99 /* WallpaperSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperSync.swift; sourceTree = "<group>"; };
 		07F862061FDCD55EF5FD6C95 /* SecretKeyScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretKeyScanner.swift; sourceTree = "<group>"; };
 		088FED1C489272E05F9E76CC /* RevokedDeviceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevokedDeviceView.swift; sourceTree = "<group>"; };
 		0BD7A17DB13CA04B2F0C4933 /* AddressEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressEditor.swift; sourceTree = "<group>"; };
@@ -1752,6 +1754,7 @@
 				FAF97588217514C64DBA911D /* TravelSettings.swift */,
 				FC93E83385899D45D2409BE4 /* TravelTripEditor.swift */,
 				3BC87C43ECF5DD8ED3E434B1 /* VaultsSettings.swift */,
+				075135A8D48B2C6FA79F2D99 /* WallpaperSync.swift */,
 				568C27B38A48EE4F4ABCA00E /* WatchSettings.swift */,
 			);
 			path = Settings;
@@ -2892,6 +2895,7 @@
 				7345B42DF21289CAABCA9089 /* VerifyContactView.swift in Sources */,
 				92506BF8D288BB8AE298D980 /* VisibleVaultsView.swift in Sources */,
 				928F96C444AB1DC3468E09CA /* VisionGlass.swift in Sources */,
+				3DCB229AFF4D9BA710B0A84E /* WallpaperSync.swift in Sources */,
 				E942ADD634FAABA304BA92FC /* WatchSettings.swift in Sources */,
 				E3FAF6588A99559716A0EF40 /* WatchtowerModel.swift in Sources */,
 				9EA53D0BF2DA9CB15911C35D /* WatchtowerPage.swift in Sources */,

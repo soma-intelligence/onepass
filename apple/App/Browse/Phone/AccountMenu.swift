@@ -2,8 +2,9 @@ import DesignKit
 import SwiftUI
 
 #if os(iOS)
-/// Account button of the iPhone navigation bars: the account's initials on the accent square and a
-/// small chevron, as the Mac account header. It opens the account panel.
+/// Account button of the iPhone navigation bars: the account's photo or initials in a 36 pt circle,
+/// alone, as the account button of the App Store, Music or Photos (no chevron, owner polish
+/// 2026-12-02). It opens the account panel.
 ///
 /// In the iPhone tabs the panel is a glass panel of their own (`AccountPanelHost`), dropping from
 /// this button: a popover always drew its arrow and clipped the panel's corner, and its dimming
@@ -26,26 +27,23 @@ struct AccountMenu: View {
 
     /// The button's height (the tap target), so a page can keep its room when it is pinned.
     static let height: CGFloat = 44
+    /// The picture inside the tap target.
+    static let avatar: CGFloat = 36
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: Theme.Space.xs) {
-                AccountBadgeAvatar(
-                    initials: model.initials, photo: model.profileImage, color: model.accountTint,
-                    badge: model.accountBadge, size: 32)
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.secondary)
-            }
-            .frame(minHeight: Self.height)
+            AccountBadgeAvatar(
+                initials: model.initials, photo: model.profileImage, color: model.accountTint,
+                badge: model.accountBadge, size: Self.avatar, circle: true)
+            .frame(minWidth: Self.height, minHeight: Self.height)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("browse.accountMenu"))
         .accessibilityIdentifier("account.menu")
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-        // Anchored at the chevron's end, not the button's middle: the arrow then clears the panel's
-        // corner, so the top-left corner keeps the same radius as the other three.
+        // Anchored at the button's trailing edge, not its middle: the arrow then clears the
+        // panel's corner, so the top-left corner keeps the same radius as the other three.
         .popover(isPresented: $isOpen, attachmentAnchor: .point(.trailing), arrowEdge: .top) {
             AccountPanel { action in
                 if case .settings = action { SettingsTiming.requested("account panel") }

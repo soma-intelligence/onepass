@@ -632,6 +632,7 @@ struct CryptoSplitPage: View {
                 case .profile: ProfileView()
                 case .watchtowerPage: WatchtowerTab().environment(\.watchtowerPushed, true)
                 case .emergency: EmergencySheetView()
+                case .recents: RXRecentsPage()
                 }
             }
             #else
