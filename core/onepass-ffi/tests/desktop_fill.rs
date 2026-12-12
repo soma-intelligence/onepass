@@ -676,3 +676,323 @@ fn stalled_reply_times_out_and_is_never_sent_again() {
     assert_eq!(c.status().unwrap(), FfiFillStatus::Unlocked);
     assert_eq!(fills_of(&rig), 1);
 }
+
+// ---- the agent loop (spec 2026-12-01-agent-fill-missions 5.1)
+
+use onepass_bridge::agent::{AgentError, AgentHub, AgentKind, FillResult, ListenerKind};
+
+const CARD_NUMBER: &str = "4111 1111 1111 1111";
+const LONG: Duration = Duration::from_secs(5);
+
+/// The agent hub is one per process: the agent tests take turns, so that
+/// one test's probe never reaches another test's helper.
+fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: Mutex<()> = Mutex::new(());
+    TURN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn add_card(session: &Arc<Session>) -> String {
+    let vault = session.vaults().unwrap()[0].id.clone();
+    let mut card = session
+        .new_item(vault, FfiItemType::CreditCard, "Visa".into())
+        .unwrap();
+    for f in card.sections.iter_mut().flat_map(|s| s.fields.iter_mut()) {
+        f.value = match f.id.as_str() {
+            "cardholder" => FfiFieldValue::Text {
+                value: "Alex Martin".into(),
+            },
+            "number" => FfiFieldValue::Concealed {
+                value: CARD_NUMBER.into(),
+            },
+            "expiry" => FfiFieldValue::MonthYear {
+                year: 2031,
+                month: 8,
+            },
+            _ => continue,
+        };
+    }
+    session.save_item(card).unwrap().id
+}
+
+/// The helper's long poll on its own thread, the hub seeing it listen.
+fn polling(c: &Arc<DesktopFillClient>, hub: &Arc<AgentHub>) -> thread::JoinHandle<FfiAgentJob> {
+    let c = c.clone();
+    let poll = thread::spawn(move || c.agent_wait().unwrap().expect("a job"));
+    while !hub.has_listener() {
+        thread::sleep(Duration::from_millis(10));
+    }
+    poll
+}
+
+type Prober = thread::JoinHandle<Result<(u64, onepass_bridge::agent::ProbeResult), AgentError>>;
+
+/// The tool probes `url` for the frontmost app; the helper takes the job.
+fn probe(
+    c: &Arc<DesktopFillClient>,
+    hub: &Arc<AgentHub>,
+    client: &'static str,
+    url: &'static str,
+) -> (u64, Prober) {
+    let poll = polling(c, hub);
+    let tool = hub.clone();
+    let prober = thread::spawn(move || tool.probe(client, ListenerKind::App, url, LONG));
+    match poll.join().unwrap() {
+        FfiAgentJob::Probe { request_id, url: u } => {
+            assert_eq!(u, url);
+            (request_id, prober)
+        }
+        other => panic!("not a probe: {other:?}"),
+    }
+}
+
+/// `probe`, answered with the Atlas page of Arc.
+fn probed(
+    c: &Arc<DesktopFillClient>,
+    hub: &Arc<AgentHub>,
+    client: &'static str,
+) -> u64 {
+    let (rid, prober) = probe(c, hub, client, "https://atlas-cloud.test/login");
+    c.agent_probe_ok(
+        rid,
+        "Atlas Cloud".into(),
+        ATLAS.into(),
+        "pid-42:win-7:area-9f".into(),
+        "Arc".into(),
+    )
+    .unwrap();
+    let (back, page) = prober.join().unwrap().unwrap();
+    assert_eq!(back, rid);
+    assert_eq!(page.origin, ATLAS);
+    rid
+}
+
+/// The holder approved: the tool fills `item`, the helper takes the job.
+fn approved(
+    c: &Arc<DesktopFillClient>,
+    hub: &Arc<AgentHub>,
+    client: &'static str,
+    rid: u64,
+    item: &str,
+    kind: AgentKind,
+) -> thread::JoinHandle<Result<FillResult, AgentError>> {
+    let poll = polling(c, hub);
+    let tool = hub.clone();
+    let item = item.to_owned();
+    let filler = thread::spawn(move || {
+        tool.fill(
+            client,
+            rid,
+            &item,
+            ATLAS,
+            kind,
+            true,
+            false,
+            "pid-42:win-7:area-9f",
+            LONG,
+        )
+    });
+    match poll.join().unwrap() {
+        FfiAgentJob::Fill {
+            request_id,
+            is_card,
+            submit,
+            page_handle,
+            ..
+        } => {
+            assert_eq!(request_id, rid);
+            assert_eq!(is_card, kind == AgentKind::Card);
+            assert!(submit);
+            assert_eq!(page_handle, "pid-42:win-7:area-9f");
+        }
+        other => panic!("not a fill: {other:?}"),
+    }
+    filler
+}
+
+fn values(v: &[FfiFillValue]) -> Vec<(String, String)> {
+    v.iter()
+        .map(|f| (f.field.clone(), f.value.value()))
+        .collect()
+}
+
+fn not_allowed() -> OnePassError {
+    OnePassError::Validation {
+        field: "bridge".into(),
+        reason: "not_allowed".into(),
+    }
+}
+
+#[test]
+fn agent_wait_returns_probe_for_app_listener() {
+    let _turn = one_at_a_time();
+    let (rig, _) = rig();
+    let hub = rig.server.agent_hub();
+    let c = client(&rig, &Arc::new(MemStore::default()));
+    let (rid, prober) = probe(&c, &hub, "wait-probe", "https://atlas-cloud.test/login");
+    c.agent_probe_ok(
+        rid,
+        "Atlas Cloud".into(),
+        ATLAS.into(),
+        "pid-42:win-7:area-9f".into(),
+        "Arc".into(),
+    )
+    .unwrap();
+    let (back, page) = prober.join().unwrap().unwrap();
+    assert_eq!(back, rid);
+    assert_eq!(page.tab_title, "Atlas Cloud");
+    assert_eq!(page.origin, ATLAS);
+    // The page handle travels as the wire's document id.
+    assert_eq!(page.document_id, "pid-42:win-7:area-9f");
+    assert_eq!(page.app_name.as_deref(), Some("Arc"));
+    hub.cancel(rid);
+
+    // With no job, the long poll ends empty.
+    let started = std::time::Instant::now();
+    assert_eq!(c.agent_wait().unwrap(), None);
+    assert!(started.elapsed() >= Duration::from_secs(20));
+}
+
+#[test]
+fn agent_values_refused_without_approved_request() {
+    let _turn = one_at_a_time();
+    let (rig, item) = rig();
+    let hub = rig.server.agent_hub();
+    let c = client(&rig, &Arc::new(MemStore::default()));
+    let unknown = OnePassError::Validation {
+        field: "bridge".into(),
+        reason: "unknown_request".into(),
+    };
+    // A request the helper never saw.
+    assert_eq!(
+        c.agent_values(9_999, item.clone(), false).unwrap_err(),
+        unknown
+    );
+    // Probed, not approved yet: no fill job, no values.
+    let rid = probed(&c, &hub, "values-unapproved");
+    assert_eq!(
+        c.agent_values(rid, item.clone(), false).unwrap_err(),
+        unknown
+    );
+    hub.cancel(rid);
+
+    // Approved for the login: the app refuses another item, and the login
+    // is no card; the ticket still serves the approved login after that.
+    let card = add_card(&rig.session);
+    let rid = probed(&c, &hub, "values-unapproved");
+    let filler = approved(&c, &hub, "values-unapproved", rid, &item, AgentKind::Login);
+    assert_eq!(
+        c.agent_values(rid, card.clone(), true).unwrap_err(),
+        not_allowed()
+    );
+    assert_eq!(
+        c.agent_values(rid, item.clone(), true).unwrap_err(),
+        OnePassError::NotFound
+    );
+    assert_eq!(
+        values(&c.agent_values(rid, item.clone(), false).unwrap()),
+        [
+            ("username".to_owned(), USER.to_owned()),
+            ("password".to_owned(), PASSWORD.to_owned())
+        ]
+    );
+    c.agent_fill_done(rid, vec!["username".into(), "password".into()], true)
+        .unwrap();
+    let out = filler.join().unwrap().unwrap();
+    assert_eq!(out.filled, ["username", "password"]);
+    assert!(out.submitted);
+}
+
+#[test]
+fn agent_values_refused_second_time() {
+    let _turn = one_at_a_time();
+    let (rig, _) = rig();
+    let hub = rig.server.agent_hub();
+    let card = add_card(&rig.session);
+    let c = client(&rig, &Arc::new(MemStore::default()));
+    let rid = probed(&c, &hub, "values-twice");
+    let filler = approved(&c, &hub, "values-twice", rid, &card, AgentKind::Card);
+    assert_eq!(
+        values(&c.agent_values(rid, card.clone(), true).unwrap()),
+        [
+            ("cardholder".to_owned(), "Alex Martin".to_owned()),
+            ("number".to_owned(), CARD_NUMBER.to_owned()),
+            ("exp_month".to_owned(), "08".to_owned()),
+            ("exp_year".to_owned(), "2031".to_owned()),
+        ]
+    );
+    assert_eq!(
+        c.agent_values(rid, card.clone(), true).unwrap_err(),
+        not_allowed()
+    );
+    c.agent_fill_done(rid, vec!["number".into()], false).unwrap();
+    assert_eq!(filler.join().unwrap().unwrap().filled, ["number"]);
+    // The request is over: nothing more for it.
+    assert!(c.agent_values(rid, card, true).is_err());
+}
+
+#[test]
+fn agent_fail_maps_codes() {
+    let _turn = one_at_a_time();
+    let (rig, item) = rig();
+    let hub = rig.server.agent_hub();
+    let c = client(&rig, &Arc::new(MemStore::default()));
+    for (code, want) in [
+        ("tab_mismatch", AgentError::TabMismatch),
+        ("no_page_url", AgentError::NoPageUrl),
+        ("app_not_allowed", AgentError::AppNotAllowed),
+        ("no_fields", AgentError::NoFields),
+        ("timeout", AgentError::Timeout),
+    ] {
+        let (rid, prober) = probe(&c, &hub, "fail-codes", "https://atlas-cloud.test/");
+        c.agent_fail(rid, code.into()).unwrap();
+        assert_eq!(prober.join().unwrap().unwrap_err(), want, "{code}");
+    }
+
+    // An unknown code is refused and sends nothing: the probe still waits
+    // for the helper's answer.
+    let (rid, prober) = probe(&c, &hub, "fail-codes", "https://atlas-cloud.test/");
+    for code in ["denied", "origin_mismatch", "", "TIMEOUT"] {
+        assert_eq!(
+            c.agent_fail(rid, code.into()).unwrap_err(),
+            OnePassError::Validation {
+                field: "code".into(),
+                reason: "unknown".into(),
+            },
+            "{code}"
+        );
+    }
+    c.agent_probe_ok(
+        rid,
+        "Atlas Cloud".into(),
+        ATLAS.into(),
+        "pid-42:win-7:area-9f".into(),
+        "Arc".into(),
+    )
+    .unwrap();
+    assert_eq!(prober.join().unwrap().unwrap().0, rid);
+
+    // A fill job fails the fill.
+    let filler = approved(&c, &hub, "fail-codes", rid, &item, AgentKind::Login);
+    c.agent_fail(rid, "no_fields".into()).unwrap();
+    assert_eq!(filler.join().unwrap().unwrap_err(), AgentError::NoFields);
+}
+
+#[test]
+fn abandoned_requests_never_block_the_next_one() {
+    let _turn = one_at_a_time();
+    let (rig, item) = rig();
+    let hub = rig.server.agent_hub();
+    let c = client(&rig, &Arc::new(MemStore::default()));
+    // More than the client keeps: probes the holder refused (the tool
+    // cancels), the app saying nothing of them to the helper.
+    for _ in 0..10 {
+        let rid = probed(&c, &hub, "abandoned");
+        hub.cancel(rid);
+    }
+    let rid = probed(&c, &hub, "abandoned");
+    let filler = approved(&c, &hub, "abandoned", rid, &item, AgentKind::Login);
+    assert_eq!(c.agent_values(rid, item.clone(), false).unwrap().len(), 2);
+    c.agent_fill_done(rid, vec!["username".into(), "password".into()], true)
+        .unwrap();
+    assert!(filler.join().unwrap().unwrap().submitted);
+}

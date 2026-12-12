@@ -19,11 +19,13 @@ struct AgentControlTests {
     }
 
     /// The phone signs an order for the Mac and posts it, as `RemoteResponder.order` does.
-    private func phoneOrders(_ f: RemoteUnlockFixture, _ kind: FfiNoticeKind, client: String?) async throws {
+    private func phoneOrders(
+        _ f: RemoteUnlockFixture, _ kind: FfiNoticeKind, client: String?, mission: String? = nil
+    ) async throws {
         let responder = RemoteResponder(
             channel: f.channel, session: f.phone.session, keys: f.phone.keys, presence: FakePresence(),
             keyring: FakeUnlockKeyring())
-        try await responder.order(kind, clientId: client, mac: f.macId)
+        try await responder.order(kind, clientId: client, missionId: mission, mac: f.macId)
     }
 
     @Test func anOrderAppliesAtOnceOnAnUnlockedMac() async throws {
@@ -65,6 +67,23 @@ struct AgentControlTests {
         await f.coordinator.checkAgentOrders()
         #expect(f.coordinator.agentBlocked(f.client.id))
         #expect(f.coordinator.agentBlocked("team:OTHER:com.example.other"))
+    }
+
+    @Test func aMissionCloseWhileLockedIsKeptAndBlocksNoAgent() async throws {
+        let f = try await make()
+        defer { f.cleanUp() }
+        await f.lockMac()
+        try await phoneOrders(f, .closeMission, client: f.client.id, mission: "0123456789abcdef")
+        await f.coordinator.checkAgentOrders()
+        #expect(f.coordinator.agentControl.pending.count == 1)
+        #expect(f.coordinator.agentControl.pending.first?.notice?.kind == .closeMission)
+        #expect(f.coordinator.agentControl.pending.first?.notice?.missionId == "0123456789abcdef")
+        // Only the mission goes: the agent itself is not refused.
+        #expect(!f.coordinator.agentBlocked(f.client.id))
+        // The next unlock applies it (no mission here: nothing to close, nothing kept).
+        try await f.vault.unlock(password: testPassword)
+        await f.coordinator.agentsUnlocked()
+        #expect(f.coordinator.agentControl.pending.isEmpty)
     }
 
     @Test func aLockNoticeIsNotTakenAsAnOrder() async throws {

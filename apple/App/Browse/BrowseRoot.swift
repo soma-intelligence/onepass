@@ -48,14 +48,21 @@ struct BrowseRoot: View {
             // "Tu voyages ?" > Oui, or "De retour ?" > Désactiver (spec 2026-11-02).
             .sheet(item: $model.travelSheet) { request in
                 NavigationStack {
-                    TravelSettings(autoConfirm: request == .enter)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Fermer") { model.travelSheet = nil }
-                            }
+                    Group {
+                        if request == .tripFromCalendar {
+                            TravelTripEditor(trip: model.travel.draftTrip)
+                        } else {
+                            TravelSettings(autoConfirm: request == .enter)
                         }
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Fermer") { model.travelSheet = nil }
+                        }
+                    }
                 }
                 .paywallHost()
+                .onDisappear { model.travel.clearDraftTrip() }
                 #if os(macOS)
                 .frame(minWidth: 460, minHeight: 520)
                 #endif

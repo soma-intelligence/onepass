@@ -23,6 +23,7 @@ core-test:
 
 ## Swift tests against the fast-KDF test XCFramework.
 test: core-test
+	swift test --package-path "$(APPLE_DIR)/FillKit"
 	ONEPASS_FFI_XCFRAMEWORK="$(TEST_XCFRAMEWORK)" swift test --package-path "$(APPLE_DIR)/VaultKit"
 	@if [ -d "$(APPLE_DIR)/DesignKit" ]; then \
 		ONEPASS_FFI_XCFRAMEWORK="$(TEST_XCFRAMEWORK)" swift test --package-path "$(APPLE_DIR)/DesignKit"; \

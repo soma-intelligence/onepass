@@ -53,6 +53,8 @@
 		<string>_onepass-pair._tcp</string>
 		<string>_onepass-contact._tcp</string>
 	</array>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Cleon lit tes 30 prochains jours de calendrier pour repérer un vol ou un séjour et te proposer de créer un voyage. Rien n'est écrit dans ton calendrier et la lecture reste sur cet appareil.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Cleon utilise la caméra pour lire le QR code de ton Emergency Kit, celui d'un nouvel appareil ou celui d'un code de vérification.</string>
 	<key>NSFaceIDUsageDescription</key>

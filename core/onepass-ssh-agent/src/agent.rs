@@ -1504,6 +1504,8 @@ impl<K: KeySource> Inner<K> {
             approved_on: None,
             destination: None,
             namespace: None,
+            origin: None,
+            mission_id: None,
         });
     }
 
@@ -1532,6 +1534,8 @@ impl<K: KeySource> Inner<K> {
             approved_on: ctx.approved_on.clone(),
             destination: ctx.destination.clone(),
             namespace: ctx.namespace.clone(),
+            origin: None,
+            mission_id: None,
         });
     }
 

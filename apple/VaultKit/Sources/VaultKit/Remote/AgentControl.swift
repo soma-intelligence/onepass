@@ -3,7 +3,7 @@ import OnePassCore
 import os
 
 /// The Mac side of "Mes agents" on the iPhone (agent identity spec 4): the phone's signed orders
-/// (suspend, revoke, stop every agent) are applied here at once, and the signed roster of this
+/// (suspend, revoke, close a mission, stop every agent) are applied here at once, and the signed roster of this
 /// Mac's agents goes to each phone approver.
 ///
 /// Orders arrive through the Mac's one mailbox, at notice priority, opened by
@@ -21,16 +21,20 @@ final class AgentControl {
         var kind: String
         var from: String
         var clientId: String?
+        /// The mission a kept "close_mission" names.
+        var missionId: String?
 
         init?(_ notice: FfiNotice) {
             switch notice.kind {
             case .revokeAgent: kind = "revoke"
             case .suspendAgent: kind = "suspend"
+            case .closeMission: kind = "close_mission"
             case .stopAllAgents: kind = "stop_all"
             case .lock, .forgetUnlock: return nil
             }
             from = notice.from
             clientId = notice.clientId
+            missionId = notice.missionId
         }
 
         var notice: FfiNotice? {
@@ -38,10 +42,11 @@ final class AgentControl {
             switch self.kind {
             case "revoke": kind = .revokeAgent
             case "suspend": kind = .suspendAgent
+            case "close_mission": kind = .closeMission
             case "stop_all": kind = .stopAllAgents
             default: return nil
             }
-            return FfiNotice(kind: kind, from: from, clientId: clientId)
+            return FfiNotice(kind: kind, from: from, clientId: clientId, missionId: missionId)
         }
     }
 
@@ -102,9 +107,10 @@ final class AgentControl {
         }
     }
 
-    /// The gate refuses this agent: an order waits for it (or a stop for every agent).
+    /// The gate refuses this agent: an order waits for it (or a stop for every agent). A mission
+    /// to close does not: the kept orders apply before any server of a session starts.
     func blocks(_ clientId: String) -> Bool {
-        pending.contains { $0.kind == "stop_all" || $0.clientId == clientId }
+        pending.contains { $0.kind == "stop_all" || ($0.clientId == clientId && $0.kind != "close_mission") }
     }
 
     /// Starts the fallback rounds and runs one now.

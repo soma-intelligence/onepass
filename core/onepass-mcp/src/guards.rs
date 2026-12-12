@@ -10,6 +10,7 @@
 //! pushes revocations into it.
 
 use crate::policy::{ClientScopes, client_scopes};
+use onepass_guard::missions::MissionStore;
 use onepass_guard::{
     ClientRecord, ClientRegistry, ClientRegistryLoader, Clock, GrantStore, GuardError, Limits,
     LocalSigner, StrongAuth, Surface, Throttle,
@@ -53,6 +54,9 @@ pub struct McpGuards {
     pub grants: Arc<Mutex<GrantStore>>,
     /// Signs and verifies the grants file (the account's local key).
     pub grants_signer: Box<dyn LocalSigner>,
+    /// The missions file (`missions.json`, next to the grants), signed
+    /// with the same key.
+    pub missions: Arc<Mutex<MissionStore>>,
     /// Rate limits and the approval fatigue guard.
     pub throttle: Throttle,
     /// Strong authentication for `reveal_secret` and `totp_code`.
@@ -73,6 +77,7 @@ impl McpGuards {
         client: ClientContext,
         registry: RegistryFn,
         grants: Arc<Mutex<GrantStore>>,
+        missions: Arc<Mutex<MissionStore>>,
         grants_signer: Box<dyn LocalSigner>,
         strong: Arc<dyn StrongAuth>,
         clock: Arc<dyn Clock>,
@@ -82,6 +87,7 @@ impl McpGuards {
             registry,
             grants,
             grants_signer,
+            missions,
             throttle: Throttle::new(Limits::mcp()),
             strong,
             clock,

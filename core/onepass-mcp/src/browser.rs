@@ -4,8 +4,9 @@
 //! to look at the page the agent is on ([`BrowserFill::probe`]), checks the
 //! policy and asks the user, then has it fill the approved item
 //! ([`BrowserFill::fill`]) or drop the probe ([`BrowserFill::cancel`]). The
-//! app implements it over its bridge to the Chrome extension, and over a
-//! local CDP client for browsers an agent drives. No value ever comes back
+//! app implements it over its bridge to the Chrome extension and to the Mac
+//! fill helper (the frontmost app's web page), and over a local CDP client
+//! for browsers an agent drives. No value ever comes back
 //! through this trait: only field names and whether a form was submitted.
 
 use onepass_core::Id;
@@ -19,6 +20,9 @@ pub enum BrowserTarget {
     /// A page reached over the Chrome DevTools Protocol, by its `ws://`
     /// address (phase 2). Whether it is local is the implementation's check.
     Cdp(String),
+    /// The web page of the frontmost app (such as the built-in browser of
+    /// the Claude desktop app), filled by the Mac fill helper.
+    App,
 }
 
 /// What is filled.
@@ -83,6 +87,10 @@ pub enum BrowserError {
     /// The Mac is locked (a session the phone opened for agents only): no
     /// browser fill until the user unlocks it. Named `no_browser`.
     MacLocked,
+    /// The frontmost app is not one the fill helper may fill.
+    AppNotAllowed,
+    /// The frontmost app's focused web area gives no page URL.
+    NoPageUrl,
 }
 
 impl BrowserError {
@@ -97,6 +105,8 @@ impl BrowserError {
             BrowserError::NoFields => "no_fields",
             BrowserError::CdpNotLocal => "cdp_not_local",
             BrowserError::MacLocked => "no_browser",
+            BrowserError::AppNotAllowed => "app_not_allowed",
+            BrowserError::NoPageUrl => "no_page_url",
         }
     }
 
@@ -113,6 +123,8 @@ impl BrowserError {
             BrowserError::MacLocked => {
                 "the Mac is locked: ask the user to unlock the Mac, then try again"
             }
+            BrowserError::AppNotAllowed => "the frontmost app is not one OnePass fills",
+            BrowserError::NoPageUrl => "the frontmost app shows no web page address",
         }
     }
 }
@@ -153,4 +165,18 @@ pub trait BrowserFill: Send {
 
     /// Drops a probe that will not be filled (refused, denied, failed).
     fn cancel(&self, _probe: &PageProbe) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BrowserError;
+
+    #[test]
+    fn app_errors_map_to_codes() {
+        assert_eq!(BrowserError::AppNotAllowed.code(), "app_not_allowed");
+        assert_eq!(BrowserError::NoPageUrl.code(), "no_page_url");
+        for e in [BrowserError::AppNotAllowed, BrowserError::NoPageUrl] {
+            assert!(!e.text().is_empty());
+        }
+    }
 }

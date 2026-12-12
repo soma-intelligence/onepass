@@ -36,7 +36,7 @@ use serde::Deserialize;
 use time::OffsetDateTime;
 use zeroize::Zeroizing;
 
-use crate::agent::{AgentHub, AgentKind, AgentListener, WAIT_TIMEOUT};
+use crate::agent::{AgentHub, AgentKind, AgentListener, ListenerKind, WAIT_TIMEOUT};
 use crate::api::{
     AddressIn, AgentJobWire, CredentialStatus, Ctx, ErrorBody, Extra, FillField, FillKind,
     PasskeySummary, Recipe, RecipeKind, RecipeProfile, Reply, Request, Response, SecretString,
@@ -479,8 +479,40 @@ pub enum ClientKind {
     #[default]
     Browser,
     /// The Mac fill helper (spec 2026-11-23-mac-fill-anywhere): the
-    /// `desktop` context only, plus `status` and `unlock`, which take none.
+    /// `desktop` context, plus `status` and `unlock`, which take none, and
+    /// the agent loop of the frontmost app's page (`fill_helper_may`).
     FillHelper,
+}
+
+/// The hub listener kind of a session: the fill helper serves the web page
+/// of the frontmost app, every other client is a browser.
+fn listener_kind(kind: ClientKind) -> ListenerKind {
+    match kind {
+        ClientKind::FillHelper => ListenerKind::App,
+        ClientKind::Browser => ListenerKind::Browser,
+    }
+}
+
+/// Whether the fill helper's session may send `req`: the desktop context,
+/// the status and the unlock, and the agent loop (spec
+/// 2026-12-01-agent-fill-missions 5.1).
+fn fill_helper_may(req: &Request) -> bool {
+    match req.ctx() {
+        Some(Ctx::Desktop) => true,
+        Some(Ctx::Agent) => matches!(
+            req,
+            Request::PlanFill { .. } | Request::FillLogin { .. } | Request::FillCard { .. }
+        ),
+        Some(_) => false,
+        None => matches!(
+            req,
+            Request::Status { .. }
+                | Request::Unlock { .. }
+                | Request::AgentWait { .. }
+                | Request::AgentProbeResult { .. }
+                | Request::AgentFillResult { .. }
+        ),
+    }
 }
 
 /// The request service of one session.
@@ -575,18 +607,29 @@ impl<V: VaultAccess> Service<V> {
     }
 
     /// Serves agent fills through `hub`: `agent_wait`, the result requests
-    /// and the `agent` context.
+    /// and the `agent` context. The session listens as the fill helper
+    /// (`App`) or as a browser, by its client kind.
     pub fn with_agent_hub(mut self, hub: Arc<AgentHub>) -> Self {
-        self.agent = Some(hub.listener());
+        self.agent = Some(hub.listener(listener_kind(self.kind)));
         self
     }
 
     /// Serves a client the host admitted as `kind` (a browser unless
     /// told). The host decides it from the connection, never from a
-    /// request.
+    /// request. A hub listener made before keeps up with the kind.
     pub fn with_client_kind(mut self, kind: ClientKind) -> Self {
         self.kind = kind;
+        if let Some(listener) = self.agent.take() {
+            let hub = Arc::clone(listener.hub());
+            drop(listener);
+            self.agent = Some(hub.listener(listener_kind(kind)));
+        }
         self
+    }
+
+    /// The kind this session listens as on the agent hub, if it serves one.
+    pub fn agent_listener_kind(&self) -> Option<ListenerKind> {
+        self.agent.as_ref().map(AgentListener::kind)
     }
 
     pub fn vault(&self) -> &V {
@@ -815,13 +858,13 @@ impl<V: VaultAccess> Service<V> {
 
     fn dispatch(&mut self, req: &Request, now: u64) -> OpResult<Response> {
         // The client binds the context, before any other rule: the fill
-        // helper speaks `desktop` only (its status and unlock take none),
-        // and no other client ever speaks it.
+        // helper speaks `desktop` (its status and unlock take none), and
+        // serves agent fills as the extension does: the long poll, the two
+        // results, and the agent context of `plan_fill`, `fill_login` and
+        // `fill_card` (each bound below to its agent request). No other
+        // client ever speaks `desktop`.
         match self.kind {
-            ClientKind::FillHelper
-                if req.ctx() != Some(Ctx::Desktop)
-                    && !matches!(req, Request::Status { .. } | Request::Unlock { .. }) =>
-            {
+            ClientKind::FillHelper if !fill_helper_may(req) => {
                 return Err(AppErrorCode::NotAllowed);
             }
             ClientKind::Browser if req.ctx() == Some(Ctx::Desktop) => {

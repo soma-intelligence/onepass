@@ -200,7 +200,9 @@ public enum TravelPlanner {
             delete(&places, id: id)
         case .away(let cell):
             TravelDetector.teach(&places, cell: cell)
-        case .atAirport, .flightFound:
+        case .flightFound(let eventID, _, _):
+            FlightMatcher.markSeen(&places, eventID: eventID)
+        case .atAirport:
             break
         }
     }

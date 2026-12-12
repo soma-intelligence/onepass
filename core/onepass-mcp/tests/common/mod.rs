@@ -16,6 +16,7 @@ use onepass_core::model::{FieldValue, Item, ItemType, ItemUrl, MatchRule, new_it
 use onepass_core::repo::{DeviceState, Repository};
 use onepass_core::store::{MemoryStore, Record, RecordKind, RecordStore};
 use onepass_core::vault::{Vault, VaultMeta};
+use onepass_guard::missions::MissionStore;
 use onepass_guard::testing::{FakeClock, dev_strong};
 use onepass_guard::{
     Approver, AuditEntry, AuditSink, ClientRegistry, ClientRegistryLoader, GrantStore, GuardError,
@@ -304,6 +305,9 @@ impl DataDir {
     pub fn grants(&self) -> PathBuf {
         self.dir.path().join("grants.json")
     }
+    pub fn missions(&self) -> PathBuf {
+        self.dir.path().join("missions.json")
+    }
     /// Pairs `c` for MCP with `scopes` (replacing any record of it).
     pub fn pair(&self, c: &ClientContext, scopes: &ClientScopes, paired_at: i64) {
         let mut reg = self.registry();
@@ -359,7 +363,19 @@ pub fn guards_in(
         Arc::new(Mutex::new(ClientRegistryLoader::new())),
     );
     let grants = Arc::new(Mutex::new(GrantStore::open(data.grants(), &account_id())));
-    let mut g = McpGuards::new(client, registry, grants, Box::new(signer()), strong, clock);
+    let missions = Arc::new(Mutex::new(MissionStore::open(
+        data.missions(),
+        &account_id(),
+    )));
+    let mut g = McpGuards::new(
+        client,
+        registry,
+        grants,
+        missions,
+        Box::new(signer()),
+        strong,
+        clock,
+    );
     g.throttle = Throttle::new(limits);
     g
 }

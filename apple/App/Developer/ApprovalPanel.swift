@@ -189,7 +189,7 @@ struct ApprovalView: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(details.enumerated()), id: \.offset) { _, d in
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(Self.detailLabel(d.label)).font(.caption).foregroundStyle(.secondary)
+                        Text(Self.detailLabel(d.label, appTarget: AgentRequestText.isAppTarget(r.details))).font(.caption).foregroundStyle(.secondary)
                         Text(Self.detailValue(d.value, label: d.label)).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                             .lineLimit(4)
                     }
@@ -255,7 +255,9 @@ struct ApprovalView: View {
     }
 
     /// French names of the detail lines the servers send (fixed English keys).
-    static func detailLabel(_ label: String) -> String { AgentRequestText.detailLabel(label) }
+    static func detailLabel(_ label: String, appTarget: Bool = false) -> String {
+        AgentRequestText.detailLabel(label, appTarget: appTarget)
+    }
 
     static func detailValue(_ value: String, label: String = "") -> String {
         AgentRequestText.detailValue(value, label: label)

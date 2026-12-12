@@ -4,7 +4,8 @@ import SwiftUI
 import VaultKit
 
 /// Réglages > Agents > Mes agents (agent identity spec 4): the agents of each Mac, as its last
-/// signed roster says, with "Suspendre", "Révoquer" and "Couper tous les agents". Each order is
+/// signed roster says, with their mission, "Fermer la mission", "Suspendre", "Révoquer" and
+/// "Couper tous les agents". Each order is
 /// signed by this iPhone and applied by the Mac at once (or at its next unlock). Renewing a lease
 /// stays on the Mac, where the agent asks.
 struct MyAgentsView: View {
@@ -104,6 +105,13 @@ struct MyAgentsView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 lastAction(agent).font(.caption).foregroundStyle(.secondary)
+                if let mission = agent.mission {
+                    MissionLine(mission: mission, busy: busy) {
+                        run {
+                            try await agents.closeMission(agent: agent.id, mission: mission.missionId, on: mac)
+                        }
+                    }
+                }
                 if agents.orderSent(agent: agent.id, on: mac) {
                     Label("agents.orderSent", systemImage: "paperplane")
                         .font(.caption)

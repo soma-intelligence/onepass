@@ -262,6 +262,7 @@ fn mcp_stdio_end_to_end() {
         "fill_in_browser",
         "rotate_secret",
         "request_approval",
+        "open_mission",
     ] {
         assert!(names.contains(&tool), "{tool} missing from {names:?}");
     }

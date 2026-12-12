@@ -203,19 +203,28 @@ fn browser_tools(answers: Vec<Decision>) -> Tools {
     t.with_browser(Box::new(GithubTab))
 }
 
+/// Opens a GitHub mission (the first approval of the script) and gives the
+/// arguments of a fill under it.
 fn fill_args(t: &mut Tools) -> Value {
     let id = item_id(t, "Dev", "GitHub");
+    let mission = ok(call_claude(
+        t,
+        "open_mission",
+        json!({"sites": ["github.com"], "user_request": "log me in to GitHub"}),
+    ));
     json!({
         "item_id": id.to_string(),
         "url": "https://github.com/login",
         "kind": "login",
-        "target": {"browser": "chrome"}
+        "target": {"browser": "chrome"},
+        "origin": "user",
+        "mission_id": mission["mission_id"]
     })
 }
 
 #[test]
 fn fill_in_browser_records_filled() {
-    let mut t = browser_tools(vec![Decision::AllowOnce]);
+    let mut t = browser_tools(vec![Decision::AllowOnce, Decision::AllowOnce]);
     let args = fill_args(&mut t);
     ok(call_claude(&mut t, "fill_in_browser", args));
     let e = uses(&mut t, "GitHub");
@@ -251,9 +260,10 @@ fn denied_request_records_nothing() {
     ));
     assert!(uses(&mut t, "GitHub").is_empty());
 
-    let mut t = browser_tools(vec![Decision::Deny]);
+    let mut t = browser_tools(vec![Decision::AllowOnce, Decision::Deny]);
     let args = fill_args(&mut t);
-    refused(call_claude(&mut t, "fill_in_browser", args));
+    let m = refused(call_claude(&mut t, "fill_in_browser", args));
+    assert!(m.starts_with("denied"), "{m}");
     assert!(uses(&mut t, "GitHub").is_empty());
 }
 

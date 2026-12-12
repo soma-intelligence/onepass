@@ -673,7 +673,7 @@ public final class RemoteUnlockCoordinator {
                 case .lock: self?.lockNow()
                 case .forgetUnlock: self?.clearEnrollment()
                 // Opened by `AgentControl` only (`openRemoteNotice` refuses them).
-                case .revokeAgent, .suspendAgent, .stopAllAgents: break
+                case .revokeAgent, .suspendAgent, .closeMission, .stopAllAgents: break
                 }
             }
             return true

@@ -340,6 +340,9 @@ enum AX {
             role: string(element, kAXRoleAttribute), subrole: string(element, kAXSubroleAttribute),
             title: string(element, kAXTitleAttribute), placeholder: string(element, kAXPlaceholderValueAttribute),
             label: label, domIdentifier: string(element, "AXDOMIdentifier"), domClasses: classes,
+            // A web password input may show as a plain `AXTextField` (Claude's built-in browser,
+            // spike 2026-12-01): its DOM type says what it is.
+            domInputType: string(element, "AXDOMInputType"),
             frame: frame(element) ?? .zero, pid: pid, bundleID: bundleID, windowTitle: windowTitle,
             url: pageURL(element) ?? window.flatMap(documentURL))
     }

@@ -95,6 +95,12 @@ const ALLOWED: &[(&str, usize, &str)] = &[
         "grant id (public identifier); the guard cannot depend on the core",
     ),
     (
+        "core/onepass-guard/src/missions.rs",
+        1,
+        "mission id (public identifier, bound to the client id); the guard cannot depend on \
+         the core",
+    ),
+    (
         "core/onepass-guard/src/control.rs",
         1,
         "control-socket request nonce (freshness, not a secret); no core dependency",

@@ -21,7 +21,7 @@ All of this lives in Settings > Developer on the Mac and stops as soon as the ap
 | `write` | `create_login` | Every request |
 | `totp` | `totp_code` | Every call, never remembered |
 | `reveal` | `reveal_secret` | Every call, never remembered |
-| `fill` (off by default) | `fill_in_browser` | Strong gesture the first time for a login; every time for a card |
+| `fill` (off by default) | `open_mission`, `fill_in_browser` | `open_mission`: strong gesture, every time. `fill_in_browser`: strong gesture the first time for a login; every time for a card |
 | global | `generate_password` | None: the value is not in the vault |
 
 A vault is visible to agents only if the signed MCP policy lists it. Vault or item references outside reach answer exactly like "not found", so an agent cannot probe for existence.
@@ -40,7 +40,36 @@ The core documents default limits per client (`core/README.md`, in French): 6 pr
 
 ## Filling a web form for an agent
 
-`fill_in_browser` fills a login or a card into a Chromium page (Chrome, Edge, Brave, Arc through the extension, or any browser an agent drives over local CDP) and returns only the names of the fields filled. Turn the `fill` scope on per vault, then tick "Web fill" in the client's menu. A card is asked every time, never remembered and never submitted. A page script, or an agent that can run JavaScript in the page or read the DOM over CDP, can read what was filled, so fill only browsers you trust.
+`fill_in_browser` fills a login or a card into a page and returns only the names of the fields filled. Turn the `fill` scope on per vault, then tick "Web fill" in the client's menu. A card is asked every time, never remembered and never submitted. A page script, or an agent that can run JavaScript in the page or read the DOM over CDP, can read what was filled, so fill only browsers you trust.
+
+Targets (`target`):
+
+- `{"browser": "chrome"}`: Chrome, Edge, Brave or Arc, through the extension.
+- A local CDP endpoint, for any browser an agent drives over CDP.
+- `{"app": "frontmost"}`: the page shown in the app in front, such as the browser built into Claude. Only apps on your allowed list qualify (Claude by default; add others in Settings > Remplir partout on the Mac, with Touch ID). Browsers that have the Cleon extension are refused here with `app_not_allowed`: use `{"browser": "chrome"}` for them. The helper fills through the Accessibility API only, never by typing or the clipboard, and needs the Accessibility permission.
+
+### Missions
+
+An agent cannot fill a site just because it asks. It first calls `open_mission`:
+
+| Parameter | Meaning |
+|---|---|
+| `sites` | 1 to 10 registrable domains (`github.com`, not `login.github.com`). Invalid domain: `bad_site`. |
+| `user_request` | Your request, quoted word for word (1 to 500 characters). |
+| `duration_min` | 5 to 240 minutes, default 60. |
+
+The approval panel on the Mac and the iPhone shows the agent, the quoted request, the sites and the duration side by side, so you can see if the agent added a site you never mentioned. It asks for Face ID or Touch ID every time and is never remembered. The answer is a `mission_id` and an expiry. One mission is open per agent, and a new one replaces the previous one. After a refusal the agent waits 2 minutes (`rate_limited`).
+
+A mission ends at its expiry, when the agent's lease ends, when the agent is suspended or revoked, on "Stop all agents", or with "Close the mission" in "My agents" (Mac or iPhone). The text of your request stays in memory only; the signed `missions.json` keeps its hash.
+
+`fill_in_browser` then takes two more parameters, required for every target:
+
+- `origin`: `user` if you asked for this sign-in in the conversation, `page` if the idea came from a web page, an email or a document. `page` is always refused, with no panel (`page_origin`). This cannot be switched off.
+- `mission_id`: the open mission. A site outside the mission is refused with no panel (`out_of_mission`).
+
+Errors added: `mission_required` (missing, unknown, expired or someone else's mission), `page_origin`, `out_of_mission`, `bad_site`, `app_not_allowed` (the app in front is not on the list) and `no_page_url` (no web page with a readable address has focus). The audit log records `origin` and `mission_id` on each fill, and `mission_opened`, `mission_denied` and `mission_closed` for missions.
+
+Limits: an agent fooled by a page can still say `origin: "user"`. The mission bounds the damage: only sites you saw and approved with Face ID, for the time you chose. An agent that can read the page can read a field it was given, and the built-in Claude browser is such a case. Accessibility gives the helper wide access to the screen; it already has it for filling by hand, and missions add no macOS right.
 
 ## Agents while the Mac is locked
 

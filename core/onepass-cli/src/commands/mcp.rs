@@ -20,6 +20,7 @@ use onepass_core::reference::SecretRef;
 use onepass_core::repo::Repository;
 use onepass_core::store::SqliteStore;
 use onepass_core::vault::Vault;
+use onepass_guard::missions::MissionStore;
 use onepass_guard::{
     Approver, AuditLog, AuditRecord, AuditVerification, ChainStrong, ClientRegistry, GrantStore,
     GuardError, Limits, LocalAuthStrong, SignedAuditSink, StrongAuth, SystemClock, Throttle,
@@ -41,6 +42,7 @@ use crate::signer::{RepoSigner, SharedSigner};
 const POLICY_FILE: &str = "mcp-policy.json";
 const AUDIT_FILE: &str = "audit.log";
 const GRANTS_FILE: &str = "grants.json";
+const MISSIONS_FILE: &str = "missions.json";
 
 /// `onepass mcp`: serve by default, or manage the policy and the audit log.
 #[derive(Args)]
@@ -594,6 +596,10 @@ fn serve_stdio(
         client,
         Box::new(move || Ok(registry.clone())),
         Arc::new(std::sync::Mutex::new(grants)),
+        Arc::new(std::sync::Mutex::new(MissionStore::open(
+            ctx.data_dir.join(MISSIONS_FILE),
+            &account_id,
+        ))),
         Box::new(SharedSigner(session.clone())),
         strong,
         Arc::new(SystemClock),

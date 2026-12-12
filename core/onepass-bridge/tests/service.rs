@@ -2998,7 +2998,7 @@ fn card_and_identity_ops_locked() {
 mod agent {
     use super::*;
     use onepass_bridge::agent::{
-        AgentError, AgentHub, AgentKind, FillResult, ProbeResult, WAIT_TIMEOUT,
+        AgentError, AgentHub, AgentKind, FillResult, ListenerKind, ProbeResult, WAIT_TIMEOUT,
     };
     use onepass_bridge::api::Ctx;
     use std::sync::Arc;
@@ -3062,11 +3062,28 @@ mod agent {
         kind: AgentKind,
         totp: bool,
     ) -> (u64, Filler) {
-        // Another browser listens too, idle: the service polls first.
-        assert!(hub.wait_job(hub.register(), Duration::ZERO).is_none());
+        ticket_for(h, hub, ListenerKind::Browser, item, origin, kind, totp)
+    }
+
+    /// `ticket_with` for a probe of `listener` kind (the service's own).
+    fn ticket_for(
+        h: &mut H,
+        hub: &Arc<AgentHub>,
+        listener: ListenerKind,
+        item: Id,
+        origin: &str,
+        kind: AgentKind,
+        totp: bool,
+    ) -> (u64, Filler) {
+        // Another listener of the kind is there too, idle: the service
+        // polls first.
+        assert!(
+            hub.wait_job(hub.register(listener), Duration::ZERO)
+                .is_none()
+        );
         let tool = Arc::clone(hub);
         let url = format!("{origin}/login");
-        let prober = thread::spawn(move || tool.probe("claude", &url, LONG));
+        let prober = thread::spawn(move || tool.probe("claude", listener, &url, LONG));
         let v = h.call(wait());
         let job = &ok(&v)["job"];
         assert_eq!(job["job"], "probe", "{v}");
@@ -3083,6 +3100,7 @@ mod agent {
                 tab_title: "Atlas Cloud".into(),
                 origin: origin.into(),
                 document_id: "doc-1".into(),
+                app_name: None,
             }
         );
         let tool = Arc::clone(hub);
@@ -3280,6 +3298,178 @@ mod agent {
     }
 
     #[test]
+    fn fill_helper_session_registers_as_app() {
+        let hub = AgentHub::new(Arc::new(|| NOW));
+        let (vault, _) = FakeVault::new();
+        let helper = Service::new(vault, Box::new(MemoryAudit::new()))
+            .with_client_kind(ClientKind::FillHelper)
+            .with_agent_hub(Arc::clone(&hub));
+        assert_eq!(helper.agent_listener_kind(), Some(ListenerKind::App));
+        // The order of the builder calls does not change it.
+        let (vault, _) = FakeVault::new();
+        let helper = Service::new(vault, Box::new(MemoryAudit::new()))
+            .with_agent_hub(Arc::clone(&hub))
+            .with_client_kind(ClientKind::FillHelper);
+        assert_eq!(helper.agent_listener_kind(), Some(ListenerKind::App));
+        let (browser, _) = with_hub();
+        assert_eq!(
+            browser.svc.agent_listener_kind(),
+            Some(ListenerKind::Browser)
+        );
+        assert_eq!(H::new().svc.agent_listener_kind(), None);
+    }
+
+    /// The fill helper's session over the hub.
+    fn helper_with_hub() -> (H, Arc<AgentHub>) {
+        let (mut h, hub) = with_hub();
+        let (vault, ids) = FakeVault::new();
+        h.svc = Service::new(vault, Box::new(h.audit.clone()))
+            .with_client_kind(ClientKind::FillHelper)
+            .with_agent_hub(Arc::clone(&hub));
+        h.ids = ids;
+        (h, hub)
+    }
+
+    /// The fill helper serves an app probe as the extension serves a
+    /// browser probe: the long poll, both results, the plan and the values
+    /// in the agent context, each value once for its approved request.
+    #[test]
+    fn fill_helper_serves_the_agent_loop() {
+        let (mut h, hub) = helper_with_hub();
+        let (atlas, card) = (h.ids.atlas, h.ids.card);
+        let (rid, filler) = ticket_for(
+            &mut h,
+            &hub,
+            ListenerKind::App,
+            atlas,
+            ATLAS,
+            AgentKind::Login,
+            false,
+        );
+        let mut plan = plan_req(ATLAS, page(ATLAS, None));
+        plan["ctx"] = json!("agent");
+        plan["agent_request"] = json!(rid);
+        assert_eq!(ok(&h.call(plan))["plan"]["intent"], "login");
+        let v = h.call(agent_fill(atlas, ATLAS, Some(rid)));
+        assert_eq!(ok(&v)["username"], "alex@atlas.dev", "{v}");
+        assert_eq!(
+            err(&h.call(agent_fill(atlas, ATLAS, Some(rid)))),
+            "not_allowed"
+        );
+        assert!(finish(&mut h, rid, filler).unwrap().submitted);
+
+        let (rid, filler) = ticket_for(
+            &mut h,
+            &hub,
+            ListenerKind::App,
+            card,
+            ATLAS,
+            AgentKind::Card,
+            false,
+        );
+        let v = h.call(agent_card(card, ATLAS, rid));
+        assert_eq!(ok(&v)["cardholder"], "Alex Martin", "{v}");
+        assert_eq!(err(&h.call(agent_card(card, ATLAS, rid))), "not_allowed");
+        finish(&mut h, rid, filler).unwrap();
+
+        // Without an approved request, never.
+        assert_eq!(err(&h.call(agent_fill(atlas, ATLAS, None))), "not_allowed");
+        assert_eq!(
+            err(&h.call(agent_fill(atlas, ATLAS, Some(rid + 1)))),
+            "not_allowed"
+        );
+        // The probe failures the helper names.
+        let tool = Arc::clone(&hub);
+        let prober = thread::spawn(move || {
+            tool.probe("claude", ListenerKind::App, "https://atlas-cloud.test/", LONG)
+        });
+        let v = h.call(wait());
+        let rid = ok(&v)["job"]["request_id"].as_u64().unwrap();
+        let r = json!({"op":"agent_probe_result","request_id":rid,
+                       "result":{"err":"app_not_allowed"}});
+        assert_eq!(ok(&h.call(r)), &json!({}));
+        assert_eq!(prober.join().unwrap().unwrap_err(), AgentError::AppNotAllowed);
+    }
+
+    /// The agent loop opens no other request to the helper: every context
+    /// but `desktop` and `agent` stays refused, and `agent` only for the
+    /// fills and the plan.
+    #[test]
+    fn fill_helper_gets_no_other_context_than_desktop_and_agent() {
+        let (mut h, _hub) = helper_with_hub();
+        let (atlas, card) = (h.ids.atlas, h.ids.card);
+        for ctx in [
+            "popup",
+            "menu",
+            "overlay",
+            "save_prompt",
+            "chain",
+            "passkey",
+            "setup",
+        ] {
+            for req in [
+                json!({"op":"fill_login","ctx":ctx,"item_id":id(atlas),"origin":ATLAS,
+                       "fields":["username","password"]}),
+                json!({"op":"fill_card","ctx":ctx,"item_id":id(card),"origin":ATLAS}),
+                json!({"op":"list_for_origin","ctx":ctx,"origin":ATLAS}),
+            ] {
+                assert_eq!(err(&h.call(req.clone())), "not_allowed", "{req}");
+            }
+        }
+        for req in [
+            json!({"op":"list_for_origin","ctx":"agent","origin":ATLAS}),
+            json!({"op":"totp","ctx":"agent","item_id":id(atlas),"origin":ATLAS}),
+            json!({"op":"reveal","ctx":"agent","item_id":id(atlas),"field":"password"}),
+            json!({"op":"vaults"}),
+            json!({"op":"client_info","browser":"chrome"}),
+            json!({"op":"take_sign_in","origin":ATLAS,"top_origin":ATLAS}),
+        ] {
+            assert_eq!(err(&h.call(req.clone())), "not_allowed", "{req}");
+        }
+        assert!(h.vault().served.is_empty());
+        assert!(h.audit.events().is_empty());
+    }
+
+    #[test]
+    fn app_probe_never_reaches_a_browser_session() {
+        let (mut h, hub) = with_hub();
+        // The session comes back with its answer: dropping it would close
+        // its listener.
+        let polling = thread::spawn(move || {
+            let v = h.call(wait());
+            (h, v)
+        });
+        // The session polls: a live browser listener, and the only one.
+        while !hub.has_listener() {
+            thread::sleep(Duration::from_millis(10));
+        }
+        let out = hub.probe(
+            "claude",
+            ListenerKind::App,
+            "https://atlas-cloud.test/",
+            LONG,
+        );
+        assert_eq!(out.unwrap_err(), AgentError::NoBrowser);
+        // The first job the session sees is the next browser probe.
+        let tool = Arc::clone(&hub);
+        let prober = thread::spawn(move || {
+            tool.probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://atlas-cloud.test/login",
+                Duration::from_millis(500),
+            )
+        });
+        let (_session, v) = polling.join().unwrap();
+        assert_eq!(
+            ok(&v)["job"]["url"],
+            "https://atlas-cloud.test/login",
+            "{v}"
+        );
+        assert_eq!(prober.join().unwrap().unwrap_err(), AgentError::Timeout);
+    }
+
+    #[test]
     fn agent_ops_without_hub_are_not_allowed() {
         let mut h = H::new();
         assert_eq!(err(&h.call(wait())), "not_allowed");
@@ -3305,9 +3495,19 @@ mod agent {
     #[test]
     fn extension_errors_reach_the_tool_as_codes() {
         let (mut h, hub) = with_hub();
-        assert!(hub.wait_job(hub.register(), Duration::ZERO).is_none());
+        assert!(
+            hub.wait_job(hub.register(ListenerKind::Browser), Duration::ZERO)
+                .is_none()
+        );
         let tool = Arc::clone(&hub);
-        let prober = thread::spawn(move || tool.probe("claude", "https://atlas-cloud.test/", LONG));
+        let prober = thread::spawn(move || {
+            tool.probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://atlas-cloud.test/",
+                LONG,
+            )
+        });
         let v = h.call(wait());
         let rid = ok(&v)["job"]["request_id"].as_u64().unwrap();
         let v = h.call(json!({"op":"agent_probe_result","request_id":rid,
@@ -3375,10 +3575,17 @@ mod agent {
         let mut other = second_session(&hub);
         // An idle listener makes the hub count as listening before the
         // sessions poll (a session that never polled is not waited for).
-        let ghost = hub.listener();
+        let ghost = hub.listener(ListenerKind::Browser);
         assert!(ghost.wait_job(Duration::ZERO).is_none());
         let tool = Arc::clone(&hub);
-        let prober = thread::spawn(move || tool.probe("claude", "https://atlas-cloud.test/", LONG));
+        let prober = thread::spawn(move || {
+            tool.probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://atlas-cloud.test/",
+                LONG,
+            )
+        });
         // The first profile is not on the page: it declines.
         let v = h.call(wait());
         let rid = ok(&v)["job"]["request_id"].as_u64().unwrap();

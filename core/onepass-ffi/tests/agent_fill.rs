@@ -429,13 +429,39 @@ fn wait_for_listener(rig: &Rig) {
     panic!("the extension never polled");
 }
 
-fn fill_in_browser(r: &mut Relay) -> Value {
+/// The agent opens its mission on the page's site through the real
+/// `open_mission` tool (the user approves in the rig's UI) and gets its id.
+/// The approval is forgotten afterwards, so a test counts only the prompts
+/// of the fills it exercises.
+fn open_mission(rig: &Rig, r: &mut Relay) -> String {
+    let reply = r.call(
+        90,
+        "tools/call",
+        json!({"name": "open_mission", "arguments": {
+            "sites": ["atlas-cloud.test"], "user_request": "sign me in to Atlas Cloud"}}),
+    );
+    assert_eq!(reply["result"]["isError"], false, "{reply}");
+    rig.ui.asked.lock().unwrap().clear();
+    reply["result"]["structuredContent"]["mission_id"]
+        .as_str()
+        .expect("mission_id")
+        .to_owned()
+}
+
+/// `args` for a fill the user asked for, inside `mission`.
+fn in_mission(mut args: Value, mission: &str) -> Value {
+    args["origin"] = json!("user");
+    args["mission_id"] = json!(mission);
+    args
+}
+
+fn fill_in_browser(r: &mut Relay, mission: &str) -> Value {
     r.call(
         2,
         "tools/call",
-        json!({"name": "fill_in_browser", "arguments": {
+        json!({"name": "fill_in_browser", "arguments": in_mission(json!({
             "query": "Atlas Cloud", "url": format!("{ATLAS}/login"), "kind": "login",
-            "target": {"browser": "chrome"}}}),
+            "target": {"browser": "chrome"}}), mission)}),
     )
 }
 
@@ -444,10 +470,11 @@ fn mcp_fill_reaches_the_extension_through_the_bridge() {
     let _turn = one_at_a_time();
     let rig = rig();
     let mut r = agent(&rig);
+    let mission = open_mission(&rig, &mut r);
     let ext = extension(&rig, OnFill::Fill);
     wait_for_listener(&rig);
 
-    let reply = fill_in_browser(&mut r);
+    let reply = fill_in_browser(&mut r, &mission);
     assert_eq!(reply["result"]["isError"], false, "{reply}");
     assert_eq!(
         reply["result"]["structuredContent"],
@@ -485,10 +512,11 @@ fn tab_switched_during_approval_is_tab_mismatch() {
     let _turn = one_at_a_time();
     let rig = rig();
     let mut r = agent(&rig);
+    let mission = open_mission(&rig, &mut r);
     let ext = extension(&rig, OnFill::TabSwitched);
     wait_for_listener(&rig);
 
-    let reply = fill_in_browser(&mut r);
+    let reply = fill_in_browser(&mut r, &mission);
     assert_eq!(reply["result"]["isError"], true, "{reply}");
     let text = reply["result"]["content"][0]["text"].as_str().unwrap();
     assert!(text.starts_with("tab_mismatch"), "{text}");
@@ -508,11 +536,11 @@ const CARD_NUMBER: &str = "4111111111111111";
 const CVV: &str = "737";
 
 /// `fill_in_browser` with these arguments, as call `id`.
-fn fill_call(r: &mut Relay, id: u64, args: Value) -> Value {
+fn fill_call(r: &mut Relay, id: u64, mission: &str, args: Value) -> Value {
     r.call(
         id,
         "tools/call",
-        json!({"name": "fill_in_browser", "arguments": args}),
+        json!({"name": "fill_in_browser", "arguments": in_mission(args, mission)}),
     )
 }
 
@@ -579,12 +607,14 @@ fn cdp_target_fills_a_local_fake_page() {
     let _turn = one_at_a_time();
     let rig = rig();
     let mut r = agent(&rig);
+    let mission = open_mission(&rig, &mut r);
     let url = format!("{ATLAS}/login");
     let cdp = FakeCdp::start(&url, "Atlas Cloud - Sign in", login_page(&url));
 
     let reply = fill_call(
         &mut r,
         2,
+        &mission,
         json!({"query": "Atlas Cloud", "url": url, "kind": "login", "submit": true,
             "target": {"cdp": cdp.ws_url()}}),
     );
@@ -642,6 +672,7 @@ fn cdp_target_fills_a_local_fake_page() {
     let reply = fill_call(
         &mut r,
         3,
+        &mission,
         json!({"query": "Atlas Cloud", "url": url, "kind": "login",
             "target": {"cdp": cdp.ws_url()}}),
     );
@@ -653,6 +684,7 @@ fn cdp_target_fills_a_local_fake_page() {
     let reply = fill_call(
         &mut r,
         4,
+        &mission,
         json!({"query": "Atlas Cloud", "url": url, "kind": "login",
             "target": {"cdp": cdp.ws_url()}}),
     );
@@ -661,6 +693,7 @@ fn cdp_target_fills_a_local_fake_page() {
     let reply = fill_call(
         &mut r,
         5,
+        &mission,
         json!({"query": "Atlas Cloud", "url": url, "kind": "login",
             "target": {"cdp": cdp.ws_url()}}),
     );
@@ -695,6 +728,7 @@ fn cdp_target_with_remote_host_is_cdp_not_local() {
     let _turn = one_at_a_time();
     let rig = rig();
     let mut r = agent(&rig);
+    let mission = open_mission(&rig, &mut r);
     let url = format!("{ATLAS}/login");
     for (id, addr) in [
         (2, "ws://198.51.100.7:9222/devtools/page/x".to_owned()),
@@ -703,6 +737,7 @@ fn cdp_target_with_remote_host_is_cdp_not_local() {
         let reply = fill_call(
             &mut r,
             id,
+            &mission,
             json!({"query": "Atlas Cloud", "url": url, "kind": "login",
                 "target": {"cdp": addr}}),
         );
@@ -720,6 +755,7 @@ fn cdp_target_without_ws_scheme_is_cdp_not_local() {
     let _turn = one_at_a_time();
     let rig = rig();
     let mut r = agent(&rig);
+    let mission = open_mission(&rig, &mut r);
     let url = format!("{ATLAS}/login");
     let cdp = FakeCdp::start(&url, "Atlas Cloud - Sign in", login_page(&url));
     let port = cdp.port();
@@ -731,6 +767,7 @@ fn cdp_target_without_ws_scheme_is_cdp_not_local() {
         let reply = fill_call(
             &mut r,
             id,
+            &mission,
             json!({"query": "Atlas Cloud", "url": url, "kind": "login",
                 "target": {"cdp": addr}}),
         );
@@ -748,6 +785,7 @@ fn cdp_card_never_clicks() {
     let rig = rig();
     add_card(&rig);
     let mut r = agent(&rig);
+    let mission = open_mission(&rig, &mut r);
     let url = format!("{ATLAS}/checkout");
     let cdp = FakeCdp::start(&url, "Checkout", card_page(&url));
 
@@ -755,6 +793,7 @@ fn cdp_card_never_clicks() {
     let reply = fill_call(
         &mut r,
         2,
+        &mission,
         json!({"query": "Visa test", "url": url, "kind": "card", "submit": true,
             "target": {"cdp": cdp.ws_url()}}),
     );
@@ -765,6 +804,7 @@ fn cdp_card_never_clicks() {
     let reply = fill_call(
         &mut r,
         3,
+        &mission,
         json!({"query": "Visa test", "url": url, "kind": "card",
             "target": {"cdp": cdp.ws_url()}}),
     );

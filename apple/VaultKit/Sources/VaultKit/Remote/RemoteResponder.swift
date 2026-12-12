@@ -14,7 +14,7 @@ public protocol RemoteResponderSession: Sendable {
     func acceptEnrollment(keys: FfiApproverKeys, requestBlob: Data) throws -> Data
     func sealRemoteNotice(keys: FfiApproverKeys, mac: String, kind: FfiNoticeKind) throws -> FfiSealedRequest
     func sealAgentOrder(
-        keys: FfiApproverKeys, mac: String, kind: FfiNoticeKind, clientId: String?
+        keys: FfiApproverKeys, mac: String, kind: FfiNoticeKind, clientId: String?, missionId: String?
     ) throws -> FfiSealedRequest
     func openAgentRoster(keys: FfiApproverKeys, blob: Data) throws -> FfiAgentRoster
     func agentRosters() throws -> [FfiAgentRoster]
@@ -211,17 +211,21 @@ public actor RemoteResponder {
         return (try? await CoreThread.run { try session.agentRosters() }) ?? []
     }
 
-    /// "Suspendre", "Révoquer" (one agent) or "Couper tous les agents" (`clientId` nil) on `mac`.
+    /// "Suspendre", "Révoquer" (one agent), "Fermer la mission" (one agent and the mission shown,
+    /// `missionId`) or "Couper tous les agents" (`clientId` nil) on `mac`.
     ///
     /// Ruling: like `Lock`, an order goes without Face ID. It only takes rights away and needs the
     /// vault open on this phone already.
-    public func order(_ kind: FfiNoticeKind, clientId: String?, mac: String) async throws {
+    public func order(
+        _ kind: FfiNoticeKind, clientId: String?, missionId: String? = nil, mac: String
+    ) async throws {
         let session = self.session
         let keys = self.keys
         let sealed: FfiSealedRequest
         do {
             sealed = try await CoreThread.run {
-                try session.sealAgentOrder(keys: keys, mac: mac, kind: kind, clientId: clientId)
+                try session.sealAgentOrder(
+                    keys: keys, mac: mac, kind: kind, clientId: clientId, missionId: missionId)
             }
         } catch {
             Self.log.error("agent order not sealed")

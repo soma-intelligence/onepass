@@ -1,0 +1,19 @@
+/// Airport codes the calendar matcher knows (phase B). A short embedded list of the busiest airports;
+/// phase C replaces it with the full `airports.json` built from OurAirports (spec section 7). Words
+/// that are also common titles are left out.
+enum IATACodes {
+    static let known: Set<String> = Set(
+        """
+        ATL PEK DXB LAX HND ORD LHR PVG CDG DFW AMS FRA IST JFK SIN DEN ICN BKK DEL CGK LAS SFO CLT MIA MAD \
+        KUL PHX IAH SEA MCO BCN MUC FCO YYZ EWR LGW ORY ZRH VIE CPH OSL ARN HEL DUB LIS ATH BRU MAN EDI MXP LIN \
+        VCE NAP BLQ TXL BER HAM DUS STR CGN NCE LYS MRS TLS BOD NTE BSL GVA PRG WAW BUD OTP SOF BEG ZAG SKP TIA \
+        TLV AMM BEY CAI CMN RAK ALG TUN JNB CPT NBO ADD LOS ACC DKR ABJ DOH AUH RUH JED KWI BAH MCT THR \
+        BOM BLR MAA HYD CCU COK DAC CMB KTM ISB KHI LHE MLE HKG TPE KHH MNL CEB SGN HAN DAD RGN PNH REP VTE \
+        KIX NRT CTS FUK OKA NGO ITM PUS CJU SHA CTU SZX KMG XIY CKG HGH NKG TAO DLC WUH SYD MEL BNE PER ADL AKL \
+        CHC WLG NAN HNL ANC SAN PDX SLC MSP DTW BOS PHL IAD DCA BWI LGA YVR YUL YYC YEG YOW YHZ MEX CUN GDL MTY \
+        PTY SJO SAL GUA HAV SJU PUJ SDQ NAS MBJ BOG MDE CLO LIM CUZ UIO GYE CCS SCL EZE AEP GRU CGH GIG BSB \
+        CNF SSA REC POA MVD ASU LPB VVI SVO DME LED KBP KEF RIX TLL VNO MLA LCA PFO SPU AGP PMI IBZ VLC SVQ \
+        BIO OPO FAO FNC TFS LPA
+        """
+        .split { $0 == " " || $0 == "\n" }.map(String.init))
+}

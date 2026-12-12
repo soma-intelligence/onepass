@@ -7,7 +7,8 @@
 //! extension (`onepass-bridge`), the app checking the helper's code
 //! signature and the helper checking the app's. The socket admits the
 //! helper as the fill client, vouched by its signature: it pairs without a
-//! code, and its session speaks the `desktop` context only (plus `status`).
+//! code, and its session speaks the `desktop` context (plus `status` and
+//! `unlock`) and the agent loop below, nothing else.
 //!
 //! The helper keeps no secret and no vault cache. The only persistent
 //! value is its pairing record, opaque bytes the helper keeps in its own
@@ -22,6 +23,17 @@
 //! stored pairing the app no longer knows (forgotten in Settings) makes the
 //! next connection pair again and save the new record.
 //!
+//! The helper also serves agent fills on the frontmost app's web page
+//! (spec `docs/superpowers/specs/2026-12-01-agent-fill-missions-design.md`
+//! 5.1), as the extension serves them in a browser: `agent_wait` long-polls
+//! for a job, `agent_probe_ok` or `agent_fail` answers a probe,
+//! `agent_values` takes the values of the approved item once, and
+//! `agent_fill_done` or `agent_fail` ends the fill. Every call of one
+//! request goes through the same client: the app binds the request, its
+//! fill job and its values to the session that answered the probe. The
+//! client remembers, per request, the origin it answered the probe with
+//! (never a value), for the values it asks next.
+//!
 //! Errors (`OnePassError`):
 //! - `Locked`: the vault is locked (`status` says `Locked`).
 //! - `NotFound`: no such login, or the login has no value for the field.
@@ -30,8 +42,12 @@
 //!   `reason` is `untrusted_app` (the socket is not held by the OnePass app of
 //!   this team), `protocol` (an answer the protocol does not allow), or
 //!   the app's own error code (`not_allowed`, `invalid`, `reprompt_required`
-//!   and so on, see `onepass_bridge::AppErrorCode`).
+//!   and so on, see `onepass_bridge::AppErrorCode`), or `unknown_request`
+//!   (an agent request this client holds no job for: nothing was sent).
+//! - `Validation { field: "code", reason: "unknown" }`: `agent_fail` with a
+//!   code outside its list (nothing was sent).
 
+use std::collections::HashMap;
 use std::io::{self, ErrorKind};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -39,7 +55,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use onepass_bridge::BridgeError;
-use onepass_bridge::api::{Ctx, FillField, Request, SecretString, Summary};
+use onepass_bridge::api::{Ctx, FillField, FillWire, ProbeWire, Request, SecretString, Summary};
 use onepass_bridge::channel::Channel;
 use onepass_bridge::framing::{read_frame, write_frame};
 use onepass_bridge::origin::MatchQuality;
@@ -64,6 +80,18 @@ const READ_TIMEOUT: Duration = Duration::from_secs(130);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
 /// Version byte of the stored pairing record.
 const RECORD_V1: u8 = 1;
+/// The codes `agent_fail` sends (`onepass_bridge::api::agent_error`).
+const AGENT_FAIL_CODES: [&str; 5] = [
+    "tab_mismatch",
+    "no_page_url",
+    "app_not_allowed",
+    "no_fields",
+    "timeout",
+];
+/// The agent requests the client keeps in mind at most, the oldest
+/// recorded forgotten first (one at a time in practice: the app sends a
+/// fill job only after its probe).
+const AGENT_REQUESTS_KEPT: usize = 8;
 
 /// Where the helper keeps its pairing record (its own keychain item).
 /// The bytes are opaque: store them as given, return them unchanged.
@@ -166,6 +194,135 @@ impl FfiSecretValue {
     /// The value. The returned copy is Swift's to zero.
     pub fn value(&self) -> String {
         self.value.as_str().to_owned()
+    }
+}
+
+/// A job of the agent loop, from `agent_wait`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiAgentJob {
+    /// Find the frontmost app's web page at `url` and answer with
+    /// `agent_probe_ok`, or `agent_fail`.
+    Probe { request_id: u64, url: String },
+    /// The holder approved: fill the probed page (`page_handle`, as given
+    /// to `agent_probe_ok`) with `item_id`, a card when `is_card`, and press
+    /// its submit button when `submit`. Values by `agent_values`, then
+    /// `agent_fill_done`, or `agent_fail`.
+    Fill {
+        request_id: u64,
+        item_id: String,
+        is_card: bool,
+        submit: bool,
+        page_handle: String,
+    },
+}
+
+/// One value of an agent fill: the field it goes to (`username`,
+/// `password`, `totp` for a login; `cardholder`, `number`, `exp_month`,
+/// `exp_year`, `cvv` for a card) and the value, in the same wiped wrapper
+/// as `fill`.
+#[derive(Debug, uniffi::Record)]
+pub struct FfiFillValue {
+    pub field: String,
+    pub value: Arc<FfiSecretValue>,
+}
+
+/// Where an agent request stands for this client. Holds the probed
+/// origin only, never a value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum AgentStep {
+    /// A probe job, not answered yet.
+    Probing,
+    /// Probe answered for `origin`; no fill job yet.
+    Probed { origin: String },
+    /// A fill job; `origin`: the probed one (`None` when this client did
+    /// not answer the probe, after a restart: no values then).
+    Filling { origin: Option<String> },
+}
+
+/// The agent requests this client holds a job for, by request id. Ids are
+/// the app's and restart at 1 with it: the map is emptied with every new
+/// session (a ticket is bound to the session that answered the probe), and
+/// the oldest entry goes by order of recording, never by id.
+#[derive(Debug, Default)]
+struct AgentRequests {
+    /// By request id: the order it was recorded in, and its step.
+    by_id: HashMap<u64, (u64, AgentStep)>,
+    next_order: u64,
+}
+
+impl AgentRequests {
+    fn get(&self, request_id: u64) -> Option<&AgentStep> {
+        self.by_id.get(&request_id).map(|(_, step)| step)
+    }
+
+    fn remove(&mut self, request_id: u64) -> Option<AgentStep> {
+        self.by_id.remove(&request_id).map(|(_, step)| step)
+    }
+
+    /// A new session: the requests of the old one are gone with it.
+    fn clear(&mut self) {
+        self.by_id.clear();
+    }
+
+    /// Records `step` for `request_id` as the newest entry, forgetting the
+    /// oldest beyond `AGENT_REQUESTS_KEPT`.
+    fn put(&mut self, request_id: u64, step: AgentStep) {
+        let order = self.next_order;
+        self.next_order += 1;
+        self.by_id.insert(request_id, (order, step));
+        while self.by_id.len() > AGENT_REQUESTS_KEPT {
+            let oldest = self
+                .by_id
+                .iter()
+                .min_by_key(|(_, (order, _))| *order)
+                .map(|(&id, _)| id);
+            match oldest {
+                Some(id) => self.by_id.remove(&id),
+                None => break,
+            };
+        }
+    }
+
+    /// A probe job: the probes not filled (denied, cancelled, timed out:
+    /// the app says nothing of them) are dropped, then it is recorded.
+    fn probe_job(&mut self, request_id: u64) {
+        self.by_id
+            .retain(|_, (_, step)| matches!(step, AgentStep::Filling { .. }));
+        self.put(request_id, AgentStep::Probing);
+    }
+
+    /// A fill job: it carries the origin the probe was answered with.
+    fn fill_job(&mut self, request_id: u64) {
+        let origin = match self.get(request_id) {
+            Some(AgentStep::Probed { origin }) => Some(origin.clone()),
+            _ => None,
+        };
+        self.put(request_id, AgentStep::Filling { origin });
+    }
+
+    /// The probe is being answered for `origin`: `false` when no probe of
+    /// that id waits for an answer. Set before the answer goes out, so a
+    /// fill job that follows at once finds the origin.
+    fn probe_answered(&mut self, request_id: u64, origin: &str) -> bool {
+        match self.by_id.get_mut(&request_id) {
+            Some((_, step)) if *step == AgentStep::Probing => {
+                *step = AgentStep::Probed {
+                    origin: origin.to_owned(),
+                };
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The answer did not go out: back to waiting, unless a fill job came
+    /// meanwhile (never downgraded).
+    fn probe_unanswered(&mut self, request_id: u64) {
+        if let Some((_, step)) = self.by_id.get_mut(&request_id)
+            && matches!(step, AgentStep::Probed { .. })
+        {
+            *step = AgentStep::Probing;
+        }
     }
 }
 
@@ -422,6 +579,48 @@ struct StatusOk {
 }
 
 #[derive(Deserialize)]
+struct AckOk {}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum AgentKindIn {
+    Login,
+    Card,
+}
+
+/// `onepass_bridge::api::AgentJobWire`, read.
+#[derive(Deserialize)]
+#[serde(tag = "job", rename_all = "snake_case")]
+enum AgentJobIn {
+    Probe {
+        request_id: u64,
+        url: String,
+    },
+    Fill {
+        request_id: u64,
+        item_id: String,
+        kind: AgentKindIn,
+        submit: bool,
+        document_id: String,
+    },
+}
+
+#[derive(Deserialize)]
+struct AgentWaitOk {
+    job: Option<AgentJobIn>,
+}
+
+#[derive(Deserialize)]
+struct CardOk {
+    cardholder: SecretString,
+    number: SecretString,
+    exp_month: SecretString,
+    exp_year: SecretString,
+    #[serde(default)]
+    cvv: Option<SecretString>,
+}
+
+#[derive(Deserialize)]
 struct ItemsOk {
     items: Vec<Summary>,
 }
@@ -455,12 +654,28 @@ fn candidate(s: Summary) -> FfiFillCandidate {
     }
 }
 
+/// The non-empty values of `named`, in order, each in its wiped wrapper.
+fn fill_values(named: Vec<(&str, Option<SecretString>)>) -> Vec<FfiFillValue> {
+    named
+        .into_iter()
+        .filter_map(|(field, v)| {
+            let v = v.filter(|v| !v.expose().is_empty())?;
+            Some(FfiFillValue {
+                field: field.to_owned(),
+                value: Arc::new(FfiSecretValue { value: v.0 }),
+            })
+        })
+        .collect()
+}
+
 /// The helper's client of the app's bridge.
 #[derive(uniffi::Object)]
 pub struct DesktopFillClient {
     dial: Dial,
     store: Arc<dyn FillPairingStore>,
     live: Mutex<Option<Live>>,
+    /// The agent requests this client holds a job for, by id.
+    agent: Mutex<AgentRequests>,
 }
 
 impl std::fmt::Debug for DesktopFillClient {
@@ -640,6 +855,175 @@ impl DesktopFillClient {
             .ok_or(OnePassError::NotFound)?;
         Ok(Arc::new(FfiSecretValue { value: value.0 }))
     }
+
+    /// The next agent job for the frontmost app's page, waiting up to the
+    /// app's long poll (25 s): `None` when none came. Holds this client's
+    /// connection while it waits.
+    pub fn agent_wait(&self) -> Result<Option<FfiAgentJob>, OnePassError> {
+        let ok = self.call::<AgentWaitOk>(Retry::Once, |id| Request::AgentWait { id })?;
+        let Some(job) = ok.job else {
+            return Ok(None);
+        };
+        let mut agent = lock(&self.agent);
+        let job = match job {
+            AgentJobIn::Probe { request_id, url } => {
+                agent.probe_job(request_id);
+                FfiAgentJob::Probe { request_id, url }
+            }
+            AgentJobIn::Fill {
+                request_id,
+                item_id,
+                kind,
+                submit,
+                document_id,
+            } => {
+                agent.fill_job(request_id);
+                FfiAgentJob::Fill {
+                    request_id,
+                    item_id,
+                    is_card: matches!(kind, AgentKindIn::Card),
+                    submit,
+                    page_handle: document_id,
+                }
+            }
+        };
+        Ok(Some(job))
+    }
+
+    /// The probe's answer: the page found, by its title, its origin, the
+    /// helper's handle to find it again (sent as the wire's document id),
+    /// and the frontmost app's name (shown to the holder).
+    pub fn agent_probe_ok(
+        &self,
+        request_id: u64,
+        page_title: String,
+        origin: String,
+        page_handle: String,
+        app_name: String,
+    ) -> Result<(), OnePassError> {
+        if !lock(&self.agent).probe_answered(request_id, &origin) {
+            return Err(bridge("unknown_request"));
+        }
+        let probe = ProbeWire {
+            tab_title: page_title,
+            origin: origin.clone(),
+            document_id: page_handle,
+            app_name: Some(app_name),
+        };
+        let sent = self.call::<AckOk>(Retry::Never, |id| Request::AgentProbeResult {
+            id,
+            request_id,
+            result: Ok(probe.clone()),
+        });
+        if let Err(e) = sent {
+            lock(&self.agent).probe_unanswered(request_id);
+            return Err(e.into());
+        }
+        Ok(())
+    }
+
+    /// The probe or the fill of `request_id` failed, for `code`:
+    /// `tab_mismatch`, `no_page_url`, `app_not_allowed`, `no_fields` or
+    /// `timeout`. Any other code is refused and nothing is sent. Ends the
+    /// request for this client.
+    pub fn agent_fail(&self, request_id: u64, code: String) -> Result<(), OnePassError> {
+        if !AGENT_FAIL_CODES.contains(&code.as_str()) {
+            return Err(OnePassError::Validation {
+                field: "code".into(),
+                reason: "unknown".into(),
+            });
+        }
+        let step = lock(&self.agent).remove(request_id);
+        match step {
+            Some(AgentStep::Probing) => {
+                self.call::<AckOk>(Retry::Never, |id| Request::AgentProbeResult {
+                    id,
+                    request_id,
+                    result: Err(code.clone()),
+                })?;
+            }
+            Some(AgentStep::Filling { .. }) => {
+                self.call::<AckOk>(Retry::Never, |id| Request::AgentFillResult {
+                    id,
+                    request_id,
+                    result: Err(code.clone()),
+                })?;
+            }
+            Some(AgentStep::Probed { .. }) | None => return Err(bridge("unknown_request")),
+        }
+        Ok(())
+    }
+
+    /// The values of the approved item for the fill job `request_id`, by
+    /// the app's login or card fill in the agent context: given once, for
+    /// that item and kind, within the ticket's lifetime (`not_allowed`
+    /// otherwise). Empty values are left out. Never sent twice.
+    pub fn agent_values(
+        &self,
+        request_id: u64,
+        item_id: String,
+        is_card: bool,
+    ) -> Result<Vec<FfiFillValue>, OnePassError> {
+        let origin = match lock(&self.agent).get(request_id) {
+            Some(AgentStep::Filling {
+                origin: Some(origin),
+            }) => origin.clone(),
+            _ => return Err(bridge("unknown_request")),
+        };
+        if is_card {
+            let ok = self.call::<CardOk>(Retry::Never, |id| Request::FillCard {
+                id,
+                ctx: Ctx::Agent,
+                agent_request: Some(request_id),
+                item_id: item_id.clone(),
+                origin: origin.clone(),
+            })?;
+            return Ok(fill_values(vec![
+                ("cardholder", Some(ok.cardholder)),
+                ("number", Some(ok.number)),
+                ("exp_month", Some(ok.exp_month)),
+                ("exp_year", Some(ok.exp_year)),
+                ("cvv", ok.cvv),
+            ]));
+        }
+        // The app leaves the code out unless the ticket allows it.
+        let ok = self.call::<LoginOk>(Retry::Never, |id| Request::FillLogin {
+            id,
+            ctx: Ctx::Agent,
+            agent_request: Some(request_id),
+            item_id: item_id.clone(),
+            origin: origin.clone(),
+            fields: vec![FillField::Username, FillField::Password, FillField::Totp],
+            app_name: None,
+        })?;
+        Ok(fill_values(vec![
+            ("username", ok.username),
+            ("password", ok.password),
+            ("totp", ok.totp),
+        ]))
+    }
+
+    /// The fill job `request_id` is done: the names of the fields filled
+    /// (never values), and whether the form was submitted. Ends the
+    /// request for this client.
+    pub fn agent_fill_done(
+        &self,
+        request_id: u64,
+        filled: Vec<String>,
+        submitted: bool,
+    ) -> Result<(), OnePassError> {
+        match lock(&self.agent).remove(request_id) {
+            Some(AgentStep::Filling { .. }) => {}
+            _ => return Err(bridge("unknown_request")),
+        }
+        let fill = FillWire { filled, submitted };
+        self.call::<AckOk>(Retry::Never, |id| Request::AgentFillResult {
+            id,
+            request_id,
+            result: Ok(fill.clone()),
+        })?;
+        Ok(())
+    }
 }
 
 impl DesktopFillClient {
@@ -672,6 +1056,7 @@ impl DesktopFillClient {
             dial,
             store,
             live: Mutex::new(None),
+            agent: Mutex::new(AgentRequests::default()),
         };
         {
             let mut live = lock(&client.live);
@@ -685,8 +1070,11 @@ impl DesktopFillClient {
     }
 
     /// A new session: with the stored record, else (none, unreadable, or
-    /// unknown to the app) after pairing again on a new connection.
+    /// unknown to the app) after pairing again on a new connection. The
+    /// agent requests of the old session go with it: the app bound them to
+    /// that session's listener, and may have restarted its ids.
     fn open(&self) -> Result<Live, Fail> {
+        lock(&self.agent).clear();
         let stored = self
             .store
             .load()
@@ -819,6 +1207,87 @@ mod tests {
             transport(&BridgeError::Io(ErrorKind::ConnectionReset)),
             Fail::Closed
         ));
+    }
+
+    fn probe_answered_for(r: &mut AgentRequests, id: u64) {
+        r.probe_job(id);
+        assert!(r.probe_answered(id, "https://atlas-cloud.test"));
+    }
+
+    #[test]
+    fn abandoned_requests_never_shadow_a_lower_id() {
+        let mut r = AgentRequests::default();
+        // Probes the holder denied, the tool cancelled, or that timed out:
+        // the app says nothing of them.
+        for id in 100..110 {
+            probe_answered_for(&mut r, id);
+        }
+        r.probe_job(120);
+        // An app restart: ids start at 1 again.
+        r.clear();
+        probe_answered_for(&mut r, 1);
+        r.fill_job(1);
+        assert_eq!(
+            r.get(1),
+            Some(&AgentStep::Filling {
+                origin: Some("https://atlas-cloud.test".into())
+            })
+        );
+        assert_eq!(r.remove(1).map(|_| ()), Some(()));
+        // Without the restart too: a new probe drops the probes left over,
+        // and a lower id is never the one evicted.
+        for id in 200..220 {
+            probe_answered_for(&mut r, id);
+        }
+        assert_eq!(r.by_id.len(), 1);
+        probe_answered_for(&mut r, 2);
+        assert_eq!(r.by_id.len(), 1);
+        r.fill_job(2);
+        assert!(matches!(
+            r.get(2),
+            Some(AgentStep::Filling { origin: Some(_) })
+        ));
+    }
+
+    #[test]
+    fn fills_left_open_are_evicted_oldest_recorded_first() {
+        let mut r = AgentRequests::default();
+        for id in (10..20).rev() {
+            r.fill_job(id);
+        }
+        assert_eq!(r.by_id.len(), AGENT_REQUESTS_KEPT);
+        // 19 and 18 were recorded first: they went, not 10 and 11.
+        assert!(r.get(19).is_none() && r.get(18).is_none());
+        assert!(r.get(10).is_some() && r.get(17).is_some());
+        r.probe_job(1);
+        assert_eq!(r.get(1), Some(&AgentStep::Probing));
+    }
+
+    #[test]
+    fn a_fill_job_is_never_downgraded_by_a_late_probe_answer() {
+        let mut r = AgentRequests::default();
+        r.probe_job(7);
+        // Answered: the origin is there before the answer goes out, so the
+        // fill job that follows at once (on another thread) carries it.
+        assert!(r.probe_answered(7, "https://atlas-cloud.test"));
+        r.fill_job(7);
+        // The answer's send then fails: the fill job stays.
+        r.probe_unanswered(7);
+        assert_eq!(
+            r.get(7),
+            Some(&AgentStep::Filling {
+                origin: Some("https://atlas-cloud.test".into())
+            })
+        );
+        // Without a fill job, a failed send puts the probe back.
+        r.probe_job(8);
+        assert!(r.probe_answered(8, "https://atlas-cloud.test"));
+        r.probe_unanswered(8);
+        assert_eq!(r.get(8), Some(&AgentStep::Probing));
+        // A probe answered twice, or never asked: refused.
+        assert!(r.probe_answered(8, "https://atlas-cloud.test"));
+        assert!(!r.probe_answered(8, "https://atlas-cloud.test"));
+        assert!(!r.probe_answered(9, "https://atlas-cloud.test"));
     }
 
     #[test]

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>FillLab agent login</title>
+<style>
+  body { font: 14px -apple-system, sans-serif; margin: 16px; color: CanvasText; background: Canvas; }
+  label { display: block; margin: 10px 0 4px; }
+  input { width: 280px; font: inherit; padding: 4px; }
+  button { margin-top: 12px; font: inherit; }
+  #events { margin-top: 12px; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<p>FillLab agent login (local test page for agent fills over Accessibility, nothing is sent).
+Serve it over local HTTPS and open it in the Claude desktop built-in browser.</p>
+<form id="form">
+  <label for="u">Username or email</label>
+  <input id="u" name="username" type="text" autocomplete="username">
+  <label for="p">Password</label>
+  <input id="p" name="password" type="password" autocomplete="current-password">
+  <button id="signin" type="submit">Sign in</button>
+</form>
+<div id="events">no events</div>
+<script>
+  // Lengths and event names only: the page never shows a value.
+  const out = document.getElementById("events");
+  const log = [];
+  function note(text) { log.push(text); out.textContent = log.slice(-6).join(" | "); }
+  for (const id of ["u", "p"]) {
+    const el = document.getElementById(id);
+    el.addEventListener("input", () => note(id + " input " + el.value.length));
+    el.addEventListener("change", () => note(id + " change " + el.value.length));
+  }
+  document.getElementById("form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    note("submitted " + document.getElementById("u").value.length + "/" + document.getElementById("p").value.length);
+  });
+</script>
+</body>
+</html>

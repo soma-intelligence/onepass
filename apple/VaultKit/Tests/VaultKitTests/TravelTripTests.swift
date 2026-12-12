@@ -47,6 +47,40 @@ struct TravelTripTests {
         #expect(!trip.autoTried)
     }
 
+    // M3: a trip with a field missing or of the wrong shape must not take the whole file with it.
+    @Test func tripWithMissingFlagsStillDecodes() throws {
+        let json = #"{"id":"7A3E1C2B-0000-4000-8000-00000000A11E","start":100,"end":200}"#
+        let trip = try JSONDecoder().decode(TravelTrip.self, from: Data(json.utf8))
+        #expect(trip.source == .manual)
+        #expect(!trip.autoEnter)
+        #expect(!trip.autoTried)
+        #expect(trip.calendarEventID == nil)
+    }
+
+    @Test func unknownSourceFallsBackToManual() throws {
+        let json = #"{"id":"7A3E1C2B-0000-4000-8000-00000000A11E","start":100,"end":200,"source":"boat"}"#
+        let trip = try JSONDecoder().decode(TravelTrip.self, from: Data(json.utf8))
+        #expect(trip.source == .manual)
+    }
+
+    @Test func oneBadTripDoesNotLoseThePlaces() throws {
+        let good = #"{"id":"7A3E1C2B-0000-4000-8000-00000000A11E","start":100,"end":200,"autoEnter":true}"#
+        let bad = #"{"id":"not a uuid","start":"soon"}"#
+        let json = #"{"seen":{"u09":[1,2,3]},"taught":["xn7"],"trips":[\#(bad),\#(good)]}"#
+        let places = try JSONDecoder().decode(TravelPlaces.self, from: Data(json.utf8))
+        #expect(places.seen["u09"] == [1, 2, 3])
+        #expect(places.taught == ["xn7"])
+        #expect(places.trips.count == 1)
+        #expect(places.trips.first?.autoEnter == true)
+    }
+
+    @Test func tripsOfTheWrongTypeAreDropped() throws {
+        let json = #"{"seen":{"u09":[1]},"trips":"none"}"#
+        let places = try JSONDecoder().decode(TravelPlaces.self, from: Data(json.utf8))
+        #expect(places.seen["u09"] == [1])
+        #expect(places.trips.isEmpty)
+    }
+
     @Test func storeReopensOldFile() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }

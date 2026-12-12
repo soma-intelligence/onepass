@@ -570,6 +570,7 @@ fn phone_notices_reach_the_mac() {
             kind: FfiNoticeKind::Lock,
             from: phone.id.clone(),
             client_id: None,
+            mission_id: None,
         }
     );
     // Replayed, even by a new unlocker (the guard is in the local meta).
@@ -1331,15 +1332,28 @@ fn agent_orders_go_from_the_phone_to_the_mac() {
     let unlocker = RemoteUnlocker::new(mac.path.clone(), mac.keys.clone()).unwrap();
     let agent = "team:TEAMID0001:com.exemple.agent".to_owned();
 
-    // Revoke and suspend carry the agent; stop-all carries none.
-    for (kind, client) in [
-        (FfiNoticeKind::RevokeAgent, Some(agent.clone())),
-        (FfiNoticeKind::SuspendAgent, Some(agent.clone())),
-        (FfiNoticeKind::StopAllAgents, None),
+    // Revoke and suspend carry the agent, a mission close the agent and the
+    // mission; stop-all carries none.
+    let mission = Some("0123456789abcdef".to_owned());
+    for (kind, client, mission) in [
+        (FfiNoticeKind::RevokeAgent, Some(agent.clone()), None),
+        (FfiNoticeKind::SuspendAgent, Some(agent.clone()), None),
+        (
+            FfiNoticeKind::CloseMission,
+            Some(agent.clone()),
+            mission.clone(),
+        ),
+        (FfiNoticeKind::StopAllAgents, None, None),
     ] {
         let order = phone
             .session
-            .seal_agent_order(phone.keys.clone(), mac.id.clone(), kind, client.clone())
+            .seal_agent_order(
+                phone.keys.clone(),
+                mac.id.clone(),
+                kind,
+                client.clone(),
+                mission.clone(),
+            )
             .unwrap();
         // The Lock reader leaves it alone (and unmarked).
         assert!(
@@ -1354,22 +1368,35 @@ fn agent_orders_go_from_the_phone_to_the_mac() {
                 kind,
                 from: phone.id.clone(),
                 client_id: client,
+                mission_id: mission,
             }
         );
         // Replays are refused like every notice.
         assert!(unlocker.open_agent_order(order.blob).is_err());
     }
     // A malformed order is not sealed.
-    for (kind, client) in [
-        (FfiNoticeKind::RevokeAgent, None),
-        (FfiNoticeKind::StopAllAgents, Some(agent.clone())),
-        (FfiNoticeKind::Lock, None),
-        (FfiNoticeKind::SuspendAgent, Some(String::new())),
+    for (kind, client, m) in [
+        (FfiNoticeKind::RevokeAgent, None, None),
+        (FfiNoticeKind::StopAllAgents, Some(agent.clone()), None),
+        (FfiNoticeKind::Lock, None, None),
+        (FfiNoticeKind::SuspendAgent, Some(String::new()), None),
+        (
+            FfiNoticeKind::SuspendAgent,
+            Some(agent.clone()),
+            mission.clone(),
+        ),
+        (FfiNoticeKind::CloseMission, None, mission.clone()),
+        (FfiNoticeKind::CloseMission, Some(agent.clone()), None),
+        (
+            FfiNoticeKind::CloseMission,
+            Some(agent.clone()),
+            Some(String::new()),
+        ),
     ] {
         assert!(
             phone
                 .session
-                .seal_agent_order(phone.keys.clone(), mac.id.clone(), kind, client)
+                .seal_agent_order(phone.keys.clone(), mac.id.clone(), kind, client, m)
                 .is_err()
         );
     }
@@ -1394,6 +1421,185 @@ fn agent_orders_go_from_the_phone_to_the_mac() {
             )
             .is_err()
     );
+}
+
+#[test]
+fn close_mission_order_replayed_is_refused() {
+    let (mac, phone) = mac_and_phone();
+    let unlocker = RemoteUnlocker::new(mac.path.clone(), mac.keys.clone()).unwrap();
+    let agent = "team:TEAMID0001:com.exemple.agent".to_owned();
+    let order = phone
+        .session
+        .seal_agent_order(
+            phone.keys.clone(),
+            mac.id.clone(),
+            FfiNoticeKind::CloseMission,
+            Some(agent.clone()),
+            Some("0123456789abcdef".into()),
+        )
+        .unwrap();
+    // Signed like the other orders, valid one minute at most.
+    assert!(
+        order.expires_at - now() <= 60,
+        "{}",
+        order.expires_at - now()
+    );
+    let notice = unlocker.open_agent_order(order.blob.clone()).unwrap();
+    assert_eq!(
+        notice,
+        FfiNotice {
+            kind: FfiNoticeKind::CloseMission,
+            from: phone.id.clone(),
+            client_id: Some(agent),
+            mission_id: Some("0123456789abcdef".into()),
+        }
+    );
+    // The same order again: refused, from this unlocker or a new one.
+    assert_eq!(
+        unlocker.open_agent_order(order.blob.clone()).unwrap_err(),
+        OnePassError::Integrity {
+            kind: "remote_replay".into()
+        }
+    );
+    let again = RemoteUnlocker::new(mac.path.clone(), mac.keys.clone()).unwrap();
+    assert!(again.open_agent_order(order.blob).is_err());
+}
+
+const REQUEST: &str = "connecte-toi à GitHub, demande Saphir-9";
+
+/// A Mac agent with a live mission on `sites`.
+fn agent_with_mission(n: usize, sites: Vec<String>, request: Option<&str>) -> FfiAgent {
+    FfiAgent {
+        id: format!("team:TEAMID{n:04}:com.exemple.agent{n}"),
+        surface: "mcp".into(),
+        label: format!("Agent {n}"),
+        signed: true,
+        code: format!("com.exemple.agent{n} (TEAMID{n:04})"),
+        paired_at: now() - 100,
+        lease_granted_at: Some(now() - 100),
+        lease_expires_at: Some(now() + 86_400),
+        lease_state: FfiLeaseState::Active,
+        scopes: Vec::new(),
+        ssh_keys: None,
+        grants: Vec::new(),
+        connections: 0,
+        last_activity_at: None,
+        last_action: None,
+        actions_30d: 0,
+        mission: Some(FfiMissionView {
+            mission_id: format!("{n:016x}"),
+            sites,
+            more_sites: 0,
+            expires_at: now() + 3600,
+            user_request: request.map(str::to_owned),
+        }),
+    }
+}
+
+/// Every byte the phone's store holds on disk (database and its journal).
+fn store_bytes(dir: &Path) -> Vec<u8> {
+    let mut all = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_file() {
+            all.extend(std::fs::read(path).unwrap());
+        }
+    }
+    all
+}
+
+#[test]
+fn the_phone_keeps_the_request_text_in_memory_only() {
+    let (mac, phone) = mac_and_phone();
+    let sealed = mac
+        .session
+        .seal_roster_of(
+            mac.keys.clone(),
+            &phone.id,
+            vec![agent_with_mission(
+                1,
+                vec!["github.com".into()],
+                Some(REQUEST),
+            )],
+        )
+        .unwrap();
+    let roster = phone
+        .session
+        .open_agent_roster(phone.keys.clone(), sealed.blob)
+        .unwrap();
+    let shown = roster.agents[0].mission.clone().unwrap();
+    assert_eq!(shown.user_request.as_deref(), Some(REQUEST));
+    assert_eq!(shown.sites, vec!["github.com"]);
+    // Read again from the store: the text comes from memory.
+    let kept = phone.session.agent_rosters().unwrap();
+    assert_eq!(
+        kept[0].agents[0]
+            .mission
+            .as_ref()
+            .unwrap()
+            .user_request
+            .as_deref(),
+        Some(REQUEST)
+    );
+    // Nothing of it on disk.
+    let disk = store_bytes(phone.dir.path());
+    let needle = "Saphir-9".as_bytes();
+    assert!(!disk.windows(needle.len()).any(|w| w == needle));
+    // A newer roster without the mission drops the text.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let mut plain = agent_with_mission(1, vec!["github.com".into()], None);
+    plain.mission = None;
+    let sealed = mac
+        .session
+        .seal_roster_of(mac.keys.clone(), &phone.id, vec![plain])
+        .unwrap();
+    phone
+        .session
+        .open_agent_roster(phone.keys.clone(), sealed.blob)
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let back = agent_with_mission(1, vec!["github.com".into()], None);
+    let sealed = mac
+        .session
+        .seal_roster_of(mac.keys.clone(), &phone.id, vec![back])
+        .unwrap();
+    let roster = phone
+        .session
+        .open_agent_roster(phone.keys.clone(), sealed.blob)
+        .unwrap();
+    assert_eq!(
+        roster.agents[0].mission.as_ref().unwrap().user_request,
+        None
+    );
+}
+
+#[test]
+fn a_roster_of_63_agents_with_long_missions_fits() {
+    let (mac, phone) = mac_and_phone();
+    let long = |n: usize, i: usize| format!("{}{n}x{i}.com", "a".repeat(240));
+    let agents: Vec<FfiAgent> = (0..63)
+        .map(|n| {
+            let request = "r".repeat(500);
+            agent_with_mission(n, (0..10).map(|i| long(n, i)).collect(), Some(&request))
+        })
+        .collect();
+    let sealed = mac
+        .session
+        .seal_roster_of(mac.keys.clone(), &phone.id, agents)
+        .unwrap();
+    assert!(sealed.blob.len() <= 64 * 1024, "{}", sealed.blob.len());
+    let roster = phone
+        .session
+        .open_agent_roster(phone.keys.clone(), sealed.blob)
+        .unwrap();
+    assert_eq!(roster.agents.len(), 63);
+    for a in &roster.agents {
+        let m = a.mission.as_ref().unwrap();
+        // Cut, counted, texts left out.
+        assert_eq!(m.sites.len() + m.more_sites as usize, 10, "{m:?}");
+        assert!(m.sites.len() < 10);
+        assert_eq!(m.user_request, None);
+    }
 }
 
 #[test]

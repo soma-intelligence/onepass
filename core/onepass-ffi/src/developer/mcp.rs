@@ -24,6 +24,7 @@ use std::time::{Duration, Instant};
 use onepass_core::Id;
 use onepass_core::model::{Item, KeyUseAction};
 use onepass_core::reference::SecretRef;
+use onepass_guard::missions::MissionEnd;
 use onepass_guard::{
     ApprovalRequest, Approver, AuditEntry, AuditLog, AuditSink, Decision, OUTCOME_NOT_PAIRED,
     RENEW_LEASE_ACTION, SignedAuditSink, Surface, SystemClock, challenge_code,
@@ -467,6 +468,8 @@ fn refused(ctx: &Ctx, client: &str, action: &str) {
             approved_on: None,
             destination: None,
             namespace: None,
+            origin: None,
+            mission_id: None,
         });
     }
 }
@@ -863,6 +866,7 @@ fn serve_session(
             state.loader.clone(),
         ),
         state.grants.clone(),
+        state.missions.clone(),
         Box::new(SessionSigner(ctx.session.clone())),
         Arc::new(UiStrong(ctx.ui.clone())),
         Arc::new(SystemClock),
@@ -906,6 +910,15 @@ fn serve_session(
     .with_lease_expired({
         let (ctx, label) = (ctx.clone(), label.clone());
         Box::new(move |id: &str| {
+            // A mission ends with its agent's lease.
+            super::agent_missions::end_mission(
+                &ctx.session,
+                &ctx.dir,
+                &guard_state(&ctx.dir, &ctx.account),
+                id,
+                MissionEnd::LeaseEnded,
+                None,
+            );
             let (ctx, id, label) = (ctx.clone(), id.to_owned(), label.clone());
             let _ = thread::Builder::new()
                 .name("onepass-mcp-renew".into())

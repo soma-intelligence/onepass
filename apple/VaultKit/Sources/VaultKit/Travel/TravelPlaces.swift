@@ -132,7 +132,9 @@ public struct TravelPlaces: Codable, Equatable, Sendable {
         pendingCell = try c.decodeIfPresent(String.self, forKey: .pendingCell)
         travelActive = try c.decodeIfPresent(Bool.self, forKey: .travelActive) ?? false
         lastCheck = try c.decodeIfPresent(Double.self, forKey: .lastCheck)
-        trips = try c.decodeIfPresent([TravelTrip].self, forKey: .trips) ?? []
+        // One unreadable trip is dropped, never the whole file (review finding M3).
+        trips = ((try? c.decodeIfPresent([Lossy<TravelTrip>].self, forKey: .trips)) ?? nil)?
+            .compactMap(\.value) ?? []
         usualOffsets = try c.decodeIfPresent([String: [Int]].self, forKey: .usualOffsets) ?? [:]
         seenEventIDs = try c.decodeIfPresent(Set<String>.self, forKey: .seenEventIDs) ?? []
         lastCalendarScan = try c.decodeIfPresent(Double.self, forKey: .lastCalendarScan)

@@ -99,7 +99,12 @@ impl Located {
 pub(super) fn needs_strong(action: &str) -> bool {
     matches!(
         action,
-        "reveal_secret" | "totp_code" | "fill_login" | "fill_card" | "external_action"
+        "reveal_secret"
+            | "totp_code"
+            | "fill_login"
+            | "fill_card"
+            | "external_action"
+            | "open_mission"
     )
 }
 

@@ -26,6 +26,8 @@ public enum FieldClassifier {
 
     static func isPassword(_ f: FieldSnapshot) -> Bool {
         if f.role == "AXSecureTextField" || f.subrole == "AXSecureTextField" { return true }
+        // A web input of type password is a password whatever its role or label says.
+        if f.domInputType?.trimmingCharacters(in: .whitespaces).lowercased() == "password" { return true }
         let keywordTokens = passwordKeywords.map { tokens($0) }
         for source in domSources(f) {
             let t = tokens(source)

@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use onepass_guard::missions::{MissionEnd, MissionStore};
 use onepass_guard::{
     AuditEntry, AuditLog, AuditRecord, AuditSink, ClientRegistry, ClientRegistryLoader, GrantStore,
     Revoke, SignedAuditSink, Surface, SystemClock, head_path, verify_log,
@@ -21,8 +22,8 @@ use onepass_mcp::{Policy, PolicyError, Scope, load_policy, save_policy};
 use onepass_peer::{CodeIdentity, identity_of_file};
 
 use super::{
-    AUDIT_FILE, CLIENTS_FILE, GRANTS_FILE, POLICY_FILE, SessionSigner, data_dir, guard_account_id,
-    guard_error,
+    AUDIT_FILE, CLIENTS_FILE, GRANTS_FILE, MISSIONS_FILE, POLICY_FILE, SessionSigner, data_dir,
+    guard_account_id, guard_error,
 };
 use crate::error::{OnePassError, invalid};
 use crate::session::Session;
@@ -31,6 +32,8 @@ use crate::session::Session;
 /// running servers of this process.
 pub(crate) struct GuardState {
     pub grants: Arc<Mutex<GrantStore>>,
+    /// The missions file, next to the grants.
+    pub missions: Arc<Mutex<MissionStore>>,
     pub loader: Arc<Mutex<ClientRegistryLoader>>,
     /// Pairing questions by client id: one at a time, and a pause after a
     /// refusal.
@@ -77,6 +80,10 @@ pub(crate) fn guard_state(dir: &Path, account_id: &str) -> Arc<GuardState> {
             Arc::new(GuardState {
                 grants: Arc::new(Mutex::new(GrantStore::open(
                     dir.join(GRANTS_FILE),
+                    account_id,
+                ))),
+                missions: Arc::new(Mutex::new(MissionStore::open(
+                    dir.join(MISSIONS_FILE),
                     account_id,
                 ))),
                 loader: Arc::new(Mutex::new(ClientRegistryLoader::new())),
@@ -419,6 +426,14 @@ impl Session {
             loader.apply_unpairs(generation, &[u]);
         }
         revoke(&self, &dir, &account, Revoke::Client(client_id.clone()))?;
+        super::agent_missions::end_mission(
+            &self,
+            &dir,
+            &state,
+            &client_id,
+            MissionEnd::Revoked,
+            None,
+        );
         audit_admin(&self, &dir, "client_unpaired", Some(&client_id), None);
         Ok(())
     }
@@ -621,6 +636,65 @@ pub(crate) fn audit_admin_on(
     approved_on: Option<String>,
     decision: &str,
 ) {
+    write_admin_entry(
+        session,
+        dir,
+        AuditEntry {
+            surface: Surface::Mcp,
+            client: SETTINGS_CLIENT.into(),
+            client_id: None,
+            client_label: client.map(onepass_guard::sanitize_for_display),
+            action: action.into(),
+            vault_id: vault,
+            item_id: None,
+            field: None,
+            decision: decision.into(),
+            outcome: "ok".into(),
+            approved_on: super::origin_of(approved_on),
+            destination: None,
+            namespace: None,
+            origin: None,
+            mission_id: None,
+        },
+    );
+}
+
+/// The `mission_closed` line of a mission ended from the app (suspension,
+/// revocation, stop, lease end, "Fermer la mission"): the mission in
+/// `field` and `mission_id` as the MCP server writes them, the cause
+/// ([`MissionEnd::code`]) as the outcome.
+pub(crate) fn audit_mission_closed(
+    session: &Arc<Session>,
+    dir: &Path,
+    client: &str,
+    mission_id: &str,
+    end: MissionEnd,
+    approved_on: Option<String>,
+) {
+    write_admin_entry(
+        session,
+        dir,
+        AuditEntry {
+            surface: Surface::Mcp,
+            client: SETTINGS_CLIENT.into(),
+            client_id: None,
+            client_label: Some(onepass_guard::sanitize_for_display(client)),
+            action: "mission_closed".into(),
+            vault_id: None,
+            item_id: None,
+            field: Some(format!("mission:{mission_id}")),
+            decision: "allowed".into(),
+            outcome: end.code().into(),
+            approved_on: super::origin_of(approved_on),
+            destination: None,
+            namespace: None,
+            origin: None,
+            mission_id: Some(mission_id.to_owned()),
+        },
+    );
+}
+
+fn write_admin_entry(session: &Arc<Session>, dir: &Path, entry: AuditEntry) {
     let Ok(log) = AuditLog::open(&dir.join(AUDIT_FILE)) else {
         return;
     };
@@ -628,21 +702,7 @@ pub(crate) fn audit_admin_on(
         log,
         signer: SessionSigner(session.clone()),
     };
-    let _ = sink.record(&AuditEntry {
-        surface: Surface::Mcp,
-        client: SETTINGS_CLIENT.into(),
-        client_id: None,
-        client_label: client.map(onepass_guard::sanitize_for_display),
-        action: action.into(),
-        vault_id: vault,
-        item_id: None,
-        field: None,
-        decision: decision.into(),
-        outcome: "ok".into(),
-        approved_on: super::origin_of(approved_on),
-        destination: None,
-        namespace: None,
-    });
+    let _ = sink.record(&entry);
 }
 
 pub(crate) fn edit_registry(

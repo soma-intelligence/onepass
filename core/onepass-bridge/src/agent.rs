@@ -15,6 +15,11 @@
 //! The fill job, its answer and its ticket are bound to the owner: no other
 //! browser can take the job, answer it or redeem the ticket.
 //!
+//! Listeners are of two kinds ([`ListenerKind`]): the Chrome extension
+//! sessions (`Browser`) and the Mac fill helper (`App`, the web page of the
+//! frontmost app). A probe names its kind and is offered to listeners of
+//! that kind only; with none of them live it fails with no browser.
+//!
 //! The bridge host calls [`AgentHub::redeem`] when the extension asks for
 //! values with an agent context: each fill carries one ticket, good once,
 //! for one item, one origin, one kind and its owner, for [`TICKET_TTL`].
@@ -49,6 +54,15 @@ const RECHECK: Duration = Duration::from_millis(250);
 /// Wall clock of the hub, in seconds. Injected so tests can move time.
 pub type Clock = Arc<dyn Fn() -> u64 + Send + Sync>;
 
+/// Who serves a probe: the browser extension sessions (`Browser`), or the
+/// Mac fill helper for the web page of the frontmost app (`App`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ListenerKind {
+    #[default]
+    Browser,
+    App,
+}
+
 /// What an agent fill writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AgentKind {
@@ -77,6 +91,9 @@ pub struct ProbeResult {
     pub tab_title: String,
     pub origin: String,
     pub document_id: String,
+    /// The frontmost app's name, given by an `App` listener; shown to the
+    /// user in place of the tab title.
+    pub app_name: Option<String>,
 }
 
 /// What a fill wrote: field names, never values.
@@ -97,6 +114,11 @@ pub enum AgentError {
     CrossSiteFrame,
     NoFields,
     Denied,
+    /// The frontmost app is not one the fill helper may fill (`App` only).
+    AppNotAllowed,
+    /// The focused web area of the frontmost app gives no page URL (`App`
+    /// only).
+    NoPageUrl,
 }
 
 /// One-shot right for the host to give the values of one item to the
@@ -123,6 +145,7 @@ enum Phase {
     /// `declined`: those that said it is not their tab.
     Probing {
         url: String,
+        kind: ListenerKind,
         offered: Option<u64>,
         declined: HashSet<u64>,
         mismatch: bool,
@@ -144,9 +167,10 @@ enum Answer {
     Fill(Result<FillResult, AgentError>),
 }
 
-/// One bridge session of the extension, by its polls.
+/// One bridge session of the extension or the fill helper, by its polls.
 #[derive(Default)]
 struct Listener {
+    kind: ListenerKind,
     last_poll: Option<u64>,
     waiting: usize,
 }
@@ -197,6 +221,13 @@ impl State {
         self.listeners.keys().any(|&l| self.live(l, now))
     }
 
+    /// A live listener of `kind`.
+    fn listening_as(&self, kind: ListenerKind, now: u64) -> bool {
+        self.listeners
+            .iter()
+            .any(|(&l, listener)| listener.kind == kind && self.live(l, now))
+    }
+
     /// Frees the probes `listener` holds for the others (it is gone).
     fn drop_held(&mut self, listener: u64) {
         for request in self.requests.values_mut() {
@@ -212,8 +243,9 @@ impl State {
     }
 
     /// The next job of `listener`: its own fill first, else the oldest
-    /// probe it has not declined and nobody holds.
+    /// probe of its kind it has not declined and nobody holds.
     fn take_job(&mut self, listener: u64) -> Option<AgentJob> {
+        let mine = self.listeners.get(&listener).map(|l| l.kind);
         for request in self.requests.values_mut() {
             if let Phase::Filling { owner, job } = &mut request.phase
                 && *owner == listener
@@ -225,10 +257,12 @@ impl State {
         for (&request_id, request) in self.requests.iter_mut() {
             if let Phase::Probing {
                 url,
+                kind,
                 offered,
                 declined,
                 ..
             } = &mut request.phase
+                && mine == Some(*kind)
                 && offered.is_none()
                 && !declined.contains(&listener)
             {
@@ -243,14 +277,18 @@ impl State {
     }
 
     /// For a waiting probe: re-offers it when its holder went stale (`Ok(true)`),
-    /// and gives its error once no live listener is left to ask
+    /// and gives its error once no live listener of its kind is left to ask
     /// (`tab_mismatch` when one declined it, else no browser).
     fn probe_settled(&mut self, request_id: u64, now: u64) -> Result<bool, AgentError> {
+        let kind = match self.requests.get(&request_id).map(|r| &r.phase) {
+            Some(Phase::Probing { kind, .. }) => *kind,
+            _ => return Ok(false),
+        };
         let live: Vec<u64> = self
             .listeners
-            .keys()
-            .copied()
-            .filter(|&l| self.live(l, now))
+            .iter()
+            .filter(|(l, listener)| listener.kind == kind && self.live(**l, now))
+            .map(|(&l, _)| l)
             .collect();
         let Some(Request {
             phase:
@@ -338,13 +376,19 @@ impl AgentHub {
         Ok(guard)
     }
 
-    /// A new listener id, for one bridge session. It counts as listening
-    /// once it polls.
-    pub fn register(&self) -> u64 {
+    /// A new listener id of `kind`, for one bridge session. It counts as
+    /// listening once it polls, and is offered the probes of its kind only.
+    pub fn register(&self, kind: ListenerKind) -> u64 {
         let mut state = self.lock();
         let id = state.next_listener;
         state.next_listener += 1;
-        state.listeners.insert(id, Listener::default());
+        state.listeners.insert(
+            id,
+            Listener {
+                kind,
+                ..Listener::default()
+            },
+        );
         id
     }
 
@@ -357,27 +401,31 @@ impl AgentHub {
         self.changed.notify_all();
     }
 
-    /// A listener handle for one bridge session, unregistered when dropped.
-    pub fn listener(self: &Arc<Self>) -> AgentListener {
+    /// A listener handle of `kind` for one bridge session, unregistered
+    /// when dropped.
+    pub fn listener(self: &Arc<Self>, kind: ListenerKind) -> AgentListener {
         AgentListener {
-            id: self.register(),
+            id: self.register(kind),
+            kind,
             hub: Arc::clone(self),
         }
     }
 
-    /// Asks the extension for the active tab matching `url`. Returns the
+    /// Asks the listeners of `kind` for the active page matching `url`
+    /// (the extension's tab, or the frontmost app's web page). Returns the
     /// request id to carry into [`AgentHub::fill`]. One request per
     /// client at a time: a second probe waits for the first request to
     /// end, within its own `timeout`.
     pub fn probe(
         &self,
         client_id: &str,
+        kind: ListenerKind,
         url: &str,
         timeout: Duration,
     ) -> Result<(u64, ProbeResult), AgentError> {
         let until = deadline(timeout);
         let mut state = self.lock();
-        if !state.listening((self.clock)()) {
+        if !state.listening_as(kind, (self.clock)()) {
             return Err(AgentError::NoBrowser);
         }
         loop {
@@ -398,6 +446,7 @@ impl AgentHub {
                 client: client_id.to_owned(),
                 phase: Phase::Probing {
                     url: url.to_owned(),
+                    kind,
                     offered: None,
                     declined: HashSet::new(),
                     mismatch: false,
@@ -645,8 +694,9 @@ impl AgentHub {
         }
     }
 
-    /// True while the extension polls: some listener's `wait_job` is
-    /// blocked now or returned within [`LISTENER_TTL`].
+    /// True while the extension or the helper polls: some listener's
+    /// `wait_job`, of either kind, is blocked now or returned within
+    /// [`LISTENER_TTL`].
     pub fn has_listener(&self) -> bool {
         self.lock().listening((self.clock)())
     }
@@ -714,11 +764,16 @@ impl AgentHub {
 pub struct AgentListener {
     hub: Arc<AgentHub>,
     id: u64,
+    kind: ListenerKind,
 }
 
 impl AgentListener {
     pub fn id(&self) -> u64 {
         self.id
+    }
+
+    pub fn kind(&self) -> ListenerKind {
+        self.kind
     }
 
     pub fn hub(&self) -> &Arc<AgentHub> {
@@ -782,7 +837,7 @@ mod tests {
     /// A new listener of the extension, marked as listening without
     /// taking a job.
     fn listen(hub: &AgentHub) -> u64 {
-        let l = hub.register();
+        let l = hub.register(ListenerKind::Browser);
         assert!(hub.wait_job(l, Duration::ZERO).is_none());
         l
     }
@@ -792,6 +847,7 @@ mod tests {
             tab_title: title.to_owned(),
             origin: "https://github.com".to_owned(),
             document_id: format!("doc-{title}"),
+            app_name: None,
         }
     }
 
@@ -849,7 +905,12 @@ mod tests {
         let (hub, _) = hub();
         assert!(!hub.has_listener());
         let started = std::time::Instant::now();
-        let out = hub.probe("claude", "https://github.com/login", LONG);
+        let out = hub.probe(
+            "claude",
+            ListenerKind::Browser,
+            "https://github.com/login",
+            LONG,
+        );
         assert_eq!(out.unwrap_err(), AgentError::NoBrowser);
         assert!(started.elapsed() < Duration::from_secs(1));
     }
@@ -863,7 +924,12 @@ mod tests {
         assert!(hub.has_listener());
         now.fetch_add(1, Ordering::SeqCst);
         assert!(!hub.has_listener());
-        let out = hub.probe("claude", "https://github.com/login", LONG);
+        let out = hub.probe(
+            "claude",
+            ListenerKind::Browser,
+            "https://github.com/login",
+            LONG,
+        );
         assert_eq!(out.unwrap_err(), AgentError::NoBrowser);
     }
 
@@ -871,13 +937,25 @@ mod tests {
     fn probe_times_out_after_10s_when_extension_never_answers() {
         let (hub, _) = hub();
         let l = listen(&hub);
-        let out = hub.probe("claude", "https://github.com/login", SHORT);
+        let out = hub.probe(
+            "claude",
+            ListenerKind::Browser,
+            "https://github.com/login",
+            SHORT,
+        );
         assert_eq!(out.unwrap_err(), AgentError::Timeout);
         // The unanswered job does not linger for a later listener.
         assert!(hub.wait_job(l, Duration::ZERO).is_none());
         // The client is free again.
         let ext = extension(Arc::clone(&hub), l, 1);
-        let (_, got) = hub.probe("claude", "https://github.com/x", LONG).unwrap();
+        let (_, got) = hub
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/x",
+                LONG,
+            )
+            .unwrap();
         assert_eq!(got.tab_title, "https://github.com/x");
         ext.join().unwrap();
     }
@@ -888,7 +966,12 @@ mod tests {
         let l = listen(&hub);
         let ext = extension(Arc::clone(&hub), l, 1);
         let (id, got) = hub
-            .probe("claude", "https://github.com/login", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
             .unwrap();
         assert!(id > 0);
         assert_eq!(got, page("https://github.com/login"));
@@ -905,7 +988,12 @@ mod tests {
                 h.probe_done(l, request_id, Err(AgentError::TabMismatch));
             }
         });
-        let out = hub.probe("claude", "https://github.com/login", LONG);
+        let out = hub.probe(
+            "claude",
+            ListenerKind::Browser,
+            "https://github.com/login",
+            LONG,
+        );
         assert_eq!(out.unwrap_err(), AgentError::TabMismatch);
         ext.join().unwrap();
     }
@@ -916,7 +1004,12 @@ mod tests {
         let l = listen(&hub);
         let ext = extension(Arc::clone(&hub), l, 2);
         let (id, page) = hub
-            .probe("claude", "https://github.com/login", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
             .unwrap();
         let out = hub
             .fill(
@@ -945,7 +1038,12 @@ mod tests {
         let l = listen(&hub);
         let ext = extension(Arc::clone(&hub), l, 1);
         let (id, page) = hub
-            .probe("claude", "https://github.com/login", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
             .unwrap();
         ext.join().unwrap();
         let h = Arc::clone(&hub);
@@ -985,7 +1083,12 @@ mod tests {
         let l = listen(&hub);
         let ext = extension(Arc::clone(&hub), l, 1);
         let (id, page) = hub
-            .probe("claude", "https://github.com/login", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
             .unwrap();
         ext.join().unwrap();
         let h = Arc::clone(&hub);
@@ -1031,7 +1134,12 @@ mod tests {
         let l = listen(&hub);
         let ext = extension(Arc::clone(&hub), l, 1);
         let (id, _) = hub
-            .probe("claude", "https://github.com/login", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
             .unwrap();
         ext.join().unwrap();
         // Probed, no fill yet: no ticket.
@@ -1064,7 +1172,12 @@ mod tests {
         // An unspent ticket dies with its TTL.
         let ext = extension(Arc::clone(&hub), l, 1);
         let (id, _) = hub
-            .probe("claude", "https://github.com/login", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
             .unwrap();
         ext.join().unwrap();
         let h = Arc::clone(&hub);
@@ -1097,7 +1210,12 @@ mod tests {
         let l = listen(&hub);
         let ext = extension(Arc::clone(&hub), l, 1);
         let (id, _) = hub
-            .probe("claude", "https://github.com/login", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
             .unwrap();
         ext.join().unwrap();
         let h = Arc::clone(&hub);
@@ -1141,7 +1259,12 @@ mod tests {
         assert_eq!(out.unwrap_err(), AgentError::Timeout);
         let ext = extension(Arc::clone(&hub), l, 1);
         let (id, _) = hub
-            .probe("claude", "https://github.com/login", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
             .unwrap();
         ext.join().unwrap();
         let out = hub.fill(
@@ -1168,7 +1291,12 @@ mod tests {
         let l = listen(&hub);
         let ext = extension(Arc::clone(&hub), l, 1);
         let (id, _) = hub
-            .probe("claude", "https://github.com/login", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
             .unwrap();
         ext.join().unwrap();
         let out = hub.fill(
@@ -1218,9 +1346,23 @@ mod tests {
             }
         });
         let a = Arc::clone(&hub);
-        let ta = thread::spawn(move || a.probe("agent-a", "https://github.com/a", LONG));
+        let ta = thread::spawn(move || {
+            a.probe(
+                "agent-a",
+                ListenerKind::Browser,
+                "https://github.com/a",
+                LONG,
+            )
+        });
         let b = Arc::clone(&hub);
-        let tb = thread::spawn(move || b.probe("agent-b", "https://github.com/b", LONG));
+        let tb = thread::spawn(move || {
+            b.probe(
+                "agent-b",
+                ListenerKind::Browser,
+                "https://github.com/b",
+                LONG,
+            )
+        });
         let (ida, ra) = ta.join().unwrap().unwrap();
         let (idb, rb) = tb.join().unwrap().unwrap();
         ext.join().unwrap();
@@ -1235,21 +1377,41 @@ mod tests {
         let l = listen(&hub);
         let ext = extension(Arc::clone(&hub), l, 1);
         let (id, _) = hub
-            .probe("claude", "https://github.com/login", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
             .unwrap();
         ext.join().unwrap();
         // The first request is still open (waiting for fill): the second
         // probe of the same client times out without reaching the extension.
-        let out = hub.probe("claude", "https://github.com/other", SHORT);
+        let out = hub.probe(
+            "claude",
+            ListenerKind::Browser,
+            "https://github.com/other",
+            SHORT,
+        );
         assert_eq!(out.unwrap_err(), AgentError::Timeout);
         assert!(hub.wait_job(l, Duration::ZERO).is_none());
         // Another client is not blocked.
         let ext = extension(Arc::clone(&hub), l, 1);
-        assert!(hub.probe("other", "https://github.com/x", LONG).is_ok());
+        assert!(
+            hub.probe("other", ListenerKind::Browser, "https://github.com/x", LONG)
+                .is_ok()
+        );
         ext.join().unwrap();
         // Once the first request finishes, the queued probe goes through.
         let h = Arc::clone(&hub);
-        let second = thread::spawn(move || h.probe("claude", "https://github.com/next", LONG));
+        let second = thread::spawn(move || {
+            h.probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/next",
+                LONG,
+            )
+        });
         thread::sleep(SHORT);
         let ext = extension(Arc::clone(&hub), l, 2);
         let done = hub.fill(
@@ -1279,7 +1441,12 @@ mod tests {
             Some(AgentJob::Probe { request_id, .. }) => request_id,
             _ => panic!("expected a probe"),
         });
-        let out = hub.probe("claude", "https://github.com/late", SHORT);
+        let out = hub.probe(
+            "claude",
+            ListenerKind::Browser,
+            "https://github.com/late",
+            SHORT,
+        );
         assert_eq!(out.unwrap_err(), AgentError::Timeout);
         let stale = ext.join().unwrap();
         // The answer arrives after the timeout.
@@ -1303,7 +1470,12 @@ mod tests {
             _ => panic!("expected a probe"),
         });
         let (id, got) = hub
-            .probe("claude", "https://github.com/fresh", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/fresh",
+                LONG,
+            )
             .unwrap();
         assert_eq!(ext.join().unwrap(), id);
         assert_ne!(id, stale);
@@ -1340,7 +1512,12 @@ mod tests {
                 );
             }
         });
-        let out = hub.probe("claude", "https://github.com/login", SHORT);
+        let out = hub.probe(
+            "claude",
+            ListenerKind::Browser,
+            "https://github.com/login",
+            SHORT,
+        );
         assert_eq!(out.unwrap_err(), AgentError::Timeout);
         ext.join().unwrap();
     }
@@ -1364,7 +1541,14 @@ mod tests {
             other => panic!("expected a probe, got {other:?}"),
         });
         let tool = Arc::clone(&hub);
-        let prober = thread::spawn(move || tool.probe("claude", "https://github.com/login", LONG));
+        let prober = thread::spawn(move || {
+            tool.probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
+        });
         let declined = first.join().unwrap();
         // Browser B gets it and finds the page.
         let Some(AgentJob::Probe { request_id, url }) = hub.wait_job(b, LONG) else {
@@ -1446,7 +1630,12 @@ mod tests {
             }
         });
         let started = std::time::Instant::now();
-        let out = hub.probe("claude", "https://github.com/login", LONG);
+        let out = hub.probe(
+            "claude",
+            ListenerKind::Browser,
+            "https://github.com/login",
+            LONG,
+        );
         assert_eq!(out.unwrap_err(), AgentError::TabMismatch);
         assert!(started.elapsed() < Duration::from_secs(2));
         ext.join().unwrap();
@@ -1457,11 +1646,18 @@ mod tests {
     #[test]
     fn probe_offer_moves_on_when_its_holder_leaves() {
         let (hub, _) = hub();
-        let gone = hub.listener();
+        let gone = hub.listener(ListenerKind::Browser);
         assert!(gone.wait_job(Duration::ZERO).is_none());
         let b = listen(&hub);
         let tool = Arc::clone(&hub);
-        let prober = thread::spawn(move || tool.probe("claude", "https://github.com/login", LONG));
+        let prober = thread::spawn(move || {
+            tool.probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
+        });
         // The leaving session takes the probe, then closes without a word.
         let Some(AgentJob::Probe { request_id, .. }) = gone.wait_job(LONG) else {
             panic!("expected a probe");
@@ -1482,11 +1678,18 @@ mod tests {
     #[test]
     fn fill_fails_at_once_when_its_owner_leaves() {
         let (hub, _) = hub();
-        let owner = hub.listener();
+        let owner = hub.listener(ListenerKind::Browser);
         assert!(owner.wait_job(Duration::ZERO).is_none());
         let other = listen(&hub);
         let tool = Arc::clone(&hub);
-        let prober = thread::spawn(move || tool.probe("claude", "https://github.com/login", LONG));
+        let prober = thread::spawn(move || {
+            tool.probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
+        });
         let Some(AgentJob::Probe { request_id, url }) = owner.wait_job(LONG) else {
             panic!("expected a probe");
         };
@@ -1517,7 +1720,14 @@ mod tests {
         let a = listen(&hub);
         let b = listen(&hub);
         let tool = Arc::clone(&hub);
-        let prober = thread::spawn(move || tool.probe("claude", "https://github.com/login", SHORT));
+        let prober = thread::spawn(move || {
+            tool.probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                SHORT,
+            )
+        });
         let Some(AgentJob::Probe { request_id, .. }) = hub.wait_job(a, LONG) else {
             panic!("expected a probe");
         };
@@ -1534,7 +1744,12 @@ mod tests {
         let l = listen(&hub);
         let ext = extension(Arc::clone(&hub), l, 1);
         let (id, _) = hub
-            .probe("claude", "https://github.com/login", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
             .unwrap();
         ext.join().unwrap();
         // The panel waits 60 s, then Touch ID: the request is still there.
@@ -1563,7 +1778,12 @@ mod tests {
         let l = listen(&hub);
         let ext = extension(Arc::clone(&hub), l, 1);
         let (id, _) = hub
-            .probe("claude", "https://github.com/login", LONG)
+            .probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
             .unwrap();
         ext.join().unwrap();
         let out = hub.fill(
@@ -1595,5 +1815,141 @@ mod tests {
         );
         assert!(out.is_ok());
         assert_eq!(ext.join().unwrap(), vec![true]);
+    }
+
+    /// A new listener of `kind`, marked as listening without taking a job.
+    fn listen_as(hub: &AgentHub, kind: ListenerKind) -> u64 {
+        let l = hub.register(kind);
+        assert!(hub.wait_job(l, Duration::ZERO).is_none());
+        l
+    }
+
+    #[test]
+    fn app_probe_not_offered_to_browser_listener() {
+        let (hub, _) = hub();
+        let browser = listen_as(&hub, ListenerKind::Browser);
+        let hb = Arc::clone(&hub);
+        let polled = thread::spawn(move || hb.wait_job(browser, Duration::from_millis(300)));
+        let out = hub.probe(
+            "claude",
+            ListenerKind::App,
+            "https://github.com/login",
+            SHORT,
+        );
+        assert_eq!(out.unwrap_err(), AgentError::NoBrowser);
+        assert_eq!(polled.join().unwrap(), None);
+
+        // With the helper live too, the probe goes to it, never to the
+        // browser.
+        let app = listen_as(&hub, ListenerKind::App);
+        let hb = Arc::clone(&hub);
+        let polled = thread::spawn(move || hb.wait_job(browser, Duration::from_millis(300)));
+        let tool = Arc::clone(&hub);
+        let prober = thread::spawn(move || {
+            tool.probe(
+                "claude",
+                ListenerKind::App,
+                "https://github.com/login",
+                LONG,
+            )
+        });
+        let Some(AgentJob::Probe { request_id, .. }) = hub.wait_job(app, LONG) else {
+            panic!("expected the app probe");
+        };
+        assert_eq!(polled.join().unwrap(), None);
+        let mut found = page("Sign in");
+        found.app_name = Some("Claude".to_owned());
+        hub.probe_done(app, request_id, Ok(found));
+        let (_, got) = prober.join().unwrap().unwrap();
+        assert_eq!(got.app_name.as_deref(), Some("Claude"));
+    }
+
+    #[test]
+    fn browser_probe_not_offered_to_app_listener() {
+        let (hub, _) = hub();
+        let app = listen_as(&hub, ListenerKind::App);
+        let ha = Arc::clone(&hub);
+        let polled = thread::spawn(move || ha.wait_job(app, Duration::from_millis(300)));
+        let out = hub.probe(
+            "claude",
+            ListenerKind::Browser,
+            "https://github.com/login",
+            SHORT,
+        );
+        assert_eq!(out.unwrap_err(), AgentError::NoBrowser);
+        assert_eq!(polled.join().unwrap(), None);
+
+        let browser = listen_as(&hub, ListenerKind::Browser);
+        let ha = Arc::clone(&hub);
+        let polled = thread::spawn(move || ha.wait_job(app, Duration::from_millis(300)));
+        let tool = Arc::clone(&hub);
+        let prober = thread::spawn(move || {
+            tool.probe(
+                "claude",
+                ListenerKind::Browser,
+                "https://github.com/login",
+                LONG,
+            )
+        });
+        let Some(AgentJob::Probe { request_id, url }) = hub.wait_job(browser, LONG) else {
+            panic!("expected the browser probe");
+        };
+        assert_eq!(polled.join().unwrap(), None);
+        hub.probe_done(browser, request_id, Ok(page(&url)));
+        assert!(prober.join().unwrap().is_ok());
+    }
+
+    #[test]
+    fn app_probe_declined_by_every_app_listener_ignores_browsers() {
+        let (hub, _) = hub();
+        let app = listen_as(&hub, ListenerKind::App);
+        let _browser = listen_as(&hub, ListenerKind::Browser);
+        let tool = Arc::clone(&hub);
+        let prober = thread::spawn(move || {
+            tool.probe(
+                "claude",
+                ListenerKind::App,
+                "https://github.com/login",
+                LONG,
+            )
+        });
+        let Some(AgentJob::Probe { request_id, .. }) = hub.wait_job(app, LONG) else {
+            panic!("expected the app probe");
+        };
+        hub.probe_done(app, request_id, Err(AgentError::TabMismatch));
+        // The live browser is not asked: the probe ends at once.
+        assert_eq!(prober.join().unwrap().unwrap_err(), AgentError::TabMismatch);
+    }
+
+    #[test]
+    fn app_errors_end_the_probe() {
+        for e in [AgentError::AppNotAllowed, AgentError::NoPageUrl] {
+            let (hub, _) = hub();
+            let app = listen_as(&hub, ListenerKind::App);
+            let tool = Arc::clone(&hub);
+            let prober = thread::spawn(move || {
+                tool.probe(
+                    "claude",
+                    ListenerKind::App,
+                    "https://github.com/login",
+                    LONG,
+                )
+            });
+            let Some(AgentJob::Probe { request_id, .. }) = hub.wait_job(app, LONG) else {
+                panic!("expected the app probe");
+            };
+            hub.probe_done(app, request_id, Err(e));
+            assert_eq!(prober.join().unwrap().unwrap_err(), e);
+        }
+    }
+
+    #[test]
+    fn listener_handle_keeps_its_kind() {
+        let (hub, _) = hub();
+        assert_eq!(hub.listener(ListenerKind::App).kind(), ListenerKind::App);
+        assert_eq!(
+            hub.listener(ListenerKind::Browser).kind(),
+            ListenerKind::Browser
+        );
     }
 }

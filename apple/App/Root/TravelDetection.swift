@@ -17,6 +17,7 @@ import os
 @Observable
 final class TravelDetection: NSObject, CLLocationManagerDelegate {
     static let enabledKey = "onepass.travel.suggest"
+    static let calendarKey = "onepass.travel.calendar"
     nonisolated static let notificationID = "travel.suggest"
     private static let log = Logger(subsystem: "me.somalabs.onepass", category: "travel")
 
@@ -34,6 +35,12 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
             }
         }
     }
+
+    /// The Réglages switch "Chercher mes vols dans le calendrier" (spec phase B). Off by default;
+    /// turned on only through `setCalendar`, which asks the system first.
+    private(set) var calendarEnabled: Bool
+    /// The system refused the calendar: the switch says where to change it.
+    private(set) var calendarDenied = false
 
     /// What the card shows (`TravelPlanner.decide`).
     private(set) var prompt: TravelPrompt = .none
@@ -61,6 +68,11 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let store: TravelPlacesStore?
     @ObservationIgnored private let reminders: any TravelReminderCenter
+    @ObservationIgnored private let calendar: any TravelCalendarSource
+    /// The flight (or stay) the last scan found, until the owner answers.
+    @ObservationIgnored private var pendingFlight: FlightProposal?
+    /// The trip "Oui" opens in the editor.
+    private(set) var draftTrip: TravelTrip?
     @ObservationIgnored private var places = TravelPlaces()
     /// The detector's last answer for a fix (`.none` before the first one).
     @ObservationIgnored private var placeSuggestion: TravelSuggestion = .none
@@ -81,11 +93,15 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
 
     init(
         defaults: UserDefaults = .standard, keychain: any KeychainStore = SystemKeychain(accessGroup: nil),
-        reminders: any TravelReminderCenter = SystemTravelReminderCenter()
+        reminders: any TravelReminderCenter = SystemTravelReminderCenter(),
+        calendar: any TravelCalendarSource = SystemTravelCalendar()
     ) {
         self.defaults = defaults
         self.reminders = reminders
+        self.calendar = calendar
         enabled = defaults.bool(forKey: Self.enabledKey)
+        // A switch left on after the system took the permission back is off.
+        calendarEnabled = defaults.bool(forKey: Self.calendarKey) && calendar.access == .granted
         store = (try? TravelPlacesStore.defaultURL()).map { TravelPlacesStore(url: $0, keychain: keychain) }
         super.init()
         ensureLoaded()
@@ -135,6 +151,8 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
             restoreCard()
         }
         let allowed = locationAllowed
+        // A non-nil `travelling` means the vault is unlocked: the calendar is read only then.
+        if travelling != nil { scanCalendarIfDue() }
         decide(place: allowed ? placeSuggestion : nil, unlocked: false)
         // Every inactive to active (a Face ID prompt) lands here: write only what changed.
         if places != before { save() }
@@ -150,6 +168,7 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
     func unlocked(travelling: Bool) -> UUID? {
         guard ensureLoaded(), inUse else { return nil }
         places.travelActive = travelling
+        scanCalendarIfDue()
         decide(place: locationAllowed ? placeSuggestion : nil, unlocked: true)
         guard case .autoEnter(let id) = prompt else {
             save()
@@ -209,6 +228,7 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
     func saveTrip(_ trip: TravelTrip) throws {
         guard ensureLoaded() else { throw TripsUnreadable() }
         try TravelPlanner.save(&places, trip: trip, now: now())
+        if let eventID = trip.calendarEventID { FlightMatcher.markSeen(&places, eventID: eventID) }
         save()
         reminders.remove(ids: TravelTripReminders.ids(for: trip.id))
         let upcoming = places.travelActive ? [] : TravelTripReminders.reminders(for: trip, now: now(), calendar: .current)
@@ -257,11 +277,24 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
         clearNotification()
     }
 
+    /// "Oui" on a flight found in the calendar: not Travel Mode yet, the trip editor opens with the
+    /// flight's dates (`draftTrip`). Nothing is created until the owner saves it.
+    func answerYesFlight() {
+        guard case .suggest(.flightFound(let eventID, let start, let end), _) = prompt else { return }
+        draftTrip = FlightMatcher.trip(from: FlightProposal(eventID: eventID, start: start, end: end))
+        pendingFlight = nil
+        prompt = .none
+    }
+
+    /// The editor of the draft closed (saved or not).
+    func clearDraftTrip() { draftTrip = nil }
+
     /// "Non": the place or the time zone becomes usual, or the trip is deleted.
     func answerNo() {
         guard case .suggest(let reason, _) = prompt else { return }
         TravelPlanner.answerNo(&places, reason: reason, timeZone: .current, now: now())
         switch reason {
+        case .flightFound: pendingFlight = nil
         case .away: placeSuggestion = .none
         case .tripStarting(let id): reminders.remove(ids: TravelTripReminders.ids(for: id))
         default: break
@@ -279,6 +312,10 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
         guard case .suggest(let reason, _) = prompt else { return }
         switch reason {
         case .tripStarting(let id): hiddenTripID = id
+        case .flightFound(let eventID, _, _):
+            // Never offered again (spec section 6): the id is all that is kept.
+            FlightMatcher.markSeen(&places, eventID: eventID)
+            pendingFlight = nil
         default:
             TravelDetector.snooze(&places)
             placeSuggestion = .none
@@ -318,6 +355,54 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
         prompt = .none
         trips = places.trips
         if inUse { refresh() }
+    }
+
+    // MARK: - Calendar
+
+    /// The Réglages switch. Turning it on asks the system for calendar access; a refusal puts it
+    /// back off with `calendarDenied` set. Turning it off forgets the pending flight, never the
+    /// ids already answered.
+    func setCalendar(_ on: Bool) async {
+        guard on else {
+            calendarEnabled = false
+            calendarDenied = false
+            defaults.set(false, forKey: Self.calendarKey)
+            pendingFlight = nil
+            refresh()
+            return
+        }
+        var granted = calendar.access == .granted
+        if !granted, calendar.access == .notDetermined { granted = await calendar.requestAccess() }
+        calendarDenied = !granted
+        calendarEnabled = granted
+        defaults.set(granted, forKey: Self.calendarKey)
+        if granted {
+            // The first look is now, not tomorrow.
+            places.lastCalendarScan = nil
+            scanCalendarIfDue()
+        }
+        refresh()
+    }
+
+    /// At most once a day, vault unlocked: the next 30 days of the calendar, read here and dropped.
+    /// Only the id of an event answered and the dates of a saved trip are kept. A flight waiting for
+    /// an answer is looked for again at the next foreground instead of being stored, so a relaunch
+    /// finds it again.
+    private func scanCalendarIfDue() {
+        guard calendarEnabled, ensureLoaded(), pendingFlight == nil, !places.travelActive else { return }
+        guard calendar.access == .granted else {
+            // The permission was taken back in the system settings.
+            calendarEnabled = false
+            defaults.set(false, forKey: Self.calendarKey)
+            return
+        }
+        let date = now()
+        guard FlightMatcher.scanDue(places, now: date) else { return }
+        let events = calendar.events(from: date, to: date.addingTimeInterval(FlightMatcher.horizon))
+        let offset = TimeZone.current.secondsFromGMT(for: date)
+        pendingFlight = FlightMatcher.proposal(places, events: events, now: date, currentOffset: offset)
+        // Found: no stamp, the next foreground looks again until it is answered.
+        if pendingFlight == nil { FlightMatcher.scanned(&places, now: date) }
     }
 
     // MARK: - Location
@@ -403,10 +488,15 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
         switch next {
         case .suggest(.tripStarting(let id), _) where id == hiddenTripID || entering:
             next = .none
-        case .suggest(.away, _), .suggest(.newTimeZone, _), .suggest(.atAirport, _), .suggest(.flightFound, _):
+        case .suggest(.away, _), .suggest(.newTimeZone, _), .suggest(.atAirport, _):
             if !enabled { next = .none }
         default:
             break
+        }
+        // A flight from the calendar speaks only when nothing more urgent does (spec section 6: it is
+        // not part of the planner's order, it does not depend on the instant).
+        if next == .none, calendarEnabled, !places.travelActive, !entering, let found = pendingFlight {
+            next = .suggest(.flightFound(eventID: found.eventID, start: found.start, end: found.end), notify: false)
         }
         if case .suggest(.tripStarting(let id), _) = next, case .suggest(.tripStarting(id), _) = prompt {
             // The same trip's card: its error stays.
@@ -425,7 +515,7 @@ final class TravelDetection: NSObject, CLLocationManagerDelegate {
 
     /// The switch is on or a trip is planned. Otherwise nothing runs and nothing is written: the
     /// local file and its key exist only for an owner who uses travel detection.
-    private var inUse: Bool { enabled || !places.trips.isEmpty }
+    private var inUse: Bool { enabled || calendarEnabled || !places.trips.isEmpty }
 
     /// The switch is on and the app already has the location permission (never asked from here:
     /// Nearby asks, when the user opens it).

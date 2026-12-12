@@ -1348,6 +1348,278 @@ mod mcp {
         }
     }
 
+    // ---- missions end with the agent (agent fill missions spec 3.2)
+
+    const REQUEST: &str = "connecte-toi à GitHub";
+
+    fn other_client() -> serde_json::Value {
+        serde_json::json!({
+            "id": "team:TEAMID0002:com.exemple.autre", "label": "Autre Agent",
+            "signed": true, "hardened": null,
+            "code": {"kind": "team", "team_id": "TEAMID0002", "identifier": "com.exemple.autre"},
+            "chain": ["team:TEAMID0002:com.exemple.autre"],
+        })
+    }
+
+    /// A paired agent on `client` with a mission on github.com, opened
+    /// through the real tool (the scripted owner approves, Touch ID passes).
+    fn agent_in_mission(fx: &Fixture, client: serde_json::Value) -> (Relay, String) {
+        let mut r = Relay::connect(&fx.mcp_socket(), client);
+        initialize(&mut r);
+        let reply = r.call(
+            7,
+            "tools/call",
+            serde_json::json!({"name": "open_mission", "arguments": {
+                "sites": ["github.com"], "user_request": REQUEST}}),
+            &no_exec,
+        );
+        assert_eq!(reply["result"]["isError"], false, "{reply}");
+        let id = reply["result"]["structuredContent"]["mission_id"]
+            .as_str()
+            .expect("mission_id")
+            .to_owned();
+        (r, id)
+    }
+
+    fn agent<'a>(agents: &'a [FfiAgent], id: &str) -> &'a FfiAgent {
+        agents.iter().find(|a| a.id == id).expect("agent listed")
+    }
+
+    /// The `mission_closed` lines: (mission field, cause, origin).
+    fn closes(fx: &Fixture) -> Vec<(Option<String>, String, Option<String>)> {
+        fx.session
+            .clone()
+            .audit_report(fx.data())
+            .unwrap()
+            .entries
+            .into_iter()
+            .filter(|e| e.action == "mission_closed")
+            .map(|e| (e.field, e.outcome, e.approved_on))
+            .collect()
+    }
+
+    #[test]
+    fn the_agents_view_shows_the_mission_and_its_request() {
+        let fx = fixture();
+        exposed(&fx);
+        let host = start(&fx, ScriptedUi::new(FfiDecision::AllowOnce, true));
+        let (_r, mission) = agent_in_mission(&fx, signed_client());
+        let agents = fx.session.clone().agents(fx.data()).unwrap();
+        let shown = agents[0].mission.clone().expect("mission shown");
+        assert_eq!(shown.sites, vec!["github.com"]);
+        assert!(shown.expires_at > 0);
+        // The text lives in this process only (the file holds its hash).
+        assert_eq!(shown.user_request.as_deref(), Some(REQUEST));
+        let file =
+            std::fs::read_to_string(fx.dir.path().join("dev").join("missions.json")).unwrap();
+        assert!(file.contains(&mission) && !file.contains("GitHub"));
+        host.stop();
+    }
+
+    #[test]
+    fn suspend_closes_mission() {
+        let fx = fixture();
+        exposed(&fx);
+        let host = start(&fx, ScriptedUi::new(FfiDecision::AllowOnce, true));
+        let (_r, mission) = agent_in_mission(&fx, signed_client());
+        let id = "team:TEAMID0001:com.exemple.agent".to_owned();
+        fx.session
+            .clone()
+            .suspend_agent(fx.data(), id.clone(), Some("mac".into()))
+            .unwrap();
+        let agents = fx.session.clone().agents(fx.data()).unwrap();
+        assert_eq!(agent(&agents, &id).mission, None);
+        assert_eq!(
+            closes(&fx),
+            vec![(
+                Some(format!("mission:{mission}")),
+                "suspended".to_owned(),
+                Some("mac".to_owned())
+            )]
+        );
+        host.stop();
+    }
+
+    #[test]
+    fn revoke_closes_mission() {
+        let fx = fixture();
+        exposed(&fx);
+        let host = start(&fx, ScriptedUi::new(FfiDecision::AllowOnce, true));
+        let (_r, mission) = agent_in_mission(&fx, signed_client());
+        fx.session
+            .clone()
+            .revoke_agent(fx.data(), "team:TEAMID0001:com.exemple.agent".into(), None)
+            .unwrap();
+        assert_eq!(
+            closes(&fx),
+            vec![(
+                Some(format!("mission:{mission}")),
+                "revoked".to_owned(),
+                None
+            )]
+        );
+        host.stop();
+    }
+
+    #[test]
+    fn stop_all_closes_every_mission() {
+        let fx = fixture();
+        exposed(&fx);
+        let host = start(&fx, ScriptedUi::new(FfiDecision::AllowOnce, true));
+        let (_a, first) = agent_in_mission(&fx, signed_client());
+        let (_b, second) = agent_in_mission(&fx, other_client());
+        let agents = fx.session.clone().agents(fx.data()).unwrap();
+        assert!(agents.iter().all(|a| a.mission.is_some()), "{agents:?}");
+        fx.session
+            .clone()
+            .stop_all_agents(fx.data(), Some("mac".into()))
+            .unwrap();
+        let agents = fx.session.clone().agents(fx.data()).unwrap();
+        assert!(agents.iter().all(|a| a.mission.is_none()), "{agents:?}");
+        let mut closed = closes(&fx);
+        closed.sort();
+        let mut want = vec![
+            (
+                Some(format!("mission:{first}")),
+                "stop_all".to_owned(),
+                Some("mac".to_owned()),
+            ),
+            (
+                Some(format!("mission:{second}")),
+                "stop_all".to_owned(),
+                Some("mac".to_owned()),
+            ),
+        ];
+        want.sort();
+        assert_eq!(closed, want);
+        host.stop();
+    }
+
+    #[test]
+    fn close_mission_button_closes_it_and_keeps_the_agent() {
+        let fx = fixture();
+        exposed(&fx);
+        let host = start(&fx, ScriptedUi::new(FfiDecision::AllowOnce, true));
+        let (mut r, mission) = agent_in_mission(&fx, signed_client());
+        let id = "team:TEAMID0001:com.exemple.agent".to_owned();
+        fx.session
+            .clone()
+            .close_agent_mission(fx.data(), id.clone(), mission.clone(), Some("mac".into()))
+            .unwrap();
+        let agents = fx.session.clone().agents(fx.data()).unwrap();
+        let a = agent(&agents, &id);
+        assert_eq!(a.mission, None);
+        assert_eq!(a.lease_state, FfiLeaseState::Active);
+        // The agent keeps its session; nothing more to close.
+        let listed = r.call(
+            8,
+            "tools/call",
+            serde_json::json!({"name": "list_vaults", "arguments": {}}),
+            &no_exec,
+        );
+        assert_eq!(listed["result"]["isError"], false, "{listed}");
+        assert_eq!(
+            fx.session
+                .clone()
+                .close_agent_mission(fx.data(), id, mission.clone(), None)
+                .unwrap_err(),
+            OnePassError::NotFound
+        );
+        assert_eq!(
+            closes(&fx),
+            vec![(
+                Some(format!("mission:{mission}")),
+                "closed_by_user".to_owned(),
+                Some("mac".to_owned())
+            )]
+        );
+        host.stop();
+    }
+
+    #[test]
+    fn close_mission_order_for_a_replaced_mission_does_nothing() {
+        let fx = fixture();
+        exposed(&fx);
+        let host = start(&fx, ScriptedUi::new(FfiDecision::AllowOnce, true));
+        let (mut r, first) = agent_in_mission(&fx, signed_client());
+        // The agent opens a new mission: the first one is replaced.
+        let reply = r.call(
+            9,
+            "tools/call",
+            serde_json::json!({"name": "open_mission", "arguments": {
+                "sites": ["gitlab.com"], "user_request": "connecte-toi à GitLab"}}),
+            &no_exec,
+        );
+        assert_eq!(reply["result"]["isError"], false, "{reply}");
+        let id = "team:TEAMID0001:com.exemple.agent".to_owned();
+        let before = closes(&fx);
+        // The phone still showed the first one.
+        let order = FfiNotice {
+            kind: FfiNoticeKind::CloseMission,
+            from: "7f3a9c".into(),
+            client_id: Some(id.clone()),
+            mission_id: Some(first),
+        };
+        assert_eq!(
+            fx.session
+                .clone()
+                .apply_agent_order(fx.data(), order)
+                .unwrap(),
+            FfiAgentOrderOutcome::UnknownAgent
+        );
+        // The new mission stays, and nothing more is audited.
+        let agents = fx.session.clone().agents(fx.data()).unwrap();
+        assert_eq!(
+            agent(&agents, &id).mission.as_ref().unwrap().sites,
+            vec!["gitlab.com"]
+        );
+        assert_eq!(closes(&fx), before);
+        host.stop();
+    }
+
+    #[test]
+    fn phone_close_mission_order_applies() {
+        let fx = fixture();
+        exposed(&fx);
+        let host = start(&fx, ScriptedUi::new(FfiDecision::AllowOnce, true));
+        let (_r, mission) = agent_in_mission(&fx, signed_client());
+        let id = "team:TEAMID0001:com.exemple.agent".to_owned();
+        // The notice as `RemoteUnlocker::open_agent_order` gives it.
+        let order = FfiNotice {
+            kind: FfiNoticeKind::CloseMission,
+            from: "7f3a9c".into(),
+            client_id: Some(id.clone()),
+            mission_id: Some(mission.clone()),
+        };
+        assert_eq!(
+            fx.session
+                .clone()
+                .apply_agent_order(fx.data(), order.clone())
+                .unwrap(),
+            FfiAgentOrderOutcome::Applied
+        );
+        let agents = fx.session.clone().agents(fx.data()).unwrap();
+        assert_eq!(agent(&agents, &id).mission, None);
+        assert_eq!(agent(&agents, &id).lease_state, FfiLeaseState::Active);
+        assert_eq!(
+            closes(&fx),
+            vec![(
+                Some(format!("mission:{mission}")),
+                "closed_by_user".to_owned(),
+                Some("phone:7f3a9c".to_owned())
+            )]
+        );
+        // Nothing left to close: nothing to do.
+        assert_eq!(
+            fx.session
+                .clone()
+                .apply_agent_order(fx.data(), order)
+                .unwrap(),
+            FfiAgentOrderOutcome::UnknownAgent
+        );
+        host.stop();
+    }
+
     #[test]
     fn a_refused_renewal_keeps_the_agent_out_and_is_audited() {
         let fx = fixture();

@@ -13,6 +13,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
+use onepass_guard::missions::MissionEnd;
 use onepass_guard::{
     AuditRecord, ClientRecord, LeaseState, Revoke, Surface, SystemClock, sanitize_for_display,
     verify_log,
@@ -22,6 +23,9 @@ use serde::{Deserialize, Serialize};
 use super::admin::{
     FfiGrant, GuardState, LiveConnection, audit_admin_on, edit_registry, guard_state, lock, norm,
     revoke, signed_id, surface_name,
+};
+use super::agent_missions::{
+    FfiMissionView, end_all_missions, end_lapsed_missions, end_mission, mission_view,
 };
 use super::{AUDIT_FILE, CLIENTS_FILE, SessionSigner, data_dir, guard_account_id, guard_error};
 use crate::error::{OnePassError, invalid};
@@ -36,6 +40,12 @@ pub const LEASE_DAY_CHOICES: [u32; 4] = [1, 7, 30, 90];
 const ACTIVITY_WINDOW_SECS: i64 = 30 * 86_400;
 /// Most agents a roster carries (the body list limit of `remote`).
 pub(crate) const MAX_ROSTER_AGENTS: usize = 63;
+/// Most bytes of roster lines; above, the missions' request texts are left
+/// out, then their sites cut (`roster_lines`). The sealed body is padded to
+/// the next power of two, so it must stay under 32 KiB to seal in 32 KiB;
+/// keys and signature add a few KiB, well under the 64 KiB message limit of
+/// `remote`.
+const ROSTER_TEXT_BUDGET: usize = 30 * 1024;
 
 /// The lease of new pairings and renewals, in seconds (set by the app).
 static LEASE_SECS: AtomicI64 = AtomicI64::new(DEFAULT_LEASE_DAYS as i64 * 86_400);
@@ -126,6 +136,8 @@ pub struct FfiAgent {
     pub last_action: Option<String>,
     /// Its lines in the last 30 days.
     pub actions_30d: u32,
+    /// Its live mission (agent fill missions spec 3.2).
+    pub mission: Option<FfiMissionView>,
 }
 
 /// The code identity of a record in one line.
@@ -253,6 +265,9 @@ pub struct FfiRosterAgent {
     pub last_activity_at: Option<i64>,
     #[serde(default)]
     pub last_action: Option<String>,
+    /// Its live mission; the request text only while the Mac holds it.
+    #[serde(default)]
+    pub mission: Option<FfiMissionView>,
 }
 
 impl FfiRosterAgent {
@@ -278,6 +293,7 @@ impl FfiRosterAgent {
             connections: a.connections,
             last_activity_at: a.last_activity_at,
             last_action: a.last_action.clone(),
+            mission: a.mission.clone(),
         }
     }
 
@@ -286,6 +302,7 @@ impl FfiRosterAgent {
         let mut a: FfiRosterAgent = serde_json::from_str(json).ok()?;
         a.label = sanitize_for_display(&a.label);
         a.code = sanitize_for_display(&a.code);
+        a.mission = a.mission.map(FfiMissionView::sanitized);
         Some(a)
     }
 }
@@ -293,11 +310,13 @@ impl FfiRosterAgent {
 /// What `apply_agent_order` did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiAgentOrderOutcome {
-    /// Applied (the agent was suspended, revoked, or every agent stopped).
+    /// Applied (the agent was suspended, revoked, its mission closed, or
+    /// every agent stopped).
     Applied,
     /// Not an agent order (`Lock`, `ForgetUnlock`): nothing done here.
     NotAnOrder,
-    /// The agent is not paired on this Mac (nothing to do).
+    /// The agent is not paired on this Mac, or has no mission to close
+    /// (nothing to do).
     UnknownAgent,
 }
 
@@ -316,6 +335,8 @@ impl Session {
             .list(&signer, &SystemClock)
             .map_err(guard_error)?;
         let now = now_unix();
+        // A mission ends with its agent's lease.
+        end_lapsed_missions(&self, &dir, &state, &reg.clients, now);
         let activity = activity(&dir, &signer, now);
         let open = connections(&state);
         let vaults: HashMap<String, String> = self.with(|repo| {
@@ -328,7 +349,13 @@ impl Session {
         let mut out: Vec<FfiAgent> = reg
             .clients
             .iter()
-            .map(|c| agent_of(c, now, &grants, &activity, &open, &vaults))
+            .map(|c| {
+                let mut a = agent_of(c, now, &grants, &activity, &open, &vaults);
+                if c.surface == Surface::Mcp {
+                    a.mission = mission_view(&state.missions, &signer, &c.id, now);
+                }
+                a
+            })
             .collect();
         out.sort_by_key(|a| a.label.to_lowercase());
         Ok(out)
@@ -346,6 +373,17 @@ impl Session {
         let dir = data_dir(&data_dir_path)?;
         let account = guard_account_id(&self)?;
         let now = now_unix();
+        let state = guard_state(&dir, &account);
+        // The mission first: once the lease reads as ended, the server's
+        // lease hook would end it as `lease_ended`.
+        end_mission(
+            &self,
+            &dir,
+            &state,
+            &client_id,
+            MissionEnd::Suspended,
+            origin.clone(),
+        );
         let mut found = false;
         edit_registry(&self, &data_dir_path, |reg| {
             for c in reg.clients.iter_mut().filter(|c| c.id == client_id) {
@@ -357,7 +395,6 @@ impl Session {
         if !found {
             return Err(OnePassError::NotFound);
         }
-        let state = guard_state(&dir, &account);
         lock(&state.loader).apply_suspensions(now, Some(&client_id));
         revoke(&self, &dir, &account, Revoke::Client(client_id.clone()))?;
         close_live(&state, Some(&client_id));
@@ -402,6 +439,14 @@ impl Session {
         }
         revoke(&self, &dir, &account, Revoke::Client(client_id.clone()))?;
         close_live(&state, Some(&client_id));
+        end_mission(
+            &self,
+            &dir,
+            &state,
+            &client_id,
+            MissionEnd::Revoked,
+            origin.clone(),
+        );
         audit_admin_on(
             &self,
             &dir,
@@ -426,6 +471,9 @@ impl Session {
         let account = guard_account_id(&self)?;
         let now = now_unix();
         let state = guard_state(&dir, &account);
+        // The missions first, so the lease hook cannot end them as
+        // `lease_ended`.
+        end_all_missions(&self, &dir, &state, MissionEnd::StopAll, origin.clone());
         // In memory first: even if the registry write fails, this process
         // serves nobody until a renewal.
         lock(&state.loader).apply_suspensions(now, None);
@@ -508,9 +556,18 @@ impl Session {
             (FfiNoticeKind::RevokeAgent, Some(id)) => self
                 .revoke_agent(data_dir_path, id, origin)
                 .map(|()| FfiAgentOrderOutcome::Applied),
-            (FfiNoticeKind::SuspendAgent | FfiNoticeKind::RevokeAgent, None) => {
-                Err(invalid("agent order"))
-            }
+            (FfiNoticeKind::CloseMission, Some(id)) => match notice.mission_id {
+                Some(mission) => self
+                    .close_agent_mission(data_dir_path, id, mission, origin)
+                    .map(|()| FfiAgentOrderOutcome::Applied),
+                None => Err(invalid("agent order")),
+            },
+            (
+                FfiNoticeKind::SuspendAgent
+                | FfiNoticeKind::RevokeAgent
+                | FfiNoticeKind::CloseMission,
+                None,
+            ) => Err(invalid("agent order")),
             _ => Ok(FfiAgentOrderOutcome::NotAnOrder),
         };
         match result {
@@ -527,18 +584,76 @@ impl Session {
         data_dir_path: String,
         phone: String,
     ) -> Result<FfiSealedRequest, OnePassError> {
-        let mut agents = self.clone().agents(data_dir_path)?;
+        let agents = self.clone().agents(data_dir_path)?;
+        self.seal_roster_of(keys, &phone, agents)
+    }
+}
+
+impl Session {
+    /// [`Session::seal_agent_roster`] for the agents given (tests build
+    /// rosters of any size with it). At most 63 agents, most recent activity
+    /// first; the lines are fitted to the message size ([`roster_lines`]).
+    #[doc(hidden)]
+    pub fn seal_roster_of(
+        &self,
+        keys: FfiApproverKeys,
+        phone: &str,
+        mut agents: Vec<FfiAgent>,
+    ) -> Result<FfiSealedRequest, OnePassError> {
         agents.sort_by_key(|a| std::cmp::Reverse(a.last_activity_at.unwrap_or(a.paired_at)));
         agents.truncate(MAX_ROSTER_AGENTS);
-        let details = agents
+        let details = roster_lines(&agents)?;
+        crate::remote::seal_roster(self, keys, phone, details)
+    }
+}
+
+/// Sites a roster line keeps of a long mission when the roster must shrink,
+/// in turn.
+const ROSTER_SITE_STEPS: [usize; 3] = [3, 1, 0];
+
+/// The roster lines of `agents`, within [`ROSTER_TEXT_BUDGET`]: whole first;
+/// then without the request texts; then with fewer sites per mission (the
+/// first ones kept, the rest counted in `more_sites`).
+fn roster_lines(agents: &[FfiAgent]) -> Result<Vec<(String, String)>, OnePassError> {
+    let mut lines: Vec<FfiRosterAgent> = agents.iter().map(FfiRosterAgent::of).collect();
+    let encode = |lines: &[FfiRosterAgent]| {
+        lines
             .iter()
-            .map(|a| {
-                serde_json::to_string(&FfiRosterAgent::of(a))
+            .map(|l| {
+                serde_json::to_string(l)
                     .map(|j| ("agent".to_owned(), j))
                     .map_err(|_| invalid("agent roster"))
             })
-            .collect::<Result<Vec<_>, _>>()?;
-        crate::remote::seal_roster(&self, keys, &phone, details)
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let fits = |d: &[(String, String)]| {
+        d.iter().map(|(k, j)| k.len() + j.len() + 4).sum::<usize>() <= ROSTER_TEXT_BUDGET
+    };
+    let details = encode(&lines)?;
+    if fits(&details) {
+        return Ok(details);
+    }
+    for m in lines.iter_mut().filter_map(|l| l.mission.as_mut()) {
+        m.user_request = None;
+    }
+    let mut details = encode(&lines)?;
+    for keep in ROSTER_SITE_STEPS {
+        if fits(&details) {
+            return Ok(details);
+        }
+        for m in lines.iter_mut().filter_map(|l| l.mission.as_mut()) {
+            if m.sites.len() > keep {
+                let cut = u32::try_from(m.sites.len() - keep).unwrap_or(u32::MAX);
+                m.more_sites = m.more_sites.saturating_add(cut);
+                m.sites.truncate(keep);
+            }
+        }
+        details = encode(&lines)?;
+    }
+    if fits(&details) {
+        Ok(details)
+    } else {
+        Err(invalid("agent roster"))
     }
 }
 
@@ -634,6 +749,7 @@ fn agent_of(
         last_activity_at: last.map(|l| l.0),
         last_action: last.map(|l| l.1.clone()),
         actions_30d: last.map_or(0, |l| l.2),
+        mission: None,
     }
 }
 
