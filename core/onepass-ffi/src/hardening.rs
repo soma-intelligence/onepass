@@ -204,7 +204,8 @@ impl Session {
         let passphrase = utf8(passphrase, "passphrase")?;
         self.with(|repo| {
             let mut vaults = Vec::new();
-            for v in repo.vaults()? {
+            // OP-17 ruling R8: never a hardware-key vault in an archive.
+            for v in repo.vaults()?.into_iter().filter(|v| !v.is_gated()) {
                 let items = repo.items(&v)?;
                 vaults.push(ArchivedVault {
                     id: v.id,

@@ -86,6 +86,7 @@ pub mod duplicates;
 pub mod family;
 pub mod follow;
 pub mod guard;
+pub mod hwgate;
 mod key_use;
 pub mod kit;
 mod local;
@@ -256,6 +257,9 @@ pub struct Repository<S: RecordStore> {
     /// The contact book's alerts of this session (`contact_alerts`). In
     /// memory only.
     pub(crate) contact_alerts: Vec<crate::contact::ContactAlert>,
+    /// Gate keys of the hardware-key vaults unlocked in this session
+    /// (`hwgate`, OP-17). In memory only, never persisted.
+    pub(crate) gate_keys: BTreeMap<Id, crate::hwgate::GateKey>,
 }
 
 /// A restore epoch record, verified, and the SHA-256 of its data.
@@ -700,6 +704,7 @@ impl<S: RecordStore> Repository<S> {
             lineage_mark: None,
             lineage_lock: None,
             contact_alerts: Vec::new(),
+            gate_keys: BTreeMap::new(),
         };
         let (manifest, seen) = repo.manifest_record(&vault, None, vec![])?;
         let me = device_id.map(|d| self_entry(d, v2.map(|(_, r)| r), at));
@@ -862,6 +867,7 @@ impl<S: RecordStore> Repository<S> {
             lineage_mark: None,
             lineage_lock: None,
             contact_alerts: Vec::new(),
+            gate_keys: BTreeMap::new(),
         };
         // K9: an unlock never follows a rotation; it reports a pending one,
         // and the session is read-only until the user answers.
@@ -1067,6 +1073,7 @@ impl<S: RecordStore> Repository<S> {
         let list = self.read_list::<VaultListEntry>()?;
         let entries: &[VaultListEntry] = list.as_ref().map_or(&[], |l| &l.body.entries);
         let out = self.open_listed_vaults(entries)?;
+        let locked_gates = self.locked_gates()?;
         let expected = known.keys().copied().chain(
             entries
                 .iter()
@@ -1074,7 +1081,7 @@ impl<S: RecordStore> Repository<S> {
                 .map(|e| e.vault_id),
         );
         for id in expected {
-            let parked = self.travel_parked.contains(&id);
+            let parked = self.travel_parked.contains(&id) || locked_gates.contains(&id);
             if !listed_deleted(entries, id) && !parked && !out.iter().any(|v| v.id == id) {
                 return Err(IntegrityError::VaultMissing.into());
             }
@@ -1101,7 +1108,26 @@ impl<S: RecordStore> Repository<S> {
                 .store
                 .get(RecordKind::VaultMeta, key.id)?
                 .ok_or(Error::InvalidFormat("vault meta"))?;
-            let vault = match Vault::open(&self.account, key.id, &key.data, &meta.data) {
+            // OP-17: a gated vault opens only with its gate key in memory;
+            // without it the vault is left out, like a parked one.
+            let gated = crate::hwgate::is_gated(&key.data);
+            let inner;
+            let envelope: &[u8] = if gated {
+                match self.gated_inner(key.id, &key.data)? {
+                    Some(e) => {
+                        inner = e;
+                        &inner
+                    }
+                    None => continue,
+                }
+            } else {
+                &key.data
+            };
+            let opened = Vault::open(&self.account, key.id, envelope, &meta.data).map(|mut v| {
+                v.gated = gated;
+                v
+            });
+            let vault = match opened {
                 Ok(vault) => match self.read_manifest(&vault, None) {
                     Ok(_) => vault,
                     Err(Error::Integrity(e)) => {
@@ -1256,6 +1282,8 @@ impl<S: RecordStore> Repository<S> {
     /// successors and stay.
     pub fn issue_restore_epoch(&mut self, reason: EpochReason) -> Result<RestoreEpoch> {
         self.writable()?;
+        // OP-17 ruling R11: the epoch names every vault's head.
+        self.refuse_locked_gates()?;
         let stored = self.sync_epoch()?.map(|e| e.epoch);
         let vaults = self.personal_vaults()?;
         self.issue_epoch(reason, stored, vaults, false)
@@ -1368,6 +1396,20 @@ impl<S: RecordStore> Repository<S> {
         key: Option<crate::crypto::SymmetricKey>,
         meta: VaultMeta,
     ) -> Result<Vault> {
+        self.create_vault_gated(id, key, meta, None)
+            .map(|(vault, _)| vault)
+    }
+
+    /// `create_vault_with_id`, gated behind the hardware key `gate` when
+    /// given (OP-17): the vault key record holds the gated envelope from
+    /// its first write, and the gate stays unlocked for the session.
+    pub(crate) fn create_vault_gated(
+        &mut self,
+        id: Id,
+        key: Option<crate::crypto::SymmetricKey>,
+        meta: VaultMeta,
+        gate: Option<crate::hwgate::NewSlot<'_>>,
+    ) -> Result<(Vault, Option<crate::hwgate::RecoveryCode>)> {
         self.writable()?;
         self.signs_lists()?;
         self.sync_epoch()?;
@@ -1379,10 +1421,17 @@ impl<S: RecordStore> Repository<S> {
         if self.store.get(RecordKind::VaultKey, id)?.is_some() {
             return Err(Error::Conflict);
         }
-        let (vault, envelope, meta_blob) = match key {
+        let (mut vault, mut envelope, meta_blob) = match key {
             Some(key) => Vault::create_with_key(&self.account, id, key, meta)?,
             None => Vault::create_with_id(&self.account, id, meta)?,
         };
+        let mut gated = None;
+        if let Some(slot) = gate {
+            let (env, code, g) = crate::hwgate::gate(vault.id, &envelope, slot)?;
+            envelope = env.encode()?;
+            vault.gated = true;
+            gated = Some((code, g));
+        }
         let (manifest, seen) = self.manifest_record(&vault, None, vec![])?;
         // Spec 10.4: the creation is this device's own meta write (a
         // re-creation after a rotation takes it, never another device's).
@@ -1422,7 +1471,11 @@ impl<S: RecordStore> Repository<S> {
             self.chain.vault_list = Some(body.seen());
         }
         self.device.last_seen.insert(vault.id, seen);
-        Ok(vault)
+        let code = gated.map(|(code, g)| {
+            self.gate_keys.insert(vault.id, g);
+            code
+        });
+        Ok((vault, code))
     }
 
     /// Delete a vault (spec 4.5, ruling B8). Refused while it holds a live
@@ -1562,7 +1615,8 @@ impl<S: RecordStore> Repository<S> {
             .store
             .get(RecordKind::VaultMeta, vault.id)?
             .ok_or(Error::InvalidFormat("vault meta"))?;
-        let stored = Vault::open(&self.account, vault.id, &key.data, &current.data)?;
+        let envelope = self.vault_envelope(vault.id, &key.data)?;
+        let stored = Vault::open(&self.account, vault.id, &envelope, &current.data)?;
         if stored.meta != vault.meta {
             return Err(Error::Conflict);
         }
@@ -1577,7 +1631,8 @@ impl<S: RecordStore> Repository<S> {
             schema: 1,
         };
         let blob = seal(vault.key(), BlobKind::VaultMeta, &aad, &plain)?;
-        let updated = Vault::open(&self.account, vault.id, &key.data, &blob)?;
+        let mut updated = Vault::open(&self.account, vault.id, &envelope, &blob)?;
+        updated.gated = vault.gated;
         let version = current.version.checked_add(1).ok_or(Error::Conflict)?;
         let prev = self.served(&stored, Use::Write)?.manifest;
         let m =

@@ -296,6 +296,10 @@ impl<S: RecordStore> Repository<S> {
         if vault.zone().is_shared() {
             return Err(refused("vault", "already shared"));
         }
+        // OP-17: a hardware-key vault stays personal.
+        if vault.is_gated() {
+            return Err(refused("vault", "hardware key vault"));
+        }
         if self.read_list::<VaultListEntry>()?.is_none() {
             self.maintain_lists(None)?;
         }

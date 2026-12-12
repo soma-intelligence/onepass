@@ -384,3 +384,10 @@ path = "fuzz_targets/privacy_tracker.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "gated_envelope"
+path = "fuzz_targets/gated_envelope.rs"
+test = false
+doc = false
+bench = false

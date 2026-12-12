@@ -25,6 +25,7 @@ pub mod fill_plan;
 pub mod format;
 pub mod generator;
 pub mod guarded_kit;
+pub mod hwgate;
 pub mod icon;
 pub mod id;
 pub mod import;

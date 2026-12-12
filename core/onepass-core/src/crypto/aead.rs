@@ -64,6 +64,9 @@ pub enum BlobKind {
     /// A temporary share link's snapshot, sealed under the key of its
     /// link fragment (`crate::link_share`, OP-40).
     LinkShare = 24,
+    /// A hardware-key gate of a vault (`crate::hwgate`): the gate key under
+    /// a slot or recovery key, and the vault key envelope under the gate key.
+    HardwareGate = 25,
 }
 
 /// Context a blob is bound to. Opening under any other context fails.
@@ -329,6 +332,7 @@ mod tests {
             (BlobKind::GuardLocator, 22),
             (BlobKind::GuardKeep, 23),
             (BlobKind::LinkShare, 24),
+            (BlobKind::HardwareGate, 25),
         ];
         for (kind, code) in all {
             assert_eq!(kind as u8, code);
