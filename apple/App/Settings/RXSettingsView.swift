@@ -4,10 +4,11 @@ import SwiftUI
 import VaultKit
 
 /// The Cleon Pro offer of Réglages: the plan card on the iPhone and everything it opens (the plan
-/// page, the "Get more from Plus" perk carousel). Only store builds sell a plan: every other build
-/// has everything unlocked, so the card stays hidden there.
+/// page, the "Get more from Plus" perk carousel). Only store builds with the offer switched on by
+/// the server sell a plan (`CleonOffer`): every other build has everything unlocked, so the card
+/// stays hidden there.
 enum RXPlus {
-    static var offered: Bool { CleonProduct.isStoreBuild }
+    @MainActor static var offered: Bool { CleonOffer.active }
 }
 
 #if os(iOS)

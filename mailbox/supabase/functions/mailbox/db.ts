@@ -77,6 +77,7 @@ export const FUNCTIONS = [
   "link_open",
   "link_status",
   "link_revoke",
+  "offer_config",
 ] as const;
 
 export type Fn = (typeof FUNCTIONS)[number];

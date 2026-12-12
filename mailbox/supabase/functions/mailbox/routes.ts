@@ -185,6 +185,8 @@ interface Ctx {
   checked?: Checked;
   /** The credential's key, when the route looked it up before reading the body. */
   key?: Uint8Array;
+  /** The offer switch of GET /v1/offer, cached for the life of the handler. */
+  offer: OfferCache;
 }
 
 interface Route {
@@ -936,6 +938,54 @@ function config(c: Ctx): Promise<Response> {
   })));
 }
 
+/** Seconds GET /v1/offer is cached, by the function and by the client (Cache-Control). */
+export const OFFER_MAX_AGE = 60;
+
+/** The last answer of offer_config, and the read in flight (one per isolate at a time). */
+interface OfferCache {
+  value?: boolean;
+  /** Milliseconds since the epoch when `value` was read. */
+  at?: number;
+  pending?: Promise<boolean>;
+}
+
+/**
+ * GET /v1/offer (OP-44): `{"proEnabled":bool}`, whether App Store builds of
+ * the apps show the paid offer. No session, no signature: the answer is the
+ * same for everyone. JSON, not postcard, so the apps read it without the
+ * core. The database is read at most once per OFFER_MAX_AGE per isolate; a
+ * failed read is not cached and answers 503 retry (the apps then keep the
+ * offer off). Switched by the row pro_enabled of onepass_mailbox.app_config
+ * (migration 20261205120000).
+ */
+async function offer(c: Ctx): Promise<Response> {
+  const cache = c.offer;
+  const now = c.deps.now();
+  let enabled: boolean;
+  if (cache.value !== undefined && cache.at !== undefined && now - cache.at < OFFER_MAX_AGE * 1000) {
+    enabled = cache.value;
+  } else {
+    cache.pending ??= (async () => {
+      try {
+        const rows = await call(c.deps.db, "offer_config", []);
+        const refused = inBand(rows[0]);
+        if (refused) throw refused;
+        const value = rows[0].pro_enabled === true;
+        cache.value = value;
+        cache.at = c.deps.now();
+        return value;
+      } finally {
+        cache.pending = undefined;
+      }
+    })();
+    enabled = await cache.pending;
+  }
+  return new Response(JSON.stringify({ proEnabled: enabled }), {
+    status: 200,
+    headers: { "content-type": "application/json", "cache-control": `public, max-age=${OFFER_MAX_AGE}` },
+  });
+}
+
 function rdvArgs(c: Ctx): Arg[] {
   return [a.bytea(unhex(c.groups[0])), a.smallint(Number(c.groups[1])), a.integer(Number(c.groups[2]))];
 }
@@ -1138,6 +1188,7 @@ const N = "(0|[1-9][0-9]{0,3})";
 
 const ROUTES: Route[] = [
   { method: "GET", re: /^\/v1\/config$/, auth: "none", query: "none", maxBody: NONE, run: config },
+  { method: "GET", re: /^\/v1\/offer$/, auth: "none", query: "none", maxBody: NONE, run: offer },
   { method: "POST", re: /^\/v1\/mailboxes$/, auth: "body_key", query: "none", maxBody: SMALL_BODY, run: create },
   { method: "GET", re: new RegExp(`^${MB}$`), auth: "signed", query: "none", maxBody: NONE, run: info },
   { method: "DELETE", re: new RegExp(`^${MB}$`), auth: "signed", query: "none", maxBody: NONE, run: deleteMailbox },
@@ -1352,6 +1403,7 @@ function match(method: string, path: string): { route: Route; groups: string[] }
 export function handler(given: Deps): (req: Request) => Promise<Response> {
   const deps: Deps = given.jwks ? given : { ...given, jwks: new JwksCache((u, i) => fetch(u, i)) };
   const keyer = ipKeyer(deps.ipSecret);
+  const offerCache: OfferCache = {};
   return async (req) => {
     try {
       const url = new URL(req.url);
@@ -1379,7 +1431,7 @@ export function handler(given: Deps): (req: Request) => Promise<Response> {
         early = await lookupKey(deps.db, ipKey, unhex(groups[0]), head.params.keyid);
       }
       const body = await readBody(req, route.maxBody);
-      const ctx: Ctx = { deps, req, target, query, groups, body, ipKey, nowSecs, key: early };
+      const ctx: Ctx = { deps, req, target, query, groups, body, ipKey, nowSecs, key: early, offer: offerCache };
       if (head) {
         ctx.checked = checkBody(req.method, target, head, body);
       } else if (route.auth !== "none") {

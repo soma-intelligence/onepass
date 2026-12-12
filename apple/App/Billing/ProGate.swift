@@ -35,7 +35,8 @@ private struct PaywallHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: Binding(
-                get: { model.paywallHosts.last == token ? model.paywall : nil },
+                // The offer switched off while a request waits: no paywall (OP-44).
+                get: { model.paywallHosts.last == token && CleonOffer.active ? model.paywall : nil },
                 set: { if $0 == nil { model.paywall = nil } }
             )) { request in
                 CleonPaywall(request: request)

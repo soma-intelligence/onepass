@@ -19,6 +19,11 @@
 #   mailbox/scripts/hosted-admin.sh create-cap <n>|none
 #       The daily_create_cap row: mailboxes the whole instance creates per
 #       UTC day (none deletes the row: no cap). Over it creation answers 503.
+#   mailbox/scripts/hosted-admin.sh offer on|off
+#       The pro_enabled row of onepass_mailbox.app_config (OP-44): on shows
+#       the paid offer in App Store builds of Cleon (GET /v1/offer, cached
+#       60 s), off keeps every feature unlocked. Prints the value now stored
+#       (nothing when the row is missing: the migration is not deployed).
 #   mailbox/scripts/hosted-admin.sh e2e-setup
 #       Plan `conformance` and one invite for a conformance run (2 hours,
 #       1 000 uses: every case creates mailboxes). Prints the invite.
@@ -117,6 +122,20 @@ SQL
 begin;
 select set_config('onepass.maintenance', 'on', true);
 ${stmt}
+commit;
+SQL
+        ;;
+    offer)
+        case "${2:-}" in
+            on) value=true ;;
+            off) value=false ;;
+            *) echo "usage: $0 offer on|off" >&2; exit 2 ;;
+        esac
+        sql <<SQL | column value
+begin;
+select set_config('onepass.maintenance', 'on', true);
+with u as (update onepass_mailbox.app_config set value = '${value}' where key = 'pro_enabled' returning value)
+select value from u;
 commit;
 SQL
         ;;
@@ -279,7 +298,7 @@ SQL
         echo "conformance plan, invites and mailboxes removed; open signup off"
         ;;
     *)
-        echo "usage: $0 invite <plan> <uses> <days> | freeze|unfreeze <hex> | signup on|off | e2e-setup | reset-rate | purge <hex> | e2e-teardown" >&2
+        echo "usage: $0 invite <plan> <uses> <days> | freeze|unfreeze <hex> | signup on|off | offer on|off | e2e-setup | reset-rate | purge <hex> | e2e-teardown" >&2
         exit 2
         ;;
 esac

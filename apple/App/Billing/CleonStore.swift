@@ -108,11 +108,6 @@ final class CleonStore {
         guard !started else { return }
         started = true
         #if DEBUG
-        if !fake { cache.writeStoreBuild(CleonProduct.isStoreBuild) }
-        #else
-        cache.writeStoreBuild(CleonProduct.isStoreBuild)
-        #endif
-        #if DEBUG
         if fake {
             observeDebugExpiry()
             firstCheckDone = true
@@ -131,6 +126,16 @@ final class CleonStore {
         await loadProducts()
         #endif
         await refreshOwned()
+    }
+
+    /// Writes whether limits apply (`Entitlement.storeBuild`: a store build with the offer on) to
+    /// the App Group, for the extensions, which can tell neither. The app calls it at launch and on
+    /// every change of the plan or of the offer.
+    func noteGated(_ gated: Bool) {
+        #if DEBUG
+        if fake { return }
+        #endif
+        cache.writeStoreBuild(gated)
     }
 
     func buy(_ product: CleonProduct) async {

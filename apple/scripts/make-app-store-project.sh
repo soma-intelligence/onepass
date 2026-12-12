@@ -6,8 +6,13 @@
 #   - does not define FillLab, the Debug-only test app of OnePass Fill, nor its scheme,
 #   - sets ONEPASS_APP_STORE (a Swift condition and a build setting): the code drops the updater,
 #     the build phases leave out onepass-relay and onepass-mcp (Chrome, Firefox and MCP clients
-#     then reach no app; Safari goes through its own extension).
-# iOS, iPadOS, visionOS and watchOS builds are the same from either project. The generated project
+#     then reach no app; Safari goes through its own extension),
+#   - sets CLEON_STORE_BUILD to YES for the whole project (Info.plist CleonStoreBuild): the paid
+#     offer can be live in these builds. Whether it is live is the server's switch (`pro_enabled`
+#     in onepass_mailbox.app_config, GET /v1/offer, OP-44): off, everything stays unlocked. Every
+#     other build, OnePass.xcodeproj and builds from source included, keeps NO and is never gated.
+# iOS, iPadOS and visionOS builds differ from OnePass.xcodeproj only by CLEON_STORE_BUILD: archive
+# every App Store build (iOS, Mac, visionOS) from OnePassAppStore.xcodeproj. The generated project
 # is not committed: run this before an App Store archive.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -60,6 +65,11 @@ lab = re.compile(r"(?:^  #.*\n)*^  FillLab:\n(?:^(?:    .*)?\n)*", re.M)
 assert len(lab.findall(spec)) == 2, "FillLab target and scheme not found once each in project.yml"
 spec = lab.sub("", spec)
 assert "FillLab" not in spec, "FillLab still named in the App Store spec"
+
+# Store builds can sell Cleon Pro: the project-wide default NO becomes YES here, and only here.
+store_off = "    CLEON_STORE_BUILD: NO\n"
+assert spec.count(store_off) == 1, "CLEON_STORE_BUILD: NO not found once in project.yml"
+spec = spec.replace(store_off, "    CLEON_STORE_BUILD: \"YES\"\n", 1)
 
 # The app target's settings: the first `settings:` / `base:` after `  OnePass:` / `type: application`.
 start = spec.index("  OnePass:\n    type: application\n")

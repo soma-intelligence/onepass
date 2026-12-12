@@ -172,3 +172,19 @@ VoiceOver sur chaque carte de prix, Dynamic Type, Réduire les animations respec
 - Les prix par pays (ASC propose une conversion automatique, à relire pour l'Europe).
 - Une remise de lancement ou un prix « fondateur » pour les premiers utilisateurs : non décidé.
 - Le nom affiché : l'app montre encore « Cleon » sans accent ; l'écran de paiement suit le renommage quand il reprend.
+
+## 9. Interrupteur serveur de l'offre (OP-44, 2026-12-05)
+
+L'offre payante s'allume et s'éteint depuis la base, comme Soma News, sans nouvelle version de l'app.
+
+- Serveur : table `onepass_mailbox.app_config(key, value, updated_at)`, ligne `pro_enabled` = `'false'` au départ. La fonction `mailbox` la sert sans session sur `GET /v1/offer` (`{"proEnabled":bool}`, cache 60 s). Allumer : `mailbox/scripts/hosted-admin.sh offer on` (ou l'`UPDATE` en mode maintenance du `RUNBOOK.md`).
+- App : `RemoteOfferConfig` (VaultKit) lit l'URL hébergée du build au lancement et au retour au premier plan, en mémoire seulement. Faux par défaut, après toute erreur et après 10 s sans réponse. Les limites s'appliquent seulement si `CLEON_STORE_BUILD` et l'offre sont vrais (`Entitlement.gated`). Offre éteinte : tout est débloqué, pas d'écran de paiement, pas de ligne de formule dans Réglages, pas de badge, comme un build depuis les sources. `-CleonProForce YES` (Debug) l'allume sans serveur.
+- Rétrogradation : éteindre l'offre ou rater la lecture ne retire jamais rien (l'offre éteinte vaut le plan complet). `planSettled` attend la première réponse de l'offre, donc rien ne s'éteint avant. L'allumer se comporte comme le build du store d'avant.
+- Builds du store : `apple/scripts/make-app-store-project.sh` met `CLEON_STORE_BUILD` à `YES` dans `OnePassAppStore.xcodeproj`, seul projet dont viennent les archives App Store (iOS, Mac, visionOS). `project.yml` garde `NO` : les builds depuis les sources (AGPL) et Developer ID ne sont jamais bridés.
+
+Ruling: lecture sans session par une route de la fonction `mailbox` (`GET /v1/offer`, fonction SQL `offer_config()` accordée à `onepass_mailbox_api`), pas de politique RLS pour `anon` - le schéma est fermé à l'API Data et à `anon` (`privileges_test.sql`), et `/v1/config` et `/v1/locate` lisent déjà ainsi sans session - si c'était faux : une route de plus à retirer, rien d'exposé.
+Ruling: réponse en JSON, pas en postcard - l'app la lit sans passer par le cœur Rust, comme News - si c'était faux : une route à recoder, le contrat reste petit.
+Ruling: seule l'instance hébergée du build compte, jamais un serveur auto-hébergé ou d'organisation - l'offre est celle de Soma Labs sur l'App Store - si c'était faux : un serveur tiers ne peut ni allumer ni éteindre l'offre, à rouvrir si un partenaire vend Cleon.
+Ruling: une erreur après une lecture réussie remet l'offre à faux (pas de dernière valeur gardée), comme News et la consigne du fondateur - l'erreur ne peut que débloquer - si c'était faux : hors ligne, un compte gratuit d'un store build avec l'offre allumée a tout débloqué jusqu'au retour du réseau, puis ce qu'il a allumé entre-temps (SSH, MCP, apparence) s'éteint à nouveau.
+Ruling: `CLEON_STORE_BUILD=YES` posé par `make-app-store-project.sh` pour tout le projet généré, et les archives iOS et visionOS passent aussi par `OnePassAppStore.xcodeproj` - un seul endroit dans le dépôt, la valeur par défaut reste `NO` - si c'était faux : une archive faite depuis `OnePass.xcodeproj` n'a jamais l'offre, sans autre dégât.
+Ruling: un build depuis les sources ne contacte jamais le serveur pour l'offre - il n'est jamais bridé, la requête serait inutile - si c'était faux : aucun.

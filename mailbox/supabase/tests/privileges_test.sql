@@ -42,6 +42,7 @@ insert into t_allow (role, signature) values
     ('onepass_mailbox_api', 'onepass_mailbox.api_org_sso_session(bytea,bytea,timestamp with time zone,bytea,text,text)'),
     ('onepass_mailbox_api', 'onepass_mailbox.api_org_sso_gate(bytea,bytea,timestamp with time zone,bytea,bytea,boolean)'),
     ('onepass_mailbox_api', 'onepass_mailbox.org_sso_lookup(bytea,bytea)'),
+    ('onepass_mailbox_api', 'onepass_mailbox.offer_config()'),
     ('onepass_mailbox_janitor', 'onepass_mailbox.push_forget_target(bytea,bytea,bytea)'),
     ('onepass_mailbox_janitor', 'onepass_mailbox.gc_take(integer)'),
     ('onepass_mailbox_janitor', 'onepass_mailbox.gc_done(bytea,text)'),

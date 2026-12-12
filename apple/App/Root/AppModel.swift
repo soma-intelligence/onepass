@@ -881,6 +881,8 @@ final class AppModel {
             // An organisation that paid or lapsed while the app was away (at most once an hour).
             Task { await refreshOrgBilling() }
             Task { await somaOneAccount.refresh() }
+            // The offer switched on or off on the server while the app was away (OP-44).
+            CleonOffer.refresh()
             biometricAutoPrompt.scenePhaseChanged(.active)
             accounts.scenePhaseChanged(.active)
             // A lock asked by a Control while the app was in the background or not notified.
