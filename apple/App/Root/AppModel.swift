@@ -1263,6 +1263,7 @@ final class AppModel {
     func deleteAccount(password: SecretBytes) async throws {
         try await session.deleteAccount(password: password)
         documents.clear()
+        TransportHistoryFile.standard.erase()
         showSettings = false
         onboardingStart = nil
         onboardingInProgress = true
@@ -1457,6 +1458,8 @@ final class AppModel {
         // Before the change below: the Live Activity counts the vaults leaving first.
         TravelActivityController.shared.travelEntered(hidden: Int(status.hiddenCount))
         #endif
+        // The transport history names sites of the vaults now hidden (Watchtower check 18).
+        TransportHistoryFile.standard.erase()
         travel.travelChanged(active: true)
         showToast(String(localized: "Travel Mode activé"))
         return status

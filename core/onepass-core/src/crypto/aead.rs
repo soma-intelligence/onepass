@@ -67,6 +67,9 @@ pub enum BlobKind {
     /// A hardware-key gate of a vault (`crate::hwgate`): the gate key under
     /// a slot or recovery key, and the vault key envelope under the gate key.
     HardwareGate = 25,
+    /// The device-local transport history of the sites
+    /// (`watchtower::transport::history`), kept by the app in a file.
+    TransportHistory = 26,
 }
 
 /// Context a blob is bound to. Opening under any other context fails.
@@ -333,6 +336,7 @@ mod tests {
             (BlobKind::GuardKeep, 23),
             (BlobKind::LinkShare, 24),
             (BlobKind::HardwareGate, 25),
+            (BlobKind::TransportHistory, 26),
         ];
         for (kind, code) in all {
             assert_eq!(kind as u8, code);

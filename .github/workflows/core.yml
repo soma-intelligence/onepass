@@ -133,6 +133,7 @@ jobs:
           - hibp_range
           - site_directory
           - mcp_line
+          - tls_server_hello
           - ssh_agent_frame
           - plan_fill
     defaults:

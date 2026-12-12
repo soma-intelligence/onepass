@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::id::Id;
 use crate::model::Item;
 
-use super::checks::{Finding, ser_id};
+use super::checks::{Check, Finding, ser_id};
 
 /// Score of one vault over its analyzed items.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -25,10 +25,21 @@ pub struct VaultScore {
 /// averages all items, not the vault scores. Everything is computed in
 /// integer hundredths so that ties round exactly.
 pub(crate) fn scores(items: &[&Item], findings: &[Finding]) -> (u8, Vec<VaultScore>) {
+    // `transport` and `missing_2fa` say the same thing on a classic site
+    // without 2FA: the item pays the higher of the two, not both.
+    let mut missing_2fa: HashMap<Id, u32> = HashMap::new();
+    for f in findings.iter().filter(|f| f.check == Check::Missing2fa) {
+        let p = missing_2fa.entry(f.item_id).or_insert(0);
+        *p = (*p).max(f.severity.weight_hundredths());
+    }
     let mut penalty: HashMap<Id, u32> = HashMap::new();
     for f in findings {
+        let mut w = f.severity.weight_hundredths();
+        if f.check == Check::Transport {
+            w = w.saturating_sub(missing_2fa.get(&f.item_id).copied().unwrap_or(0));
+        }
         let p = penalty.entry(f.item_id).or_insert(0);
-        *p = p.saturating_add(f.severity.weight_hundredths());
+        *p = p.saturating_add(w);
     }
     // Health of an item in hundredths, 0 to 100.
     let health = |item: &Item| 100u32.saturating_sub(penalty.get(&item.id).copied().unwrap_or(0));
@@ -74,7 +85,7 @@ fn to_score(sum: u64, n: u64) -> u8 {
 mod tests {
     use super::*;
     use crate::model::{ItemType, new_item};
-    use crate::watchtower::{Check, Detail, Severity};
+    use crate::watchtower::{Detail, Severity};
 
     fn finding(item: &Item, check: Check) -> Finding {
         Finding {
@@ -85,6 +96,20 @@ mod tests {
             field_id: None,
             detail: Detail::None,
         }
+    }
+
+    #[test]
+    fn score_counts_transport_once() {
+        let v = Id([1; 16]);
+        let item = new_item(ItemType::Login, v, "a");
+        let mut t = finding(&item, Check::Transport);
+        t.severity = Severity::High;
+        let both = [finding(&item, Check::Missing2fa), t.clone()];
+        let (score, _) = scores(&[&item], &both);
+        // High (50) only, not High + Low (60).
+        assert_eq!(score, 50);
+        let (alone, _) = scores(&[&item], &[t]);
+        assert_eq!(alone, 50);
     }
 
     #[test]

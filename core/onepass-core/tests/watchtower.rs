@@ -63,6 +63,7 @@ fn run(items: &[Item], src: &mut RecordingSource) -> onepass_core::watchtower::R
             pwned: Some(src),
             sites: None,
             breaches: None,
+            transport: None,
         },
     )
 }
@@ -199,6 +200,7 @@ fn dir_source_through_analyze() {
             pwned: Some(&mut src),
             sites: None,
             breaches: None,
+            transport: None,
         },
     );
     assert_eq!(r.pwned, PwnedStatus::Checked);
@@ -300,6 +302,7 @@ mod sites {
                 pwned: None,
                 sites,
                 breaches: br,
+                transport: None,
             },
         )
     }
@@ -720,6 +723,7 @@ fn pending_report(item: Item) -> onepass_core::watchtower::Report {
             pwned: None,
             sites: None,
             breaches: None,
+            transport: None,
         },
     )
 }

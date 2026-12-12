@@ -1766,13 +1766,21 @@ struct ItemWatchtowerSection: View {
         }
     }
 
+    /// The card's line, or for check 18 the advice of this item's row.
+    private func message(check: String, card: WatchtowerCard) -> String {
+        guard check == "transport", let report,
+            let advice = WatchtowerCard.transportAdvice(itemID: item.id, in: report)
+        else { return card.message }
+        return advice
+    }
+
     @ViewBuilder private func line(check: String, ignored: Bool) -> some View {
         if let card = WatchtowerCard.of(check: check) {
             HStack(spacing: Theme.Space.m) {
                 WatchtowerArtwork(card: card, size: 26).saturation(ignored ? 0 : 1)
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text(card.title).font(.subheadline.weight(.medium))
-                    Text(ignored ? String(localized: "item.ignoredForItem") : card.message)
+                    Text(ignored ? String(localized: "item.ignoredForItem") : message(check: check, card: card))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

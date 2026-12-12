@@ -40,6 +40,7 @@ mod sharing;
 mod test_mailbox;
 pub mod timeline;
 mod transfer;
+pub mod transport;
 mod travel;
 mod types;
 mod wallet_watch;

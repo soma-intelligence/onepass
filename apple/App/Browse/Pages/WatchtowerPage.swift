@@ -50,6 +50,7 @@ struct WatchtowerPage: View {
             _ = try? await model.session.seenByFormerMemberItems()
         }
         .onChange(of: watchtower.checkBreaches) { watchtower.refreshIfNeeded(model.session) }
+        .onChange(of: watchtower.checkTransport) { watchtower.refreshIfNeeded(model.session) }
         .onChange(of: model.session.hiddenVaultIDs) { watchtower.refreshIfNeeded(model.session) }
         .accessibilityIdentifier("page.watchtower")
     }
@@ -312,6 +313,8 @@ struct WatchtowerCard: Identifiable {
         case sites
         /// Needs the HIBP breach catalog.
         case breachCatalog
+        /// Needs the transport probe ("Vérifier le chiffrement des sites").
+        case transport
     }
 
     /// The four red issue cards, on the Mac page and the iPhone tab alike.
@@ -390,6 +393,26 @@ struct WatchtowerCard: Identifiable {
             return breachCatalog ? nil
                 : checkBreaches ? String(localized: "browse.breachListNotDownloaded")
                 : String(localized: "browse.turnOnCheckFor")
+        case .transport:
+            guard !report.transportChecked else { return nil }
+            // Cards are drawn by views, on the main actor.
+            let on = MainActor.assumeIsolated { WatchtowerModel.checkTransportStored }
+            return on ? String(localized: "watchtower.transport.pending")
+                : String(localized: "watchtower.transport.off")
+        }
+    }
+
+    /// The advice of check 18 for one item, from the report's transport rows. Nil when the item
+    /// has no row.
+    static func transportAdvice(itemID: String, in report: FfiWatchtowerReport) -> String? {
+        let row = report.checks.first { $0.check == "transport" }?.transportRows.first { $0.itemId == itemID }
+        return switch row?.advice {
+        case "passkey": String(localized: "watchtower.transport.advice.passkey")
+        case "enable_2fa": String(localized: "watchtower.transport.advice.enable2fa")
+        case "enable_2fa_if_offered": String(localized: "watchtower.transport.advice.enable2faIfOffered")
+        case "keep_2fa": String(localized: "watchtower.transport.advice.keep2fa")
+        case "change_password": String(localized: "watchtower.transport.advice.changePassword")
+        default: nil
         }
     }
 
@@ -442,6 +465,11 @@ struct WatchtowerCard: Identifiable {
             title: String(localized: "browse.twoFactorAuthenticationAvailable"),
             message: String(localized: "browse.theseSitesOfferOne"),
             symbol: "lock.shield.fill", color: .blue, source: .sites),
+        WatchtowerCard(
+            id: "transport", checks: ["transport"],
+            title: String(localized: "watchtower.transport.title"),
+            message: String(localized: "watchtower.transport.message"),
+            symbol: "lock.trianglebadge.exclamationmark", color: .indigo, source: .transport),
         WatchtowerCard(
             id: "http", checks: ["insecure_url"],
             title: String(localized: "browse.httpSites"),
@@ -576,6 +604,7 @@ struct BreachSettingCard: View {
     @Environment(\.toast) private var toast
     @Environment(\.openURL) private var openURL
     @State private var showingDetails = false
+    @State private var showingTransportDetails = false
 
     var body: some View {
         @Bindable var watchtower = model.watchtower
@@ -611,6 +640,26 @@ struct BreachSettingCard: View {
                     }
                     .accessibilityLabel(Text("browse.whatSent"))
                     .accessibilityIdentifier("watchtower.checkBreaches.info")
+                }
+                Rectangle().fill(Color.primary.opacity(0.06)).frame(height: 1).padding(.leading, 16)
+                row(title: "watchtower.transport.setting.title", detail: "watchtower.transport.setting.detail",
+                    isOn: $watchtower.checkTransport, id: "watchtower.checkTransport") {
+                    Button {
+                        showingTransportDetails = true
+                    } label: {
+                        Image(systemName: "info.circle").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("browse.whatSent")
+                    .popover(isPresented: $showingTransportDetails, arrowEdge: .bottom) {
+                        Text("watchtower.transport.setting.info")
+                            .font(.callout)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(width: 320)
+                            .padding(14)
+                    }
+                    .accessibilityLabel(Text("browse.whatSent"))
+                    .accessibilityIdentifier("watchtower.checkTransport.info")
                 }
                 Rectangle().fill(Color.primary.opacity(0.06)).frame(height: 1).padding(.leading, 16)
                 row(title: "Me prévenir", detail: "Le nombre seulement, jamais le nom d'un élément.",

@@ -391,3 +391,9 @@ path = "fuzz_targets/gated_envelope.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "tls_server_hello"
+path = "fuzz_targets/tls_server_hello.rs"
+test = false
+doc = false

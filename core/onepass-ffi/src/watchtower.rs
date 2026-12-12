@@ -28,8 +28,8 @@ use onepass_core::generator;
 use onepass_core::model::{FieldValue, Item};
 use onepass_core::site_pack;
 use onepass_core::watchtower::{
-    BreachCatalog, Check, Detail, Options, PwnedStatus, RangeSource, SiteDirectory, Sources,
-    analyze,
+    BreachCatalog, Check, Detail, Finding, Options, PwnedStatus, RangeSource, Severity,
+    SiteDirectory, Sources, TransportHistory, analyze,
 };
 use onepass_core::{Error, Id, IntegrityError};
 use time::OffsetDateTime;
@@ -69,6 +69,10 @@ pub struct FfiWatchtowerOptions {
     /// Without it, or when it does not parse, no site check runs.
     #[uniffi(default = None)]
     pub site_pack: Option<Vec<u8>>,
+    /// The sealed transport history (`Session::transport_record`). `None`:
+    /// the probe is off and `transport` does not run.
+    #[uniffi(default = None)]
+    pub transport_history: Option<Vec<u8>>,
 }
 
 /// Breach lookup outcome.
@@ -93,6 +97,33 @@ pub struct FfiWatchtowerCheck {
     /// feature up, one per item, sorted by item id. Empty for other checks.
     #[uniffi(default = [])]
     pub site_links: Vec<FfiSiteLink>,
+    /// One row per item of `transport`, sorted by severity, category, then
+    /// host. Empty for other checks.
+    #[uniffi(default = [])]
+    pub transport_rows: Vec<FfiTransportRow>,
+}
+
+/// One `transport` finding.
+#[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
+pub struct FfiTransportRow {
+    /// Item id, without hyphens.
+    pub item_id: String,
+    pub host: String,
+    /// `classic` or `pq_upgraded`.
+    pub state: String,
+    pub group: String,
+    pub tls_version: Option<String>,
+    pub cert: Option<String>,
+    pub hsts: bool,
+    /// `YYYY-MM-DD` (UTC) of the move to post-quantum.
+    pub pq_since: Option<String>,
+    /// `passkey`, `enable_2fa`, `enable_2fa_if_offered`, `keep_2fa`,
+    /// `change_password`.
+    pub advice: String,
+    /// `bank`, `email`, `health`, `government`, `other`.
+    pub category: String,
+    /// `high`, `medium`, `low`.
+    pub severity: String,
 }
 
 /// The site facts behind one `missing_2fa` or `passkey_available` finding.
@@ -124,6 +155,9 @@ pub struct FfiWatchtowerReport {
     pub missing_prefixes: Vec<String>,
     /// `missing_2fa` and `passkey_available` ran.
     pub sites_checked: bool,
+    /// `transport` ran (the probe is on and a history was given).
+    #[uniffi(default = false)]
+    pub transport_checked: bool,
 }
 
 /// Serves the caller's responses and records what is missing.
@@ -191,6 +225,7 @@ pub(crate) fn report(
     items: &[Item],
     options: &FfiWatchtowerOptions,
     key_use_since: Option<OffsetDateTime>,
+    transport: Option<&TransportHistory>,
 ) -> FfiWatchtowerReport {
     let now = OffsetDateTime::now_utc();
     let mut opts = Options::new(now.date()).with_key_use(now, key_use_since);
@@ -215,11 +250,16 @@ pub(crate) fn report(
             pwned: held.as_mut().map(|h| h as &mut dyn RangeSource),
             sites: directory.as_ref(),
             breaches: breaches.as_ref(),
+            transport,
         },
     );
     let mut by_check: BTreeMap<Check, (u32, BTreeSet<Id>)> = BTreeMap::new();
     let mut links: BTreeMap<Check, BTreeMap<Id, FfiSiteLink>> = BTreeMap::new();
+    let mut rows: Vec<(Severity, FfiTransportRow)> = Vec::new();
     for f in &core.findings {
+        if let Some(row) = transport_row(f) {
+            rows.push((f.severity, row));
+        }
         let entry = by_check.entry(f.check).or_default();
         entry.0 = entry.0.saturating_add(1);
         entry.1.insert(f.item_id);
@@ -252,11 +292,28 @@ pub(crate) fn report(
                 .map(|m| m.into_values().collect())
                 .unwrap_or_default();
             site_links.sort_by(|a, b| a.item_id.cmp(&b.item_id));
+            let transport_rows = if *check == Check::Transport {
+                rows.sort_by(|(sa, a), (sb, b)| {
+                    (sa, category_rank(&a.category), &a.host, &a.item_id).cmp(&(
+                        sb,
+                        category_rank(&b.category),
+                        &b.host,
+                        &b.item_id,
+                    ))
+                });
+                std::mem::take(&mut rows)
+                    .into_iter()
+                    .map(|(_, r)| r)
+                    .collect()
+            } else {
+                Vec::new()
+            };
             FfiWatchtowerCheck {
                 check: check.id().to_owned(),
                 findings,
                 item_ids: ids.into_iter().map(id_hex).collect(),
                 site_links,
+                transport_rows,
             }
         })
         .collect();
@@ -274,7 +331,59 @@ pub(crate) fn report(
             .map(|h| h.missing.into_iter().collect())
             .unwrap_or_default(),
         sites_checked: core.sites_checked,
+        transport_checked: core.transport_checked,
     }
+}
+
+/// Rank of a category for sorting (`bank` first).
+fn category_rank(c: &str) -> u8 {
+    match c {
+        "bank" => 0,
+        "email" => 1,
+        "health" => 2,
+        "government" => 3,
+        _ => 4,
+    }
+}
+
+fn transport_row(f: &Finding) -> Option<FfiTransportRow> {
+    let Detail::Transport {
+        state,
+        group,
+        tls_version,
+        cert,
+        hsts,
+        pq_since,
+        advice,
+        category,
+        host,
+    } = &f.detail
+    else {
+        return None;
+    };
+    let severity = match f.severity {
+        Severity::Critical | Severity::High => "high",
+        Severity::Medium => "medium",
+        Severity::Low | Severity::Info => "low",
+    };
+    Some(FfiTransportRow {
+        item_id: id_hex(f.item_id),
+        host: host.clone(),
+        state: state.clone(),
+        group: group.clone(),
+        tls_version: tls_version.clone(),
+        cert: cert.clone(),
+        hsts: *hsts,
+        pq_since: pq_since
+            .and_then(|s| OffsetDateTime::from_unix_timestamp(s).ok())
+            .map(|d| {
+                let d = d.date();
+                format!("{:04}-{:02}-{:02}", d.year(), u8::from(d.month()), d.day())
+            }),
+        advice: advice.clone(),
+        category: category.clone(),
+        severity: severity.to_owned(),
+    })
 }
 
 #[uniffi::export]
@@ -305,7 +414,11 @@ impl Session {
             let since = repo.key_use_since().ok().flatten();
             Ok((out, since))
         })?;
-        Ok(report(&items, &options, key_use_since))
+        let history = match options.transport_history.as_deref() {
+            Some(blob) => Some(self.open_history(Some(blob))?),
+            None => None,
+        };
+        Ok(report(&items, &options, key_use_since, history.as_ref()))
     }
 }
 
@@ -371,9 +484,10 @@ mod tests {
             excluded_vault_ids: vec![],
             breach_catalog: None,
             site_pack: None,
+            transport_history: None,
         };
         let count = |since| {
-            let r = report(std::slice::from_ref(&key), &options, since);
+            let r = report(std::slice::from_ref(&key), &options, since, None);
             r.checks
                 .iter()
                 .find(|c| c.check == "dormant")

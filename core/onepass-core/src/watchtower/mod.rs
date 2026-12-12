@@ -20,6 +20,7 @@ pub mod host;
 pub mod pwned;
 pub mod score;
 pub mod sites;
+pub mod transport;
 
 use std::collections::BTreeMap;
 
@@ -32,6 +33,7 @@ pub use checks::{Check, Detail, Finding, Severity};
 pub use pwned::{DirRangeSource, RangeSource, parse_range};
 pub use score::VaultScore;
 pub use sites::{Breach, BreachCatalog, SiteDirectory, SiteInfo};
+pub use transport::history::TransportHistory;
 
 /// Thresholds of an analysis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +84,9 @@ pub struct Sources<'a> {
     pub sites: Option<&'a SiteDirectory>,
     /// Breached sites.
     pub breaches: Option<&'a BreachCatalog>,
+    /// What this device saw of each site's transport encryption. `None`:
+    /// the probe is off, `transport` does not run.
+    pub transport: Option<&'a TransportHistory>,
 }
 
 impl Sources<'_> {
@@ -91,6 +96,7 @@ impl Sources<'_> {
             pwned: None,
             sites: None,
             breaches: None,
+            transport: None,
         }
     }
 }
@@ -119,6 +125,8 @@ pub struct Report {
     pub sites_checked: bool,
     /// `breached_site` ran.
     pub breaches_checked: bool,
+    /// `transport` ran.
+    pub transport_checked: bool,
 }
 
 /// Runs every check on `items` (spec 3.2) and scores the result (spec 3.5).
@@ -127,6 +135,7 @@ pub fn analyze(items: &[Item], opts: &Options, sources: Sources<'_>) -> Report {
         pwned,
         sites,
         breaches,
+        transport,
     } = sources;
     let analyzed: Vec<&Item> = items
         .iter()
@@ -146,6 +155,9 @@ pub fn analyze(items: &[Item], opts: &Options, sources: Sources<'_>) -> Report {
     }
     if let Some(catalog) = breaches {
         sites::breach_findings(&analyzed, catalog, &mut findings);
+    }
+    if let Some(history) = transport {
+        transport::findings::transport_findings(&analyzed, history, sites, &mut findings);
     }
     // Last: it reads the compromised, reused and weak findings.
     let exposed = sites::provider_findings(&analyzed, &findings);
@@ -171,5 +183,6 @@ pub fn analyze(items: &[Item], opts: &Options, sources: Sources<'_>) -> Report {
         pwned: pwned_status,
         sites_checked: sites.is_some(),
         breaches_checked: breaches.is_some(),
+        transport_checked: transport.is_some(),
     }
 }

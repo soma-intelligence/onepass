@@ -72,6 +72,7 @@ struct WatchtowerTab: View {
             _ = try? await model.session.seenByFormerMemberItems()
         }
         .onChange(of: watchtower.checkBreaches) { watchtower.refreshIfNeeded(model.session) }
+        .onChange(of: watchtower.checkTransport) { watchtower.refreshIfNeeded(model.session) }
         .onChange(of: model.session.hiddenVaultIDs) { watchtower.refreshIfNeeded(model.session) }
         .accessibilityIdentifier("page.watchtower")
     }

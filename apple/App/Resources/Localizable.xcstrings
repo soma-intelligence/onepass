@@ -127421,6 +127421,582 @@
         }
       }
     },
+    "watchtower.transport.advice.changePassword" : {
+      "comment" : "Item detail, check 18 advice",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Diese Website nutzt jetzt Post-Quanten-Verschlüsselung. Ändere dein Passwort: das alte könnte aufgezeichnet worden sein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This site moved to post-quantum encryption. Change your password: the old one may have been recorded."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este sitio pasó al cifrado poscuántico. Cambia tu contraseña: la anterior pudo quedar registrada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce site est passé au post-quantique. Change ton mot de passe : l'ancien a pu être enregistré."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo sito è passato alla cifratura post-quantistica. Cambia la password: quella vecchia potrebbe essere stata registrata."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 사이트가 양자 내성 암호화로 바뀌었어요. 비밀번호를 바꾸세요. 이전 비밀번호가 기록되었을 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "此网站已改用后量子加密。请更改密码：旧密码可能已被记录。"
+          }
+        }
+      }
+    },
+    "watchtower.transport.advice.enable2fa" : {
+      "comment" : "Item detail, check 18 advice",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Verbindung ohne Post-Quanten-Schutz. Aktiviere die Zwei-Faktor-Authentifizierung für diese Website."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection without post-quantum protection. Turn on two-factor authentication for this site."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conexión sin protección poscuántica. Activa la autenticación de doble factor en este sitio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion sans protection post-quantique. Active la double authentification sur ce site."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connessione senza protezione post-quantistica. Attiva l'autenticazione a due fattori su questo sito."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "양자 내성 보호가 없는 연결이에요. 이 사이트에서 2단계 인증을 켜세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "连接没有后量子保护。为此网站开启双重认证。"
+          }
+        }
+      }
+    },
+    "watchtower.transport.advice.enable2faIfOffered" : {
+      "comment" : "Item detail, check 18 advice",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Verbindung ohne Post-Quanten-Schutz. Aktiviere die Zwei-Faktor-Authentifizierung, falls die Website sie anbietet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection without post-quantum protection. Turn on two-factor authentication if the site offers it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conexión sin protección poscuántica. Activa la autenticación de doble factor si el sitio la ofrece."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion sans protection post-quantique. Active la double authentification si le site la propose."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connessione senza protezione post-quantistica. Attiva l'autenticazione a due fattori se il sito la offre."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "양자 내성 보호가 없는 연결이에요. 사이트에서 제공하면 2단계 인증을 켜세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "连接没有后量子保护。如果网站提供，请开启双重认证。"
+          }
+        }
+      }
+    },
+    "watchtower.transport.advice.keep2fa" : {
+      "comment" : "Item detail, check 18 advice",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Verbindung ohne Post-Quanten-Schutz. Deine Zwei-Faktor-Authentifizierung begrenzt das Risiko."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection without post-quantum protection. Your two-factor authentication limits the risk."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conexión sin protección poscuántica. Tu autenticación de doble factor limita el riesgo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion sans protection post-quantique. Ta double authentification limite le risque."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connessione senza protezione post-quantistica. La tua autenticazione a due fattori limita il rischio."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "양자 내성 보호가 없는 연결이에요. 2단계 인증이 위험을 줄여 줘요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "连接没有后量子保护。你的双重认证可降低风险。"
+          }
+        }
+      }
+    },
+    "watchtower.transport.advice.passkey" : {
+      "comment" : "Item detail, check 18 advice",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Verbindung ohne Post-Quanten-Schutz. Wechsle zu einem Passkey, diese Website unterstützt ihn."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection without post-quantum protection. Switch to a passkey, this site accepts one."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conexión sin protección poscuántica. Cambia a una llave de acceso, este sitio la acepta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion sans protection post-quantique. Passe à une clé d'accès, ce site l'accepte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connessione senza protezione post-quantistica. Passa a una passkey, questo sito la accetta."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "양자 내성 보호가 없는 연결이에요. 이 사이트는 패스키를 지원하니 패스키로 바꾸세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "连接没有后量子保护。改用通行密钥，此网站支持。"
+          }
+        }
+      }
+    },
+    "watchtower.transport.message" : {
+      "comment" : "Watchtower card line, check 18",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Diese Websites schützen deine Verbindung noch nicht vor Quantencomputern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These sites don’t protect your connection against quantum computers yet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos sitios aún no protegen tu conexión frente a los ordenadores cuánticos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces sites ne protègent pas encore ta connexion contre les ordinateurs quantiques."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questi siti non proteggono ancora la tua connessione dai computer quantistici."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 사이트들은 아직 양자 컴퓨터로부터 연결을 보호하지 않아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这些网站尚未针对量子计算机保护你的连接。"
+          }
+        }
+      }
+    },
+    "watchtower.transport.off" : {
+      "comment" : "Watchtower card, check 18 not run",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aktiviere „Website-Verschlüsselung prüfen“, um jede Website von diesem Gerät aus zu testen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on “Check Site Encryption” to test each site from this device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa «Comprobar el cifrado de los sitios» para probar cada sitio desde este dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active « Vérifier le chiffrement des sites » pour tester chaque site depuis cet appareil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attiva «Verifica la cifratura dei siti» per provare ogni sito da questo dispositivo."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "‘사이트 암호화 확인’을 켜면 이 기기에서 각 사이트를 확인해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "打开“检查网站加密”，从此设备测试每个网站。"
+          }
+        }
+      }
+    },
+    "watchtower.transport.pending" : {
+      "comment" : "Watchtower card, check 18 switched on, first probe running",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Websites werden von diesem Gerät aus getestet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testing the sites from this device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probando los sitios desde este dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test des sites en cours depuis cet appareil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prova dei siti in corso da questo dispositivo."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 기기에서 사이트를 확인하는 중이에요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "正在从此设备测试网站。"
+          }
+        }
+      }
+    },
+    "watchtower.transport.setting.detail" : {
+      "comment" : "Watchtower settings card, line under the switch of check 18",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jede Website wird einmal pro Woche von diesem Gerät aus kontaktiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each site is contacted from this device, once a week."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada sitio se contacta desde este dispositivo, una vez por semana."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque site contacté depuis cet appareil, une fois par semaine."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni sito viene contattato da questo dispositivo, una volta a settimana."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 기기에서 일주일에 한 번 각 사이트에 연결해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每周从此设备连接每个网站一次。"
+          }
+        }
+      }
+    },
+    "watchtower.transport.setting.info" : {
+      "comment" : "Popover of the info button next to the switch of check 18",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cleon öffnet von diesem Gerät aus direkt eine Verbindung zu jeder Website in deinem Tresor, ohne unsere Server. Es notiert die TLS-Version, den Schlüsselaustausch (Post-Quanten oder klassisch), den Zertifikatstyp und HSTS. Dein Netzwerk sieht die kontaktierten Websites, als würdest du sie besuchen. Deaktiviert: keine Verbindung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon opens a connection to each site in your vault, straight from this device, without going through our servers. It notes the TLS version, the key exchange (post-quantum or classic), the certificate type and HSTS. Your network sees the sites contacted, as if you visited them. Turned off, no connection is made."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon abre una conexión con cada sitio de tu bóveda, directamente desde este dispositivo, sin pasar por nuestros servidores. Anota la versión de TLS, el intercambio de claves (poscuántico o clásico), el tipo de certificado y HSTS. Tu red ve los sitios contactados, como si los visitaras. Desactivado, no se hace ninguna conexión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon ouvre une connexion vers chaque site de ton coffre, directement depuis cet appareil, sans passer par nos serveurs. Il note la version de TLS, l'échange de clés (post-quantique ou classique), le type de certificat et HSTS. Ton réseau voit les sites contactés, comme si tu les visitais. Désactivé, aucune connexion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleon apre una connessione verso ogni sito della tua cassaforte, direttamente da questo dispositivo, senza passare dai nostri server. Annota la versione di TLS, lo scambio di chiavi (post-quantistico o classico), il tipo di certificato e HSTS. La tua rete vede i siti contattati, come se li visitassi. Disattivato, nessuna connessione."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cleon은 저희 서버를 거치지 않고 이 기기에서 보관함의 각 사이트에 직접 연결해요. TLS 버전, 키 교환(양자 내성 또는 기존 방식), 인증서 종류, HSTS를 기록해요. 네트워크에는 사이트를 방문한 것처럼 연결한 사이트가 보여요. 끄면 연결하지 않아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cleon 直接从此设备连接你保险库中的每个网站，不经过我们的服务器。它记录 TLS 版本、密钥交换（后量子或传统）、证书类型和 HSTS。你的网络会看到被连接的网站，就像你访问了它们。关闭后不会建立任何连接。"
+          }
+        }
+      }
+    },
+    "watchtower.transport.setting.title" : {
+      "comment" : "Watchtower settings card, switch of check 18",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Website-Verschlüsselung prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Site Encryption"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobar el cifrado de los sitios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier le chiffrement des sites"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica la cifratura dei siti"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "사이트 암호화 확인"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "检查网站加密"
+          }
+        }
+      }
+    },
+    "watchtower.transport.title" : {
+      "comment" : "Watchtower card title, check 18",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Website-Verschlüsselung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site Encryption"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifrado de los sitios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffrement des sites"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifratura dei siti"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "사이트 암호화"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "网站加密"
+          }
+        }
+      }
+    },
     "À propos" : {
       "localizations" : {
         "de" : {
