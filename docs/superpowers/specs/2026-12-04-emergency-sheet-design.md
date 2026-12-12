@@ -66,7 +66,7 @@ The companion payload (`companion::CompanionPayload`) gains a trailing `emergenc
 - Status: `POST /v1/links/{id}/status`, body = the 32 byte owner token. Answer: 11 bytes, `opens (u8) || max_opens (u8) || expires_at (i64 big endian, Unix seconds) || state (u8: 0 active, 1 expired, 2 used_up, 3 revoked)`.
 - Revoke: `POST /v1/links/{id}/revoke`, body = the owner token, `204`; again `204` when already closed.
 
-### 4.3 Server (mailbox migration `20261204120000_mailbox_link_shares.sql`)
+### 4.3 Server (mailbox migration `20261204120100_mailbox_link_shares.sql`)
 
 Table `onepass_mailbox.link_shares (link_id bytea(16) pk, owner_hash bytea(32), data bytea null, created_at, expires_at, max_opens smallint 1..10, opens smallint, revoked_at, closed_at)`, RLS keyed on a new `onepass.link` context like drops. Functions, all with an IP key and the shared minute bucket, granted to `onepass_mailbox_api` only:
 

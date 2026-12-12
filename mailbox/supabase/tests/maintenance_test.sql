@@ -316,8 +316,12 @@ select onepass_test.throws(
 -- ---------------------------------------------------------------- pg_cron
 
 select onepass_test.ok(
-    (select count(*) = 3 from cron.job where jobname like 'onepass-mailbox-%'),
-    'three_cron_jobs_scheduled');
+    (select count(*) = 4 from cron.job where jobname like 'onepass-mailbox-%'),
+    'four_cron_jobs_scheduled');
+select onepass_test.ok(
+    (select schedule = '* * * * *' and command = 'select onepass_mailbox.link_maintenance()'
+     from cron.job where jobname = 'onepass-mailbox-link-shares'),
+    'link_shares_maintenance_runs_every_minute');
 select onepass_test.ok(
     (select schedule = '* * * * *' and command = 'select onepass_mailbox.maintenance()'
      from cron.job where jobname = 'onepass-mailbox-maintenance'),

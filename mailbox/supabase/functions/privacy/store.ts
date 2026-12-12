@@ -1,4 +1,4 @@
-// The database side of the privacy function (migration 20261204120000_privacy.sql), behind
+// The database side of the privacy function (migration 20261204120200_privacy.sql), behind
 // an interface so routes_test.ts runs on memory. Postgres through the pooler in transaction
 // mode (no prepared statements), as onepass_privacy_api.
 import postgres from "postgres";
