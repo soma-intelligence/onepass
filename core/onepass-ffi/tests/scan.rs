@@ -29,11 +29,35 @@ fn unhex(s: &str) -> Vec<u8> {
         .collect()
 }
 
+/// A file of onepass-core's `tests/fixtures`. `ONEPASS_CORE_FIXTURES` points
+/// at a copy of it when the test runs away from the source tree (the Android
+/// emulator, see android/scripts/test-core-emulator.sh).
+fn core_fixture(rel: &str) -> std::path::PathBuf {
+    std::env::var_os("ONEPASS_CORE_FIXTURES")
+        .map_or_else(
+            || {
+                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                    .join("../onepass-core/tests/fixtures")
+            },
+            std::path::PathBuf::from,
+        )
+        .join(rel)
+}
+
+/// The master list the app ships. `ONEPASS_CSCA_MASTERLIST` points at a copy
+/// of it away from the source tree (the Android emulator).
+fn shipped_master_list_path() -> std::path::PathBuf {
+    std::env::var_os("ONEPASS_CSCA_MASTERLIST").map_or_else(
+        || {
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../apple/App/Resources/csca-masterlist.ml")
+        },
+        std::path::PathBuf::from,
+    )
+}
+
 fn fixture() -> serde_json::Value {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../onepass-core/tests/fixtures/icao/session_pace.json"
-    );
+    let path = core_fixture("icao/session_pace.json");
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
@@ -338,11 +362,7 @@ fn save_item_drops_the_chip_badge_on_identity_edits() {
 /// the core), pinned by its SHA-256.
 #[test]
 fn pinned_session_takes_the_shipped_master_list() {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../apple/App/Resources/csca-masterlist.ml"
-    );
-    let ml = std::fs::read(path).unwrap();
+    let ml = std::fs::read(shipped_master_list_path()).unwrap();
     let pin = unhex("2bc0f28b35d83f2fc2d1495b1c715add358dfb9ba343e9788bc27a19ced13a9f");
     // The strict constructor refuses it.
     assert!(FfiIcaoSession::new(specimen(), ml.clone()).is_err());

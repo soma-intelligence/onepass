@@ -168,12 +168,11 @@ mod tests {
     use crate::scan::tlv::encode;
 
     fn fixture_csca() -> Vec<u8> {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/icao/session_pace.json"
-        );
-        let v: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        // Built in, so the test also runs away from the source tree (Android).
+        let v: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/icao/session_pace.json"
+        ))
+        .unwrap();
         let hex = v["master_list"].as_str().unwrap();
         let bytes: Vec<u8> = (0..hex.len() / 2)
             .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap())

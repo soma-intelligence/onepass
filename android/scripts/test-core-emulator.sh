@@ -101,6 +101,8 @@ fi
 # lineage and contact tests their vectors (ONEPASS_CORE_VECTORS).
 "$adb" push "$repo_root/core/onepass-core/tests/fixtures" "$remote/" >/dev/null
 "$adb" push "$repo_root/core/onepass-core/tests/vectors" "$remote/" >/dev/null
+# The scan tests read the master list the app ships (ONEPASS_CSCA_MASTERLIST).
+"$adb" push "$repo_root/apple/App/Resources/csca-masterlist.ml" "$remote/" >/dev/null
 
 # The adb shell SELinux domain may not create Unix sockets under
 # /data/local/tmp (avc: denied { create } ... tclass=sock_file), unlike an
@@ -153,7 +155,7 @@ for exe in "${binaries[@]}"; do
   fi
   out="$(mktemp)"
   set +e
-  "$adb" shell "cd $remote && TMPDIR=$remote/tmp ONEPASS_CORE_FIXTURES=$remote/fixtures ONEPASS_CORE_VECTORS=$remote/vectors RUST_BACKTRACE=1 ./bin/$name $*" 2>&1 | tee "$out"
+  "$adb" shell "cd $remote && TMPDIR=$remote/tmp ONEPASS_CORE_FIXTURES=$remote/fixtures ONEPASS_CORE_VECTORS=$remote/vectors ONEPASS_CSCA_MASTERLIST=$remote/csca-masterlist.ml RUST_BACKTRACE=1 ./bin/$name $*" 2>&1 | tee "$out"
   status="${PIPESTATUS[0]}"
   set -e
   restore_enforcing

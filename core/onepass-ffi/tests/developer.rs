@@ -1364,8 +1364,17 @@ mod mcp {
     /// A paired agent on `client` with a mission on github.com, opened
     /// through the real tool (the scripted owner approves, Touch ID passes).
     fn agent_in_mission(fx: &Fixture, client: serde_json::Value) -> (Relay, String) {
+        let paired = || fx.session.clone().paired_clients(fx.data()).unwrap().len();
+        let before = paired();
         let mut r = Relay::connect(&fx.mcp_socket(), client);
         initialize(&mut r);
+        // Pairing lands after the handshake: wait for it (slow on emulators).
+        for _ in 0..500 {
+            if paired() > before {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
         let reply = r.call(
             7,
             "tools/call",

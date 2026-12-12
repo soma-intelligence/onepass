@@ -20,8 +20,23 @@ fn manifest(rel: &str) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
+/// A file of `tests/fixtures`; `ONEPASS_CORE_FIXTURES` points at a copy of
+/// it away from the source tree.
+fn fixture(rel: &str) -> Vec<u8> {
+    match std::env::var_os("ONEPASS_CORE_FIXTURES") {
+        Some(root) => std::fs::read(PathBuf::from(root).join(rel)).unwrap(),
+        None => manifest(&format!("tests/fixtures/{rel}")),
+    }
+}
+
+/// `ONEPASS_CSCA_MASTERLIST` points at a copy of the shipped list when the
+/// test runs away from the source tree (the Android emulator, see
+/// android/scripts/test-core-emulator.sh).
 fn shipped() -> Vec<u8> {
-    manifest("../../apple/App/Resources/csca-masterlist.ml")
+    match std::env::var_os("ONEPASS_CSCA_MASTERLIST") {
+        Some(path) => std::fs::read(&path).unwrap(),
+        None => manifest("../../apple/App/Resources/csca-masterlist.ml"),
+    }
 }
 
 fn unhex(s: &str) -> Vec<u8> {
@@ -97,7 +112,7 @@ fn strict_load_refuses_the_shipped_list() {
 #[test]
 fn country_codes_of_the_fixture_master_list() {
     let fixture: serde_json::Value =
-        serde_json::from_slice(&manifest("tests/fixtures/icao/session_pace.json")).unwrap();
+        serde_json::from_slice(&fixture("icao/session_pace.json")).unwrap();
     let ml = load_master_list(&unhex(fixture["master_list"].as_str().unwrap())).unwrap();
     let codes: Vec<String> = ml.country_codes().into_iter().collect();
     assert_eq!(codes, ["UT"]);
