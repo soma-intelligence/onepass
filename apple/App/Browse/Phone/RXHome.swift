@@ -29,7 +29,7 @@ struct RXHomePage<Extras: View>: View {
     var body: some View {
         RXHeroPage(photo: wallpaper.image, lightPhoto: lightHero, livePhoto: liveWallpaper,
             flowPhoto: wallpaper.flows,
-            initialOffset: Self.demoScroll) {
+            initialOffset: Self.demoScroll, inksBar: true) {
             VStack(spacing: RX.Space.xl) {
                 // The bar above already holds the title and the search: the score follows at once.
                 RXHomeScore(itemCount: itemCount)
@@ -45,6 +45,26 @@ struct RXHomePage<Extras: View>: View {
                 favoritesCard
                 vaultsCard
                 extras
+            }
+        }
+        // The large title in the hero's ink: the system one kept the appearance's colour (white
+        // over a light photo whose words are black), whatever the bar's style.
+        .toolbar {
+            // The account menu on the title's line, centred on it (owner request 2026-12-12).
+            ToolbarItem(placement: .largeTitle) {
+                HStack(alignment: .center) {
+                    Text("Accueil")
+                        .font(.largeTitle.bold())
+                        .foregroundStyle(.primary)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: RX.Space.m)
+                    AccountMenu()
+                }
+                .environment(\.colorScheme, lightHero ? .light : .dark)
+                .frame(maxWidth: .infinity)
+                // Up under the status bar (owner requests 2026-12-12): the empty bar row above
+                // left the line floating.
+                .offset(y: -30)
             }
         }
     }
@@ -347,9 +367,14 @@ struct RXHomeScore: View {
             // block and back into it, as items zoom out of their rows (owner request 2026-11-25).
             Button { push(.watchtowerPage) } label: {
                 VStack(spacing: RX.Space.s) {
+                    // A halo in the page's own tone: the small line stays readable where the
+                    // photo runs dark under light ink (or light under dark ink).
                     greeting
                         .rxFont(.calloutMedium)
+                        .fontWeight(.semibold)
                         .foregroundStyle(.primary)
+                        .shadow(color: (colorScheme == .dark ? Color.black : Color.white).opacity(0.7), radius: 6)
+                        .shadow(color: (colorScheme == .dark ? Color.black : Color.white).opacity(0.4), radius: 14)
                         .dbText(maxLines: 2)
                     headline(status)
                         .font(RX.Typography.displaySmall.font(size: headlineSize))

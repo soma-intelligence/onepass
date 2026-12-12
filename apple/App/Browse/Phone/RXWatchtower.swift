@@ -454,7 +454,7 @@ struct RXWatchtowerStat {
     @MainActor static let all: [RXWatchtowerStat] = [
         .init(id: "weak", label: "rx.watchtower.stat.weak", symbol: "lock.fill", color: Theme.RX.Hue.orange),
         .init(id: "reused", label: "rx.watchtower.stat.reused", symbol: "square.on.square.fill", color: Theme.RX.Hue.violet),
-        .init(id: "2fa", label: "rx.watchtower.stat.twoFactor", symbol: "checkmark.shield.fill", color: Theme.RX.Hue.teal),
+        .init(id: "2fa", label: "rx.watchtower.stat.twoFactor", symbol: "lock.shield.fill", color: Theme.RX.Hue.teal),
     ]
 }
 

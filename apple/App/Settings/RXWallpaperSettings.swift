@@ -109,9 +109,11 @@ enum RXWallpaper {
     /// (generate.py's manifest, `isLight`).
     static let lightNames: Set<String> = [
         "wp-metal-2", "wp-metal-3", "wp-velvet-1", "wp-velvet-2", "wp-velvet-3", "wp-glass-1", "wp-glass-2", "wp-glass-3", "wp-glass-4", "wp-glass-5", "wp-glass-6",
-        // The Landscape series of 2026-12-11 (generate.py manifest, top half brighter than 0.55).
-        "wp-landscape-2", "wp-landscape-3", "wp-landscape-4", "wp-landscape-6", "wp-landscape-8", "wp-landscape-10",
-        "wp-landscape-2-noir", "wp-landscape-3-noir", "wp-landscape-6-noir", "wp-landscape-8-noir", "wp-landscape-10-noir",
+        // The Landscape series of 2026-12-11, measured where the hero's words land (28 to 62 % of
+        // the height): brighter than 0.55 and almost no dark patch there. Not the top half: the
+        // pink sky of Landscape 2 is light, its mountain under the words is not.
+        "wp-landscape-3", "wp-landscape-4", "wp-landscape-6", "wp-landscape-8", "wp-landscape-10",
+        "wp-landscape-3-noir", "wp-landscape-6-noir", "wp-landscape-10-noir",
     ]
 
     /// What the hero shows for the stored choice: the picture, and whether its words go dark.

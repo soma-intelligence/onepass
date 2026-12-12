@@ -470,10 +470,38 @@ struct WatchtowerItemsList: View {
     /// The card's site check: its rows carry the setup button (`WatchtowerSetupRow`).
     let check: String?
 
+    @State private var fixing = false
+    /// The items whose alert of this list was ignored ("Pas à moi"), still shown, apart.
+    @State private var ignored: [FfiItem] = []
+    @State private var ignoredRevision = 0
+
+    /// The checks behind this list, when it is one card's (or the Exposés tile's).
+    private var listChecks: Set<String>? { PasswordFix.checks(forListTitle: title) }
+
+    /// The flagged items, from the live report when the checks are known: an item ignored here
+    /// leaves the list as soon as Watchtower has run again.
+    private var liveIDs: Set<String> {
+        guard let listChecks, let report = model.watchtower.report else { return itemIDs }
+        return Set(report.checks.filter { listChecks.contains($0.check) }.flatMap(\.itemIds))
+    }
+
     var body: some View {
-        let items = model.session.items(filter: .all, query: "", sort: .title).filter { itemIDs.contains($0.id) }
+        let all = model.session.items(filter: .all, query: "", sort: .title)
+        let ignoredIDs = Set(ignored.map(\.id))
+        let items = all.filter { liveIDs.contains($0.id) && !ignoredIDs.contains($0.id) }
+        let ignoredItems = all.filter { ignoredIDs.contains($0.id) }
         let showVault = model.session.vaults.count > 1
+        let fixable = PasswordFix.fixable(items, report: model.watchtower.report)
         List {
+            // A password to change on its site: the step-by-step assistant, one account at a time
+            // (owner request 2026-12-12: the list alone said what was wrong, not how to fix it).
+            if check == nil, !fixable.isEmpty {
+                Section {
+                    PasswordFixStartCard(count: fixable.count) { fixing = true }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
             ForEach(items, id: \.id) { summary in
                 WatchtowerSetupRow(itemID: summary.id, check: check) {
                     PhoneItemLink(ref: ItemRef(vaultID: summary.vaultId, itemID: summary.id)) {
@@ -483,8 +511,50 @@ struct WatchtowerItemsList: View {
                     }
                 }
                 .itemZoomSource(ItemRef(vaultID: summary.vaultId, itemID: summary.id))
+                // Not the user's (a Wi-Fi code, a shared account): out of the alerts, kept below.
+                .swipeActions(edge: .trailing) {
+                    if listChecks != nil {
+                        Button("watchtower.ignore.notMine", systemImage: "eye.slash") { setIgnored(summary, true) }
+                            .tint(.gray)
+                    }
+                }
+                .contextMenu {
+                    if listChecks != nil {
+                        Button("watchtower.ignore.notMine", systemImage: "eye.slash") { setIgnored(summary, true) }
+                    }
+                }
+            }
+            if !ignoredItems.isEmpty {
+                Section {
+                    ForEach(ignoredItems, id: \.id) { summary in
+                        PhoneItemLink(ref: ItemRef(vaultID: summary.vaultId, itemID: summary.id)) {
+                            ItemListRow(
+                                summary: summary,
+                                vaultName: showVault ? model.session.allVaults.first { $0.id == summary.vaultId }?.meta.name : nil)
+                        }
+                        .opacity(0.6)
+                        .swipeActions(edge: .trailing) {
+                            Button("Rétablir", systemImage: "arrow.uturn.backward") { setIgnored(summary, false) }
+                                .tint(Theme.accent)
+                        }
+                        .contextMenu {
+                            Button("Rétablir", systemImage: "arrow.uturn.backward") { setIgnored(summary, false) }
+                        }
+                    }
+                } header: {
+                    Text("watchtower.ignored.header \(ignoredItems.count)")
+                } footer: {
+                    // Ignored is not fixed: the password is still exposed for whoever uses it.
+                    Label {
+                        Text("watchtower.ignored.footer")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                    .font(.footnote)
+                }
             }
         }
+        .task(id: ignoredRevision) { await loadIgnored(all) }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(PhoneBackground())
@@ -498,6 +568,382 @@ struct WatchtowerItemsList: View {
         // Inline: the finding titles are long, a large title cut them ("Comptes de connexio...",
         // jank audit J15).
         .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(isPresented: $fixing, onDismiss: { ignoredRevision += 1 }) {
+            PasswordFixAssistant(queue: fixable, checks: listChecks ?? Set(PasswordFix.checks))
+        }
+    }
+
+    private func loadIgnored(_ all: [FfiItemSummary]) async {
+        guard let listChecks else { ignored = []; return }
+        ignored = await model.session.itemsIgnoring(
+            listChecks, among: all.map { (vaultID: $0.vaultId, itemID: $0.id) })
+    }
+
+    /// "Pas à moi": the list's checks excluded for this item (as the detail's "Ignorer" does), or
+    /// back. Watchtower runs again so the score follows.
+    private func setIgnored(_ summary: FfiItemSummary, _ excluded: Bool) {
+        guard let listChecks else { return }
+        Task {
+            do {
+                try await PasswordFix.setIgnored(
+                    vaultID: summary.vaultId, itemID: summary.id, checks: listChecks, excluded: excluded,
+                    session: model.session)
+                model.showToast(excluded
+                    ? String(localized: "watchtower.ignored.toast \(summary.title)")
+                    : String(localized: "watchtower.restored.toast \(summary.title)"))
+                ignoredRevision += 1
+                model.watchtower.refresh(model.session)
+            } catch {
+                model.showToast(VaultError(error).localizedMessage, kind: .error)
+            }
+        }
+    }
+}
+
+// MARK: Password fix assistant
+
+/// The checks a new password on the site fixes.
+enum PasswordFix {
+    static let checks = ["compromised", "breached_site", "provider_exposed", "reused", "weak", "old_password"]
+
+    /// The checks of a Watchtower list, from its title: a card's, or the Exposés tile's (every
+    /// exposure check). Nil for a list made elsewhere.
+    @MainActor static func checks(forListTitle title: String) -> Set<String>? {
+        if title == String(localized: "rx.watchtower.stat.exposed") { return WatchtowerCard.exposureIDs }
+        return WatchtowerCard.all.first { $0.title == title }.map { Set($0.checks) }
+    }
+
+    /// Excludes `checks` for the item in Watchtower, or includes them again, and saves it.
+    @MainActor static func setIgnored(
+        vaultID: String, itemID: String, checks: Set<String>, excluded: Bool, session: VaultSession
+    ) async throws {
+        var item = try await session.peekItem(vaultID: vaultID, itemID: itemID)
+        let before = item.watchtowerExclusions
+        for check in checks.sorted() {
+            WatchtowerExclusions.set(check, excluded: excluded, in: &item.watchtowerExclusions)
+        }
+        guard item.watchtowerExclusions != before else { return }
+        _ = try await session.save(item)
+    }
+
+    /// The items of the list a new password fixes, in the list's order.
+    static func fixable(_ items: [FfiItemSummary], report: FfiWatchtowerReport?) -> [FfiItemSummary] {
+        guard let report else { return [] }
+        let flagged = Set(report.checks.filter { checks.contains($0.check) }.flatMap(\.itemIds))
+        return items.filter { flagged.contains($0.id) }
+    }
+
+    /// Why this item needs a new password: the most serious of its checks first.
+    static func reason(itemID: String, report: FfiWatchtowerReport?) -> LocalizedStringKey? {
+        guard let report else { return nil }
+        let own = Set(report.checks.filter { $0.itemIds.contains(itemID) }.map(\.check))
+        guard let check = checks.first(where: own.contains) else { return nil }
+        return switch check {
+        case "compromised": "watchtower.fix.reason.compromised"
+        case "breached_site": "watchtower.fix.reason.breachedSite"
+        case "provider_exposed": "watchtower.fix.reason.providerExposed"
+        case "reused": "watchtower.fix.reason.reused"
+        case "weak": "watchtower.fix.reason.weak"
+        default: "watchtower.fix.reason.old"
+        }
+    }
+
+    /// The first password field of the item.
+    static func passwordField(of item: FfiItem) -> (section: Int, field: Int)? {
+        for (s, section) in item.sections.enumerated() {
+            for (f, field) in section.fields.enumerated() {
+                if case .password = field.value { return (s, f) }
+            }
+        }
+        return nil
+    }
+
+    /// The site's change-password page (the well-known URL every major site redirects), from the
+    /// item's main website.
+    static func changePage(of item: FfiItem) -> (host: String, url: URL)? {
+        guard let host = PasskeyEnrollment.host(of: item),
+            let url = URL(string: "https://\(host)/.well-known/change-password")
+        else { return nil }
+        return (host, url)
+    }
+
+    static func newPassword() -> String {
+        (try? generatePassword(recipe: .characters(length: 20, digits: true, symbols: true, avoidAmbiguous: false))) ?? ""
+    }
+}
+
+/// The row on top of a list of items to fix (minimal, owner request 2026-12-12): the glyph, what
+/// it does in two short lines, one button. The assistant explains each step itself.
+struct PasswordFixStartCard: View {
+    let count: Int
+    let start: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Space.m) {
+            Image(systemName: "wand.and.sparkles")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 36, height: 36)
+                .background(Theme.accent.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("watchtower.fix.start.title").font(.subheadline.weight(.semibold))
+                Text("watchtower.fix.start.subtitle \(count)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: Theme.Space.s)
+            Button(action: start) {
+                Text("watchtower.fix.start.short")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, Theme.Space.s)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .accessibilityIdentifier("watchtower.fix.start")
+        }
+        .padding(.vertical, Theme.Space.m)
+        .padding(.horizontal, Theme.Space.l)
+        .background(Color(uiColor: .secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One account at a time: a strong password made and copied, the site's change-password page
+/// opened, then "C'est fait" stores it in the item and moves on. "Passer" leaves the account as is.
+struct PasswordFixAssistant: View {
+    let queue: [FfiItemSummary]
+    /// The checks "Pas à moi" excludes for the account.
+    let checks: Set<String>
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var index = 0
+    @State private var item: FfiItem?
+    @State private var password = ""
+    @State private var revealed = false
+    @State private var opened = false
+    @State private var saving = false
+    @State private var failure: String?
+    @State private var fixed = 0
+    @State private var ignoredCount = 0
+
+    private var current: FfiItemSummary? { queue.indices.contains(index) ? queue[index] : nil }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let current {
+                    ScrollView {
+                        step(current)
+                            .padding(Theme.Space.l)
+                    }
+                    .id(current.id)
+                    .task(id: current.id) { await load(current) }
+                } else {
+                    finished
+                }
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(current == nil ? "" : String(localized: "watchtower.fix.progress \(index + 1) \(queue.count)"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("common.close") { close() }
+                        .accessibilityIdentifier("watchtower.fix.close")
+                }
+            }
+        }
+        .interactiveDismissDisabled(saving)
+    }
+
+    @ViewBuilder private func step(_ summary: FfiItemSummary) -> some View {
+        let page = item.flatMap(PasswordFix.changePage(of:))
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            ProgressView(value: Double(index), total: Double(max(queue.count, 1)))
+                .tint(Theme.accent)
+            HStack(spacing: Theme.Space.m) {
+                RXSummaryIcon(summary: summary, size: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(summary.title).font(.title3.bold())
+                    if !summary.subtitle.isEmpty {
+                        Text(summary.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            }
+            if let reason = PasswordFix.reason(itemID: summary.id, report: model.watchtower.report) {
+                Label { Text(reason) } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                }
+                .font(.subheadline)
+                .padding(Theme.Space.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                Text("watchtower.fix.newPassword").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                HStack {
+                    Text(revealed ? password : String(repeating: "•", count: 14))
+                        .font(.body.monospaced())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .textSelection(.enabled)
+                    Spacer()
+                    Button { revealed.toggle() } label: {
+                        Image(systemName: revealed ? "eye.slash" : "eye")
+                    }
+                    .accessibilityLabel(Text(revealed ? "lock.hidePassword" : "lock.showPassword"))
+                    Button { copy() } label: { Image(systemName: "doc.on.doc") }
+                        .accessibilityLabel(Text("common.copy"))
+                }
+                .padding(Theme.Space.m)
+                .background(Color(uiColor: .secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                stepLine(1, page == nil ? "watchtower.fix.step1.noSite" : "watchtower.fix.step1")
+                stepLine(2, "watchtower.fix.step2")
+                stepLine(3, "watchtower.fix.step3")
+            }
+            if let failure {
+                Text(failure).font(.footnote).foregroundStyle(.red)
+            }
+            VStack(spacing: Theme.Space.m) {
+                if let page {
+                    Button {
+                        copy()
+                        opened = true
+                        openURL(page.url)
+                    } label: {
+                        Label {
+                            Text("watchtower.fix.open \(page.host)")
+                        } icon: { Image(systemName: "arrow.up.right.square") }
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .accessibilityIdentifier("watchtower.fix.open")
+                }
+                Button {
+                    Task { await save() }
+                } label: {
+                    Group {
+                        if saving { ProgressView() } else { Text("watchtower.fix.done") }
+                    }
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(opened || page == nil ? .green : Theme.accent)
+                .disabled(item == nil || saving || password.isEmpty)
+                .accessibilityIdentifier("watchtower.fix.done")
+                HStack {
+                    Button("watchtower.fix.skip") { next() }
+                        .accessibilityIdentifier("watchtower.fix.skip")
+                    Spacer()
+                    Button("watchtower.ignore.notMine") { Task { await ignore(summary) } }
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("watchtower.fix.ignore")
+                }
+                .font(.subheadline)
+                .disabled(saving)
+                .padding(.horizontal, Theme.Space.s)
+            }
+            .padding(.top, Theme.Space.s)
+        }
+    }
+
+    private func stepLine(_ number: Int, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+            Text("\(number)")
+                .font(.footnote.bold())
+                .foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(Theme.accent, in: Circle())
+            Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var finished: some View {
+        VStack(spacing: Theme.Space.l) {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 64))
+                .foregroundStyle(.green)
+            Text("watchtower.fix.finished.title").font(.title2.bold())
+            Text("watchtower.fix.finished.message \(fixed)")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+            Button { close() } label: {
+                Text("common.done").font(.headline).frame(maxWidth: .infinity, minHeight: 48)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .accessibilityIdentifier("watchtower.fix.finished")
+        }
+        .padding(Theme.Space.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func load(_ summary: FfiItemSummary) async {
+        item = nil
+        failure = nil
+        opened = false
+        revealed = false
+        password = PasswordFix.newPassword()
+        do {
+            let loaded = try await model.session.peekItem(vaultID: summary.vaultId, itemID: summary.id)
+            // Nothing to change here (no password field): straight to the next account.
+            guard PasswordFix.passwordField(of: loaded) != nil else { next(); return }
+            item = loaded
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    private func copy() {
+        guard !password.isEmpty else { return }
+        model.session.copy(password, concealed: true)
+    }
+
+    private func save() async {
+        guard var updated = item, let slot = PasswordFix.passwordField(of: updated) else { return }
+        saving = true
+        defer { saving = false }
+        updated.sections[slot.section].fields[slot.field].value = .password(value: password)
+        do {
+            _ = try await model.session.save(updated)
+            fixed += 1
+            next()
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    private func next() {
+        index += 1
+    }
+
+    /// Not the user's account: out of the alerts (kept in the list's "Ignorés"), then the next one.
+    private func ignore(_ summary: FfiItemSummary) async {
+        saving = true
+        defer { saving = false }
+        do {
+            try await PasswordFix.setIgnored(
+                vaultID: summary.vaultId, itemID: summary.id, checks: checks, excluded: true, session: model.session)
+            ignoredCount += 1
+            next()
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    /// Watchtower checks the vault again once something changed.
+    private func close() {
+        if fixed > 0 || ignoredCount > 0 { model.watchtower.refresh(model.session) }
+        dismiss()
     }
 }
 #endif

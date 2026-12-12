@@ -1,5 +1,8 @@
 import DesignBridgeKit
 import SwiftUI
+#if os(iOS) || os(visionOS)
+import UIKit
+#endif
 
 // The building blocks of the RX look, one per main component of the Penpot file (page
 // "Cleon RX · Components"): glass button, colour disc, item row, menu row, card, quick actions,
@@ -369,21 +372,41 @@ public struct RXStatTile: View {
         self.color = color
     }
 
+    /// A tile with nothing to report fades to the page's ink: only the numbers that matter keep
+    /// their colour.
+    private var tint: Color { value == 0 ? RX.Palette.textSecondary.color : color }
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: RX.Space.s) {
-            ColorDisc(systemImage: systemImage, color: color, diameter: RX.Metrics.statDisc)
+        // Redesign 2026-12-12: no disc over a grey card. A wash of the tone, the glyph and the
+        // figure in the tone, the label under it; the four sit side by side as before.
+        VStack(alignment: .leading, spacing: RX.Space.xs) {
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(tint)
+                .accessibilityHidden(true)
             RXNumber(value, typography: .title)
-                .foregroundStyle(RX.Palette.textPrimary.color)
+                .foregroundStyle(tint)
+                .padding(.top, RX.Space.xs)
             label
                 .rxFont(.footnote)
                 .foregroundStyle(RX.Palette.textSecondary.color)
-                .dbText(maxLines: 3)
+                .dbText(maxLines: 2, minimumScale: 0.85)
         }
-        .padding(RX.Space.m)
+        .padding(.horizontal, RX.Space.m)
+        .padding(.vertical, RX.Space.m)
         // As tall as the row allows: a label on two lines no longer leaves its neighbours shorter
         // (the row fixes its height to the tallest tile).
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RX.Palette.cardBackground.color, in: RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous))
+        .background {
+            RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous)
+                .fill(RX.Palette.cardBackground.color)
+            RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous)
+                .fill(tint.opacity(0.14))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous)
+                .strokeBorder(tint.opacity(0.28), lineWidth: 1)
+        }
         .accessibilityElement(children: .combine)
     }
 }
@@ -887,6 +910,55 @@ extension RXCompositionStrip: nonisolated PenpotMapped {
 
 // MARK: Hero page
 
+#if os(iOS) || os(visionOS)
+/// Sets the interface style of the navigation bar the page sits in, while the page is on screen:
+/// SwiftUI's `toolbarColorScheme` leaves a large title over a hidden bar background in the
+/// system's style, so the title read white over a light photo whose words were black.
+struct NavigationBarInk: UIViewControllerRepresentable {
+    let style: UIUserInterfaceStyle
+
+    func makeUIViewController(context: Context) -> Controller { Controller(style: style) }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.style = style
+        controller.apply()
+    }
+
+    final class Controller: UIViewController {
+        var style: UIUserInterfaceStyle
+
+        init(style: UIUserInterfaceStyle) {
+            self.style = style
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            apply()
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            apply()
+        }
+
+        /// A pushed page gets the system's bar back.
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            navigationController?.navigationBar.overrideUserInterfaceStyle = .unspecified
+        }
+
+        func apply() {
+            guard let bar = navigationController?.navigationBar, bar.overrideUserInterfaceStyle != style else { return }
+            bar.overrideUserInterfaceStyle = style
+        }
+    }
+}
+#endif
+
 /// A page with a photo hero and the rounded page sheet that starts under it (Home and Settings).
 /// One plain scroll: the photo, the hero (score, pill, actions) and the sheet move together, so
 /// nothing slides under anything. The photo runs under the status bar and stretches down when the
@@ -914,11 +986,16 @@ public struct RXHeroPage<Hero: View, Sheet: View>: View {
     /// A page under a large title leaves it at 0 and uses `expandsLargeTitle(scrollToTop:)`, which
     /// also unfolds the title.
     let scrollToTop: Int
+    /// The navigation bar's words (the large title, the bar buttons) take the hero's ink while
+    /// they sit over the photo, then the system's again over the sheet. Home sets it; Settings
+    /// keeps its own bar.
+    let inksBar: Bool
 
     public init(
         photo: Image, lightPhoto: Bool = false, livePhoto: Bool = false, flowPhoto: Bool = true, initialOffset: CGFloat? = nil,
-        scrollToTop: Int = 0, @ViewBuilder hero: () -> Hero, @ViewBuilder sheet: () -> Sheet
+        scrollToTop: Int = 0, inksBar: Bool = false, @ViewBuilder hero: () -> Hero, @ViewBuilder sheet: () -> Sheet
     ) {
+        self.inksBar = inksBar
         self.photo = photo
         self.lightPhoto = lightPhoto
         self.livePhoto = livePhoto
@@ -963,6 +1040,17 @@ public struct RXHeroPage<Hero: View, Sheet: View>: View {
         }
         .scrollPosition($position)
         .background(RX.Palette.pageBackground.color.ignoresSafeArea())
+        #if os(iOS) || os(visionOS)
+        .background {
+            if inksBar {
+                // Over the photo while the hero's bottom is still below the bar.
+                NavigationBarInk(style: geometry.offset < heroHeight - RX.Space.xl
+                    ? (lightPhoto ? .light : .dark) : .unspecified)
+                    .frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
+            }
+        }
+        #endif
         .onScrollGeometryChange(for: HeroScroll.self) { scroll in
             HeroScroll(
                 offset: scroll.contentOffset.y + scroll.contentInsets.top,

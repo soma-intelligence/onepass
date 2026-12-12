@@ -109,8 +109,8 @@ public struct VaultSeamKey: PreferenceKey {
 #if os(iOS)
 import UIKit
 
-/// The lock screen's dial: the Lattice tile as its hub, inside a machined ring of 60 ticks, under a
-/// fixed index notch. While Face ID (Touch ID, Optic ID) checks, the dial is worked one tick at a
+/// The lock screen's dial: a glass disc with twelve ticks under a fixed index notch, an upright
+/// lock in the middle and the check's progress as a thin accent arc. While Face ID (Touch ID, Optic ID) checks, the dial is worked one tick at a
 /// time like a combination (`working`); on success it keeps where it got to and the door's quarter
 /// turn (`vaultDialTurn`) carries on from there; a refusal brings it back to zero as it jiggles
 /// against its stop. Reduce Motion: it stays still. Reports its center as the door's seam.
@@ -130,13 +130,19 @@ public struct VaultDial: View {
         self.working = working
     }
 
+    /// The door's turn has started: the combination took, the lock opens.
+    private var opened: Bool { turn > 0 }
+
     public var body: some View {
         ZStack {
+            // The ring turns; the lock and the progress arc stay put, so the dial reads as a
+            // combination worked against a fixed lock (redesign 2026-12-12: no app glyph).
             ring
-            AppGlyph(size: size * 0.5)
+                .rotationEffect(.degrees(turn + Self.workAngle(ticks: workedTicks)))
+                .modifier(DialJiggle(amount: reduceMotion ? 0 : 7, animatableData: CGFloat(refusals)))
+            progressArc
+            lockGlyph
         }
-        .rotationEffect(.degrees(turn + Self.workAngle(ticks: workedTicks)))
-        .modifier(DialJiggle(amount: reduceMotion ? 0 : 7, animatableData: CGFloat(refusals)))
         .task(id: working && !reduceMotion) {
             guard working, !reduceMotion else { return }
             // A first catch at once, so the dial answers the moment the prompt rises.
@@ -172,22 +178,45 @@ public struct VaultDial: View {
     /// The angle the check has worked the dial to.
     public static func workAngle(ticks: Int) -> Double { Double(ticks) * tickDegrees }
 
-    /// A raised disc with a fine rim, its ticks engraved: real depth from one soft shadow.
+    /// How much of the arc the check has filled: a full circle in 20 ticks (3 s), full at once on
+    /// success.
+    private var progress: CGFloat {
+        opened ? 1 : min(CGFloat(workedTicks) / 20, 0.92)
+    }
+
+    /// A plain glass disc with twelve ticks: enough to see it turn, nothing more (simplified
+    /// 2026-12-12).
     private var ring: some View {
-        let hairline = 1 / displayScale
-        return ZStack {
+        ZStack {
             Circle()
-                .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                .shadow(color: .black.opacity(0.12), radius: size * 0.06, y: size * 0.025)
-            Circle()
-                .strokeBorder(Color(uiColor: .separator), lineWidth: hairline)
+                .fill(.ultraThinMaterial)
+                .overlay(Circle().fill(Color.black.opacity(0.2)))
             Ticks()
-                .stroke(Color(uiColor: .tertiaryLabel), lineWidth: max(hairline, 1))
-                .padding(size * 0.05)
-            Circle()
-                .strokeBorder(Color(uiColor: .separator), lineWidth: hairline)
-                .padding(size * 0.2)
+                .stroke(Color.white.opacity(0.6), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .padding(size * 0.1)
         }
+    }
+
+    /// The check's progress around the rim, in the accent; it closes and glows when the lock opens.
+    private var progressArc: some View {
+        Circle()
+            .trim(from: 0, to: progress)
+            .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            .rotationEffect(.degrees(-90))
+            .padding(size * 0.025)
+                        .opacity(workedTicks > 0 || opened ? 1 : 0)
+            .animation(.spring(duration: 0.35, bounce: 0.2), value: progress)
+            .accessibilityHidden(true)
+    }
+
+    /// The lock in the middle, upright while the dial turns: closed, then open on success.
+    private var lockGlyph: some View {
+        Image(systemName: opened ? "lock.open.fill" : "lock.fill")
+            .font(.system(size: size * 0.2, weight: .medium))
+            .foregroundStyle(.white)
+            .contentTransition(.symbolEffect(.replace))
+            .animation(.spring(duration: 0.3, bounce: 0.3), value: opened)
+            .accessibilityHidden(true)
     }
 
     /// The fixed index above the ring: what the turning ticks are read against.
@@ -199,15 +228,15 @@ public struct VaultDial: View {
             .accessibilityHidden(true)
     }
 
-    /// 60 ticks on the rim, every fifth one longer.
+    /// 12 short ticks on the rim.
     private struct Ticks: Shape {
         func path(in rect: CGRect) -> Path {
             let center = CGPoint(x: rect.midX, y: rect.midY)
             let radius = min(rect.width, rect.height) / 2
             var path = Path()
-            for tick in 0 ..< 60 {
-                let angle = Double(tick) / 60 * 2 * .pi
-                let length = radius * (tick % 5 == 0 ? 0.14 : 0.07)
+            for tick in 0 ..< 12 {
+                let angle = Double(tick) / 12 * 2 * .pi
+                let length = radius * 0.1
                 let direction = CGPoint(x: sin(angle), y: -cos(angle))
                 path.move(to: CGPoint(x: center.x + direction.x * radius, y: center.y + direction.y * radius))
                 path.addLine(to: CGPoint(x: center.x + direction.x * (radius - length),

@@ -1321,6 +1321,24 @@ public final class VaultSession {
         recentSearches = []
     }
 
+    /// The full item without counting as an open (no recents): Watchtower's fix assistant and
+    /// its "Ignorer" read and save an item the user never opened.
+    public func peekItem(vaultID: String, itemID: String) async throws -> FfiItem {
+        try await read { try $0.item(vaultId: vaultID, itemId: itemID) }
+    }
+
+    /// The items among `refs` whose Watchtower exclusions name one of `checks`: the alerts the
+    /// user chose to ignore. One trip to the core for the whole list.
+    public func itemsIgnoring(_ checks: Set<String>, among refs: [(vaultID: String, itemID: String)]) async -> [FfiItem] {
+        let refs = refs.map { [$0.vaultID, $0.itemID] }
+        return (try? await read { session in
+            refs.compactMap { ref -> FfiItem? in
+                guard let item = try? session.item(vaultId: ref[0], itemId: ref[1]) else { return nil }
+                return item.watchtowerExclusions.contains(where: checks.contains) ? item : nil
+            }
+        }) ?? []
+    }
+
     /// The full item, for the detail view only (which forgets it when closed).
     public func loadItem(vaultID: String, itemID: String) async throws -> FfiItem {
         let item = try await read { try $0.item(vaultId: vaultID, itemId: itemID) }
