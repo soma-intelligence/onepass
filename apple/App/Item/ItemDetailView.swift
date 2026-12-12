@@ -35,6 +35,9 @@ struct ItemDetailView: View {
     @AppStorage(EditorLayout.websitesSlotKey) private var websitesSlot = 0
     /// The RX look (Réglages > Général > Nouveau design): quick actions under the header, RX cards.
     @AppStorage(RXDesign.storageKey, store: AppModel.browseDefaults) private var rxDesign = RXDesign.launchDefault
+    #if os(macOS)
+    @Environment(\.macGlass) private var macGlass
+    #endif
     @State private var actionError: String?
     @State private var confirmDelete = false
     // Reprompt.
@@ -83,9 +86,12 @@ struct ItemDetailView: View {
 
     private var editingHere: Bool { !standalone && model.editing }
 
-    /// The RX centred header: iPhone, iPad and Mac with the switch on.
+    /// The RX centred header: iPhone, iPad and Mac with the switch on. The Mac's "Verre liquide"
+    /// look puts the header on the left, beside the icon, like the mockup.
     private var rxHeader: Bool {
-        #if os(iOS) || os(macOS)
+        #if os(macOS)
+        rxDesign && !macGlass
+        #elseif os(iOS)
         rxDesign
         #else
         false
@@ -232,7 +238,7 @@ struct ItemDetailView: View {
                     .padding(.bottom, Theme.Space.xs)
                 #endif
                 #if os(iOS) || os(macOS)
-                if rxDesign, !locked(item), item.trashedAt == nil {
+                if rxDesign, rxHeader, !locked(item), item.trashedAt == nil {
                     rxQuickActions(item)
                 }
                 #endif

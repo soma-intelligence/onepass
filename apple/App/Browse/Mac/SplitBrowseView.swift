@@ -8,6 +8,10 @@ import VaultKit
 struct SplitBrowseView: View {
     @Environment(AppModel.self) private var model
     @State private var visibility: NavigationSplitViewVisibility = .all
+    #if os(macOS)
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage(RXDesign.storageKey, store: AppModel.browseDefaults) private var rxDesign = RXDesign.launchDefault
+    #endif
 
     var body: some View {
         Group {
@@ -24,6 +28,11 @@ struct SplitBrowseView: View {
                     PageColumn(page: model.page)
                 }
             }
+            // "Verre liquide" (dark): the blurred backdrop behind every column.
+            .background {
+                if MacGlass.isOn(rx: rxDesign, scheme: scheme) { MacGlassBackdrop().ignoresSafeArea() }
+            }
+            .environment(\.macGlass, MacGlass.isOn(rx: rxDesign, scheme: scheme))
             // RX: Réglages, a popup over the whole window (sidebar included).
             .modifier(RXMacSettingsPopupHost())
             #else
@@ -82,6 +91,7 @@ private struct ItemsPane: View {
     @AppStorage(RXDesign.storageKey, store: AppModel.browseDefaults) private var rxDesign = RXDesign.launchDefault
     /// The window's title bar (toolbar included), measured from the window.
     @State private var barHeight: CGFloat = 52
+    @Environment(\.macGlass) private var macGlass
 
     private static let listRange = 280.0...440.0
 
@@ -122,6 +132,7 @@ private struct ItemsPane: View {
             }
             .ignoresSafeArea(.container, edges: .top)
             .background { TitlebarHeightReader(height: $barHeight) }
+            .background { if macGlass { MacGlassContentPane().ignoresSafeArea() } }
         }
         // No bar background of its own: the title bar shows the detail's wash through, as it did
         // over the detail column alone.

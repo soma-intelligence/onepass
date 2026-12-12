@@ -235,6 +235,7 @@
 		A01A958E22C1E8ABA30D30A9 /* GlanceKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3FCA6BEE85156D42B867CBF8 /* GlanceKit */; };
 		A28F82424D365F83B772B85C /* ReadOnlyFieldView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CBA904F1F157D072B427852 /* ReadOnlyFieldView.swift */; };
 		A2DF9AC6D4F1828A9E316C31 /* SecretRotationReminderCenter+System.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F14BD1F64751FAD22BCD361 /* SecretRotationReminderCenter+System.swift */; };
+		A3256F9A2685BBDBB956FD39 /* MacGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7B946B116EDE8E90C979100 /* MacGlass.swift */; };
 		A4381FA9F265F6360D1A4C49 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7E7BF144A8111B507F90B1D7 /* PrivacyInfo.xcprivacy */; };
 		A44DBA37E311FC25A3D56F2C /* OrgCreateSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22D05EF0D636B20D9A8FD08D /* OrgCreateSheet.swift */; };
 		A47CF462E52EB1ED8E010791 /* FreeSectionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A418328ADE7FDF7BC6942E /* FreeSectionCard.swift */; };
@@ -794,6 +795,7 @@
 		B7437BA2319C70755833CE44 /* OnePassSafari.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OnePassSafari.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B74B4BE394EB0A39B876CC0C /* ContactDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactDetailView.swift; sourceTree = "<group>"; };
 		B79F08E95717C5125860AB62 /* RXPlanCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RXPlanCard.swift; sourceTree = "<group>"; };
+		B7B946B116EDE8E90C979100 /* MacGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGlass.swift; sourceTree = "<group>"; };
 		B8903B2CB9AEB2C38323B4CE /* AuditLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditLogView.swift; sourceTree = "<group>"; };
 		B96B079FC65D9E279C86B5C8 /* OnePassWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OnePassWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B9BD98540B829A7F5F3A8F59 /* EmergencySheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmergencySheetView.swift; sourceTree = "<group>"; };
@@ -1118,6 +1120,7 @@
 			children = (
 				EEFF53CC1ED0153EE5BA51E4 /* ItemListColumn.swift */,
 				9119720BF7C06235BF6ED5AC /* ItemListRow.swift */,
+				B7B946B116EDE8E90C979100 /* MacGlass.swift */,
 				1BD14548F52D76A5B6DD1923 /* NewItemMenu.swift */,
 				4CEA79CED5F78AD09D00E380 /* RXMacHome.swift */,
 				85F5016C8A990AA47DDBDF92 /* RXMacSidebar.swift */,
@@ -2761,6 +2764,7 @@
 				1920E0C0A4999B60233A7594 /* LocationEditor.swift in Sources */,
 				C2254D84DAD275D97FCC7692 /* LockVaultIntent.swift in Sources */,
 				E04761763662B47771A1A831 /* LockView.swift in Sources */,
+				A3256F9A2685BBDBB956FD39 /* MacGlass.swift in Sources */,
 				2055202225034EAB82503783 /* MacWifi.swift in Sources */,
 				3590802262EF3AA389F7A464 /* MainCard.swift in Sources */,
 				E4A38571BD56402FA5ED699B /* ManageSubscriptionButton.swift in Sources */,

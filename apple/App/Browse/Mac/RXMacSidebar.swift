@@ -16,6 +16,7 @@ struct RXMacSidebar: View {
     let duplicateGroups: Int
     @State private var accountMenuOpen = false
     @State private var titlebarHeight: CGFloat = 52
+    @Environment(\.macGlass) private var macGlass
     /// Tags picked with ⌘-click or ⇧-click, to delete several at once (right-click, or the header's
     /// trash button). A plain click empties it and opens the tag as before.
     @State private var selectedTags: Set<String> = []
@@ -86,6 +87,11 @@ struct RXMacSidebar: View {
                     LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
                         .frame(height: RX.Space.m)
                     Rectangle()
+                    // "Verre liquide": the last rows fade above the footer cards too.
+                    if macGlass {
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: RX.Space.xl)
+                    }
                 }
             }
             footerCards
@@ -93,7 +99,10 @@ struct RXMacSidebar: View {
         }
         .frame(maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: .top)
-        .background(SidebarMaterial().ignoresSafeArea())  // frosted: the desktop shows through
+        // Frosted: the desktop shows through. "Verre liquide": a glass panel floating on the backdrop.
+        .background {
+            if macGlass { MacGlassPanel().ignoresSafeArea() } else { SidebarMaterial().ignoresSafeArea() }
+        }
         .background { TitlebarHeightReader(height: $titlebarHeight) }
         .overlay(alignment: .bottomLeading) {
             if accountMenuOpen {
@@ -273,24 +282,29 @@ struct RXMacSidebar: View {
         }
     }
 
+    /// The footer cards' fill: the page colour, or a light glass tint on the "Verre liquide" panel.
+    private var footerCardFill: Color {
+        macGlass ? Color.white.opacity(0.07) : RX.Palette.pageBackground.color
+    }
+
     /// The cards the native sidebar shows over its footer (travel, AutoFill, Safari, sync).
     private var footerCards: some View {
         VStack(spacing: RX.Space.s) {
             if model.travel.showsCard {
                 TravelSuggestionCard(compact: true)
                     .padding(RX.Space.m)
-                    .background(RX.Palette.pageBackground.color, in: RoundedRectangle(cornerRadius: RX.Radius.tile, style: .continuous))
+                    .background(footerCardFill, in: RoundedRectangle(cornerRadius: RX.Radius.tile, style: .continuous))
             }
             if model.showsAutoFillTip {
                 AutoFillTipCard(compact: true)
                     .padding(.horizontal, RX.Space.m)
                     .padding(.vertical, RX.Space.s)
-                    .background(RX.Palette.pageBackground.color, in: RoundedRectangle(cornerRadius: RX.Radius.tile, style: .continuous))
+                    .background(footerCardFill, in: RoundedRectangle(cornerRadius: RX.Radius.tile, style: .continuous))
             }
             if model.showsSafariSetupCard {
                 SafariSetupCard()
                     .padding(RX.Space.m)
-                    .background(RX.Palette.pageBackground.color, in: RoundedRectangle(cornerRadius: RX.Radius.tile, style: .continuous))
+                    .background(footerCardFill, in: RoundedRectangle(cornerRadius: RX.Radius.tile, style: .continuous))
             }
             if case .accountChanged = model.syncStatus {
                 AccountChangedCard(compact: true)
