@@ -36,6 +36,7 @@ Tous dans l'environnement GitHub `release` du dépôt public (Settings, Environm
 | `APPLE_TEAM_ID` | identifiant d'équipe Apple (10 caractères) |
 | `MACOS_PROFILE_APP_BASE64` | profil de provisionnement Developer ID de `me.somalabs.onepass`, en base64 |
 | `MACOS_PROFILE_AUTOFILL_BASE64` | profil de provisionnement Developer ID de `me.somalabs.onepass.autofill`, en base64 |
+| `MACOS_PROFILE_FILL_BASE64` | profil de provisionnement Developer ID de `me.somalabs.onepass.fill` (Cleon Fill, l'élément de connexion qui remplit hors des navigateurs), en base64 |
 | `ASC_API_KEY_P8_BASE64` | clé d'API App Store Connect (`AuthKey_XXXX.p8`), en base64 |
 | `ASC_API_KEY_ID` | identifiant de cette clé |
 | `ASC_API_ISSUER_ID` | identifiant d'émetteur (Issuer ID) de l'équipe |
@@ -58,12 +59,15 @@ Le workflow importe ce certificat dans un trousseau temporaire au mot de passe a
 
 ### Profils de provisionnement Developer ID
 
-L'app et son extension AutoFill portent des droits restreints (CloudKit, App Group, trousseau partagé, fournisseur AutoFill) : il leur faut un profil. L'extension Safari n'en porte pas et n'en a pas besoin.
+L'app, son extension AutoFill et Cleon Fill portent des droits restreints (CloudKit, App Group, trousseau partagé, fournisseur AutoFill) : il leur faut un profil. L'extension Safari n'en porte pas et n'en a pas besoin.
 
 1. developer.apple.com, Profiles, `+`, "Developer ID" (macOS), App ID `me.somalabs.onepass`, le certificat Developer ID ci-dessus. Nommer le profil, le télécharger.
 2. Même chose pour `me.somalabs.onepass.autofill`.
 3. Les App IDs doivent porter les capacités que demandent `apple/App/Support/OnePass-CloudKit-macOS.entitlements` et `apple/AutoFill/Support/OnePassAutoFill-macOS-CloudKit.entitlements` (iCloud avec le conteneur `iCloud.me.somalabs.onepass`, App Groups, Push, AutoFill Credential Provider). Après tout changement de capacité, régénérer les deux profils et mettre à jour les secrets.
 4. `base64 -i OnePass_DeveloperID.provisionprofile | gh secret set MACOS_PROFILE_APP_BASE64 --env release --repo soma-intelligence/onepass`, et de même pour `MACOS_PROFILE_AUTOFILL_BASE64`.
+5. Cleon Fill (OP-8) : developer.apple.com, Identifiers, `+`, App IDs, App, Bundle ID explicite `me.somalabs.onepass.fill`, description `Cleon Fill`, capacité App Groups seulement (le groupe de `apple/Fill/Support/OnePassFill.entitlements`, celui de l'app). Puis Profiles, `+`, "Developer ID" (macOS), cet App ID, le certificat Developer ID, et `base64 -i CleonFill_DeveloperID.provisionprofile | gh secret set MACOS_PROFILE_FILL_BASE64 --env release --repo soma-intelligence/onepass`. Tant que ce secret manque, un tag du dépôt public arrête le job Mac (voulu : une app sans son élément de connexion ne part pas).
+
+Pas d'App ID à créer pour les builds personnels (`update-onepass.sh`, équipe personnelle) : Xcode signe Cleon Fill avec le profil joker de l'équipe (« XC Wildcard »), et sur macOS un App Group préfixé par l'identifiant d'équipe n'a pas besoin d'être autorisé par le profil. Vérifié le 2026-12-04 sur le build installé (34ff2f257) : `me.quentincaron.onepass.fill`, profil `Mac Team Provisioning Profile: *`, signature valide.
 
 Le workflow vérifie que chaque profil est bien celui de son App ID avant de l'installer. La signature est manuelle (`CODE_SIGN_STYLE = Manual` dans un xcconfig écrit au moment du build) : le CI ne crée ni certificat ni profil sur le portail.
 

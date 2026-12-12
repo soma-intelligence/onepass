@@ -33,7 +33,7 @@ Free, AGPL-3.0-or-later, on the App Store, with every line of code public.
 ![Post-quantum](https://img.shields.io/badge/crypto-ML--KEM--1024%20·%20ML--DSA--87%20·%20SLH--DSA-1D1D2B)
 ![No tracking](https://img.shields.io/badge/analytics-none-1D1D2B)
 
-**[Quick start](#quick-start)** · **[At a glance](#at-a-glance)** · **[Tour](#a-quick-tour)** · **[Why Cleon](#why-kelid)** · **[Features](#features)** · **[Security](#security-model)** · **[Compare](#how-kelid-compares)** · **[Install](#install)** · **[FAQ](#faq)** · **[Docs](#documentation)** · **[Build](#build-from-source)** · **[Roadmap](#roadmap)**
+**[Quick start](#quick-start)** · **[At a glance](#at-a-glance)** · **[Tour](#a-quick-tour)** · **[Why Cleon](#why-cleon)** · **[Features](#features)** · **[Security](#security-model)** · **[Compare](#how-cleon-compares)** · **[Install](#install)** · **[FAQ](#faq)** · **[Docs](#documentation)** · **[Build](#build-from-source)** · **[Roadmap](#roadmap)**
 
 </div>
 
