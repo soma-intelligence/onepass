@@ -70,6 +70,13 @@ public struct OnboardingCredentials {
         keepForEnrollment(password, keepPasswordForBiometrics)
     }
 
+    /// The biometric offer is over (turned on, or passed by): the kept password copy is wiped. The
+    /// Secret Key stays for the Emergency Kit.
+    public mutating func dropEnrollmentPassword() {
+        enrollmentPassword?.wipe()
+        enrollmentPassword = nil
+    }
+
     /// End of the onboarding or lock: every field is emptied, both buffers are wiped and dropped.
     public mutating func clear() {
         password = ""

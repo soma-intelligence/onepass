@@ -28,7 +28,11 @@ final class WatchtowerModel {
         case failed(String)
     }
 
-    private(set) var report: FfiWatchtowerReport?
+    private(set) var report: FfiWatchtowerReport? {
+        didSet { if let report { onReport?(Int(report.score)) } }
+    }
+    /// Each new report's score (the square Score widget). Set by `AppModel`, never in the demo.
+    @ObservationIgnored var onReport: (@MainActor (Int) -> Void)?
     private(set) var phase: Phase = .idle
     /// The shown report had the HIBP breach catalog (`breached_site` ran).
     private(set) var breachCatalogUsed = false

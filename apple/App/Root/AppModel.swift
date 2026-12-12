@@ -596,6 +596,7 @@ final class AppModel {
         lockIfRequested()
         #endif
         companion.start()
+        startGlanceExtras()
         #if os(iOS)
         // Nothing stays after a quit: the records that expired meanwhile are erased (spec 5.2).
         if let phoneAgents { tasks.append(Task { await phoneAgents.purgeExpired() }) }
@@ -1431,6 +1432,10 @@ final class AppModel {
         }
         await coordinator?.syncNow()
         let status = try await session.enterTravel()
+        #if os(iOS)
+        // Before the change below: the Live Activity counts the vaults leaving first.
+        TravelActivityController.shared.travelEntered(hidden: Int(status.hiddenCount))
+        #endif
         travel.travelChanged(active: true)
         showToast(String(localized: "Travel Mode activé"))
         return status

@@ -23,5 +23,13 @@ struct OnePassShortcuts: AppShortcutsProvider {
             phrases: ["Verrouiller \(.applicationName)"],
             shortTitle: "Verrouiller Cleon",
             systemImageName: "lock")
+        #if os(iOS)
+        // Starts the Travel Mode trip's Live Activity path (HIG: one App Shortcut for it).
+        AppShortcut(
+            intent: EnterTravelModeIntent(),
+            phrases: ["Activer le Travel Mode avec \(.applicationName)"],
+            shortTitle: LocalizedStringResource("travel.intent.enter", table: "TravelActivity"),
+            systemImageName: "airplane")
+        #endif
     }
 }

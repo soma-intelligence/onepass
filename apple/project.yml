@@ -120,6 +120,10 @@ targets:
       # The Mac browsers, one list for the helper (FillKit) and this page's default excluded list.
       - path: FillKit/Sources/FillKit/KnownBrowsers.swift
         destinationFilters: [macOS]
+      # The Travel Mode Live Activity's buttons (`LiveActivityIntent`) run in the app: the same
+      # intents and their string table as the widget extension.
+      - path: Widgets/Shared
+        destinationFilters: [iOS]
     dependencies:
       - package: VaultKit
         product: VaultKit
@@ -245,6 +249,9 @@ targets:
         # CloudKit pushes: sync rounds, and the agent requests of the Mac (agent-ready spec 5.2).
         # The Push Notifications capability is `aps-environment` in the CloudKit entitlements.
         UIBackgroundModes: [remote-notification]
+        # The Travel Mode trip as a Live Activity (Lock Screen and Dynamic Island), started on the
+        # device from the planned trip; no push token.
+        NSSupportsLiveActivities: true
         # Deep links from the widgets and Controls (GlanceKit `OnePassLink`), and the verification
         # code links: declaring `otpauth` lists OnePass in Réglages > Codes de vérification >
         # "Configurer les codes dans" (`otpauth-migration` is the Google Authenticator export).
