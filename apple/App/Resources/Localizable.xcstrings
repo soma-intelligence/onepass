@@ -53173,6 +53173,54 @@
         }
       }
     },
+    "lock.approveOnWatch" : {
+      "comment" : "iPhone lock screen: the unlock request was sent to the Apple Watch; the password field stays usable.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bestätige auf deiner Apple Watch …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approve on your Apple Watch…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprueba en tu Apple Watch…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approuve sur ton Apple Watch…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approva sul tuo Apple Watch…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Apple Watch에서 승인해 주세요…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "请在你的 Apple Watch 上批准…"
+          }
+        }
+      }
+    },
     "lock.canTryAgain" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -117030,6 +117078,198 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "最近使用"
+          }
+        }
+      }
+    },
+    "settings.watchApproval" : {
+      "comment" : "iPhone Settings > Security: toggle for Watch tap to approve.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mit Apple Watch bestätigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approve with Apple Watch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprobar con el Apple Watch"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approuver avec l’Apple Watch"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approva con Apple Watch"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Apple Watch로 승인"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "使用 Apple Watch 批准"
+          }
+        }
+      }
+    },
+    "settings.watchApproval.footer" : {
+      "comment" : "iPhone Settings > Security: what Watch tap to approve does, under its toggle.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zum Entsperren von Cleon auf diesem iPhone zeigt deine Uhr die Anfrage, ein Tippen bestätigt sie. Lehnst du ab oder antwortest nicht, übernehmen Face ID oder dein Passwort. Karten, Bankkonten, Ausweise und Wiederherstellungsphrasen verlangen immer Face ID."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To unlock Cleon on this iPhone, your watch shows the request and one tap approves it. If you decline or don’t answer, Face ID or your password takes over. Cards, bank accounts, IDs and recovery phrases always ask for Face ID."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para desbloquear Cleon en este iPhone, tu reloj muestra la solicitud y un toque la aprueba. Si la rechazas o no respondes, se usa Face ID o tu contraseña. Las tarjetas, cuentas bancarias, documentos de identidad y frases de recuperación siempre piden Face ID."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour déverrouiller Cleon sur cet iPhone, ta montre affiche la demande et un toucher l’approuve. Si tu refuses ou ne réponds pas, Face ID ou ton mot de passe prend le relais. Les cartes, comptes bancaires, papiers d’identité et phrases de récupération demandent toujours Face ID."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per sbloccare Cleon su questo iPhone, l’orologio mostra la richiesta e un tocco la approva. Se rifiuti o non rispondi, subentrano Face ID o la password. Carte, conti bancari, documenti d’identità e frasi di recupero chiedono sempre Face ID."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 iPhone에서 Cleon을 잠금 해제하면 Watch에 요청이 표시되고 한 번 탭하면 승인돼요. 거부하거나 응답하지 않으면 Face ID 또는 암호를 사용해요. 카드, 은행 계좌, 신분증, 복구 문구는 항상 Face ID가 필요해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在此 iPhone 上解锁 Cleon 时，手表会显示请求，轻点一下即可批准。如果你拒绝或未回应，将改用面容 ID 或密码。银行卡、银行账户、身份证件和恢复短语始终需要面容 ID。"
+          }
+        }
+      }
+    },
+    "settings.watchApproval.needsWatchApp" : {
+      "comment" : "iPhone Settings > Security: the toggle is disabled until the Cleon app was opened once on the Apple Watch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Öffne Cleon einmal auf deiner Apple Watch, um mit der Uhr zu bestätigen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Cleon once on your Apple Watch to approve from the watch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Cleon una vez en tu Apple Watch para poder aprobar desde el reloj."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre Cleon une fois sur ton Apple Watch pour pouvoir approuver depuis la montre."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Cleon una volta su Apple Watch per approvare dall’orologio."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Watch에서 승인하려면 Apple Watch에서 Cleon을 한 번 열어 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 Apple Watch 上打开一次 Cleon，即可从手表批准。"
+          }
+        }
+      }
+    },
+    "settings.watchApproval.promptFooter" : {
+      "comment" : "iPhone Settings: master password prompt footer when turning Watch tap to approve on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Gib dein Master-Passwort ein und tippe dann auf deiner Uhr auf „Bestätigen“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter your master password, then tap Approve on your watch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce tu contraseña maestra y luego toca Aprobar en tu reloj."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisis ton mot de passe maître, puis touche Approuver sur ta montre."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci la password principale, poi tocca Approva sull’orologio."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "마스터 암호를 입력한 다음 Watch에서 승인을 탭해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "输入你的主密码，然后在手表上轻点“批准”。"
           }
         }
       }

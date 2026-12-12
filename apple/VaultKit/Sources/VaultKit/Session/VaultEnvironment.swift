@@ -145,7 +145,7 @@ public struct VaultEnvironment: Sendable {
         // Face ID, so the biometric unlock can be exercised there (never on a device).
         let keyring: any EnclaveKeyring = SimulatorBiometricKeyring(accessGroup: group)
         #else
-        let keyring = SecureEnclaveKeyring(accessGroup: group, allowWatch: settings.allowWatchUnlock)
+        let keyring = SecureEnclaveKeyring(accessGroup: group, allowWatch: { settings.allowWatchUnlock })
         #endif
         var environment = VaultEnvironment(
             databaseURL: databaseURL ?? container.databaseURL,

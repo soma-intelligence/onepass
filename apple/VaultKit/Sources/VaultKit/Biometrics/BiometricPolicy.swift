@@ -48,6 +48,9 @@ public enum PasswordReason: Sendable, Equatable {
     /// Biometry could not be verified this time (failed match, unknown boot, unknown error); the
     /// enrollment is kept.
     case unverified
+    /// macOS: the Apple Watch did not answer (not nearby, locked or off the wrist) and there is no
+    /// Touch ID to fall back on; the enrollment is kept.
+    case companionUnavailable
 
     /// French message for the unlock screen.
     public var message: String {
@@ -59,6 +62,7 @@ public enum PasswordReason: Sendable, Equatable {
         case .userChosePassword: String(localized: "vaultKit.enterMasterPassword", bundle: VaultKitStrings.bundle)
         case .lockedOut: String(localized: "biometrics.biometricsTemporarilyLockedEnter", bundle: VaultKitStrings.bundle)
         case .unverified: String(localized: "vaultKit.enterMasterPassword", bundle: VaultKitStrings.bundle)
+        case .companionUnavailable: String(localized: "biometrics.watchNotFound", bundle: VaultKitStrings.bundle)
         }
     }
 }

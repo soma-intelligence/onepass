@@ -15,14 +15,17 @@ final class FakeEnclaveKeyring: EnclaveKeyring {
     private let state = Mutex(State())
     let available: Bool
     let storesKeys: Bool
+    let paired: Bool
 
-    init(available: Bool = true, storesKeys: Bool = true) {
+    init(available: Bool = true, storesKeys: Bool = true, watchPaired: Bool = false) {
         self.available = available
         self.storesKeys = storesKeys
+        self.paired = watchPaired
     }
 
     var isAvailable: Bool { available }
     var canStoreKeys: Bool { storesKeys }
+    var watchPaired: Bool { paired }
 
     func invalidate() { state.withLock { $0.invalidated = true } }
     func failNextDecrypt(with error: EnclaveError) { state.withLock { $0.nextError = error } }

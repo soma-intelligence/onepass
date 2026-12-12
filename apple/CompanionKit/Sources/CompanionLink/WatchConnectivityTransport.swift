@@ -49,6 +49,21 @@ public final class WatchConnectivityTransport: CompanionTransport {
         session.transferUserInfo(m.dictionary)
     }
 
+    public func sendNow(_ m: CompanionMessage) {
+        guard let session, activated else {
+            pending.append(m)
+            return
+        }
+        guard session.isReachable else {
+            session.transferUserInfo(m.dictionary)
+            return
+        }
+        // Not reachable after all (the other app went away): queue it instead.
+        session.sendMessage(m.dictionary, replyHandler: nil) { _ in
+            WCSession.default.transferUserInfo(m.dictionary)
+        }
+    }
+
     private func handle(_ event: Relay.Event) {
         switch event {
         case .status(let newStatus, let isActivated):
@@ -117,6 +132,10 @@ private final class Relay: NSObject, WCSessionDelegate, Sendable {
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
         receive(userInfo)
+    }
+
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        receive(message)
     }
 
     #if os(iOS)
