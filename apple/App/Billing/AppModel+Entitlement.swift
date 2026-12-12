@@ -3,11 +3,13 @@ import GlanceKit
 import VaultKit
 
 extension AppModel {
-    /// What this app may unlock now: the store plan, the organisation seat, and whether this is a
-    /// store build (every other build has everything unlocked).
+    /// What this app may unlock now: the store plan (Soma One bought here included), the
+    /// organisation seat, Soma One bought in another app, and whether this is a store build (every
+    /// other build has everything unlocked).
     var entitlement: Entitlement {
         Entitlement.resolve(
-            storeTier: store.storeTier, org: orgStanding, storeBuild: CleonProduct.isStoreBuild)
+            storeTier: store.storeTier, org: orgStanding, somaOne: somaOneAccount.grantsSomaOne,
+            storeBuild: CleonProduct.isStoreBuild)
     }
 
     /// Whether the plan can be trusted to switch things off: the store finished its first check this
