@@ -6,6 +6,7 @@
 #![deny(unsafe_code)]
 
 mod accounts;
+mod agent_policy;
 mod archive;
 mod autofill;
 mod bridge;
@@ -56,6 +57,7 @@ use onepass_core::totp;
 use zeroize::Zeroizing;
 
 pub use accounts::*;
+pub use agent_policy::*;
 pub use archive::*;
 pub use autofill::registrable_domain;
 pub use bridge::*;

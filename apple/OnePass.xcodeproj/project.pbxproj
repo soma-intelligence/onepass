@@ -301,6 +301,7 @@
 		D2F831CB6B3AF0F1C4903AC6 /* CandidateListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8640F0C29B5F0B1D165E88F7 /* CandidateListView.swift */; };
 		D35C6AC2BAD5E6311803E2F8 /* EditorHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96B4CC034C3AE3131FB403A0 /* EditorHeader.swift */; };
 		D4D9636228551213605D2F99 /* PassportScanModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDA85AFA08E05EC86B1C9684 /* PassportScanModel.swift */; };
+		D500F2D7A112FFC7E4985AAB /* AgentPolicySection.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA23D090F6585B77D90D5FE7 /* AgentPolicySection.swift */; };
 		D5C5B1A5817808ED47A986E0 /* Commands.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0DD3EFE43A5A24EBBA6F716 /* Commands.swift */; };
 		D60EF86E9F32C7956CE0405A /* UpdateKit in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = 2E4420EF75378FA3F99DE790 /* UpdateKit */; };
 		D61F8F4E86F33CC8B8CA8DC3 /* WifiAutoController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00BC03949B08CD6FDA2A46D1 /* WifiAutoController.swift */; };
@@ -806,6 +807,7 @@
 		D838BBE555FF15937D141DE6 /* SiteSetupBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteSetupBanner.swift; sourceTree = "<group>"; };
 		D8FA3E9BC65D3B546BAAE33A /* TextInsertionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextInsertionView.swift; sourceTree = "<group>"; };
 		D93279993588E6596ACA28A1 /* CompanionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionCoordinator.swift; sourceTree = "<group>"; };
+		DA23D090F6585B77D90D5FE7 /* AgentPolicySection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentPolicySection.swift; sourceTree = "<group>"; };
 		DA59281B681069BA80A59493 /* Snapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Snapshot.swift; sourceTree = "<group>"; };
 		DAABECC4D15FF57A4F3ABA49 /* MenuFieldEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuFieldEditor.swift; sourceTree = "<group>"; };
 		DBB7CFFC13A520CD1D6A54B6 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -1715,6 +1717,7 @@
 				62D4DDCD9735058F9697F671 /* FieldEditors */,
 				5979D283AD9B5116090CBA97 /* AddOtpSheet.swift */,
 				218BF8191B2971D4ABBF3136 /* AddPasskeyRow.swift */,
+				DA23D090F6585B77D90D5FE7 /* AgentPolicySection.swift */,
 				8FBBE8F365EF0606BCF09DC6 /* AttachmentsSection.swift */,
 				F7347C36F3EBEC57C4780E87 /* FieldValueView.swift */,
 				A3F2B5C4E147CBDF5F09CD14 /* GeneratorSheet.swift */,
@@ -2574,6 +2577,7 @@
 				9134B8DC3B113088C8113371 /* AddOtpSheet.swift in Sources */,
 				7465E409D50F89C2A535D645 /* AddPasskeyRow.swift in Sources */,
 				9D7B0465F8F84A1BC0F77CAA /* AddressEditor.swift in Sources */,
+				D500F2D7A112FFC7E4985AAB /* AgentPolicySection.swift in Sources */,
 				AC97612BBB4918DE3AF1B3FE /* AgentRequestView.swift in Sources */,
 				52C192C812404DCFD1D8B09B /* AgentsSection.swift in Sources */,
 				88855E27AFF53DF2C4EA1589 /* AgentsSettings.swift in Sources */,

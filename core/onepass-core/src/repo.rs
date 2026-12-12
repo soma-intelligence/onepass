@@ -78,6 +78,7 @@ use crate::{Error, Id, IntegrityError, Result};
 /// The client a key use inside the app names (`record_app_use`).
 const APP_CLIENT: &str = "OnePass";
 
+mod agent_policy;
 mod attachments;
 mod autofill_history;
 pub mod custom_icon;
@@ -2620,6 +2621,73 @@ mod tests {
         // Unless the caller saw a newer use elsewhere (another vault).
         let t30 = t0 + min(30);
         assert!(repo.record_usage(&v, a.id, u(t30), t30, true, "").unwrap());
+    }
+
+    #[test]
+    fn agent_policy_set_clear_and_revoke() {
+        use crate::model::{AgentPolicy, AgentPolicySlot, AgentTool};
+        let (mut repo, v) = fresh(MemoryStore::new());
+        let a = login(&v, "stripe");
+        repo.save_item(&v, a.clone()).unwrap();
+        let t1 = a.updated_at + time::Duration::minutes(1);
+        let p = AgentPolicy {
+            every_use: true,
+            tools: vec![AgentTool::RunWithSecrets],
+            ..AgentPolicy::default()
+        };
+        repo.set_agent_policy(&v, a.id, Some(p.clone()), t1)
+            .unwrap();
+        let stored = repo.items(&v).unwrap().remove(0);
+        let got = stored.agent_policy.policy().unwrap();
+        assert!(got.every_use);
+        assert_eq!(got.updated_at, t1);
+        assert_eq!(stored.updated_at, t1);
+        // A policy that would need fixing is refused.
+        let bad = AgentPolicy {
+            grant_ttl_secs: Some(5),
+            ..AgentPolicy::default()
+        };
+        assert!(matches!(
+            repo.set_agent_policy(&v, a.id, Some(bad), t1),
+            Err(Error::InvalidFormat(_))
+        ));
+        let messy = AgentPolicy {
+            hosts: vec!["GitHub.com".into()],
+            ..AgentPolicy::default()
+        };
+        assert!(repo.set_agent_policy(&v, a.id, Some(messy), t1).is_err());
+        // Revoke, then clear: the revocation stays on record.
+        let t2 = t1 + time::Duration::minutes(1);
+        repo.revoke_agent_access(&v, a.id, t2).unwrap();
+        let t3 = t2 + time::Duration::minutes(1);
+        repo.set_agent_policy(&v, a.id, Some(p), t3).unwrap();
+        let stored = repo.items(&v).unwrap().remove(0);
+        assert_eq!(stored.agent_policy.policy().unwrap().revoked_at, Some(t2));
+        repo.set_agent_policy(&v, a.id, None, t3).unwrap();
+        let stored = repo.items(&v).unwrap().remove(0);
+        let left = stored.agent_policy.policy().unwrap();
+        assert!(!left.every_use && left.tools.is_empty());
+        assert_eq!(left.revoked_at, Some(t2));
+        // Never revoked: clearing leaves no policy at all.
+        let b = login(&v, "other");
+        repo.save_item(&v, b.clone()).unwrap();
+        repo.set_agent_policy(&v, b.id, None, t3).unwrap();
+        let b = repo
+            .items(&v)
+            .unwrap()
+            .into_iter()
+            .find(|i| i.id == b.id)
+            .unwrap();
+        assert_eq!(b.agent_policy, AgentPolicySlot::None);
+        // An unreadable policy cannot be revoked by this build.
+        let mut c = login(&v, "newer");
+        c.agent_policy = AgentPolicySlot::Unreadable(vec![1, 2]);
+        repo.save_item(&v, c.clone()).unwrap();
+        assert!(repo.revoke_agent_access(&v, c.id, t3).is_err());
+        assert!(matches!(
+            repo.revoke_agent_access(&v, Id::new(), t3),
+            Err(Error::NotFound)
+        ));
     }
 
     #[test]

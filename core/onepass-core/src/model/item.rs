@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use time::{Date, OffsetDateTime};
 
 use crate::id::Id;
+use crate::model::agent_policy::AgentPolicySlot;
 use crate::model::events::ItemEvent;
 use crate::model::field::{AttachmentRef, Field, FieldValue, PasswordHistoryEntry, Section};
 use crate::model::key_use::KeyUseTrailer;
@@ -137,6 +138,10 @@ pub struct Item {
     /// in the serde form: the MCP and the CLI never see it.
     #[serde(skip)]
     pub key_uses: KeyUseTrailer,
+    /// Agent policy (see `model::agent_policy`). Sealed in a fourth
+    /// trailer, never in the serde form: the MCP and the CLI never see it.
+    #[serde(skip)]
+    pub agent_policy: AgentPolicySlot,
 }
 
 impl Item {
@@ -323,6 +328,7 @@ mod tests {
             usage: vec![],
             usage_forgotten: vec![],
             key_uses: KeyUseTrailer::default(),
+            agent_policy: AgentPolicySlot::None,
         }
     }
 
