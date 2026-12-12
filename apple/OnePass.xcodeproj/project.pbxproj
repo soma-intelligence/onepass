@@ -81,9 +81,9 @@
 		291F8E1E5A64CAF3599FA6B0 /* SavePasswordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28F8B7B44189B3BB3D964112 /* SavePasswordView.swift */; };
 		29FC439915D5B752F395D5E2 /* ItemsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF8989DA7AFD037445B1CA6 /* ItemsTab.swift */; };
 		2B1BBAECB321995DB008EC26 /* OnePassCore in Frameworks */ = {isa = PBXBuildFile; productRef = 23F4FBA38D96B6FDEC49A944 /* OnePassCore */; };
+		2B740D0EEB211F9D4DBA73FF /* DocumentReminderScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEA82A154C720FD93A58D638 /* DocumentReminderScheduler.swift */; };
 		2CEEE9E361F8A177DBB2CF53 /* TravelActivity.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 564AB3EC8499EFC1FEBEEF22 /* TravelActivity.xcstrings */; platformFilters = (ios, ); };
 		2D4BA77FD41F69264238D568 /* TravelActivity.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 564AB3EC8499EFC1FEBEEF22 /* TravelActivity.xcstrings */; };
-		2B740D0EEB211F9D4DBA73FF /* DocumentReminderScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEA82A154C720FD93A58D638 /* DocumentReminderScheduler.swift */; };
 		2D6A4275912F83F19E16AA05 /* CryptoSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AAC5B8D38B4E80005624A80 /* CryptoSettingsView.swift */; };
 		2E2A86CDE42259837AD6756F /* KitShareController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95190D978CCD258D8EDDE9FB /* KitShareController.swift */; };
 		30639B152BCCC02C0F584FC3 /* PresentDocumentIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6174B4C815FA4D9DA572809 /* PresentDocumentIntent.swift */; };
@@ -145,8 +145,8 @@
 		5F4B28891DDA2D01DE8EEEAF /* OpenAndSignInUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0A6F20B1C5A245D948C3C8 /* OpenAndSignInUITests.swift */; };
 		60787E11A37E59DDCDBCC1A4 /* RXWallpaperSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 063D005E39A84279670853E7 /* RXWallpaperSettings.swift */; };
 		608A23FFF1AF64C0A8871372 /* PrivacyShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCDA2384BE1D7375EE1EABFA /* PrivacyShield.swift */; };
-		60D3E85A2220C15AB50A2EA8 /* PrivacyModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFC85CC0990FE203B9525441 /* PrivacyModel.swift */; };
 		60ADA4867423C549B1BC9174 /* EmergencySheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9BD98540B829A7F5F3A8F59 /* EmergencySheetView.swift */; };
+		60D3E85A2220C15AB50A2EA8 /* PrivacyModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFC85CC0990FE203B9525441 /* PrivacyModel.swift */; };
 		6152162EB5A9365200634C97 /* VaultKit in Frameworks */ = {isa = PBXBuildFile; productRef = 34E15535E75AEAA562AE1539 /* VaultKit */; };
 		617BF2E4E2967696A7447CC3 /* CleonStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 739F33A20EA4D7BE518D9B30 /* CleonStore.swift */; };
 		61DBC2193C4956098FF9B60B /* CopyTotpIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52A88DEF8B8258DC7244DA0F /* CopyTotpIntent.swift */; };
@@ -194,8 +194,8 @@
 		88252B461F361E3E77E3BC1A /* SyncSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E7C87AC5BA6F2B579609522 /* SyncSettings.swift */; };
 		88855E27AFF53DF2C4EA1589 /* AgentsSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A148525A5253544CE1AB8D /* AgentsSettings.swift */; };
 		8B6690A39AC908F73D53ED5C /* CryptoReceiveSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B93AA639B4849F20B357AE9 /* CryptoReceiveSheet.swift */; };
-		8D68026B30C2595903E55A88 /* TravelActivityIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A450604B499FCD4168D7C63 /* TravelActivityIntents.swift */; };
 		8D06CD932755EE2046E889F4 /* OrgSsoSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CBBF1483C17C88FD7285B04 /* OrgSsoSettingsView.swift */; };
+		8D68026B30C2595903E55A88 /* TravelActivityIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A450604B499FCD4168D7C63 /* TravelActivityIntents.swift */; };
 		8DA415577E16E2A2EC1F29F0 /* VaultEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 530DC4BC2A94EFF67DD9F0EF /* VaultEditorView.swift */; };
 		8E58D5C9CA425543DB6FB41B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A655F824DD0D172750F0A12C /* PrivacyInfo.xcprivacy */; };
 		8E5D3E3040D82CCEA923B8DC /* PrivacyEntryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 338A8CA1F99F8D2357AC64A1 /* PrivacyEntryCard.swift */; };
@@ -270,8 +270,8 @@
 		B7F3697E193B5FBC9512F6E7 /* RXMacHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CEA79CED5F78AD09D00E380 /* RXMacHome.swift */; };
 		B847A67A6921D12461A050AB /* SafariSetupViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8660811BB0E8E7EE7B9DD2 /* SafariSetupViews.swift */; };
 		B8709E566BBE53A40DDE4763 /* RXPlanCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B79F08E95717C5125860AB62 /* RXPlanCard.swift */; };
-		BB348B4B781791A9CE162A76 /* TravelLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70CEA52E3D81349480D2E599 /* TravelLiveActivity.swift */; };
 		B979925B5E376DD4E82C5841 /* WatchApprovalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 400A48F7C62CC3F1B5BFC0BD /* WatchApprovalView.swift */; };
+		BB348B4B781791A9CE162A76 /* TravelLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70CEA52E3D81349480D2E599 /* TravelLiveActivity.swift */; };
 		BB3901D1319A800CA20F27D9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 29816FC64123CECF0063156E /* PrivacyInfo.xcprivacy */; };
 		BBC3E1A185D560E13A3A4E45 /* MacSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C8FD690F6204EA4A4831C18 /* MacSettingsUITests.swift */; };
 		BBD33D1A14745D3CC8C23455 /* CryptoCoinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F98AB73D4EBAF2F2ABEB4135 /* CryptoCoinView.swift */; };
@@ -2656,9 +2656,9 @@
 				9134B8DC3B113088C8113371 /* AddOtpSheet.swift in Sources */,
 				7465E409D50F89C2A535D645 /* AddPasskeyRow.swift in Sources */,
 				9D7B0465F8F84A1BC0F77CAA /* AddressEditor.swift in Sources */,
-				D500F2D7A112FFC7E4985AAB /* AgentPolicySection.swift in Sources */,
 				FD4D5B8A7463F16A91A8C7E7 /* AgentAppsSection.swift in Sources */,
 				F389840A9A8E4511C258EA8C /* AgentPage.swift in Sources */,
+				D500F2D7A112FFC7E4985AAB /* AgentPolicySection.swift in Sources */,
 				AC97612BBB4918DE3AF1B3FE /* AgentRequestView.swift in Sources */,
 				52C192C812404DCFD1D8B09B /* AgentsSection.swift in Sources */,
 				88855E27AFF53DF2C4EA1589 /* AgentsSettings.swift in Sources */,
@@ -2802,6 +2802,7 @@
 				B19D7967A80446677BDC9032 /* PhoneTabsView.swift in Sources */,
 				64E8F291D87F02C5E285A5E0 /* PlanSteps.swift in Sources */,
 				B1CD82ADF579C501345C82CA /* PlanSummary.swift in Sources */,
+				30639B152BCCC02C0F584FC3 /* PresentDocumentIntent.swift in Sources */,
 				8F32459F5180B22643690993 /* PrivacyEmailSheet.swift in Sources */,
 				8E5D3E3040D82CCEA923B8DC /* PrivacyEntryCard.swift in Sources */,
 				38FD2C2AF47B1600983E3DF7 /* PrivacyLetterSheet.swift in Sources */,
@@ -2809,7 +2810,6 @@
 				F3453E58822CB474F5C394E9 /* PrivacyMandateText.swift in Sources */,
 				60D3E85A2220C15AB50A2EA8 /* PrivacyModel.swift in Sources */,
 				498735812C3A08251A1689CD /* PrivacyPage.swift in Sources */,
-				30639B152BCCC02C0F584FC3 /* PresentDocumentIntent.swift in Sources */,
 				608A23FFF1AF64C0A8871372 /* PrivacyShield.swift in Sources */,
 				40E80294CFC9BF9009C94460 /* ProBadge.swift in Sources */,
 				94491E81698A1932ECDC7719 /* ProGate.swift in Sources */,
