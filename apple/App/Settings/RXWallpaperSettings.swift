@@ -9,16 +9,15 @@ import AppKit
 import SwiftUI
 
 #if os(iOS) || os(macOS)
-/// The wallpaper behind the Accueil hero: the default art (Soma Brume, which follows the
-/// appearance), one of the bundled pictures (`Assets.xcassets/Wallpapers`) or a photo the user
+/// The wallpaper behind the Accueil hero: the default art (Landscape 5, a misty lake, since
+/// 2026-12-11), one of the bundled pictures (`Assets.xcassets/Wallpapers`) or a photo the user
 /// imported (iPhone and iPad). The choice is one string in the browse defaults, so every stored
 /// name stays valid across releases: "auto", "upload" and "wp-<theme>-<n>[-noir|-clair]".
 /// The Mac has no default art nor imported photo: nothing stored, or either of them, is Lava 3.
 @MainActor
 enum RXWallpaper {
     static let storageKey = "rx.home.wallpaper"
-    /// The default art, which follows the appearance. Since 2026-11-25 it is Soma Brume
-    /// (`wp-soma-1`): the former near black art (`RXHero.home`) read as too heavy behind the hero.
+    /// The default art (`automaticArt`): Landscape 5 since 2026-12-11, Soma Brume before.
     static let automatic = "auto"
     /// What the hero shows when nothing is stored: the default art on iPhone and iPad, Lava 3 (a
     /// warm one) on the Mac.
@@ -33,8 +32,9 @@ enum RXWallpaper {
     /// Whether the wallpaper drifts (`RXLiveWallpaper`), on Accueil and the lock screen. On by default.
     static let liveKey = "rx.home.wallpaper.live"
 
-    /// The picture behind "auto": the first Soma wallpaper.
-    static let automaticArt = "wp-soma-1"
+    /// The picture behind "auto": since 2026-12-11 the misty lake of the Landscape series (owner
+    /// choice; Soma Brume, its former art, stays in the Soma group).
+    static let automaticArt = "wp-landscape-5"
 
     /// The default wallpaper of the platform, free on every plan; any other one is Pro.
     static func isDefault(_ name: String) -> Bool {
@@ -89,14 +89,15 @@ enum RXWallpaper {
         "silk", "lava", "glass", "lights", "horizon", "velvet", "metal", "particles",
     ].map { Category(id: $0, count: 6) }
     /// Photographs, grouped as "Photos" on iPhone.
-    static let photoThemes: [Category] = [Category(id: "landscape", count: 6)]
+    static let photoThemes: [Category] = [Category(id: "landscape", count: 10)]
 
     /// Every theme, in chip order on the Mac.
     static let categories: [Category] = [soma] + gradientThemes + photoThemes
 
     /// The group a stored name belongs to, so the picker opens where the choice is.
     static func group(of name: String) -> Group {
-        if name == automatic || name.hasPrefix("wp-soma-") { return .soma }
+        if name == automatic { return .photos }
+        if name.hasPrefix("wp-soma-") { return .soma }
         if name == uploaded { return .mine }
         let base = baseName(name)
         if photoThemes.contains(where: { $0.names.contains(base) }) { return .photos }
@@ -108,7 +109,9 @@ enum RXWallpaper {
     /// (generate.py's manifest, `isLight`).
     static let lightNames: Set<String> = [
         "wp-metal-2", "wp-metal-3", "wp-velvet-1", "wp-velvet-2", "wp-velvet-3", "wp-glass-1", "wp-glass-2", "wp-glass-3", "wp-glass-4", "wp-glass-5", "wp-glass-6",
-        "wp-landscape-1", "wp-landscape-3", "wp-landscape-5", "wp-landscape-1-noir", "wp-landscape-3-noir",
+        // The Landscape series of 2026-12-11 (generate.py manifest, top half brighter than 0.55).
+        "wp-landscape-2", "wp-landscape-3", "wp-landscape-4", "wp-landscape-6", "wp-landscape-8", "wp-landscape-10",
+        "wp-landscape-2-noir", "wp-landscape-3-noir", "wp-landscape-6-noir", "wp-landscape-8-noir", "wp-landscape-10-noir",
     ]
 
     /// What the hero shows for the stored choice: the picture, and whether its words go dark.
@@ -130,7 +133,7 @@ enum RXWallpaper {
             return Resolved(image: Image(uiImage: photo), isLight: AppModel.browseDefaults.bool(forKey: uploadLightKey), flows: false)
         }
         if id == automatic, isBundled(automaticArt) {
-            return Resolved(image: Image(automaticArt), isLight: colorScheme == .light)
+            return resolve(automaticArt, colorScheme: colorScheme)
         }
         #endif
         if id.hasPrefix("wp-"), isBundled(id) {
@@ -577,13 +580,11 @@ struct RXWallpaperPicker: View {
 
     // MARK: Tiles
 
-    /// Soma: the default art (Brume, stored as "auto" as before) then the five others. Each
-    /// carries its own light and dark picture, hence no tone control here.
+    /// Soma: the six Soma pictures (Brume was the default art until 2026-12-11). Each carries its
+    /// own light and dark picture, hence no tone control here.
     @ViewBuilder private var somaTiles: some View {
-        let selected = selection == RXWallpaper.automaticArt ? RXWallpaper.automatic : selection
         ForEach(Array(RXWallpaper.soma.names.enumerated()), id: \.offset) { index, name in
-            let id = index == 0 ? RXWallpaper.automatic : name
-            tile(id: id, isSelected: selected == id, image: Image(RXWallpaper.thumbnail(name)),
+            tile(id: name, isSelected: selection == name, image: Image(RXWallpaper.thumbnail(name)),
                  label: Text(LocalizedStringKey("rx.wallpaper.soma." + String(index + 1))), showsCaption: true)
         }
     }
@@ -593,7 +594,9 @@ struct RXWallpaperPicker: View {
             let suffix = category.hasTones ? tone.suffix : ""
             ForEach(Array(category.names.enumerated()), id: \.offset) { index, base in
                 let name = base + suffix
-                tile(id: name, isSelected: selection == name, image: Image(RXWallpaper.thumbnail(name)),
+                // "auto" is the default art: its tile is the one selected while nothing else was chosen.
+                let isDefaultArt = selection == RXWallpaper.automatic && name == RXWallpaper.automaticArt
+                tile(id: name, isSelected: selection == name || isDefaultArt, image: Image(RXWallpaper.thumbnail(name)),
                      label: Text(category.title) + Text(verbatim: " \(index + 1)"), showsCaption: false)
             }
         }
