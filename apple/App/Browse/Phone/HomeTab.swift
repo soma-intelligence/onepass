@@ -1,3 +1,4 @@
+import DesignBridgeKit
 import DesignKit
 import SwiftUI
 #if os(iOS)
@@ -119,11 +120,14 @@ struct HomeTab: View {
         .toolbar {
             if rxDesign {
                 // RX: only the account menu. A new item is the hero's first quick action
-                // (D-HOME-ACTIONS). As a bar item it stays pinned above the header fade, where a
-                // copy drawn in the hero washed out then jumped. On the trailing edge, across from
-                // the large title (owner pick 2026-12-02, layout 2 "Titre en ligne").
-                ToolbarItem(placement: .topBarTrailing) {
-                    AccountMenu()
+                // (D-HOME-ACTIONS). It sits in the bar's large title row, on the trailing edge
+                // across from "Accueil" (owner pick 2026-12-02, layout 2 "Titre en ligne"), so
+                // the two share one centre line (issue #46: as a top bar item the avatar sat in
+                // the row above the title). It stays a bar item, never a copy drawn in the hero,
+                // which washed out under the header fade then jumped. Scrolled, the row folds
+                // away and the inline title "Accueil" (`navigationTitle`) takes its place.
+                ToolbarItem(placement: .largeTitle) {
+                    RXHomeTitleRow()
                 }
                 .sharedBackgroundVisibility(.hidden)
             } else {
@@ -274,6 +278,40 @@ struct HomeTab: View {
         }
         .frame(maxWidth: .infinity)
         .background(PhoneBackground())
+    }
+}
+
+/// RX Accueil: the bar's large title row, "Accueil" on the leading edge and the account menu on
+/// the trailing edge, both on one centre line (issue #46). The title keeps one line and shrinks a
+/// little before it would wrap; at accessibility text sizes it moves under the avatar so it keeps
+/// the full width, as the Watchtower header does.
+private struct RXHomeTitleRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Theme.RX.Space.s) {
+                HStack {
+                    Spacer(minLength: 0)
+                    AccountMenu()
+                }
+                title
+            }
+        } else {
+            HStack(alignment: .center, spacing: Theme.RX.Space.m) {
+                title
+                Spacer(minLength: Theme.RX.Space.s)
+                AccountMenu()
+            }
+        }
+    }
+
+    private var title: some View {
+        Text("Accueil")
+            .rxFont(.largeTitle)
+            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+            .dbText(maxLines: 1, minimumScale: 0.7)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
