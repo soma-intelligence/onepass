@@ -117,4 +117,4 @@
 - OP-45 P1 Règle d'usage par secret pour les agents IA (durée, portée, approbation, journal)
   Reste : Commits et PR #32 sous l'ancien ID OP-38 (ID réutilisé ailleurs). Fusionné dans main le 2026-12-11 (consolidation). Liste des agents appairés Mac seulement. À vérifier sur appareil iPhone et iPad.
 - OP-53 P2 Accueil : titre et avatar sur la même ligne (issue #46) `done:2026-12-16`
-  Reste : commit non fait (HomeTab.swift et BOARD.md à commiter seuls). Tailles d'accessibilité AX1 à AX5 et iPhone à encoche non testés.
+  Reste : tailles d'accessibilité AX1 à AX5 et iPhone à encoche non testés.
