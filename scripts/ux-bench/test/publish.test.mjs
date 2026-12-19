@@ -29,7 +29,7 @@ function setup(findings) {
 }
 
 // Fake exec: records every call and serves canned output for git and gh.
-function fake({ issues = [], authFails = false, failCreateAt = null } = {}) {
+function fake({ issues = [], authFails = false, failCreateAt = null, parent = null } = {}) {
   const calls = [];
   let creates = 0;
   const exec = (cmd, args = [], opts = {}) => {
@@ -47,7 +47,8 @@ function fake({ issues = [], authFails = false, failCreateAt = null } = {}) {
       if (a.includes("issue comment")) return "";
     }
     if (cmd === "git") {
-      if (args[0] === "rev-parse") throw new Error("no origin/ux-bench-assets");
+      if (args[0] === "rev-parse" && args[1] === "--show-toplevel") return "/repo\n";
+      if (args[0] === "rev-parse") { if (parent) return parent + "\n"; throw new Error("no origin/ux-bench-assets"); }
       if (args[0] === "hash-object") return "blob1\n";
       if (args[0] === "write-tree") return "tree1\n";
       if (args[0] === "commit-tree") return "c0ffee1234567890\n";
@@ -71,8 +72,9 @@ test("dry run creates nothing", async () => {
 });
 
 test("security findings never reach gh", async () => {
-  const dir = setup([mk(), mk({ category: "security", title: "Leak of things", element: "rx.x" }),
-    mk({ title: "Token shown in plain text", element: "rx.y" })]);
+  const dir = setup([mk(), mk({ category: "security", title: "Leak of things", element: "rx.x", evidence: ["shots/sec.png"] }),
+    mk({ title: "Token shown in plain text", element: "rx.y", evidence: ["shots/sec.png"] })]);
+  copyFileSync(png, path.join(dir, "shots", "sec.png"));
   const f = fake();
   assert.equal(await run(["--run", dir], { exec: f.exec }), 0);
   const sec = readFileSync(path.join(dir, "security.md"), "utf8");
@@ -150,4 +152,77 @@ test("assets pushed on temp index, never touching HEAD", async () => {
   assert.ok(git.filter((c) => ["read-tree", "update-index", "write-tree"].includes(c.args[0])).every((c) => c.env?.GIT_INDEX_FILE));
   assert.ok(!git.some((c) => ["checkout", "switch", "reset", "add", "commit"].includes(c.args[0])));
   assert.ok(existsSync(path.join(dir, "report.md")));
+});
+
+test("evidence shared with a security finding is never pushed or linked", async () => {
+  const dir = setup([
+    mk({ category: "security", title: "Leak of things", element: "rx.x", evidence: ["shots/shared.png"] }),
+    mk({ evidence: ["shots/shared.png", "shots/ok.png"] }),
+  ]);
+  copyFileSync(png, path.join(dir, "shots", "shared.png"));
+  const f = fake();
+  assert.equal(await run(["--run", dir], { exec: f.exec }), 0);
+  assert.ok(!JSON.stringify(f.calls.map((c) => c.args)).includes("shared.png"));
+  assert.match(readFileSync(path.join(dir, "report.md"), "utf8"), /shared with a security finding/);
+  assert.equal(f.gh("issue create").length, 1);
+});
+
+test("invalid security finding goes to security.md", async () => {
+  const dir = setup([mk(), { category: "security", title: "Half-formed leak" }]);
+  const f = fake();
+  await run(["--run", dir], { exec: f.exec });
+  assert.match(readFileSync(path.join(dir, "security.md"), "utf8"), /Half-formed leak[\s\S]*invalid/);
+  assert.ok(!JSON.stringify(f.calls.map((c) => c.args)).includes("Half-formed"));
+});
+
+test("labels carry fixed color and description", async () => {
+  const dir = setup([mk()]);
+  const f = fake();
+  await run(["--run", dir], { exec: f.exec });
+  const l = f.gh("label create").map((c) => c.args.join(" "));
+  assert.ok(l.some((a) => a.includes("ux-bench") && a.includes("--color 5319E7") && a.includes("Found by the Cleon UX bench")));
+  assert.ok(l.some((a) => a.includes("regression") && a.includes("--color B60205") && a.includes("Came back after being closed")));
+});
+
+test("skipped findings push no assets", async () => {
+  const f0 = mk();
+  const dir = setup([f0]);
+  const body = `<!-- ux-bench:fp=${fingerprint(f0)} run=old --> abc1234 ios P3`;
+  const f = fake({ issues: [{ number: 3, state: "OPEN", body, comments: [] }] });
+  assert.equal(await run(["--run", dir], { exec: f.exec }), 0);
+  assert.equal(f.calls.filter((c) => c.cmd === "git").length, 0);
+  assert.equal(f.gh("issue create").length + f.gh("issue comment").length, 0);
+});
+
+test("asset path keeps the relative evidence path; comment url is built", async () => {
+  const f0 = mk({ evidence: ["shots/ok.png", "grid/ok.png"] });
+  const dir = setup([f0]);
+  mkdirSync(path.join(dir, "grid"));
+  copyFileSync(png, path.join(dir, "grid", "ok.png"));
+  const fp = fingerprint(f0);
+  const f = fake({ parent: "parentsha", issues: [{ number: 9, state: "OPEN", body: `ux-bench:fp=${fp}`, comments: [] }] });
+  assert.equal(await run(["--run", dir], { exec: f.exec }), 0);
+  const git = f.calls.filter((c) => c.cmd === "git");
+  const idx = git.filter((c) => c.args[0] === "update-index").map((c) => c.args[3]);
+  assert.ok(idx.some((a) => a.endsWith(`2026-12-19/${fp}/shots/ok.png`)) && idx.some((a) => a.endsWith(`2026-12-19/${fp}/grid/ok.png`)));
+  assert.ok(git.some((c) => c.args[0] === "read-tree" && c.args[1] === "parentsha" && c.env?.GIT_INDEX_FILE));
+  assert.ok(git.some((c) => c.args[0] === "commit-tree" && c.args.join(" ").includes("-p parentsha")));
+  assert.ok(git.filter((c) => c.args[0] !== "rev-parse" || c.args[1] !== "--show-toplevel").length > 0);
+  const pub = JSON.parse(readFileSync(path.join(dir, "published.json"), "utf8"));
+  assert.equal(pub[0].url, "https://github.com/soma-intelligence/onepass/issues/9");
+});
+
+test("malformed to-publish.json exits 1", async () => {
+  const dir = setup([]);
+  writeFileSync(path.join(dir, "to-publish.json"), "{nope");
+  assert.equal(await run(["--run", dir], { exec: fake().exec, log: () => {} }), 1);
+});
+
+test("grid table in report.md, or grid: none", async () => {
+  const dir = setup([]);
+  await run(["--run", dir, "--dry-run"], { exec: fake().exec });
+  assert.match(readFileSync(path.join(dir, "report.md"), "utf8"), /grid: none/);
+  writeFileSync(path.join(dir, "grid.json"), JSON.stringify({ screens: [{ platform: "ios", screen: "home", scores: { U1: 2, U2: 1, S7: 1 } }] }));
+  await run(["--run", dir, "--dry-run"], { exec: fake().exec });
+  assert.match(readFileSync(path.join(dir, "report.md"), "utf8"), /\| ios \| home \| 4 \| U2, S7 \|/);
 });

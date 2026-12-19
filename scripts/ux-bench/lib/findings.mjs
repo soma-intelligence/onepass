@@ -68,19 +68,45 @@ const SECURITY_RE = new RegExp(
 
 export function isSecurity(f) {
   if (f.category === "security") return true;
-  return SECURITY_RE.test(`${f.title ?? ""}\n${f.observed ?? ""}`);
+  const text = [f.title, f.observed, f.expected, Array.isArray(f.steps) ? f.steps.join("\n") : f.steps, f.intent]
+    .filter((v) => typeof v === "string")
+    .join("\n");
+  return SECURITY_RE.test(text);
 }
 
 const VIDEO_RE = /\.(mp4|mov)(#t=[\d.]+)?$/i;
 const isVideo = (e) => VIDEO_RE.test(e);
-const isPng = (e) => e.toLowerCase().endsWith(".png");
+export const isPng = (e) => typeof e === "string" && e.toLowerCase().endsWith(".png");
+
+// Single place that maps an evidence entry to a file confined to runDir.
+// Returns { abs, rel } (rel is posix, relative to runDir) or null when the
+// entry is absolute or escapes runDir.
+export function resolveEvidence(runDir, e) {
+  if (typeof e !== "string" || path.isAbsolute(e)) return null;
+  const root = path.resolve(runDir);
+  const abs = path.resolve(root, e);
+  const rel = path.relative(root, abs);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return null;
+  return { abs, rel: rel.split(path.sep).join("/") };
+}
 
 export function checkEvidence(f, runDir) {
   for (const e of f.evidence ?? []) {
     if (isVideo(e)) continue;
-    if (!existsSync(path.join(runDir, e))) return `evidence file missing: ${e}`;
+    const r = resolveEvidence(runDir, e);
+    if (!r) return `evidence path outside run dir or absolute: ${e}`;
+    if (!existsSync(r.abs)) return `evidence file missing: ${e}`;
   }
   return null;
+}
+
+// Markdown image lines for the png evidence of a finding, pinned under assetBase.
+export function imageLines(f, assetBase) {
+  const fp = fingerprint(f);
+  return f.evidence.filter(isPng).map((e) => {
+    const rel = path.posix.normalize(e.split(path.sep).join("/"));
+    return `![${path.basename(rel)}](${assetBase}/${fp}/${rel})`;
+  });
 }
 
 export function categoryLabels(category) {
@@ -94,11 +120,9 @@ export function renderIssue(f, ctx) {
   const fp = fingerprint(f);
   const labels = ["ux-bench", ...categoryLabels(f.category)];
   if (ctx.regressionOf) labels.push("regression");
-  const evidence = f.evidence.map((e) => {
-    if (isVideo(e)) return `- ${e}`;
-    const name = path.basename(e);
-    return `![${name}](${ctx.assetBase}/${fp}/${name})`;
-  });
+  const imgs = imageLines(f, ctx.assetBase);
+  let k = 0;
+  const evidence = f.evidence.map((e) => (isVideo(e) ? `- ${e}` : imgs[k++]));
   const env = f.env;
   const parts = [];
   if (ctx.regressionOf) parts.push(`Reopens #${ctx.regressionOf}.\n`);

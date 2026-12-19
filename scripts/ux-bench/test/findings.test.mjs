@@ -70,7 +70,7 @@ test("renderIssue has every section, the marker and pinned image URLs", () => {
   }
   assert.match(r.body, /1\. Open Cleon\n2\. Type bank/);
   const fp = fingerprint(base);
-  assert.ok(r.body.includes(`![ok.png](https://raw.example/sha/2026-12-19/${fp}/ok.png)`));
+  assert.ok(r.body.includes(`![ok.png](https://raw.example/sha/2026-12-19/${fp}/shots/ok.png)`));
   assert.ok(r.body.includes("video/ios-P3.mp4#t=41"));
   assert.ok(!r.body.includes("](video"));
   assert.match(r.body, new RegExp(`<!-- ux-bench:fp=${fp} run=run1 -->\\s*$`));
@@ -118,4 +118,15 @@ test("security regex uses word boundaries and unaccented fallbacks", () => {
   assert.ok(isSecurity({ ...base, observed: "cle privee visible" }));
   assert.ok(isSecurity({ ...base, observed: "erreur de dechiffrement" }));
   assert.ok(isSecurity({ ...base, observed: "a secret is shown" }));
+});
+
+test("security guard scans expected, steps and intent", () => {
+  assert.ok(isSecurity({ ...base, expected: "The password should never appear in clear text" }));
+  assert.ok(isSecurity({ ...base, steps: ["Open Cleon", "Observe the private key on screen"] }));
+  assert.ok(isSecurity({ ...base, intent: "check the pairing code" }));
+});
+
+test("evidence outside the run dir or absolute is rejected", () => {
+  assert.match(checkEvidence({ ...base, evidence: ["../x.png"] }, runDir), /outside/);
+  assert.match(checkEvidence({ ...base, evidence: ["/etc/x.png"] }, runDir), /outside/);
 });

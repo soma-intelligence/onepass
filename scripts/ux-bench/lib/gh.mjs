@@ -3,6 +3,11 @@ import { execFileSync } from "node:child_process";
 
 export const REPO = "soma-intelligence/onepass";
 
+const LABELS = {
+  "ux-bench": ["5319E7", "Found by the Cleon UX bench"],
+  regression: ["B60205", "Came back after being closed"],
+};
+
 export function makeGh(exec = execFileSync) {
   const gh = (args) => String(exec("gh", args, { encoding: "utf8" }) ?? "");
   return {
@@ -21,7 +26,10 @@ export function makeGh(exec = execFileSync) {
       }));
     },
     ensureLabels(names) {
-      for (const n of names) gh(["label", "create", n, "--repo", REPO, "--force"]);
+      for (const n of names) {
+        const [color, desc] = LABELS[n] ?? ["EDEDED", ""];
+        gh(["label", "create", n, "--repo", REPO, "--color", color, "--description", desc, "--force"]);
+      }
     },
     create({ title, body, labels }) {
       const args = ["issue", "create", "--repo", REPO, "--title", title, "--body", body];

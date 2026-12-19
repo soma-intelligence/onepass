@@ -4,6 +4,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { resolveEvidence } from "./findings.mjs";
 
 const BRANCH = "ux-bench-assets";
 export const RAW_BASE = "https://raw.githubusercontent.com/soma-intelligence/onepass";
@@ -11,7 +13,12 @@ export const RAW_BASE = "https://raw.githubusercontent.com/soma-intelligence/one
 export function pushAssets(runDir, files, date, exec = execFileSync) {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "ux-bench-index-"));
   const env = { ...process.env, GIT_INDEX_FILE: path.join(tmp, "index") };
-  const git = (args, opts = {}) => String(exec("git", args, { encoding: "utf8", ...opts }) ?? "").trim();
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  let cwd = process.cwd();
+  try {
+    cwd = String(exec("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", cwd: here })).trim() || cwd;
+  } catch { /* keep process cwd */ }
+  const git = (args, opts = {}) => String(exec("git", args, { encoding: "utf8", cwd, ...opts }) ?? "").trim();
   try {
     let parent = null;
     try {
@@ -22,9 +29,10 @@ export function pushAssets(runDir, files, date, exec = execFileSync) {
     } catch { /* orphan root */ }
     if (parent) git(["read-tree", parent], { env });
     for (const { fp, path: p } of files) {
-      const abs = path.isAbsolute(p) ? p : path.join(runDir, p);
-      const blob = git(["hash-object", "-w", abs]);
-      git(["update-index", "--add", "--cacheinfo", `100644,${blob},${date}/${fp}/${path.basename(p)}`], { env });
+      const r = resolveEvidence(runDir, p);
+      if (!r) throw new Error(`evidence outside run dir: ${p}`);
+      const blob = git(["hash-object", "-w", r.abs]);
+      git(["update-index", "--add", "--cacheinfo", `100644,${blob},${date}/${fp}/${r.rel}`], { env });
     }
     const tree = git(["write-tree"], { env });
     const args = ["commit-tree", tree, "-S", "-m", `ux-bench assets ${date}`];
