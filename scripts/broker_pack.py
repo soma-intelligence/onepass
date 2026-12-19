@@ -11,32 +11,28 @@
         (format, version, date, file, size, SHA-256, count). With --bundle, also copies the
         pack to FILE (apple/PrivacyPack/cleon-brokers.json). A source row that may not ship
         fails the build; a row that breaks a format rule is left out and listed.
-    broker_pack.py sign --manifest FILE
-        Writes FILE.sig: the Ed25519 signature (base64) of the manifest's exact bytes, then a
-        newline, with the key in BROKER_PACK_ED_PRIVATE_KEY (a 32-byte seed, base64). Its own
-        key: never the site pack, icon pack or Sparkle key.
-    broker_pack.py verify --manifest FILE --pack FILE --public-key B64
-        Checks the signature, the pack's size, hash and version, and every broker.
-    broker_pack.py public-key
-        Prints the public key of BROKER_PACK_ED_PRIVATE_KEY.
+    broker_pack.py check --manifest FILE --pack FILE
+        Checks the pack's size, hash and version against the manifest, and every rule.
+
+Signing is not here: the manifest is signed with the hybrid ML-DSA-87 + Ed25519 key by the core's
+own code, `cargo run --release -p onepass-core --example pack_sign -- sign --kind broker --manifest
+FILE` (key in PACK_SIGNING_KEY), and `pack_sign verify` runs the app's check. Each pack has its
+own key, never shared with another pack or with Sparkle.
 
 Pack format 1: compact JSON, sorted keys, at most 4 MiB and 5,000 brokers. The rules match
 core/onepass-core/src/privacy/brokers.rs, which checks them again at load.
 """
 
 import argparse
-import base64
 import datetime
 import hashlib
 import json
-import os
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import appcast  # noqa: E402
 
 FORMAT = 1
 MAX_PACK_BYTES = 4 * 1024 * 1024
@@ -264,23 +260,10 @@ def build(args):
     return 0
 
 
-def seed_from_environment():
-    value = os.environ.get("BROKER_PACK_ED_PRIVATE_KEY")
-    if not value:
-        raise BrokerPackError("BROKER_PACK_ED_PRIVATE_KEY is not set")
-    try:
-        return appcast.load_seed(value)
-    except appcast.AppcastError as error:
-        raise BrokerPackError(str(error)) from None
-
-
-def verify_files(manifest_path, pack_path, public_b64):
-    manifest_bytes = Path(manifest_path).read_bytes()
-    signature = base64.b64decode(Path(str(manifest_path) + ".sig").read_text().strip(), validate=True)
-    public = base64.b64decode(public_b64, validate=True)
-    if not appcast.verify(public, manifest_bytes, signature):
-        raise BrokerPackError("the manifest signature does not verify")
-    manifest = json.loads(manifest_bytes)
+def check_files(manifest_path, pack_path):
+    """The pack against its manifest (size, SHA-256, version) and the pack rules. The signature is
+    checked by `pack_sign verify` (the app's own code)."""
+    manifest = json.loads(Path(manifest_path).read_bytes())
     data = Path(pack_path).read_bytes()
     if len(data) != manifest["pack"]["size"] or hashlib.sha256(data).hexdigest() != manifest["pack"]["sha256"]:
         raise BrokerPackError("the pack does not match the manifest")
@@ -301,13 +284,9 @@ def main(argv=None):
     b.add_argument("--version", required=True, type=int)
     b.add_argument("--out", required=True)
     b.add_argument("--bundle")
-    s = sub.add_parser("sign")
-    s.add_argument("--manifest", required=True)
-    v = sub.add_parser("verify")
-    v.add_argument("--manifest", required=True)
-    v.add_argument("--pack", required=True)
-    v.add_argument("--public-key", required=True)
-    sub.add_parser("public-key")
+    c = sub.add_parser("check")
+    c.add_argument("--manifest", required=True)
+    c.add_argument("--pack", required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "import":
@@ -317,18 +296,11 @@ def main(argv=None):
             return 0
         if args.command == "build":
             return build(args)
-        if args.command == "sign":
-            signature = appcast.sign(seed_from_environment(), Path(args.manifest).read_bytes())
-            Path(args.manifest + ".sig").write_text(base64.b64encode(signature).decode() + "\n")
-            return 0
-        if args.command == "verify":
-            manifest = verify_files(args.manifest, args.pack, args.public_key)
+        if args.command == "check":
+            manifest = check_files(args.manifest, args.pack)
             print(f"ok: version {manifest['version']}, {manifest['brokers']} brokers")
             return 0
-        if args.command == "public-key":
-            print(base64.b64encode(appcast.public_key(seed_from_environment())).decode())
-            return 0
-    except (BrokerPackError, appcast.AppcastError, OSError, ValueError, KeyError) as error:
+    except (BrokerPackError, OSError, ValueError, KeyError) as error:
         print(f"broker_pack: {error}", file=sys.stderr)
         return 1
     return 1

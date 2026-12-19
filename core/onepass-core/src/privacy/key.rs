@@ -2,12 +2,13 @@
 //! way, that signs the calls to the privacy service (the mailbox request signature, spec 4.7 of
 //! the mailbox) and the mandate of the managed service. Its public key is the only name the
 //! service knows the account by. Also the sealing of the managed-service profile to the
-//! service's X25519 key.
+//! service's hybrid ML-KEM-1024 + X25519 key.
 
 use aws_lc_rs::aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
 use aws_lc_rs::agreement::{self, PrivateKey, UnparsedPublicKey, X25519};
 use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::hkdf::{HKDF_SHA256, KeyType, Salt};
+use aws_lc_rs::kem::{EncapsulationKey, ML_KEM_1024};
 use aws_lc_rs::signature::{Ed25519KeyPair, KeyPair};
 use data_encoding::{BASE64URL_NOPAD, HEXLOWER};
 use onepass_mailbox_proto::{
@@ -20,9 +21,10 @@ use crate::{Error, Id, Result};
 
 const KEY_SALT: &[u8] = b"onepass.privacy.key.v1";
 /// Salt of the HKDF of a sealed profile.
-pub const SEAL_SALT: &[u8] = b"onepass.privacy.seal.v1";
-/// First byte of a sealed profile.
-pub const SEAL_VERSION: u8 = 1;
+pub const SEAL_SALT: &[u8] = b"onepass.privacy.seal.v2";
+/// First byte of a sealed profile. Version 1 (X25519 alone) is gone: a profile recorded in
+/// transit would have opened to whoever breaks X25519 later.
+pub const SEAL_VERSION: u8 = 2;
 /// The header the service reads the public key from.
 pub const KEY_HEADER: &str = "privacy-key";
 /// Largest plaintext sealed for the service.
@@ -141,9 +143,9 @@ pub fn mandate_message(
     .into_bytes()
 }
 
-fn seal_key(shared: &[u8], eph: &[u8], recipient: &[u8]) -> Result<LessSafeKey> {
+fn seal_key(ikm: &[u8], ct: &[u8], eph: &[u8], recipient_x25519: &[u8]) -> Result<LessSafeKey> {
     let mut k = Zeroizing::new([0u8; 32]);
-    hkdf(SEAL_SALT, shared, &[eph, recipient], k.as_mut())?;
+    hkdf(SEAL_SALT, ikm, &[ct, eph, recipient_x25519], k.as_mut())?;
     let unbound = UnboundKey::new(&AES_256_GCM, k.as_ref()).map_err(|_| Error::Crypto)?;
     Ok(LessSafeKey::new(unbound))
 }
@@ -157,22 +159,43 @@ fn agree(private: &PrivateKey, peer: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
     )
 }
 
-/// Seals `plaintext` to the service's X25519 public key: version byte, ephemeral public key
-/// (32), nonce (12), AES-256-GCM ciphertext and tag. The key is HKDF-SHA256 of the shared
-/// secret (salt `SEAL_SALT`, info ephemeral key then recipient key); the additional data is the
-/// version byte and the ephemeral key.
-pub fn seal_to(recipient: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>> {
+/// Length of the service's seal key: `ml-kem-1024 encapsulation key (1568) || x25519 (32)`.
+pub const SEAL_PUBLIC_LEN: usize = MLKEM_EK_LEN + 32;
+const MLKEM_EK_LEN: usize = 1568;
+const MLKEM_CT_LEN: usize = 1568;
+/// `version (1) || ml-kem ciphertext (1568) || ephemeral x25519 (32)`.
+const SEAL_HEADER_LEN: usize = 1 + MLKEM_CT_LEN + 32;
+
+/// Seals `plaintext` to the service's hybrid key (`SEAL_PUBLIC_LEN` bytes: ML-KEM-1024
+/// encapsulation key then X25519 public key), so that a profile recorded today stays closed
+/// unless both ML-KEM-1024 and X25519 fall. Blob: version byte (2), ML-KEM ciphertext (1568),
+/// ephemeral X25519 public key (32), nonce (12), AES-256-GCM ciphertext and tag. The key is
+/// HKDF-SHA256 with salt `SEAL_SALT`, input `ss_mlkem || ss_x25519`, info `ct_mlkem ||
+/// eph_x25519 || recipient_x25519`; the additional data is the header (version, ciphertext,
+/// ephemeral key).
+pub fn seal_to(recipient: &[u8], plaintext: &[u8]) -> Result<Vec<u8>> {
     if plaintext.len() > MAX_SEAL_PLAINTEXT {
         return Err(Error::InvalidFormat("sealed profile too large"));
     }
+    if recipient.len() != SEAL_PUBLIC_LEN {
+        return Err(Error::InvalidFormat("seal key length"));
+    }
+    let (ek, recipient_x) = recipient.split_at(MLKEM_EK_LEN);
+    let ek =
+        EncapsulationKey::new(&ML_KEM_1024, ek).map_err(|_| Error::InvalidFormat("seal key"))?;
+    let (ct, ss_mlkem) = ek.encapsulate().map_err(|_| Error::Crypto)?;
     let eph = PrivateKey::from_private_key(&X25519, &*crate::crypto::kem::x25519_generate()?)
         .map_err(|_| Error::Crypto)?;
     let eph_pub = eph.compute_public_key().map_err(|_| Error::Crypto)?;
     let eph_pub = eph_pub.as_ref().to_vec();
-    let shared = agree(&eph, recipient)?;
-    let key = seal_key(&shared, &eph_pub, recipient)?;
+    let ss_x = agree(&eph, recipient_x)?;
+    let mut ikm = Zeroizing::new(ss_mlkem.as_ref().to_vec());
+    ikm.extend_from_slice(&ss_x);
+    let key = seal_key(&ikm, ct.as_ref(), &eph_pub, recipient_x)?;
     let nonce = crate::crypto::random_array::<NONCE_LEN>()?;
-    let mut aad = vec![SEAL_VERSION];
+    let mut aad = Vec::with_capacity(SEAL_HEADER_LEN);
+    aad.push(SEAL_VERSION);
+    aad.extend_from_slice(ct.as_ref());
     aad.extend_from_slice(&eph_pub);
     let mut body = plaintext.to_vec();
     key.seal_in_place_append_tag(
@@ -187,25 +210,33 @@ pub fn seal_to(recipient: &[u8; 32], plaintext: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// Opens a `seal_to` blob with the recipient's 32-byte X25519 private key (the service side;
-/// here for tests and the shared vector).
-pub fn open_sealed(private: &[u8; 32], blob: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+/// Opens a `seal_to` blob with the service's secret (the service side; here for tests and the
+/// shared vector): `ml-kem-1024 decapsulation key (3168) || x25519 private key (32)`, the
+/// layout of `HybridKemSecret::to_bytes`.
+pub fn open_sealed(secret: &[u8], blob: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
     let bad = || Error::InvalidFormat("sealed profile");
-    if blob.len() < 1 + 32 + NONCE_LEN + 16 || blob[0] != SEAL_VERSION {
+    if blob.len() < SEAL_HEADER_LEN + NONCE_LEN + 16 || blob[0] != SEAL_VERSION {
         return Err(bad());
     }
-    let key = PrivateKey::from_private_key(&X25519, private).map_err(|_| Error::Crypto)?;
-    let recipient = key.compute_public_key().map_err(|_| Error::Crypto)?;
-    let eph = &blob[1..33];
-    let shared = agree(&key, eph)?;
-    let k = seal_key(&shared, eph, recipient.as_ref())?;
+    let secret = crate::crypto::HybridKemSecret::from_bytes(secret)?;
+    let raw = secret.to_bytes();
+    let (dk, x) = raw.split_at(raw.len() - 32);
+    let recipient_x = secret.public()?.x25519;
+    let ct = &blob[1..1 + MLKEM_CT_LEN];
+    let eph = &blob[1 + MLKEM_CT_LEN..SEAL_HEADER_LEN];
+    let ss_mlkem = crate::crypto::kem::mlkem_decapsulate(dk, ct)?;
+    let key = PrivateKey::from_private_key(&X25519, x).map_err(|_| Error::Crypto)?;
+    let ss_x = agree(&key, eph)?;
+    let mut ikm = Zeroizing::new(ss_mlkem.to_vec());
+    ikm.extend_from_slice(&ss_x);
+    let k = seal_key(&ikm, ct, eph, &recipient_x)?;
     let mut nonce = [0u8; NONCE_LEN];
-    nonce.copy_from_slice(&blob[33..33 + NONCE_LEN]);
-    let mut body = Zeroizing::new(blob[33 + NONCE_LEN..].to_vec());
+    nonce.copy_from_slice(&blob[SEAL_HEADER_LEN..SEAL_HEADER_LEN + NONCE_LEN]);
+    let mut body = Zeroizing::new(blob[SEAL_HEADER_LEN + NONCE_LEN..].to_vec());
     let n = k
         .open_in_place(
             Nonce::assume_unique_for_key(nonce),
-            Aad::from(&blob[..33]),
+            Aad::from(&blob[..SEAL_HEADER_LEN]),
             body.as_mut(),
         )
         .map_err(|_| bad())?

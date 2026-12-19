@@ -136,6 +136,7 @@ jobs:
           - tls_server_hello
           - ssh_agent_frame
           - plan_fill
+          - pack_manifest_signature
     defaults:
       run:
         working-directory: core

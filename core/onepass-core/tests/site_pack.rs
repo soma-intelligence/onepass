@@ -5,16 +5,25 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use aws_lc_rs::digest::{SHA256, digest};
-use aws_lc_rs::signature::{Ed25519KeyPair, KeyPair};
 use data_encoding::{BASE64, HEXLOWER};
+use onepass_core::crypto::sign::{HybridSigningKey, sign_pack_manifest};
 use onepass_core::site_pack::{
     PasskeyLevel, SetupKind, Step, parse, validate_recipe, verify_signed,
 };
 use onepass_core::{Error, IntegrityError};
 use serde_json::{Value, json};
 
-const SEED: &str = "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60";
-const PUBLIC: &str = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+/// Test signing key of the signed vector (`tests/fixtures/site-pack/signed`): ML-DSA seed
+/// `00 01 .. 1f`, then the RFC 8032 test 1 Ed25519 seed. Never a real key.
+fn test_key() -> HybridSigningKey {
+    let mut raw: Vec<u8> = (0u8..32).collect();
+    raw.extend(
+        HEXLOWER
+            .decode(b"9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+            .unwrap(),
+    );
+    HybridSigningKey::from_bytes(&raw).unwrap()
+}
 
 /// `ONEPASS_CORE_FIXTURES` points at a copy of `tests/fixtures` when the test
 /// runs away from the source tree (the Android emulator run).
@@ -285,14 +294,20 @@ fn wrong_format_or_oversize_refused() {
 }
 
 fn public_key() -> Vec<u8> {
-    HEXLOWER.decode(PUBLIC.as_bytes()).unwrap()
+    let text = fs::read_to_string(fixtures().join("signed/public-key.b64")).unwrap();
+    let raw = BASE64.decode(text.trim().as_bytes()).unwrap();
+    assert_eq!(raw, test_key().verifying_key().unwrap().to_raw());
+    raw
 }
 
 fn sign(manifest: &[u8]) -> Vec<u8> {
-    let seed = HEXLOWER.decode(SEED.as_bytes()).unwrap();
-    let key = Ed25519KeyPair::from_seed_unchecked(&seed).unwrap();
-    assert_eq!(key.public_key().as_ref(), public_key().as_slice());
-    format!("{}\n", BASE64.encode(key.sign(manifest).as_ref())).into_bytes()
+    sign_pack_manifest(
+        &test_key(),
+        onepass_core::site_pack::MANIFEST_DOMAIN,
+        manifest,
+    )
+    .unwrap()
+    .into_bytes()
 }
 
 fn signed() -> (Vec<u8>, Vec<u8>, Vec<u8>) {
@@ -333,8 +348,10 @@ fn signed_vector_verifies() {
             .recipe
             .is_some()
     );
-    // Our own signing helper agrees with the Python signature byte for byte.
-    assert_eq!(sign(&manifest), sig);
+    // ML-DSA signing is randomized: a fresh signature differs from the vector and verifies too.
+    let fresh = sign(&manifest);
+    assert_ne!(fresh, sig);
+    verify_signed(&manifest, &fresh, &pack, &public_key()).unwrap();
 }
 
 #[test]
@@ -377,6 +394,46 @@ fn manifest_version_differs_from_pack_refused() {
     let manifest = manifest_for(&pack, |m| m["version"] = json!(2026112002u64));
     let r = verify_signed(&manifest, &sign(&manifest), &pack, &public_key());
     assert!(matches!(r, Err(Error::InvalidFormat(_))));
+}
+
+#[test]
+fn one_half_alone_is_refused() {
+    // A signature whose ML-DSA half is broken (as if only Ed25519 were forged) fails, and so
+    // does one whose Ed25519 half is broken: both halves must verify.
+    let (manifest, sig, pack) = signed();
+    let raw = BASE64
+        .decode(String::from_utf8(sig).unwrap().trim().as_bytes())
+        .unwrap();
+    for at in [0, raw.len() - 1] {
+        let mut bad = raw.clone();
+        bad[at] ^= 1;
+        let text = format!("{}\n", BASE64.encode(&bad));
+        assert_eq!(
+            integrity(verify_signed(
+                &manifest,
+                text.as_bytes(),
+                &pack,
+                &public_key()
+            )),
+            Some(IntegrityError::Signature)
+        );
+    }
+    // A signature of the broker pack domain does not pass for a site pack.
+    let other = sign_pack_manifest(
+        &test_key(),
+        onepass_core::privacy::brokers::MANIFEST_DOMAIN,
+        &manifest,
+    )
+    .unwrap();
+    assert_eq!(
+        integrity(verify_signed(
+            &manifest,
+            other.as_bytes(),
+            &pack,
+            &public_key()
+        )),
+        Some(IntegrityError::Signature)
+    );
 }
 
 #[test]

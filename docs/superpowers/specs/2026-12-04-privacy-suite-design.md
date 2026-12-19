@@ -98,7 +98,7 @@ Registry emails are the registrant's contact, not a confirmed deletion channel: 
 
 Rules checked at build and again at load (core): id `[a-z0-9-]{1,80}`; domain a registrable domain or absent; email a plain address or absent; url https only; at least one of email and url; regions from `US`, `EU`, `UK`; a broker failing its checks is skipped, the pack is refused only for bad JSON, wrong format, missing version or a cap overrun.
 
-Manifest `broker-pack-manifest.json` (format, version, date, pack file, size, SHA-256, count) and `broker-pack-manifest.json.sig` (Ed25519, base64 then newline), exactly as the site pack (`docs/site-pack.md`). Its own key `BROKER_PACK_ED_PRIVATE_KEY`, never the site pack, icon pack or Sparkle key.
+Manifest `broker-pack-manifest.json` (format, version, date, pack file, size, SHA-256, count) and `broker-pack-manifest.json.sig` (hybrid ML-DSA-87 + Ed25519 under the domain `onepass/broker-pack/manifest/v2`, base64 then newline), exactly as the site pack (`docs/site-pack.md`, signed by `pack_sign --kind broker`). Its own key `BROKER_PACK_SIGNING_KEY`, never the site pack, icon pack or Sparkle key.
 
 Ruling: no signing key and no publishing workflow in this branch; the app ships the bundled pack and `BrokerPackStore.publicKey` is nil, so no download happens. Why: the signing key belongs to the founder (OP-9 handles pack keys); tests use the RFC 8032 test key. Cost if wrong: catalog updates wait for an app release until the key exists.
 
@@ -162,7 +162,7 @@ Ruling: the mandate requires a verified address (section 4.2) that becomes the c
 
 ### 7.2 Sealed profile
 
-The data the agent needs (full name, verified address, other identifiers, city, state or country, residency) is sealed on the device to the service's X25519 public key (published by `GET /v1/config`): ephemeral X25519, HKDF-SHA256 (info `onepass.privacy.seal.v1`), AES-256-GCM with the ephemeral public key as additional data. The server stores the sealed blob only. The worker opens it in memory when it composes a letter and drops it after; the private key is the secret `PRIVACY_AGENT_SEAL_KEY`. No identity document is ever collected.
+The data the agent needs (full name, verified address, other identifiers, city, state or country, residency) is sealed on the device to the service's hybrid key (published by `GET /v1/config`: ML-KEM-1024 encapsulation key, 1568 bytes, then X25519 public key, 32): blob `0x02 || ct_mlkem (1568) || eph_x25519 (32) || nonce (12) || AES-256-GCM`, key HKDF-SHA256 (salt `onepass.privacy.seal.v2`, input `ss_mlkem || ss_x25519`, info `ct_mlkem || eph_x25519 || recipient_x25519`), the header as additional data (`privacy::key::seal_to`). Version 1 (X25519 alone) was dropped on 2026-12-18 (issue #47): a profile recorded in transit or in a backup would have opened to whoever breaks X25519 later. The server stores the sealed blob only. The worker opens it in memory when it composes a letter and drops it after; the private key is the secret `PRIVACY_AGENT_SEAL_KEY`. No identity document is ever collected.
 
 Ruling: the server can open the profile (it must, to write the letters); sealing protects the stored rows and backups, not against the running service. Why: an agent that writes letters must read the name. Cost if wrong: none relative to any agent service; documented honestly in the privacy notes.
 
@@ -209,7 +209,7 @@ Tables: `clients(key_id, public_key, created_at)`, `nonces(key_id, nonce, seen_a
 
 ### 8.3 Secrets
 
-`PRIVACY_DB_URL`, `PRIVACY_HIBP_API_KEY` (absent = `hibp: false`), `PRIVACY_EMAIL_HMAC_SECRET` (>= 32 chars), `PRIVACY_AT_REST_KEY` (32 bytes base64), `PRIVACY_IP_HMAC_SECRET`, `PRIVACY_CLIENT_IP_HEADER`, `PRIVACY_MAIL_API_URL`, `PRIVACY_MAIL_API_KEY`, `PRIVACY_CODE_FROM`, `PRIVACY_AGENT_ENABLED`, `PRIVACY_AGENT_SEAL_KEY` (X25519 private, base64), `PRIVACY_AGENT_FROM`, `PRIVACY_AGENT_REPLY_TO`, `PRIVACY_AGENT_POSTAL` (Soma's postal address printed in letters), `PRIVACY_CRON_KEY`, `PRIVACY_OPERATOR_KEY`. The function refuses to start when a required one is missing or short.
+`PRIVACY_DB_URL`, `PRIVACY_HIBP_API_KEY` (absent = `hibp: false`), `PRIVACY_EMAIL_HMAC_SECRET` (>= 32 chars), `PRIVACY_AT_REST_KEY` (32 bytes base64), `PRIVACY_IP_HMAC_SECRET`, `PRIVACY_CLIENT_IP_HEADER`, `PRIVACY_MAIL_API_URL`, `PRIVACY_MAIL_API_KEY`, `PRIVACY_CODE_FROM`, `PRIVACY_AGENT_ENABLED`, `PRIVACY_AGENT_SEAL_KEY` (ML-KEM-1024 decapsulation key, 3168 bytes, then X25519 private key, 32; base64), `PRIVACY_AGENT_FROM`, `PRIVACY_AGENT_REPLY_TO`, `PRIVACY_AGENT_POSTAL` (Soma's postal address printed in letters), `PRIVACY_CRON_KEY`, `PRIVACY_OPERATOR_KEY`. The function refuses to start when a required one is missing or short.
 
 ## 9. Over-sharing
 

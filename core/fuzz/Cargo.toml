@@ -397,3 +397,10 @@ name = "tls_server_hello"
 path = "fuzz_targets/tls_server_hello.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "pack_manifest_signature"
+path = "fuzz_targets/pack_manifest_signature.rs"
+test = false
+doc = false
+bench = false

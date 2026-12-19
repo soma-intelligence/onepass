@@ -1,7 +1,7 @@
 //! HTTP/1.1 front of a realm.
 //!
-//! - `POST /v1/guard`: body is a protocol request (`"OPGRQ01" || ...`),
-//!   the answer is the signed response (`"OPGRS01" || ...`), 200 whatever
+//! - `POST /v1/guard`: body is a protocol request (`"OPGRQ02" || ...`),
+//!   the answer is the signed response (`"OPGRS02" || ...`), 200 whatever
 //!   the realm decided (refusals are signed too).
 //! - `GET /v1/info`: realm id, response key, limit. Public data.
 //! - `GET /healthz`: 200, or 503 once the store is poisoned.
@@ -20,18 +20,14 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use aws_lc_rs::signature::{Ed25519KeyPair, KeyPair};
 use data_encoding::HEXLOWER;
-use onepass_core::guarded_kit::realm::Realm;
-use onepass_core::guarded_kit::wire::{
-    RefusalCode, Request, ResponseBody, SignedResponse, decode_request, encode_response,
-    request_hash, response_message,
-};
+use onepass_core::crypto::sign::{HybridSigningKey, HybridVerifyingKey};
+use onepass_core::guarded_kit::realm::{Realm, sign_response};
+use onepass_core::guarded_kit::wire::{RefusalCode, Request, ResponseBody, decode_request};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use rustls::{ServerConfig, ServerConnection, StreamOwned};
 use serde_json::json;
-use zeroize::Zeroizing;
 
 use crate::logging;
 use crate::store::DurableStore;
@@ -67,7 +63,9 @@ impl Bucket {
 /// What every connection shares.
 pub struct Shared {
     realm: Mutex<Realm<DurableStore>>,
-    response_seed: Zeroizing<[u8; 32]>,
+    /// The realm's own key again, for the quota refusals signed here.
+    refusal_key: HybridSigningKey,
+    response_key: HybridVerifyingKey,
     info: String,
     max_records: usize,
     bucket: Mutex<Bucket>,
@@ -76,24 +74,27 @@ pub struct Shared {
 impl Shared {
     pub fn new(
         realm_id: [u8; 16],
-        response_seed: [u8; 32],
+        response_key: HybridSigningKey,
         limit: u8,
         max_records: usize,
         store: DurableStore,
     ) -> Result<Shared, String> {
-        let realm = Realm::new(response_seed, limit, store);
+        let refusal_key =
+            HybridSigningKey::from_bytes(&response_key.to_bytes()).map_err(|e| e.to_string())?;
+        let realm = Realm::new(response_key, limit, store);
         let key = realm.response_key().map_err(|e| e.to_string())?;
         let info = json!({
             "realm_id": HEXLOWER.encode(&realm_id),
-            "response_key": HEXLOWER.encode(&key),
+            "response_key": HEXLOWER.encode(&key.to_raw()),
             "limit": limit,
-            "protocol": "OPGRQ01",
+            "protocol": "OPGRQ02",
             "version": env!("CARGO_PKG_VERSION"),
         })
         .to_string();
         Ok(Shared {
             realm: Mutex::new(realm),
-            response_seed: Zeroizing::new(response_seed),
+            refusal_key,
+            response_key: key,
             info,
             max_records,
             bucket: Mutex::new(Bucket {
@@ -105,22 +106,12 @@ impl Shared {
 
     /// Sign a refusal ourselves (quota): same key, same format as the realm.
     fn signed_refusal(&self, request: &[u8], code: RefusalCode) -> Option<Vec<u8>> {
-        let pair = Ed25519KeyPair::from_seed_unchecked(&*self.response_seed).ok()?;
-        let hash = request_hash(request);
-        let body = ResponseBody::Refused(code);
-        let sig = pair.sign(&response_message(&hash, &body).ok()?);
-        encode_response(&SignedResponse {
-            request_hash: hash,
-            body,
-            sig: sig.as_ref().to_vec(),
-        })
-        .ok()
+        sign_response(&self.refusal_key, request, ResponseBody::Refused(code)).ok()
     }
 
     /// The pinned key, for tests and `info`.
-    pub fn response_key(&self) -> Option<[u8; 32]> {
-        let pair = Ed25519KeyPair::from_seed_unchecked(&*self.response_seed).ok()?;
-        pair.public_key().as_ref().try_into().ok()
+    pub fn response_key(&self) -> Option<HybridVerifyingKey> {
+        Some(self.response_key.clone())
     }
 }
 

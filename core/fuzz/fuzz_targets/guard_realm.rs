@@ -16,7 +16,7 @@ fn realm() -> &'static Mutex<Realm<MemoryRealmStore>> {
     static R: OnceLock<Mutex<Realm<MemoryRealmStore>>> = OnceLock::new();
     R.get_or_init(|| {
         Mutex::new(Realm::new(
-            [7; 32],
+            onepass_core::crypto::sign::HybridSigningKey::from_bytes(&[7; 64]).unwrap(),
             DEFAULT_LIMIT,
             MemoryRealmStore::default(),
         ))
@@ -32,7 +32,7 @@ fuzz_target!(|data: &[u8]| {
     let resp = r.handle(data, 1_800_000_000).unwrap();
     assert!(open_response(&resp, data, &key).is_ok());
     // A response the client did not ask for, or forged, never opens.
-    let _ = open_response(data, b"OPGRQ01", &key);
+    let _ = open_response(data, b"OPGRQ02", &key);
     if r.store().len() > 10_000 {
         r.store_mut().clear();
     }

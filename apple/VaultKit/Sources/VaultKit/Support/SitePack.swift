@@ -24,16 +24,19 @@ public actor SitePackStore {
     static let checkedName = "checked"
     public static let refreshInterval: TimeInterval = 7 * 24 * 3600
     static let maxManifestBytes = 64 * 1024
-    static let maxSignatureBytes = 1024
+    /// Base64 of a hybrid signature (4691 bytes) is 6256 characters.
+    static let maxSignatureBytes = 8 * 1024
+    /// Raw hybrid public key: ML-DSA-87 (2592 bytes) then Ed25519 (32).
+    static let publicKeyLength = 2624
     static let maxPackBytes = 16 * 1024 * 1024
 
-    /// The Ed25519 public key (raw 32 bytes, base64) the published manifest must be signed with.
+    /// The hybrid ML-DSA-87 + Ed25519 public key (raw 2624 bytes, base64) the published manifest
+    /// must be signed with: both halves must verify, so a break of Ed25519 alone cannot forge a pack.
     ///
-    /// Created on 2026-12-04 (OP-9, docs/site-pack.md, "Clé de signature"): the private seed lives
-    /// only in the `SITE_PACK_ED_PRIVATE_KEY` secret of the `site-pack` environment, the same value
-    /// as the `SITE_PACK_ED_PUBLIC_KEY` variable there. An empty string turns updates off again:
-    /// `refreshIfDue` then returns `.disabled` and Watchtower uses the pack the app ships with.
-    public static let publicKey = "VcY/3aJaRwI68z4XiYTBeBDFRKc8hrlfro4uUABoLy4="
+    /// Empty until the hybrid key exists (docs/site-pack.md, "Clé de signature"): the Ed25519 key of
+    /// 2026-12-04 (OP-9) is retired, and an Ed25519-only signature is no longer accepted. While it is
+    /// empty, `refreshIfDue` returns `.disabled` and Watchtower uses the pack the app ships with.
+    public static let publicKey = ""
 
     private let baseline: URL?
     private let directory: URL
@@ -52,7 +55,7 @@ public actor SitePackStore {
     ) {
         self.baseline = baseline
         self.directory = directory
-        self.key = Data(base64Encoded: publicKey).flatMap { $0.count == 32 ? $0 : nil }
+        self.key = Data(base64Encoded: publicKey).flatMap { $0.count == Self.publicKeyLength ? $0 : nil }
         self.baseURL = baseURL
         self.session = session
         self.now = now
@@ -197,10 +200,7 @@ struct SitePackManifest: Decodable {
     let pack: File
 
     static func verified(_ data: Data, signature: Data, publicKey: Data) -> SitePackManifest? {
-        guard let text = String(data: signature, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
-            let raw = Data(base64Encoded: text), raw.count == 64,
-            let key = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey),
-            key.isValidSignature(raw, for: data),
+        guard sitePackManifestSigned(manifest: data, signature: signature, publicKey: publicKey),
             let manifest = try? JSONDecoder().decode(SitePackManifest.self, from: data),
             manifest.format == 1,
             // A plain file name, so the download URL stays inside the release.

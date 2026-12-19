@@ -1,14 +1,14 @@
 import { assert, assertEquals } from "@std/assert";
 import { edSign, newKey, type TestKey } from "../mailbox/testutil.ts";
 import { DEFAULT_IP_SOURCE } from "../mailbox/ip.ts";
-import { agentKey, b64, hex, sealTo, sha256 } from "./crypto.ts";
+import { agentKey, b64, hex, newAgentSecret, sealTo, sha256 } from "./crypto.ts";
 import { type Deps, handler, MANDATE_VERSION, mandateMessage, normalizeEmail, tick } from "./routes.ts";
 import { BASE, breach, FakeHibp, FakeMailer, MemoryStore, signed } from "./testutil.ts";
 
 const T0 = Date.parse("2026-12-04T10:00:00Z");
 const CRON = "c".repeat(40);
 const OPERATOR = "o".repeat(40);
-const AGENT_PRIV = new Uint8Array(32).fill(7);
+const AGENT_PRIV = newAgentSecret(new Uint8Array(64).fill(7), new Uint8Array(32).fill(7));
 
 interface World {
   deps: Deps;

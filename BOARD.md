@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:54 -->
+<!-- board v1 prefix:OP next:55 -->
 
 ## Roadmap
 
@@ -54,6 +54,8 @@
   Reste : Commits sous l'ancien ID OP-33 (clone land). Fusionné dans main le 2026-12-11, la recherche de OP-38 gardée. Synchro du fond d'écran jamais testée sur un vrai compte iCloud ; E1 contraste titre et avatar ; M2 police, F2 rayons, F6 mots à trancher ; UI tests à relancer.
 - OP-52 P1 Cléon iPhone : déverrouillage Face ID lent, retour à l'accueil au changement d'app, mauvais compte en AutoFill `since:2026-12-15`
   Reste : Non commité. Codé et vérifié en tests/simulateur : verrouillage auto par défaut jamais, place gardée, porte ~0,45 s, Face ID 200 ms, splash 0,65 s, liste AutoFill (compte choisi dans l'heure en tête), code 2FA copié après remplissage (réglage), copie code/mot de passe par balayage et appui long. Install iPhone en échec : téléphone indisponible (CoreDeviceError 4016). Reste : install, essai de Quentin, cause QuickType non reproduite, commit.
+- OP-54 P1 Issue #47 : retirer les usages classiques seuls (scellement privacy, packs signés, Guarded Kit) `since:2026-12-18`
+  Reste : Code fait sur fix/op-54-pq-hybrid (PR). Restent : clé hybride du pack de sites (pack_sign keygen, secret SITE_PACK_SIGNING_KEY, variable SITE_PACK_PUBLIC_KEY, SitePackStore.publicKey), nouvelle clé PRIVACY_AGENT_SEAL_KEY (3200 octets) avant d'activer le mode B, suites SSH nistp384/mldsa44-ed25519 et passkeys ES384.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France

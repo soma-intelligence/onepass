@@ -404,8 +404,8 @@ fn live_items(repo: &mut Repo) -> Result<Vec<onepass_core::model::Item>, OnePass
 
 // ------------------------------------------------------------- free functions
 
-/// Verifies a downloaded broker pack against its manifest, signature and 32-byte Ed25519
-/// `public_key`; returns its version. A bad signature, size or hash is
+/// Verifies a downloaded broker pack against its manifest, signature and 2624-byte hybrid
+/// ML-DSA-87 + Ed25519 `public_key`; returns its version. A bad signature, size or hash is
 /// `Integrity { kind: "broker_pack" }`, a malformed pack `InvalidInput { what: "broker_pack" }`.
 #[uniffi::export]
 pub fn verify_broker_pack(
@@ -512,17 +512,17 @@ pub fn privacy_deadlines(
         .collect())
 }
 
-/// Seals the managed-mode profile (JSON) to the service's 32-byte X25519 key.
+/// Seals the managed-mode profile (JSON) to the service's hybrid key: ML-KEM-1024 encapsulation
+/// key (1568 bytes) then X25519 public key (32), as `/v1/config` publishes it.
 #[uniffi::export]
 pub fn privacy_seal_profile(
     agent_key: Vec<u8>,
     profile_json: String,
 ) -> Result<Vec<u8>, OnePassError> {
-    let key: [u8; 32] = agent_key
-        .as_slice()
-        .try_into()
-        .map_err(|_| invalid("agent_key"))?;
-    Ok(seal_to(&key, profile_json.as_bytes())?)
+    if agent_key.len() != onepass_core::privacy::key::SEAL_PUBLIC_LEN {
+        return Err(invalid("agent_key"));
+    }
+    Ok(seal_to(&agent_key, profile_json.as_bytes())?)
 }
 
 // -------------------------------------------------------------- session calls
@@ -790,10 +790,16 @@ mod tests {
     }
 
     #[test]
-    fn seal_profile_needs_a_32_byte_key() {
-        assert!(privacy_seal_profile(vec![1; 31], "{}".into()).is_err());
-        let blob = privacy_seal_profile(vec![9; 32], "{}".into()).unwrap();
-        assert_eq!(blob[0], 1);
+    fn seal_profile_needs_the_hybrid_key() {
+        // The old 32-byte X25519 key is refused: no profile leaves without ML-KEM.
+        assert!(privacy_seal_profile(vec![9; 32], "{}".into()).is_err());
+        let public = onepass_core::crypto::HybridKemSecret::generate()
+            .unwrap()
+            .public()
+            .unwrap()
+            .to_bytes();
+        let blob = privacy_seal_profile(public, "{}".into()).unwrap();
+        assert_eq!(blob[0], 2);
     }
 
     #[test]

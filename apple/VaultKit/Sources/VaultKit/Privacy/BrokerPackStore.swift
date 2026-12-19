@@ -11,7 +11,8 @@ import OnePassCore
 public actor BrokerPackStore {
     /// Resource name of the bundled pack.
     public static let bundledName = "cleon-brokers"
-    /// The Ed25519 key published packs must be signed with. Deliberately nil (spec 5.2 ruling).
+    /// The hybrid ML-DSA-87 + Ed25519 key (raw 2624 bytes) published packs must be signed with.
+    /// Deliberately nil (spec 5.2 ruling).
     public static let publicKey: Data? = nil
 
     private let baseline: URL?

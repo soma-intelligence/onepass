@@ -4,7 +4,8 @@
 //! platform launcher after attestation (Azure secure key release, AWS KMS
 //! with an enclave attestation condition, GCP Confidential Space workload
 //! identity) and handed to the server as a file. Two keys derive from it:
-//! the Ed25519 response key clients pin, and the journal state key.
+//! the hybrid ML-DSA-87 + Ed25519 response key clients pin, and the
+//! journal state key.
 
 use std::path::PathBuf;
 
@@ -14,7 +15,9 @@ use zeroize::Zeroizing;
 
 use crate::anchor::{Anchor, FileAnchor};
 
-pub const RESPONSE_KEY_INFO: &[u8] = b"onepass/realm/response-key/v1";
+/// Seeds of the hybrid response key (v2; v1 was an Ed25519 seed alone).
+pub const RESPONSE_KEY_MLDSA_INFO: &[u8] = b"onepass/realm/response-key/v2/ml-dsa";
+pub const RESPONSE_KEY_ED25519_INFO: &[u8] = b"onepass/realm/response-key/v2/ed25519";
 pub const STATE_KEY_INFO: &[u8] = b"onepass/realm/state-key/v1";
 
 #[derive(Debug)]
@@ -47,6 +50,14 @@ pub fn derive32(master: &[u8; 32], info: &[u8]) -> Zeroizing<[u8; 32]> {
         .and_then(|okm| okm.fill(&mut *out))
         .expect("hkdf 32 bytes");
     out
+}
+
+/// The realm's hybrid response key, from the master secret.
+pub fn response_key(master: &[u8; 32]) -> onepass_core::crypto::sign::HybridSigningKey {
+    let mut seeds = Zeroizing::new(Vec::with_capacity(64));
+    seeds.extend_from_slice(&*derive32(master, RESPONSE_KEY_MLDSA_INFO));
+    seeds.extend_from_slice(&*derive32(master, RESPONSE_KEY_ED25519_INFO));
+    onepass_core::crypto::sign::HybridSigningKey::from_bytes(&seeds).expect("64 bytes of seeds")
 }
 
 /// Read a master secret: 32 raw bytes, or 64 hex characters.

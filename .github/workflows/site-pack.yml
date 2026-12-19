@@ -4,7 +4,7 @@ name: site-pack
 # are) every week from the latest upstream directories and publishes it, signed, to the
 # rolling release `site-pack` (never marked Latest: the Mac updater reads releases/latest).
 # The app downloads the whole pack from there, the same file for everyone, and only when the
-# manifest's Ed25519 signature verifies (docs/site-pack.md).
+# manifest's hybrid ML-DSA-87 + Ed25519 signature verifies (docs/site-pack.md).
 #
 #   schedule (Monday 06:30 UTC)   build, sign, publish
 #   workflow_dispatch             same; `publish: false` builds and keeps the files as
@@ -95,7 +95,7 @@ jobs:
     needs: build
     if: github.repository == 'soma-intelligence/onepass' && (github.event_name == 'schedule' || inputs.publish)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     environment: site-pack
     permissions:
       contents: write
@@ -109,19 +109,27 @@ jobs:
         with:
           name: site-pack
           path: out
+      # The signer is the core's own code (onepass-core/examples/pack_sign.rs), built from this
+      # commit with the pinned toolchain (core/rust-toolchain.toml), no cache. Built before the
+      # key is in the environment.
+      - name: Build the signer
+        working-directory: core
+        run: cargo build --locked --release -p onepass-core --example pack_sign
       - name: Sign the manifest
         env:
-          SITE_PACK_ED_PRIVATE_KEY: ${{ secrets.SITE_PACK_ED_PRIVATE_KEY }}
+          PACK_SIGNING_KEY: ${{ secrets.SITE_PACK_SIGNING_KEY }}
         run: |
-          [ -n "$SITE_PACK_ED_PRIVATE_KEY" ] || { echo "SITE_PACK_ED_PRIVATE_KEY is not set (docs/site-pack.md)" >&2; exit 1; }
-          python3 -I scripts/site_pack.py sign --manifest out/site-pack-manifest.json
+          [ -n "$PACK_SIGNING_KEY" ] || { echo "SITE_PACK_SIGNING_KEY is not set (docs/site-pack.md)" >&2; exit 1; }
+          core/target/release/examples/pack_sign sign --kind site --manifest out/site-pack-manifest.json
       - name: Verify with the public key the app trusts
         env:
-          PUBLIC_KEY: ${{ vars.SITE_PACK_ED_PUBLIC_KEY }}
+          PUBLIC_KEY: ${{ vars.SITE_PACK_PUBLIC_KEY }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          python3 -I scripts/site_pack.py verify --manifest out/site-pack-manifest.json \
+          core/target/release/examples/pack_sign verify --kind site --manifest out/site-pack-manifest.json \
             --pack "out/onepass-sites-$VERSION.json" --public-key "$PUBLIC_KEY"
+          python3 -I scripts/site_pack.py check --manifest out/site-pack-manifest.json \
+            --pack "out/onepass-sites-$VERSION.json"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |

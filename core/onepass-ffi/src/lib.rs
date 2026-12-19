@@ -38,6 +38,8 @@ mod session;
 mod sharing;
 #[cfg(feature = "dev-fast-kdf")]
 mod test_mailbox;
+#[cfg(feature = "dev-fast-kdf")]
+mod test_packs;
 pub mod timeline;
 mod transfer;
 pub mod transport;

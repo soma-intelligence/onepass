@@ -1,6 +1,6 @@
 //! The realm's durable state: an append-only journal of sealed entries.
 //!
-//! File `journal.bin`: `"OPRJ01\0\0"` then, per entry, `u32 BE length ||
+//! File `journal.bin`: `"OPRJ02\0\0"` then, per entry, `u32 BE length ||
 //! nonce(12) || AES-256-GCM(postcard(Entry))`. The nonce is the entry's
 //! generation (8 bytes BE) and 4 random bytes; the associated data is a
 //! fixed domain, so an entry cannot be moved between realms with other
@@ -20,6 +20,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use aws_lc_rs::aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
+use onepass_core::crypto::sign::HybridVerifyingKey;
 use onepass_core::guarded_kit::realm::{GuardRecord, RealmStore};
 use onepass_core::guarded_kit::wire::GuardId;
 use serde::{Deserialize, Serialize};
@@ -27,7 +28,8 @@ use zeroize::Zeroizing;
 
 use crate::anchor::Anchor;
 
-const MAGIC: &[u8; 8] = b"OPRJ01\0\0";
+/// Journal format 02: hybrid owner keys (01 held Ed25519 keys alone).
+const MAGIC: &[u8; 8] = b"OPRJ02\0\0";
 const AAD: &[u8] = b"onepass/realm/journal/v1";
 /// Largest sealed entry accepted at replay (a snapshot of many records).
 const MAX_ENTRY: usize = 256 * 1024 * 1024;
@@ -71,7 +73,7 @@ impl From<io::Error> for StoreError {
 
 #[derive(Clone, Serialize, Deserialize)]
 struct StoredRecord {
-    owner: [u8; 32],
+    owner: HybridVerifyingKey,
     version: u32,
     key_share: [u8; 32],
     tag: [u8; 32],
@@ -84,7 +86,7 @@ struct StoredRecord {
 impl StoredRecord {
     fn of(r: &GuardRecord) -> StoredRecord {
         StoredRecord {
-            owner: r.owner,
+            owner: r.owner.clone(),
             version: r.version,
             key_share: *r.key_share,
             tag: r.tag,

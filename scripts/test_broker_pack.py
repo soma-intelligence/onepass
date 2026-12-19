@@ -5,12 +5,10 @@ Run: python3 -I scripts/test_broker_pack.py   (the signing test needs OpenSSL 3 
 PATH, or OPENSSL=/path/to/openssl). Signing uses the RFC 8032 test key, never a real one.
 """
 
-import base64
 import contextlib
 import hashlib
 import io
 import json
-import os
 import shutil
 import sys
 import tempfile
@@ -20,20 +18,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import appcast  # noqa: E402
 import broker_pack  # noqa: E402
 
-# RFC 8032, section 7.1, TEST 1.
-RFC_SEED = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
-RFC_PUBLIC = bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
-
-
-def has_openssl():
-    try:
-        appcast.openssl()
-        return True
-    except appcast.AppcastError:
-        return False
 
 
 def row(**over):
@@ -154,18 +140,13 @@ class CommittedSourceTests(unittest.TestCase):
         self.assertEqual(broker_pack.pack_bytes(rebuilt), bundled.read_bytes())
 
 
-@unittest.skipUnless(has_openssl(), "OpenSSL 3 is not available")
-class SigningTests(unittest.TestCase):
+class CliTests(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.source = self.dir / "source.json"
         self.source.write_text(json.dumps([row(), row(id="other-com", domain="other.com")]))
-        self.env = dict(os.environ)
-        os.environ["BROKER_PACK_ED_PRIVATE_KEY"] = base64.b64encode(RFC_SEED).decode()
 
     def tearDown(self):
-        os.environ.clear()
-        os.environ.update(self.env)
         shutil.rmtree(self.dir)
 
     def run_cli(self, *args):
@@ -174,7 +155,7 @@ class SigningTests(unittest.TestCase):
             code = broker_pack.main(list(args))
         return code, out.getvalue()
 
-    def test_build_sign_verify(self):
+    def test_build_then_check(self):
         out = self.dir / "out"
         bundle = self.dir / "bundle" / "cleon-brokers.json"
         code, _ = self.run_cli("build", "--source", str(self.source), "--version", "2026120401",
@@ -186,20 +167,16 @@ class SigningTests(unittest.TestCase):
         m = json.loads(manifest.read_text())
         self.assertEqual(m["pack"]["sha256"], hashlib.sha256(pack.read_bytes()).hexdigest())
         self.assertEqual(m["brokers"], 2)
-        self.assertEqual(self.run_cli("sign", "--manifest", str(manifest))[0], 0)
-        public = base64.b64encode(RFC_PUBLIC).decode()
-        code, text = self.run_cli("verify", "--manifest", str(manifest), "--pack", str(pack), "--public-key", public)
+        code, text = self.run_cli("check", "--manifest", str(manifest), "--pack", str(pack))
         self.assertEqual(code, 0, text)
-        self.assertEqual(self.run_cli("public-key")[1].strip(), public)
         pack.write_bytes(pack.read_bytes().replace(b"Acme", b"Acmf"))
-        code, _ = self.run_cli("verify", "--manifest", str(manifest), "--pack", str(pack), "--public-key", public)
+        code, _ = self.run_cli("check", "--manifest", str(manifest), "--pack", str(pack))
         self.assertEqual(code, 1)
 
-    def test_sign_needs_the_key(self):
-        del os.environ["BROKER_PACK_ED_PRIVATE_KEY"]
-        manifest = self.dir / "m.json"
-        manifest.write_text("{}")
-        self.assertEqual(self.run_cli("sign", "--manifest", str(manifest))[0], 1)
+    def test_no_signing_command_left(self):
+        # Signing moved to the core (`pack_sign`): the hybrid key never reaches Python.
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            broker_pack.main(["sign", "--manifest", "x"])
 
 
 if __name__ == "__main__":
