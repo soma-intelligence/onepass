@@ -1,5 +1,9 @@
 //! WebAuthn passkey cryptography: credential creation, registration and
-//! assertion data for ES256 (ECDSA P-256 with SHA-256).
+//! assertion data for ES256 (ECDSA P-256 with SHA-256) and ES384 (ECDSA
+//! P-384 with SHA-384).
+//!
+//! The algorithm of a stored passkey is read from its PKCS#8 key (the curve
+//! OID), so no field records it and older passkeys stay ES256.
 //!
 //! The private key never leaves this module as anything but the PKCS#8 DER
 //! stored in `PasskeyCredential`. CBOR is written by hand: the structures are
@@ -9,11 +13,15 @@ use crate::crypto::random::{fill_random, random_array};
 use crate::model::PasskeyCredential;
 use crate::{Error, Result};
 use aws_lc_rs::digest::{self, SHA256, digest};
+use aws_lc_rs::encoding::AsDer;
 use aws_lc_rs::hmac::{self, HMAC_SHA256};
 // aws-lc ignores this argument: its ECDSA nonce comes from its own DRBG,
 // hedged with the private key and the digest (inherited from BoringSSL).
 use aws_lc_rs::rand::SystemRandom;
-use aws_lc_rs::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair};
+use aws_lc_rs::signature::{
+    ECDSA_P256_SHA256_ASN1_SIGNING, ECDSA_P384_SHA384_ASN1_SIGNING, EcdsaKeyPair,
+    EcdsaSigningAlgorithm, KeyPair,
+};
 use time::OffsetDateTime;
 use zeroize::Zeroizing;
 
@@ -34,6 +42,63 @@ const FLAG_BE: u8 = 0x08;
 const FLAG_BS: u8 = 0x10;
 const FLAG_AT: u8 = 0x40;
 
+/// COSE algorithm identifier of ES256.
+pub const COSE_ES256: i64 = -7;
+/// COSE algorithm identifier of ES384.
+pub const COSE_ES384: i64 = -35;
+
+/// Signature algorithm of a passkey.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PasskeyAlgorithm {
+    /// ECDSA P-256 with SHA-256 (COSE -7).
+    Es256,
+    /// ECDSA P-384 with SHA-384 (COSE -35).
+    Es384,
+}
+
+impl PasskeyAlgorithm {
+    const ALL: [PasskeyAlgorithm; 2] = [PasskeyAlgorithm::Es256, PasskeyAlgorithm::Es384];
+
+    /// COSE algorithm identifier.
+    pub fn cose(self) -> i64 {
+        match self {
+            PasskeyAlgorithm::Es256 => COSE_ES256,
+            PasskeyAlgorithm::Es384 => COSE_ES384,
+        }
+    }
+
+    /// The algorithm of a COSE identifier, when OnePass creates it.
+    pub fn from_cose(alg: i64) -> Option<Self> {
+        Self::ALL.into_iter().find(|a| a.cose() == alg)
+    }
+
+    /// The algorithm for a relying party's `pubKeyCredParams`, given as COSE
+    /// identifiers in its order of preference: the first one OnePass
+    /// creates. An empty list is the WebAuthn default (ES256 and RS256), so
+    /// ES256. `None` when the list names neither ES256 nor ES384.
+    pub fn choose(requested: &[i64]) -> Option<Self> {
+        if requested.is_empty() {
+            return Some(PasskeyAlgorithm::Es256);
+        }
+        requested.iter().find_map(|&a| Self::from_cose(a))
+    }
+
+    fn signing(self) -> &'static EcdsaSigningAlgorithm {
+        match self {
+            PasskeyAlgorithm::Es256 => &ECDSA_P256_SHA256_ASN1_SIGNING,
+            PasskeyAlgorithm::Es384 => &ECDSA_P384_SHA384_ASN1_SIGNING,
+        }
+    }
+
+    /// Field element length in bytes.
+    fn field_len(self) -> usize {
+        match self {
+            PasskeyAlgorithm::Es256 => 32,
+            PasskeyAlgorithm::Es384 => 48,
+        }
+    }
+}
+
 /// Result of a registration: what the system needs to complete it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registration {
@@ -46,13 +111,25 @@ pub struct Registration {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Assertion {
     pub authenticator_data: Vec<u8>,
-    /// ECDSA P-256 SHA-256 signature, DER encoded.
+    /// ECDSA signature (P-256 with SHA-256, or P-384 with SHA-384), DER
+    /// encoded.
     pub signature: Vec<u8>,
 }
 
 /// Create a fresh ES256 passkey for `rp_id`. The private key is PKCS#8 DER,
 /// the same format the CXF import stores.
 pub fn new_credential(
+    rp_id: &str,
+    user_name: &str,
+    user_handle: &[u8],
+    now: OffsetDateTime,
+) -> Result<PasskeyCredential> {
+    new_credential_with(PasskeyAlgorithm::Es256, rp_id, user_name, user_handle, now)
+}
+
+/// Create a fresh passkey of algorithm `alg` for `rp_id`.
+pub fn new_credential_with(
+    alg: PasskeyAlgorithm,
     rp_id: &str,
     user_name: &str,
     user_handle: &[u8],
@@ -65,7 +142,7 @@ pub fn new_credential(
     if user_name.len() > MAX_USER_NAME {
         return Err(Error::InvalidFormat("passkey user name"));
     }
-    let pkcs8 = p256_new_pkcs8()?;
+    let pkcs8 = ec_new_pkcs8(alg)?;
     Ok(PasskeyCredential {
         rp_id: rp_id.to_owned(),
         user_name: user_name.to_owned(),
@@ -76,23 +153,30 @@ pub fn new_credential(
     })
 }
 
-/// A new P-256 key as PKCS#8 v1 (the stored format, as aws-lc writes it),
-/// its scalar from hedged randomness (`crypto::random`). The key is
-/// rebuilt from an RFC 5915 `ECPrivateKey` (aws-lc computes the public
-/// point); a draw outside `[1, n-1]` (odds about 2^-32) is drawn again.
-fn p256_new_pkcs8() -> Result<Zeroizing<Vec<u8>>> {
-    // SEQUENCE { INTEGER 1, OCTET STRING (32) d, [0] OID prime256v1 }.
-    const PREFIX: [u8; 7] = [0x30, 0x31, 0x02, 0x01, 0x01, 0x04, 0x20];
-    const SUFFIX: [u8; 12] = [
-        0xa0, 0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07,
-    ];
+/// A new P-256 or P-384 key as PKCS#8 v1 (the stored format, as aws-lc
+/// writes it), its scalar from hedged randomness (`crypto::random`). The
+/// key is rebuilt from an RFC 5915 `ECPrivateKey` (aws-lc computes the
+/// public point); a draw outside `[1, n-1]` (odds about 2^-32 for P-256,
+/// 2^-189 for P-384) is drawn again.
+fn ec_new_pkcs8(alg: PasskeyAlgorithm) -> Result<Zeroizing<Vec<u8>>> {
+    // SEQUENCE { INTEGER 1, OCTET STRING (n) d, [0] OID curve }.
+    let oid: &[u8] = match alg {
+        // prime256v1
+        PasskeyAlgorithm::Es256 => &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07],
+        // secp384r1
+        PasskeyAlgorithm::Es384 => &[0x2b, 0x81, 0x04, 0x00, 0x22],
+    };
+    let n = alg.field_len();
+    let body = 3 + 2 + n + 4 + oid.len();
     for _ in 0..8 {
-        let mut der = Zeroizing::new([0u8; 51]);
-        der[..7].copy_from_slice(&PREFIX);
-        fill_random(&mut der[7..39])?;
-        der[39..].copy_from_slice(&SUFFIX);
-        if let Ok(pair) = EcdsaKeyPair::from_private_key_der(&ECDSA_P256_SHA256_ASN1_SIGNING, &*der)
-        {
+        let mut der = Zeroizing::new(Vec::with_capacity(2 + body));
+        der.extend_from_slice(&[0x30, body as u8, 0x02, 0x01, 0x01, 0x04, n as u8]);
+        let at = der.len();
+        der.resize(at + n, 0);
+        fill_random(&mut der[at..])?;
+        der.extend_from_slice(&[0xa0, (2 + oid.len()) as u8, 0x06, oid.len() as u8]);
+        der.extend_from_slice(oid);
+        if let Ok(pair) = EcdsaKeyPair::from_private_key_der(alg.signing(), &der) {
             let doc = pair.to_pkcs8v1().map_err(|_| Error::Crypto)?;
             return Ok(Zeroizing::new(doc.as_ref().to_vec()));
         }
@@ -100,19 +184,39 @@ fn p256_new_pkcs8() -> Result<Zeroizing<Vec<u8>>> {
     Err(Error::Crypto)
 }
 
-/// COSE_Key (ES256) of the credential, in canonical CBOR (77 bytes):
-/// `{1: 2, 3: -7, -1: 1, -2: x, -3: y}`.
+/// COSE_Key of the credential, in canonical CBOR: for ES256 (77 bytes)
+/// `{1: 2, 3: -7, -1: 1, -2: x, -3: y}`, for ES384 (110 bytes)
+/// `{1: 2, 3: -35, -1: 2, -2: x, -3: y}`.
 pub fn public_key_cose(cred: &PasskeyCredential) -> Result<Vec<u8>> {
-    let pair = key_pair(cred)?;
+    let (alg, pair) = key_pair(cred)?;
     let point = pair.public_key().as_ref();
-    if point.len() != 65 || point[0] != 0x04 {
+    let n = alg.field_len();
+    if point.len() != 1 + 2 * n || point[0] != 0x04 {
         return Err(Error::InvalidFormat("passkey key"));
     }
-    let mut out = vec![0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21];
-    cbor_bytes(&mut out, &point[1..33]);
+    let mut out = match alg {
+        // kty 2 (EC2), alg -7, crv 1 (P-256).
+        PasskeyAlgorithm::Es256 => vec![0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21],
+        // kty 2 (EC2), alg -35, crv 2 (P-384).
+        PasskeyAlgorithm::Es384 => vec![0xa5, 0x01, 0x02, 0x03, 0x38, 0x22, 0x20, 0x02, 0x21],
+    };
+    cbor_bytes(&mut out, &point[1..1 + n]);
     out.push(0x22);
-    cbor_bytes(&mut out, &point[33..65]);
+    cbor_bytes(&mut out, &point[1 + n..]);
     Ok(out)
+}
+
+/// Signature algorithm of a stored passkey, read from its key.
+pub fn algorithm(cred: &PasskeyCredential) -> Result<PasskeyAlgorithm> {
+    Ok(key_pair(cred)?.0)
+}
+
+/// DER `SubjectPublicKeyInfo` of the credential's public key (what the
+/// WebAuthn `getPublicKey()` of a browser returns).
+pub fn public_key_spki(cred: &PasskeyCredential) -> Result<Vec<u8>> {
+    let (_, pair) = key_pair(cred)?;
+    let der = pair.public_key().as_der().map_err(|_| Error::Crypto)?;
+    Ok(der.as_ref().to_vec())
 }
 
 /// Registration data: authenticator data with the attested credential and a
@@ -171,7 +275,7 @@ pub fn assertion_with_uv(
 ) -> Result<Assertion> {
     check_hash(client_data_hash)?;
     check_rp_id(&cred.rp_id)?;
-    let pair = key_pair(cred)?;
+    let (_, pair) = key_pair(cred)?;
     let auth = auth_data_header(&cred.rp_id, flags(uv));
     let mut msg = auth.clone();
     msg.extend_from_slice(client_data_hash);
@@ -253,17 +357,24 @@ fn check_hash(hash: &[u8]) -> Result<()> {
 }
 
 /// True when `private_key` is a key this authenticator can sign with
-/// (ES256, PKCS#8 DER, with or without its public point): the check an
-/// imported passkey must pass before it is stored.
+/// (ES256 or ES384, PKCS#8 DER, with or without its public point): the
+/// check an imported passkey must pass before it is stored.
 pub fn is_usable_key(private_key: &[u8]) -> bool {
-    EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, private_key).is_ok()
+    parse_key(private_key).is_some()
 }
 
-/// A key that does not parse as PKCS#8 P-256 (for instance a passkey imported
-/// with another algorithm) is rejected.
-fn key_pair(cred: &PasskeyCredential) -> Result<EcdsaKeyPair> {
-    EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &cred.private_key)
-        .map_err(|_| Error::InvalidFormat("passkey key"))
+fn parse_key(private_key: &[u8]) -> Option<(PasskeyAlgorithm, EcdsaKeyPair)> {
+    PasskeyAlgorithm::ALL.into_iter().find_map(|alg| {
+        EcdsaKeyPair::from_pkcs8(alg.signing(), private_key)
+            .ok()
+            .map(|pair| (alg, pair))
+    })
+}
+
+/// A key that does not parse as PKCS#8 P-256 or P-384 (for instance a
+/// passkey imported with another algorithm) is rejected.
+fn key_pair(cred: &PasskeyCredential) -> Result<(PasskeyAlgorithm, EcdsaKeyPair)> {
+    parse_key(&cred.private_key).ok_or(Error::InvalidFormat("passkey key"))
 }
 
 /// SHA-256(rp_id) || flags || signature counter (always 0).
@@ -413,6 +524,84 @@ mod tests {
         assert_eq!(a.credential_id.len(), 16);
         assert_ne!(a.credential_id, b.credential_id);
         assert_ne!(*a.private_key, *b.private_key);
+    }
+
+    fn cred384() -> PasskeyCredential {
+        new_credential_with(
+            PasskeyAlgorithm::Es384,
+            "example.com",
+            "alice",
+            &[1, 2, 3],
+            datetime!(2026-10-26 12:00 UTC),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn es384_cose_key_layout() {
+        let c = cred384();
+        assert_eq!(algorithm(&c).unwrap(), PasskeyAlgorithm::Es384);
+        assert_eq!(algorithm(&cred()).unwrap(), PasskeyAlgorithm::Es256);
+        let k = public_key_cose(&c).unwrap();
+        assert_eq!(k.len(), 110);
+        // {1: 2, 3: -35, -1: 2, -2: bstr(48) ...
+        assert_eq!(
+            k[..11],
+            [
+                0xa5, 0x01, 0x02, 0x03, 0x38, 0x22, 0x20, 0x02, 0x21, 0x58, 0x30
+            ]
+        );
+        // ... -3: bstr(48)}
+        assert_eq!(k[59..62], [0x22, 0x58, 0x30]);
+        let spki = public_key_spki(&c).unwrap();
+        assert_eq!(
+            &spki[spki.len() - 96..],
+            &k[11..59]
+                .iter()
+                .chain(&k[62..])
+                .copied()
+                .collect::<Vec<u8>>()[..]
+        );
+    }
+
+    #[test]
+    fn es384_assertion_verifies() {
+        use aws_lc_rs::signature::ECDSA_P384_SHA384_ASN1;
+        let c = cred384();
+        let hash = [9u8; 32];
+        let reg = registration(&c, &hash).unwrap();
+        // The attested COSE key ends the authenticator data.
+        let cose = public_key_cose(&c).unwrap();
+        assert!(reg.authenticator_data.ends_with(&cose));
+        let a = assertion(&c, &hash).unwrap();
+        let mut msg = a.authenticator_data.clone();
+        msg.extend_from_slice(&hash);
+        let point: Vec<u8> = [&[0x04][..], &cose[11..59], &cose[62..]].concat();
+        UnparsedPublicKey::new(&ECDSA_P384_SHA384_ASN1, &point)
+            .verify(&msg, &a.signature)
+            .unwrap();
+        assert!(is_usable_key(&c.private_key));
+        // Not a P-256 signature.
+        assert!(
+            UnparsedPublicKey::new(&ECDSA_P256_SHA256_ASN1, &point)
+                .verify(&msg, &a.signature)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn algorithm_follows_the_relying_party_order() {
+        use PasskeyAlgorithm::*;
+        assert_eq!(PasskeyAlgorithm::choose(&[]), Some(Es256));
+        assert_eq!(PasskeyAlgorithm::choose(&[-7]), Some(Es256));
+        assert_eq!(PasskeyAlgorithm::choose(&[-35]), Some(Es384));
+        assert_eq!(PasskeyAlgorithm::choose(&[-35, -7]), Some(Es384));
+        assert_eq!(PasskeyAlgorithm::choose(&[-7, -35]), Some(Es256));
+        // EdDSA and RS256 first: skipped, the first supported one wins.
+        assert_eq!(PasskeyAlgorithm::choose(&[-8, -257, -35, -7]), Some(Es384));
+        assert_eq!(PasskeyAlgorithm::choose(&[-8, -257]), None);
+        // ML-DSA (-48, -49, -50) is not offered yet.
+        assert_eq!(PasskeyAlgorithm::choose(&[-49, -50]), None);
     }
 
     #[test]

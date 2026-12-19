@@ -135,6 +135,7 @@ jobs:
           - mcp_line
           - tls_server_hello
           - ssh_agent_frame
+          - ssh_private_key
           - plan_fill
           - pack_manifest_signature
     defaults:

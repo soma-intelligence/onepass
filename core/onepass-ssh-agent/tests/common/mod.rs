@@ -39,12 +39,18 @@ pub const TYPES: [KeyType; 5] = [
     KeyType::Rsa3072,
 ];
 
+/// Post-quantum composite fixture keys, outside [`TYPES`]: OpenSSH before
+/// 10.6 does not know them, so tests with the real tools pick them only
+/// when `ssh -Q key` lists them.
+pub const PQ_TYPES: [KeyType; 2] = [KeyType::MlDsa44Ed25519, KeyType::MlDsa87P384];
+
 /// One private key per type, as OpenSSH text, generated once.
 fn private_texts() -> &'static Vec<(KeyType, Zeroizing<String>)> {
     static K: OnceLock<Vec<(KeyType, Zeroizing<String>)>> = OnceLock::new();
     K.get_or_init(|| {
         TYPES
             .iter()
+            .chain(PQ_TYPES.iter())
             .map(|&t| {
                 let k = AgentKey::generate(t).unwrap();
                 (t, k.to_openssh_private("test").unwrap())

@@ -44,6 +44,8 @@ struct SSHKeySheet: View {
                     if source == .generate {
                         Picker("app.type", selection: $keyType) {
                             Text("developer.ed25519Recommended").tag(FfiSshKeyType.ed25519)
+                            Text("developer.mldsa44Ed25519").tag(FfiSshKeyType.mlDsa44Ed25519)
+                            Text("developer.mldsa87P384").tag(FfiSshKeyType.mlDsa87P384)
                             Text("developer.ecdsaP256").tag(FfiSshKeyType.ecdsaP256)
                             Text("developer.ecdsaP384").tag(FfiSshKeyType.ecdsaP384)
                             Text("developer.ecdsaP521").tag(FfiSshKeyType.ecdsaP521)

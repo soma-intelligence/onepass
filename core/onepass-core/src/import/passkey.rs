@@ -2,7 +2,7 @@
 //! (Bitwarden JSON, Credential Exchange, 1PUX, KeePass XML).
 //!
 //! A passkey is stored only when its private key signs the way the
-//! authenticator will (`webauthn::is_usable_key`: ES256, PKCS#8). Any other
+//! authenticator will (`webauthn::is_usable_key`: ES256 or ES384, PKCS#8). Any other
 //! key is kept, base64url, as a hidden `imported` field with the warning
 //! `passkey_unsupported`: AutoFill never offers a passkey that cannot sign,
 //! and nothing of the export is lost. The key bytes are never re-encoded.
@@ -92,6 +92,35 @@ mod tests {
             item.field("passkeys").map(|f| &f.value),
             Some(FieldValue::Passkey(p)) if p.private_key.as_slice() == b64(TEST_KEY_B64)
         ));
+        assert!(out.warnings.is_empty());
+    }
+
+    #[test]
+    fn es384_key_becomes_a_passkey() {
+        // A fresh P-384 key, PKCS#8 as an exporter writes it.
+        let key = crate::webauthn::new_credential_with(
+            crate::webauthn::PasskeyAlgorithm::Es384,
+            "example.com",
+            "alice",
+            &[1],
+            OffsetDateTime::UNIX_EPOCH,
+        )
+        .unwrap()
+        .private_key
+        .to_vec();
+        let mut out = Import::default();
+        let mut d = Draft::new(ItemType::Login);
+        assert!(place(&mut d, cred(key.clone()), 0, &mut out));
+        d.finish(0, &mut out);
+        let Some(FieldValue::Passkey(p)) = out.items[0].item.field("passkeys").map(|f| &f.value)
+        else {
+            panic!("passkey")
+        };
+        assert_eq!(p.private_key.as_slice(), key);
+        assert_eq!(
+            crate::webauthn::algorithm(p).unwrap(),
+            crate::webauthn::PasskeyAlgorithm::Es384
+        );
         assert!(out.warnings.is_empty());
     }
 

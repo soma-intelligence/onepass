@@ -624,6 +624,10 @@ pub enum Request {
         exclude: Vec<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         vault_id: Option<String>,
+        /// COSE algorithms of the page's `pubKeyCredParams`, in its order.
+        /// Left out (older extensions, or ES256 first): ES256.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        algs: Vec<i64>,
     },
     /// Long poll of the extension's agent session: the next agent job, or
     /// none after `agent::WAIT_TIMEOUT`.

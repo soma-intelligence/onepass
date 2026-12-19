@@ -747,6 +747,11 @@ pub struct FfiPasskeyCreation {
     pub user_handle: Vec<u8>,
     pub client_data_hash: Vec<u8>,
     pub excluded_credential_ids: Vec<Vec<u8>>,
+    /// COSE algorithms the relying party accepts, in its order of
+    /// preference (`pubKeyCredParams`). The passkey uses the first of ES256
+    /// (-7) and ES384 (-35) listed; `None` or empty means ES256.
+    #[uniffi(default = None)]
+    pub algorithms: Option<Vec<i64>>,
 }
 
 /// What the system needs to complete a passkey registration.

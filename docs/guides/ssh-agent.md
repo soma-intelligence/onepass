@@ -26,16 +26,20 @@ Each approval shows the key title and SHA-256 fingerprint, the requesting proces
 
 | Action | Supported |
 |---|---|
-| Generate | `ed25519`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`, `rsa-3072`, `rsa-4096` |
+| Generate | `ed25519`, `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521`, `rsa-3072`, `rsa-4096`, and the post-quantum composites `mldsa44-ed25519` and `mldsa87-p384` |
 | Import | OpenSSH (unencrypted, or AES in CTR, CBC or GCM with bcrypt-pbkdf), unencrypted PEM PKCS#8, PKCS#1 or SEC1 |
 | RSA signatures | `rsa-sha2-256`, `rsa-sha2-512` only; SHA-1 `ssh-rsa` refused |
 | Not supported | `chacha20-poly1305@openssh.com` encrypted keys, encrypted PEM, SSH certificates, FIDO `sk-*` keys, `restrict-destination` |
 
-RSA 2048 is refused at generation (3072 minimum) and accepted at import. The import passphrase is asked on the terminal and never kept; the key is stored in the vault, which encrypts it.
+RSA 2048 is refused at generation (3072 minimum) and accepted at import.
+
+The post-quantum composites follow draft-ietf-sshm-composite-sigs: each signature carries an ML-DSA signature and a classical one (Ed25519 with ML-DSA-44, ECDSA P-384 with ML-DSA-87), and a server accepts it only if both verify. `ssh-mldsa44-ed25519` works with OpenSSH 10.6 and later on both ends. `ssh-mldsa87-p384` is in the OpenSSH sources, but OpenSSH 10.6p1 as shipped on macOS does not list it: generate it only for servers whose `ssh -Q key` lists it.
+
+The import passphrase is asked on the terminal and never kept; the key is stored in the vault, which encrypts it.
 
 ## Protections
 
-- The private key is read from the vault for each signature, used and zeroized. It never leaves the process. Signing uses `aws-lc-rs`; the `rsa` crate (RUSTSEC-2023-0071) is not used.
+- The private key is read from the vault for each signature, used and zeroized. It never leaves the process. Signing uses `aws-lc-rs`, and `libcrux-ml-dsa` (the formally verified ML-DSA code OpenSSH also ships) for the ML-DSA half of composite keys, which signs with the composite label as FIPS 204 context. The `rsa` crate (RUSTSEC-2023-0071) is not used.
 - `session-bind@openssh.com` is verified, and a false host signature closes the connection.
 - `ADD_IDENTITY` and `REMOVE_IDENTITY` answer `FAILURE`: keys come from the vault only.
 - Messages are capped at 256 KiB, decoding is strict, and a peer with another uid is refused.

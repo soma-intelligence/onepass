@@ -22,6 +22,11 @@ serde_json.workspace = true
 bcrypt-pbkdf = { version = "0.11.0", default-features = false, features = ["alloc", "zeroize"] }
 # CRT exponents d mod (p-1) and d mod (q-1) for RSA keys imported from OpenSSH.
 crypto-bigint = { version = "0.7.10", default-features = false, features = ["alloc", "zeroize"] }
+# ML-DSA half of the post-quantum composite keys (ssh-mldsa44-ed25519,
+# ssh-mldsa87-p384): the draft signs with the composite label as the FIPS 204
+# context, which aws-lc-rs does not expose. OpenSSH ships the same (formally
+# verified) libcrux ML-DSA code. Already in the lock file through onepass-core.
+libcrux-ml-dsa = { version = "0.0.11", default-features = false, features = ["std", "mldsa44", "mldsa87"] }
 # Kernel credentials of socket clients and the effective uid.
 onepass-peer = { path = "../onepass-peer" }
 

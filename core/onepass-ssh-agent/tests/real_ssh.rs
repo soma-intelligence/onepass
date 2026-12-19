@@ -305,6 +305,86 @@ fn ssh_keygen_signs_through_agent() {
     );
 }
 
+/// The post-quantum composites this OpenSSH knows (`ssh -Q key`).
+fn known_pq_types() -> Vec<KeyType> {
+    let Ok(out) = Command::new("ssh").args(["-Q", "key"]).output() else {
+        return Vec::new();
+    };
+    let known = String::from_utf8_lossy(&out.stdout).into_owned();
+    PQ_TYPES
+        .into_iter()
+        .filter(|&t| known.lines().any(|l| l == key(t).algorithm_name()))
+        .collect()
+}
+
+#[test]
+fn ssh_keygen_signs_through_agent_with_post_quantum_keys() {
+    if !have("ssh-keygen", &["-?"]) {
+        return;
+    }
+    let types = known_pq_types();
+    if types.is_empty() {
+        eprintln!("skipping: OpenSSH without composite post-quantum keys");
+        return;
+    }
+    let agent = Running::start(FakeSource::with(&types), vec![], short_tempdir());
+    let home = agent.home().to_path_buf();
+    let out = agent.command("ssh-add").arg("-L").output().unwrap();
+    check(&out, "ssh-add -L");
+    let listing = String::from_utf8(out.stdout).unwrap();
+    for &t in &types {
+        let k = key(t);
+        assert!(listing.contains(&k.public_openssh("")), "{t:?}: {listing}");
+        let name = format!("{t:?}").to_lowercase();
+        let public = home.join(format!("{name}.pub"));
+        fs::write(&public, k.public_openssh("signer") + "\n").unwrap();
+        let message = home.join(format!("{name}.txt"));
+        fs::write(&message, b"commit message to sign\n").unwrap();
+        let out = agent
+            .command("ssh-keygen")
+            .args(["-Y", "sign", "-n", "git", "-f"])
+            .arg(&public)
+            .arg(&message)
+            .output()
+            .unwrap();
+        check(&out, "ssh-keygen -Y sign");
+        let allowed = home.join(format!("{name}.allowed"));
+        fs::write(
+            &allowed,
+            format!(
+                "signer@example.test namespaces=\"git\" {}\n",
+                k.public_openssh("")
+            ),
+        )
+        .unwrap();
+        let out = agent
+            .command("ssh-keygen")
+            .args([
+                "-Y",
+                "verify",
+                "-I",
+                "signer@example.test",
+                "-n",
+                "git",
+                "-f",
+            ])
+            .arg(&allowed)
+            .arg("-s")
+            .arg(home.join(format!("{name}.txt.sig")))
+            .stdin(fs::File::open(&message).unwrap())
+            .output()
+            .unwrap();
+        check(&out, "ssh-keygen -Y verify");
+    }
+    let audit = agent.audit.entries();
+    assert_eq!(audit.len(), types.len());
+    assert!(
+        audit
+            .iter()
+            .all(|e| e.action == "ssh_sign" && e.outcome == "ok")
+    );
+}
+
 /// Kills and reaps the test sshd on every exit path.
 struct Daemon(Child);
 

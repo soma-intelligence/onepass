@@ -2002,6 +2002,49 @@ mod passkeys {
     }
 
     #[test]
+    fn passkey_create_follows_the_page_algorithms() {
+        use aws_lc_rs::signature::ECDSA_P384_SHA384_ASN1;
+        let mut h = H::new();
+        let atlas = h.ids.atlas;
+        // ES384 before ES256 in pubKeyCredParams: an ES384 passkey.
+        let mut req = create_req(LOGIN, "Alex@Atlas.dev", &[]);
+        req["algs"] = json!([-8, -35, -7]);
+        let r = ok(&h.call(req)).clone();
+        assert_eq!(r["public_key_algorithm"], -35);
+        // P-384 SubjectPublicKeyInfo: 24-byte header, then the 97-byte point.
+        let spki = unb64(&r["public_key"]);
+        assert_eq!(spki.len(), 120);
+        let point = &spki[23..];
+        assert_eq!(point[0], 0x04);
+        assert_eq!(point.len(), 97);
+        let stored = h.vault().passkeys(atlas);
+        assert_eq!(
+            onepass_core::webauthn::algorithm(&stored[0]).unwrap(),
+            onepass_core::webauthn::PasskeyAlgorithm::Es384
+        );
+        let cred_id = unb64(&r["credential_id"]);
+        let v = h.call(get_req("passkey", ATLAS, RP, atlas, &cred_id));
+        let reply = ok(&v);
+        let cdj = unb64(&reply["client_data_json"]);
+        let mut msg = unb64(&reply["authenticator_data"]);
+        msg.extend_from_slice(digest(&SHA256, &cdj).as_ref());
+        UnparsedPublicKey::new(&ECDSA_P384_SHA384_ASN1, point)
+            .verify(&msg, &unb64(&reply["signature"]))
+            .expect("ES384 signature verifies");
+
+        // ES256 first: ES256.
+        let mut req = create_req(ATLAS, "second@atlas.dev", &[]);
+        req["algs"] = json!([-7, -35]);
+        assert_eq!(ok(&h.call(req))["public_key_algorithm"], -7);
+        // Neither ES256 nor ES384, or too many entries: refused.
+        let mut req = create_req(ATLAS, "third@atlas.dev", &[]);
+        req["algs"] = json!([-8, -257]);
+        assert_eq!(err(&h.call(req.clone())), "invalid");
+        req["algs"] = json!(vec![-7; 33]);
+        assert_eq!(err(&h.call(req)), "invalid");
+    }
+
+    #[test]
     fn passkey_create_excluded() {
         let (mut h, cred) = with_passkey();
         let before = h.vault().items.len();
