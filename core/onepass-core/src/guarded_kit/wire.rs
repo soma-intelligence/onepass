@@ -1,23 +1,27 @@
 //! Realm wire format (Guarded Kit spec, section 7): postcard requests and
 //! signed responses.
 //!
-//! Request: `"OPGRQ01" || postcard(Request)`. Response: `"OPGRS01" ||
-//! postcard(SignedResponse)`, where the realm's Ed25519 response key signs
-//! `RESPONSE_DOMAIN || SHA-256(request bytes) || postcard(body)`. A client
+//! Request: `"OPGRQ02" || postcard(Request)`. Response: `"OPGRS02" ||
+//! postcard(SignedResponse)`, where the realm's hybrid ML-DSA-87 + Ed25519
+//! response key signs `RESPONSE_DOMAIN || SHA-256(request bytes) ||
+//! postcard(body)` (`crypto::sign`, both halves must verify). A client
 //! accepts a response only under the response key pinned for that realm,
-//! and only for the request it sent.
+//! and only for the request it sent. The owner key is hybrid too.
+//!
+//! Version 02: version 01 signed with Ed25519 alone (issue #47), and no
+//! realm ever ran it in production.
 
 use aws_lc_rs::digest::{SHA256, digest};
-use aws_lc_rs::signature::{ED25519, UnparsedPublicKey};
 use serde::{Deserialize, Serialize};
 
 use super::GuardError;
+use crate::crypto::sign::{HybridSignature, HybridVerifyingKey};
 
-pub const REQUEST_MAGIC: &[u8; 7] = b"OPGRQ01";
-pub const RESPONSE_MAGIC: &[u8; 7] = b"OPGRS01";
-pub const RESPONSE_DOMAIN: &[u8] = b"onepass/guard/realm-response/v1";
+pub const REQUEST_MAGIC: &[u8; 7] = b"OPGRQ02";
+pub const RESPONSE_MAGIC: &[u8; 7] = b"OPGRS02";
+pub const RESPONSE_DOMAIN: &[u8] = b"onepass/guard/realm-response/v2";
 /// Domain of the owner signatures (status, delete).
-pub const OWNER_DOMAIN: &[u8] = b"onepass/guard/owner/v1";
+pub const OWNER_DOMAIN: &[u8] = b"onepass/guard/owner/v2";
 
 /// A guard's id at one realm.
 pub type GuardId = [u8; 16];
@@ -25,11 +29,11 @@ pub type GuardId = [u8; 16];
 /// What a client asks a realm.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Request {
-    /// Registration: a new guard owned by `owner` (Ed25519 public key),
+    /// Registration: a new guard owned by `owner` (hybrid public key),
     /// with this realm's share of the OPRF key, its tag and its sealed
     /// share of `G`. One round; the realm draws the guard id.
     Register {
-        owner: [u8; 32],
+        owner: HybridVerifyingKey,
         version: u32,
         key_share: [u8; 32],
         tag: [u8; 32],
@@ -48,14 +52,12 @@ pub enum Request {
     Status {
         guard_id: GuardId,
         nonce: [u8; 16],
-        #[serde(with = "serde_bytes")]
-        sig: Vec<u8>,
+        sig: HybridSignature,
     },
     /// Owner delete.
     Delete {
         guard_id: GuardId,
-        #[serde(with = "serde_bytes")]
-        sig: Vec<u8>,
+        sig: HybridSignature,
     },
 }
 
@@ -100,8 +102,7 @@ pub enum RefusalCode {
 pub struct SignedResponse {
     pub request_hash: [u8; 32],
     pub body: ResponseBody,
-    #[serde(with = "serde_bytes")]
-    pub sig: Vec<u8>,
+    pub sig: HybridSignature,
 }
 
 pub fn encode_request(r: &Request) -> Result<Vec<u8>, GuardError> {
@@ -124,13 +125,13 @@ pub fn request_hash(request: &[u8]) -> [u8; 32] {
     h
 }
 
-/// Bytes the realm signs for `body` answering `request_hash`.
+/// Bytes the realm signs for `body` answering `request_hash`, under
+/// [`RESPONSE_DOMAIN`].
 pub fn response_message(
     request_hash: &[u8; 32],
     body: &ResponseBody,
 ) -> Result<Vec<u8>, GuardError> {
-    let mut m = RESPONSE_DOMAIN.to_vec();
-    m.extend_from_slice(request_hash);
+    let mut m = request_hash.to_vec();
     m.extend(postcard::to_allocvec(body).map_err(|_| GuardError::Malformed("response"))?);
     Ok(m)
 }
@@ -145,7 +146,7 @@ pub fn encode_response(r: &SignedResponse) -> Result<Vec<u8>, GuardError> {
 pub fn open_response(
     response: &[u8],
     request: &[u8],
-    response_key: &[u8; 32],
+    response_key: &HybridVerifyingKey,
 ) -> Result<ResponseBody, GuardError> {
     let rest = response
         .strip_prefix(RESPONSE_MAGIC.as_slice())
@@ -157,25 +158,23 @@ pub fn open_response(
         return Err(GuardError::RealmSignature);
     }
     let m = response_message(&r.request_hash, &r.body)?;
-    UnparsedPublicKey::new(&ED25519, response_key)
-        .verify(&m, &r.sig)
+    response_key
+        .verify(RESPONSE_DOMAIN, &m, &r.sig)
         .map_err(|_| GuardError::RealmSignature)?;
     Ok(r.body)
 }
 
-/// Owner-signed message of a status poll.
+/// Owner-signed message of a status poll, under [`OWNER_DOMAIN`].
 pub fn status_message(guard_id: &GuardId, nonce: &[u8; 16]) -> Vec<u8> {
-    let mut m = OWNER_DOMAIN.to_vec();
-    m.extend_from_slice(b"status");
+    let mut m = b"status".to_vec();
     m.extend_from_slice(guard_id);
     m.extend_from_slice(nonce);
     m
 }
 
-/// Owner-signed message of a delete.
+/// Owner-signed message of a delete, under [`OWNER_DOMAIN`].
 pub fn delete_message(guard_id: &GuardId) -> Vec<u8> {
-    let mut m = OWNER_DOMAIN.to_vec();
-    m.extend_from_slice(b"delete");
+    let mut m = b"delete".to_vec();
     m.extend_from_slice(guard_id);
     m
 }

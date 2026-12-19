@@ -467,7 +467,11 @@ pub(crate) mod test_net {
             let mut realms = Vec::new();
             let mut infos = Vec::new();
             for i in 0..3u8 {
-                let r = Realm::new([i + 1; 32], DEFAULT_LIMIT, MemoryRealmStore::default());
+                let r = Realm::new(
+                    onepass_core::crypto::sign::HybridSigningKey::from_bytes(&[i + 1; 64]).unwrap(),
+                    DEFAULT_LIMIT,
+                    MemoryRealmStore::default(),
+                );
                 let url = format!("https://realm-{i}.test");
                 infos.push(RealmInfo {
                     id: [i + 10; 16],

@@ -9,7 +9,9 @@
 // hosted Supabase), PRIVACY_CRON_KEY and PRIVACY_OPERATOR_KEY (>= 32 characters).
 // Optional: PRIVACY_TRUSTED_HOPS, PRIVACY_HIBP_API_KEY, PRIVACY_MAIL_API_URL,
 // PRIVACY_MAIL_API_KEY, PRIVACY_CODE_FROM, PRIVACY_AGENT_ENABLED ("true"),
-// PRIVACY_AGENT_SEAL_KEY (X25519 private key, 32 bytes base64), PRIVACY_AGENT_FROM,
+// PRIVACY_AGENT_SEAL_KEY (ML-KEM-1024 decapsulation key then X25519 private key, 3200 bytes
+// base64; made by `newAgentSecret` in crypto.ts,
+// docs/superpowers/specs/2026-12-04-privacy-suite-design.md section 7.2), PRIVACY_AGENT_FROM,
 // PRIVACY_AGENT_REPLY_TO, PRIVACY_AGENT_POSTAL.
 import { ipSourceFromEnv } from "../mailbox/ip.ts";
 import { cronKeyFromEnv } from "../_shared/cron.ts";

@@ -1,6 +1,9 @@
 // Small WebCrypto helpers of the privacy function: keyed hashes of addresses and codes, the
 // at-rest seal of addresses (AES-256-GCM), and the opening of profiles sealed by the app to
-// the agent's X25519 key (format of core privacy::key::seal_to).
+// the agent's ML-KEM-1024 + X25519 key (format of core privacy::key::seal_to).
+
+import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
+import { sha3_256 } from "@noble/hashes/sha3.js";
 
 const enc = new TextEncoder();
 
@@ -101,12 +104,37 @@ const PKCS8_X25519 = new Uint8Array([
   0x04,
   0x20,
 ]);
-export const SEAL_SALT = enc.encode("onepass.privacy.seal.v1");
-export const SEAL_VERSION = 1;
+export const SEAL_SALT = enc.encode("onepass.privacy.seal.v2");
+export const SEAL_VERSION = 2;
+const MLKEM_DK_LEN = 3168;
+const MLKEM_EK_LEN = 1568;
+const MLKEM_CT_LEN = 1568;
+/** FIPS 203 decapsulation key layout (k = 4): `dk_pke (1536) || ek (1568) || H(ek) (32) || z (32)`. */
+const MLKEM_EK_START = 1536;
+const HEADER_LEN = 1 + MLKEM_CT_LEN + 32;
 
-/** The agent key pair of a 32-byte X25519 private key. */
-export async function agentKey(priv: Uint8Array): Promise<{ privateKey: CryptoKey; publicKey: Uint8Array }> {
-  if (priv.length !== 32) throw new Error("agent key must be 32 bytes");
+/** The agent's seal key: ML-KEM-1024 + X25519. `publicKey` is what `/v1/config` publishes. */
+export type AgentKey = {
+  mlkemSecret: Uint8Array;
+  privateKey: CryptoKey;
+  x25519Public: Uint8Array;
+  /** `ml-kem-1024 encapsulation key (1568) || x25519 public key (32)`. */
+  publicKey: Uint8Array;
+};
+
+/**
+ * The agent key of its secret: ML-KEM-1024 decapsulation key (3168 bytes) then X25519 private
+ * key (32), the layout of core `HybridKemSecret::to_bytes`.
+ */
+export async function agentKey(secret: Uint8Array): Promise<AgentKey> {
+  if (secret.length !== MLKEM_DK_LEN + 32) throw new Error("agent key must be 3200 bytes");
+  const mlkemSecret = secret.slice(0, MLKEM_DK_LEN);
+  const ek = mlkemSecret.slice(MLKEM_EK_START, MLKEM_EK_START + MLKEM_EK_LEN);
+  // FIPS 203 input check: the embedded encapsulation key matches its hash.
+  if (!equal(sha3_256(ek), mlkemSecret.slice(MLKEM_EK_START + MLKEM_EK_LEN, MLKEM_EK_START + MLKEM_EK_LEN + 32))) {
+    throw new Error("agent key: bad ML-KEM decapsulation key");
+  }
+  const priv = secret.slice(MLKEM_DK_LEN);
   const pk = await crypto.subtle.importKey("pkcs8", concat(PKCS8_X25519, priv) as BufferSource, "X25519", true, [
     "deriveBits",
   ]);
@@ -114,59 +142,89 @@ export async function agentKey(priv: Uint8Array): Promise<{ privateKey: CryptoKe
   const privateKey = await crypto.subtle.importKey("jwk", { ...jwk, key_ops: ["deriveBits"] }, "X25519", false, [
     "deriveBits",
   ]);
-  return { privateKey, publicKey: unb64(jwk.x!) };
+  const x25519Public = unb64(jwk.x!);
+  return { mlkemSecret, privateKey, x25519Public, publicKey: concat(ek, x25519Public) };
 }
 
 async function sealKey(
-  shared: Uint8Array,
+  ikm: Uint8Array,
+  ct: Uint8Array,
   eph: Uint8Array,
-  recipient: Uint8Array,
+  recipientX25519: Uint8Array,
   usage: KeyUsage,
 ): Promise<CryptoKey> {
-  const ikm = await crypto.subtle.importKey("raw", shared as BufferSource, "HKDF", false, ["deriveBits"]);
+  const k = await crypto.subtle.importKey("raw", ikm as BufferSource, "HKDF", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
-    { name: "HKDF", hash: "SHA-256", salt: SEAL_SALT as BufferSource, info: concat(eph, recipient) as BufferSource },
-    ikm,
+    {
+      name: "HKDF",
+      hash: "SHA-256",
+      salt: SEAL_SALT as BufferSource,
+      info: concat(ct, eph, recipientX25519) as BufferSource,
+    },
+    k,
     256,
   );
   return crypto.subtle.importKey("raw", bits, "AES-GCM", false, [usage]);
 }
 
-/** Opens a blob sealed by the app (version, ephemeral key, nonce, AES-GCM). Throws when it does not open. */
-export async function openSealed(agent: { privateKey: CryptoKey; publicKey: Uint8Array }, blob: Uint8Array) {
-  if (blob.length < 1 + 32 + 12 + 16 || blob[0] !== SEAL_VERSION) throw new Error("bad sealed blob");
-  const eph = blob.slice(1, 33);
+/**
+ * Opens a blob sealed by the app (core privacy::key::seal_to): version (2), ML-KEM-1024
+ * ciphertext (1568), ephemeral X25519 key (32), nonce (12), AES-GCM. Throws when it does not open.
+ */
+export async function openSealed(agent: AgentKey, blob: Uint8Array) {
+  if (blob.length < HEADER_LEN + 12 + 16 || blob[0] !== SEAL_VERSION) throw new Error("bad sealed blob");
+  const ct = blob.slice(1, 1 + MLKEM_CT_LEN);
+  const eph = blob.slice(1 + MLKEM_CT_LEN, HEADER_LEN);
+  const ssMlkem = ml_kem1024.decapsulate(ct, agent.mlkemSecret);
   const ephKey = await crypto.subtle.importKey("raw", eph as BufferSource, "X25519", false, []);
-  const shared = new Uint8Array(
+  const ssX = new Uint8Array(
     await crypto.subtle.deriveBits({ name: "X25519", public: ephKey } as AlgorithmIdentifier, agent.privateKey, 256),
   );
-  const k = await sealKey(shared, eph, agent.publicKey, "decrypt");
+  const k = await sealKey(concat(ssMlkem, ssX), ct, eph, agent.x25519Public, "decrypt");
   return new Uint8Array(
     await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: blob.slice(33, 45) as BufferSource, additionalData: blob.slice(0, 33) as BufferSource },
+      {
+        name: "AES-GCM",
+        iv: blob.slice(HEADER_LEN, HEADER_LEN + 12) as BufferSource,
+        additionalData: blob.slice(0, HEADER_LEN) as BufferSource,
+      },
       k,
-      blob.slice(45) as BufferSource,
+      blob.slice(HEADER_LEN + 12) as BufferSource,
     ),
   );
 }
 
-/** Seals like the app does (tests, and the shared vector). */
+/** Seals like the app does (tests). `recipient` is the published 1600-byte key. */
 export async function sealTo(recipient: Uint8Array, plain: Uint8Array): Promise<Uint8Array> {
+  if (recipient.length !== MLKEM_EK_LEN + 32) throw new Error("seal key must be 1600 bytes");
+  const recipientX = recipient.slice(MLKEM_EK_LEN);
+  const { cipherText: ct, sharedSecret: ssMlkem } = ml_kem1024.encapsulate(recipient.slice(0, MLKEM_EK_LEN));
   const eph = (await crypto.subtle.generateKey("X25519", true, ["deriveBits"])) as CryptoKeyPair;
   const ephPub = new Uint8Array(await crypto.subtle.exportKey("raw", eph.publicKey));
-  const peer = await crypto.subtle.importKey("raw", recipient as BufferSource, "X25519", false, []);
-  const shared = new Uint8Array(
+  const peer = await crypto.subtle.importKey("raw", recipientX as BufferSource, "X25519", false, []);
+  const ssX = new Uint8Array(
     await crypto.subtle.deriveBits({ name: "X25519", public: peer } as AlgorithmIdentifier, eph.privateKey, 256),
   );
-  const k = await sealKey(shared, ephPub, recipient, "encrypt");
+  const k = await sealKey(concat(ssMlkem, ssX), ct, ephPub, recipientX, "encrypt");
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const head = concat(new Uint8Array([SEAL_VERSION]), ephPub);
-  const ct = new Uint8Array(
+  const head = concat(new Uint8Array([SEAL_VERSION]), ct, ephPub);
+  const out = new Uint8Array(
     await crypto.subtle.encrypt(
       { name: "AES-GCM", iv, additionalData: head as BufferSource },
       k,
       plain as BufferSource,
     ),
   );
-  return concat(head, iv, ct);
+  return concat(head, iv, out);
+}
+
+/**
+ * A new agent secret (3200 bytes): ML-KEM-1024 decapsulation key from a 64-byte seed (FIPS 203
+ * `d || z`), then an X25519 private key. Random when no seed is given. To make the production
+ * key: `deno eval 'import { b64, newAgentSecret } from "./crypto.ts"; console.log(b64(newAgentSecret()))'`
+ * in this folder, piped straight into the secret store, never written to disk.
+ */
+export function newAgentSecret(mlkemSeed?: Uint8Array, x25519?: Uint8Array): Uint8Array {
+  const { secretKey } = ml_kem1024.keygen(mlkemSeed ?? crypto.getRandomValues(new Uint8Array(64)));
+  return concat(secretKey, x25519 ?? crypto.getRandomValues(new Uint8Array(32)));
 }

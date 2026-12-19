@@ -14,17 +14,17 @@
 use std::collections::HashMap;
 
 use aws_lc_rs::constant_time::verify_slices_are_equal;
-use aws_lc_rs::signature::{ED25519, UnparsedPublicKey};
 use zeroize::{Zeroize, Zeroizing};
 
 use super::GuardError;
 use super::oprf;
 use super::wire::{
-    GuardId, RefusalCode, Request, ResponseBody, SignedResponse, decode_request, delete_message,
-    encode_response, request_hash, response_message, status_message,
+    GuardId, OWNER_DOMAIN, RESPONSE_DOMAIN, RefusalCode, Request, ResponseBody, SignedResponse,
+    decode_request, delete_message, encode_response, request_hash, response_message,
+    status_message,
 };
 use crate::crypto::random_array;
-use crate::crypto::sign::{ed25519_public_of, ed25519_sign};
+use crate::crypto::sign::{HybridSignature, HybridSigningKey, HybridVerifyingKey};
 
 /// Attempts per realm before erasure (decision Q3).
 pub const DEFAULT_LIMIT: u8 = 10;
@@ -36,7 +36,7 @@ const MAX_FAILURES: usize = 64;
 /// One guard at one realm.
 #[derive(Clone)]
 pub struct GuardRecord {
-    pub owner: [u8; 32],
+    pub owner: HybridVerifyingKey,
     pub version: u32,
     /// This realm's share `k_i` of the OPRF key.
     pub key_share: Zeroizing<[u8; oprf::KEY_LEN]>,
@@ -96,29 +96,48 @@ impl RealmStore for MemoryRealmStore {
 
 /// A realm: its response signing key, its limit and its store.
 pub struct Realm<S: RealmStore> {
-    response_seed: Zeroizing<[u8; 32]>,
+    response_key: HybridSigningKey,
     limit: u8,
     store: S,
 }
 
-fn owner_ok(owner: &[u8; 32], message: &[u8], sig: &[u8]) -> bool {
-    UnparsedPublicKey::new(&ED25519, owner)
-        .verify(message, sig)
-        .is_ok()
+fn owner_ok(owner: &HybridVerifyingKey, message: &[u8], sig: &HybridSignature) -> bool {
+    owner.verify(OWNER_DOMAIN, message, sig).is_ok()
+}
+
+/// Signs `body` answering `request` with a realm's response key: the one
+/// format of every response, refusals included (a server's quota refusal
+/// too).
+pub fn sign_response(
+    key: &HybridSigningKey,
+    request: &[u8],
+    body: ResponseBody,
+) -> Result<Vec<u8>, GuardError> {
+    let request_hash = request_hash(request);
+    let sig = key
+        .sign(RESPONSE_DOMAIN, &response_message(&request_hash, &body)?)
+        .map_err(|_| GuardError::Crypto)?;
+    encode_response(&SignedResponse {
+        request_hash,
+        body,
+        sig,
+    })
 }
 
 impl<S: RealmStore> Realm<S> {
-    pub fn new(response_seed: [u8; 32], limit: u8, store: S) -> Realm<S> {
+    pub fn new(response_key: HybridSigningKey, limit: u8, store: S) -> Realm<S> {
         Realm {
-            response_seed: Zeroizing::new(response_seed),
+            response_key,
             limit,
             store,
         }
     }
 
-    /// The Ed25519 key clients pin for this realm.
-    pub fn response_key(&self) -> Result<[u8; 32], GuardError> {
-        ed25519_public_of(&self.response_seed).map_err(|_| GuardError::Crypto)
+    /// The hybrid key clients pin for this realm.
+    pub fn response_key(&self) -> Result<HybridVerifyingKey, GuardError> {
+        self.response_key
+            .verifying_key()
+            .map_err(|_| GuardError::Crypto)
     }
 
     pub fn store(&self) -> &S {
@@ -136,17 +155,7 @@ impl<S: RealmStore> Realm<S> {
             Ok(r) => self.dispatch(r, now)?,
             Err(_) => ResponseBody::Refused(RefusalCode::Malformed),
         };
-        let request_hash = request_hash(request);
-        let sig = ed25519_sign(
-            &self.response_seed,
-            &response_message(&request_hash, &body)?,
-        )
-        .map_err(|_| GuardError::Crypto)?;
-        encode_response(&SignedResponse {
-            request_hash,
-            body,
-            sig: sig.to_vec(),
-        })
+        sign_response(&self.response_key, request, body)
     }
 
     fn dispatch(&mut self, r: Request, now: u64) -> Result<ResponseBody, GuardError> {

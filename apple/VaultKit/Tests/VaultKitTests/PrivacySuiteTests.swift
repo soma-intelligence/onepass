@@ -67,13 +67,20 @@ struct PrivacySuiteTests {
     @Test func configIsUnsignedAndDecodes() async throws {
         let r = Recorder(
             200,
-            #"{"hibp":true,"agent":false,"agent_seal_key":"\#(Data(repeating: 7, count: 32).base64EncodedString())","mandate_version":"mandate_v1","attribution":"https://haveibeenpwned.com"}"#
+            #"{"hibp":true,"agent":false,"agent_seal_key":"\#(Data(repeating: 7, count: 1600).base64EncodedString())","mandate_version":"mandate_v1","attribution":"https://haveibeenpwned.com"}"#
         )
         let c = try await client(r).config()
         #expect(c.hibp && !c.agent)
-        #expect(c.sealKey?.count == 32)
+        #expect(c.sealKey?.count == 1600)
         let req = try #require(r.requests.withLock { $0.first })
         #expect(req.value(forHTTPHeaderField: "Signature") == nil)
+    }
+
+    @Test func x25519OnlySealKeyIsRefused() throws {
+        // The old 32-byte X25519 key: the app turns the managed service off rather than seal to it.
+        let json = #"{"hibp":true,"agent":true,"agent_seal_key":"\#(Data(repeating: 7, count: 32).base64EncodedString())","mandate_version":"mandate_v1","attribution":"x"}"#
+        let c = try JSONDecoder().decode(PrivacyServiceConfig.self, from: Data(json.utf8))
+        #expect(c.sealKey == nil)
     }
 
     @Test func mapsServerErrors() async {

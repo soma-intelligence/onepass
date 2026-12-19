@@ -35,7 +35,11 @@ impl Net {
         let mut realms = Vec::new();
         let mut infos = Vec::new();
         for i in 0..3u8 {
-            let r = Realm::new([i + 1; 32], DEFAULT_LIMIT, MemoryRealmStore::default());
+            let r = Realm::new(
+                onepass_core::crypto::sign::HybridSigningKey::from_bytes(&[i + 1; 64]).unwrap(),
+                DEFAULT_LIMIT,
+                MemoryRealmStore::default(),
+            );
             infos.push(RealmInfo {
                 id: [i + 10; 16],
                 url: format!("https://realm-{i}.test"),
@@ -279,11 +283,27 @@ fn forged_response_refused() {
     let forged = encode_response(&SignedResponse {
         request_hash: h,
         body: body.clone(),
-        sig: vec![0; 64],
+        sig: onepass_core::crypto::sign::HybridSigningKey::generate()
+            .unwrap()
+            .sign(onepass_core::guarded_kit::wire::RESPONSE_DOMAIN, b"x")
+            .unwrap(),
     })
     .unwrap();
     assert_eq!(
         open_response(&forged, &req, &net.infos[0].response_key).unwrap_err(),
+        GuardError::RealmSignature
+    );
+    // An attacker who can forge Ed25519 alone (the realm's Ed25519 half signs, the ML-DSA half
+    // is garbage) is refused too: both halves of the hybrid signature must verify.
+    let genuine = net.call(&net.infos[0], &req).unwrap();
+    let rest = genuine
+        .strip_prefix(onepass_core::guarded_kit::wire::RESPONSE_MAGIC.as_slice())
+        .unwrap();
+    let mut half: SignedResponse = postcard::from_bytes(rest).unwrap();
+    half.sig.mldsa[0] ^= 1;
+    let half = encode_response(&half).unwrap();
+    assert_eq!(
+        open_response(&half, &req, &net.infos[0].response_key).unwrap_err(),
         GuardError::RealmSignature
     );
     // A genuine response replayed for another request.
@@ -336,7 +356,10 @@ fn register_refuses_a_bad_key_share() {
     let net = Net::new();
     for key_share in [[0u8; 32], [0xff; 32]] {
         let req = encode_request(&Request::Register {
-            owner: [1; 32],
+            owner: onepass_core::crypto::sign::HybridSigningKey::from_bytes(&[1; 64])
+                .unwrap()
+                .verifying_key()
+                .unwrap(),
             version: 1,
             key_share,
             tag: [0; 32],

@@ -54,7 +54,7 @@ Downgrade is impossible by construction: once the keyset is sealed under `AUK_v2
 
 **Defaults.** N = 3, T = 2, all three operated by Soma Labs (decision Q2), each on a different cloud and TEE family: Azure confidential VM (AMD SEV-SNP), AWS Nitro Enclaves, Google Cloud Confidential Space (Intel TDX). No single cloud and no single TEE vendor can read two shares. A Soma insider who controls all three realms is back to today's level (Secret Key plus offline Argon2id), never below: the security page says so in plain words.
 
-**Pinned in the app.** The realm list (id, URL, Ed25519 response key, expected TEE measurement) is compiled into each release, like the HIBP endpoint. It is **never** read from storage. Reason: if storage could point a client at fake realms, they would answer with shares of an OPRF key they control, the client would derive its tags from that key, and the attacker could test password guesses offline against them. With the password, the attacker would then ask the real realms once. Pinning is what makes the guarantee hold. The ProVerif witness `guard_unpinned.pv` (section 10) shows the attack without it.
+**Pinned in the app.** The realm list (id, URL, hybrid ML-DSA-87 + Ed25519 response key, expected TEE measurement) is compiled into each release, like the HIBP endpoint. It is **never** read from storage. Reason: if storage could point a client at fake realms, they would answer with shares of an OPRF key they control, the client would derive its tags from that key, and the attacker could test password guesses offline against them. With the password, the attacker would then ask the real realms once. Pinning is what makes the guarantee hold. The ProVerif witness `guard_unpinned.pv` (section 10) shows the attack without it.
 
 **What a realm stores per guard** (`guard_id`, 16 random bytes):
 
@@ -63,7 +63,7 @@ Downgrade is impossible by construction: once the keyset is sealed under `AUK_v2
 | `key_share` | `k_i`, this realm's share of the OPRF key (a ristretto255 scalar); the whole key `k` exists only in the registering client, for the time of the registration |
 | `tag` | 32 bytes, checked in constant time (section 7) |
 | `share_ct` | share `s_i` sealed with the existing blob format (AES-256-GCM-SIV + HMAC commitment) |
-| `owner` | Ed25519 public key of `HKDF(G, "onepass/guard/owner/v1")`: every device that holds `G` may poll or delete the guard, a kit holder without `G` may not |
+| `owner` | Hybrid ML-DSA-87 + Ed25519 public key whose seeds are `HKDF(G, "onepass/guard/owner/v2/ml-dsa")` and `HKDF(G, "onepass/guard/owner/v2/ed25519")`: every device that holds `G` may poll or delete the guard, a kit holder without `G` may not |
 | `limit`, `attempts` | guess limit and counter |
 | `version` | u32, raised at each re-registration |
 | `failures_log` | dates of failed attempts since the last success (no IPs) |
@@ -79,7 +79,7 @@ Downgrade is impossible by construction: once the keyset is sealed under `AUK_v2
 
 ## 7. Protocol
 
-Requests are `"OPGRQ01" || postcard(Request)`. Every response, refusals included, is signed by the realm's pinned Ed25519 response key over `"onepass/guard/realm-response/v1" || SHA-256(request) || postcard(body)`: a response is accepted only for the request it answers. Owner requests (status, delete) carry an Ed25519 signature of the owner key. Code: `core/onepass-core/src/guarded_kit/wire.rs`.
+Requests are `"OPGRQ02" || postcard(Request)`. Every response, refusals included, is signed by the realm's pinned hybrid ML-DSA-87 + Ed25519 response key (`crypto::sign`, both halves must verify) over `SHA-256(request) || postcard(body)` under the domain `onepass/guard/realm-response/v2`: a response is accepted only for the request it answers. Owner requests (status, delete) carry a hybrid signature of the owner key under `onepass/guard/owner/v2`. Version 01 signed with Ed25519 alone; it was replaced on 2026-12-18 (issue #47), before any realm ran in production. The realm derives its response key seeds from its master secret (`onepass/realm/response-key/v2/ml-dsa` and `/ed25519`). The OPRF itself stays on ristretto255: there is no standard post-quantum OPRF yet, and a break of it brings a restore back to the level without a guard (Secret Key plus Argon2id), never below. Code: `core/onepass-core/src/guarded_kit/wire.rs`.
 
 ### 7.1 Registration (a device of the account, unlocked)
 

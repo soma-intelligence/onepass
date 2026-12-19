@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use data_encoding::HEXLOWER;
 use onepass_core::crypto::fill_random;
-use onepass_realm::config::{Config, RESPONSE_KEY_INFO, STATE_KEY_INFO, derive32, read_master};
+use onepass_realm::config::{Config, STATE_KEY_INFO, derive32, read_master, response_key};
 use onepass_realm::logging;
 use onepass_realm::server::{Shared, start, tls_config};
 use onepass_realm::store::DurableStore;
@@ -64,9 +64,8 @@ fn main() -> ExitCode {
                 Ok(m) => m,
                 Err(e) => return fail(e),
             };
-            let seed = derive32(&master, RESPONSE_KEY_INFO);
             let realm = onepass_core::guarded_kit::realm::Realm::new(
-                *seed,
+                response_key(&master),
                 cfg.limit,
                 onepass_core::guarded_kit::realm::MemoryRealmStore::default(),
             );
@@ -74,7 +73,7 @@ fn main() -> ExitCode {
                 Ok(k) => {
                     println!(
                         "{}",
-                        json!({"realm_id": HEXLOWER.encode(&cfg.realm_id), "response_key": HEXLOWER.encode(&k)})
+                        json!({"realm_id": HEXLOWER.encode(&cfg.realm_id), "response_key": HEXLOWER.encode(&k.to_raw())})
                     );
                     ExitCode::SUCCESS
                 }
@@ -95,7 +94,7 @@ fn serve() -> ExitCode {
         Ok(m) => m,
         Err(e) => return fail(e),
     };
-    let seed = derive32(&master, RESPONSE_KEY_INFO);
+    let key = response_key(&master);
     let state_key = derive32(&master, STATE_KEY_INFO);
     drop(master);
     let anchor = match cfg.open_anchor() {
@@ -108,7 +107,7 @@ fn serve() -> ExitCode {
     };
     let records = store.len() as u64;
     let generation = store.generation();
-    let shared = match Shared::new(cfg.realm_id, *seed, cfg.limit, cfg.max_records, store) {
+    let shared = match Shared::new(cfg.realm_id, key, cfg.limit, cfg.max_records, store) {
         Ok(s) => Arc::new(s),
         Err(e) => return fail(e),
     };

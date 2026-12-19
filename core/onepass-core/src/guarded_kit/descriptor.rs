@@ -55,7 +55,7 @@ pub fn realm_set_hash(realms: &[RealmInfo]) -> [u8; 32] {
     let mut m = REALM_SET_DOMAIN.to_vec();
     for r in realms {
         m.extend_from_slice(&r.id);
-        m.extend_from_slice(&r.response_key);
+        m.extend_from_slice(&r.response_key.to_raw());
     }
     let d = digest(&SHA256, &m);
     let mut h = [0u8; 32];

@@ -56,11 +56,13 @@ final class SitePackStub: URLProtocol, @unchecked Sendable {
 @Suite("SitePack", .serialized)
 struct SitePackTests {
     struct Fixture {
-        let key = Curve25519.Signing.PrivateKey()
+        /// A fresh hybrid test signing key (ML-DSA seed then Ed25519 seed), signed by the core's
+        /// test helper the way the CI signs (`core/onepass-core/examples/pack_sign.rs`).
+        let key = Data((0..<64).map { _ in UInt8.random(in: 0...255) })
         let directory = FileManager.default.temporaryDirectory.appending(path: "sitepack-\(UUID().uuidString)")
         let base = URL(string: "https://example.test/releases/download/site-pack/")!
 
-        var publicKey: String { key.publicKey.rawRepresentation.base64EncodedString() }
+        var publicKey: String { (try! testPackPublicKey(signingKey: key)).base64EncodedString() }
 
         /// The manifest, its signature and the pack the release would serve.
         func signed(_ pack: Data, version: UInt64, size: Int? = nil) throws -> (manifest: Data, signature: Data) {
@@ -68,7 +70,7 @@ struct SitePackTests {
             let manifest = Data(
                 #"{"format":1,"pack":{"file":"onepass-sites-\#(version).json","sha256":"\#(hash)","size":\#(size ?? pack.count)},"version":\#(version)}"#
                     .utf8)
-            return (manifest, Data((try key.signature(for: manifest).base64EncodedString() + "\n").utf8))
+            return (manifest, try testSignPackManifest(signingKey: key, broker: false, manifest: manifest))
         }
 
         func publish(_ pack: Data, version: UInt64, size: Int? = nil) throws {
@@ -103,6 +105,14 @@ struct SitePackTests {
         }
     }
 
+    @Test func signedVectorOfTheCoreVerifies() throws {
+        let key = try #require(Data(base64Encoded: try SitePackVector.publicKey))
+        #expect(sitePackManifestSigned(
+            manifest: try SitePackVector.manifest, signature: try SitePackVector.signature, publicKey: key))
+        #expect(SitePackManifest.verified(
+            try SitePackVector.manifest, signature: try SitePackVector.signature, publicKey: key) != nil)
+    }
+
     @Test func noKeyMeansNoRefresh() async throws {
         let f = Fixture()
         defer { f.cleanUp() }
@@ -114,10 +124,12 @@ struct SitePackTests {
         #expect(await f.store(baseline: nil, publicKey: "AAAA").refreshIfDue(force: true) == .disabled)
     }
 
-    @Test func shippedKeyIsTheSitePackEnvironmentKey() {
-        // docs/site-pack.md, "Clé de signature": the raw 32-byte Ed25519 key whose seed signs in CI.
-        #expect(SitePackStore.publicKey == "VcY/3aJaRwI68z4XiYTBeBDFRKc8hrlfro4uUABoLy4=")
-        #expect(Data(base64Encoded: SitePackStore.publicKey)?.count == 32)
+    @Test func shippedKeyIsHybridOrNone() {
+        // docs/site-pack.md, "Clé de signature": empty until the hybrid key exists, then the raw
+        // 2624-byte ML-DSA-87 + Ed25519 key. Never the retired 32-byte Ed25519 key.
+        #expect(SitePackStore.publicKey.isEmpty
+            || Data(base64Encoded: SitePackStore.publicKey)?.count == SitePackStore.publicKeyLength)
+        #expect(SitePackStore.publicKey != "VcY/3aJaRwI68z4XiYTBeBDFRKc8hrlfro4uUABoLy4=")
         #expect(SitePackStore.defaultBaseURL.absoluteString
             == "https://github.com/soma-intelligence/onepass/releases/download/site-pack/")
     }
