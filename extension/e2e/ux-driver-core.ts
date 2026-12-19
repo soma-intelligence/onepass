@@ -12,7 +12,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import * as http from "node:http";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Frame, Page } from "@playwright/test";
 import { generateCert } from "./cert";
@@ -122,12 +122,16 @@ export async function main(argv: string[]): Promise<void> {
   };
   const shotPath = (file: string): string => {
     const p = isAbsolute(file) ? file : join(shots, file);
-    const rel = relative(args.run, p);
-    if (rel.startsWith("..") || isAbsolute(rel)) throw new HttpError(400, "the capture must stay under the run dir");
+    const rel = relative(shots, p);
+    if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel) || !/\.png$/i.test(p)) {
+      throw new HttpError(400, "the capture must be a .png under <run>/shots");
+    }
     return p;
   };
 
   async function handle(method: string, path: string, body: Record<string, unknown>): Promise<unknown> {
+    // The active page closed (a popup the extension closed, a window.open): fall back to the last one.
+    if (page.isClosed()) page = context.pages().at(-1) ?? (await context.newPage());
     switch (`${method} ${path}`) {
       case "GET /health":
         return { ok: true, extensionId: id, url: page.url() };
@@ -186,6 +190,12 @@ export async function main(argv: string[]): Promise<void> {
     };
     // Only a client that addressed us by our loopback name (no DNS rebinding from a web page).
     if (req.headers.host !== `${HOST}:${args.port}`) return reply(403, { error: "bad Host header" });
+    // No web page may drive the browser: a browser always adds Origin to cross-origin requests,
+    // and a non-"simple" content type forces a preflight that this server never answers.
+    if (req.headers.origin !== undefined) return reply(403, { error: "cross-origin requests are refused" });
+    if (req.method === "POST" && !/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) {
+      return reply(415, { error: "POST needs Content-Type: application/json" });
+    }
     const chunks: Buffer[] = [];
     let size = 0;
     req.on("data", (c: Buffer) => {

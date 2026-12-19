@@ -5,6 +5,7 @@
 // Starts the driver, opens the login page of the fictional Atlas Cloud, checks the snapshot
 // holds the login form, writes a PNG, opens the popup, then stops the driver.
 import { type ChildProcess, spawn } from "node:child_process";
+import * as http from "node:http";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -64,12 +65,28 @@ try {
   const png = readFileSync(shot.file);
   assert(png.subarray(1, 4).toString() === "PNG" && png.length > 1000, "the capture is a PNG");
   assert(shot.file.startsWith(join(run, "shots")), "the capture is under the run dir");
-  const popup = await call("POST", "/popup");
+  const popup = await call("POST", "/popup", {});
   assert(/^chrome-extension:\/\/[a-p]{32}\/popup\.html$/.test(popup.url), `popup url ${popup.url}`);
   assert((await call("GET", "/snapshot")).url === popup.url, "the popup is the active page");
-  // A capture outside the run dir and a foreign Host header are refused.
-  const bad = await fetch(`http://127.0.0.1:${PORT}/shot`, { method: "POST", body: JSON.stringify({ file: "/tmp/x.png" }) });
-  assert(bad.status === 400, "capture outside the run dir refused");
+  // Guards: capture outside <run>/shots, foreign Host, Origin header, non-JSON POST.
+  const post = (body: string, headers: Record<string, string>) =>
+    fetch(`http://127.0.0.1:${PORT}/shot`, { method: "POST", body, headers });
+  const json = { "content-type": "application/json" };
+  assert((await post('{"file":"/tmp/x.png"}', json)).status === 400, "capture outside the run dir refused");
+  assert((await post('{"file":"x.txt"}', json)).status === 400, "capture that is not a .png refused");
+  assert((await post('{"file":"x.png"}', { ...json, origin: "https://evil.test" })).status === 403, "Origin header refused");
+  assert((await post('{"file":"x.png"}', { "content-type": "text/plain" })).status === 415, "text/plain POST refused");
+  assert((await post('{"file":"x.png"}', {})).status === 415, "POST without content type refused");
+  const hostStatus = await new Promise<number>((ok, fail) => {
+    const r = http.request({ host: "127.0.0.1", port: PORT, path: "/health", headers: { host: "evil.test" } }, (res) => {
+      res.resume();
+      ok(res.statusCode ?? 0);
+    });
+    r.once("error", fail);
+    r.end();
+  });
+  assert(hostStatus === 403, "foreign Host header refused");
+  assert((await call("GET", "/health")).ok === true, "a plain GET still works");
 
   child.kill("SIGTERM");
   await Promise.race([exited, new Promise((r) => setTimeout(r, 30_000))]);
