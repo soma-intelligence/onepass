@@ -3,15 +3,15 @@
 // other request aborted, and the real native host installed for that
 // profile. Helpers drive the extension the way a user does: pairing in the
 // popup, the in-field menu (trusted keyboard), the overlay and save frames.
-import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type BrowserContext, type Frame, type Page, type Worker, test as base, chromium, expect } from "@playwright/test";
+import { type BrowserContext, type Frame, type Page, type Worker, test as base, expect } from "@playwright/test";
 import { loadCert, type TestCert } from "./cert";
 import type { E2EState } from "./global-setup";
 import { type InstalledHost, installHost, type StagedHost } from "./host";
+import { launchExtensionContext, unpackedExtensionId } from "./launch";
 import { CANARY_PATH, startServer, type TestServer } from "./server";
 import { MOVE_GUARD_MS, REVEAL_TIMEOUT_MS } from "../src/content/frames";
 import { CLICK_GUARD_MS } from "../src/ui/components";
@@ -32,30 +32,13 @@ export { expect };
 
 const EXT_ROOT = fileURLToPath(new URL("../", import.meta.url));
 
-/** Chromium's id of an unpacked extension: SHA-256 of its path, 32 hex digits mapped to a-p. */
-export function unpackedExtensionId(path: string): string {
-  const hex = createHash("sha256").update(path).digest("hex").slice(0, 32);
-  return [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("");
-}
+export { unpackedExtensionId };
 
 function state(): E2EState {
   const p = process.env.E2E_STATE;
   if (!p) throw new Error("e2e: E2E_STATE is not set (run through `npm run e2e`)");
   return JSON.parse(readFileSync(p, "utf8")) as E2EState;
 }
-
-/** Hosts a test page may reach; all resolve to 127.0.0.1 (`--host-resolver-rules`). */
-const LOCAL_HOSTS = new Set([
-  "atlas-cloud.test",
-  "docs.atlas-cloud.test",
-  "admin.atlas-cloud.test",
-  "atlass-cloud.test",
-  "atlas-cloud.test.evil.test",
-  "evil.test",
-  "sso.evil.test",
-  "accounts.google.com",
-  "accounts.google.com.evil.test",
-]);
 
 export type Build = "regular" | "e2e";
 
@@ -142,64 +125,24 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     // Whatever fails below (launch, canary, test, loopback check), the
     // browser closes and the temporary profile and host data go.
     let context: BrowserContext | undefined;
-    const pendingChecks: Promise<void>[] = [];
-    const remote: string[] = [];
+    let pendingChecks: Promise<void>[] = [];
+    let remote: string[] = [];
     try {
-      const ctx = await chromium.launchPersistentContext(profile, {
-        channel: "chromium",
+      const launched = await launchExtensionContext({
+        profile,
+        extPath,
+        server,
+        cert,
+        scheme,
+        uiLang,
         headless: true,
-        viewport: { width: 1280, height: 860 },
-        locale: uiLang === "en" ? "en-US" : "fr-FR",
-        // Playwright emulates a light scheme by default (in every frame): off for "dark".
-        ...(scheme === "dark" ? { colorScheme: null } : {}),
-        ...(process.env.ONEPASS_E2E_VIDEO
-          ? { recordVideo: { dir: process.env.ONEPASS_E2E_VIDEO, size: { width: 1280, height: 860 } } }
-          : {}),
-        args: [
-          `--disable-extensions-except=${extPath}`,
-          `--load-extension=${extPath}`,
-          `--host-resolver-rules=MAP * 127.0.0.1:${server.port}, EXCLUDE localhost`,
-          `--ignore-certificate-errors-spki-list=${cert.spki}`,
-          // The extension follows the browser's UI language; the specs read French.
-          uiLang === "en" ? "--lang=en-US" : "--lang=fr-FR",
-          "--no-first-run",
-          "--no-default-browser-check",
-          "--disable-sync",
-          "--disable-background-networking",
-          "--disable-component-update",
-          ...(scheme === "dark" ? ["--force-dark-mode"] : []),
-        ],
+        ...(process.env.ONEPASS_E2E_VIDEO ? { videoDir: process.env.ONEPASS_E2E_VIDEO } : {}),
       });
+      const ctx = launched.context;
       context = ctx;
-      // Second safety net: nothing but the local test hosts and extension pages.
-      await ctx.route("**/*", (route) => {
-        const u = new URL(route.request().url());
-        const ok =
-          u.protocol === "chrome-extension:" ||
-          u.protocol === "data:" ||
-          ((u.protocol === "https:" || u.protocol === "http:") && LOCAL_HOSTS.has(u.hostname));
-        return ok ? route.continue() : route.abort("blockedbyclient");
-      });
-      // Third net: every network response must come from the loopback server,
-      // so a real accounts.google.com (say) can never answer.
-      ctx.on("response", (r) => {
-        pendingChecks.push(
-          r
-            .serverAddr()
-            .then((a) => {
-              if (a && !LOOPBACK.has(a.ipAddress)) remote.push(`${r.url()} from ${a.ipAddress}`);
-            })
-            .catch(() => undefined),
-        );
-      });
-      const worker = async (): Promise<Worker> => {
-        const live = ctx.serviceWorkers().find((w) => w.url().startsWith("chrome-extension://"));
-        return live ?? (await ctx.waitForEvent("serviceworker", { timeout: 15_000 }));
-      };
-      const id = new URL((await worker()).url()).host;
-      if (id !== unpackedExtensionId(extPath)) {
-        console.warn(`e2e: extension id ${id} differs from the path-derived id ${unpackedExtensionId(extPath)}`);
-      }
+      const { id, worker } = launched;
+      pendingChecks = launched.pendingChecks;
+      remote = launched.remote;
       // The browser reads the host manifest at connectNative time: writing it
       // now, before the first connection, is enough.
       const host = installHost(dir, join(profile, "NativeMessagingHosts"), id, cache, staged);
