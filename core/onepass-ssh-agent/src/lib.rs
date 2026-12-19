@@ -16,6 +16,7 @@
 #![deny(unsafe_code)]
 
 pub mod agent;
+pub mod composite;
 mod der;
 pub mod keys;
 pub mod knownhosts;

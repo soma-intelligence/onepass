@@ -39741,6 +39741,100 @@
         }
       }
     },
+    "developer.mldsa44Ed25519" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ML-DSA-44 + Ed25519 (Post-Quanten)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-DSA-44 + Ed25519 (post-quantum)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-DSA-44 + Ed25519 (poscuántica)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-DSA-44 + Ed25519 (post-quantique)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-DSA-44 + Ed25519 (post-quantistica)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ML-DSA-44 + Ed25519 (양자 내성)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ML-DSA-44 + Ed25519（后量子）"
+          }
+        }
+      }
+    },
+    "developer.mldsa87P384" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ML-DSA-87 + ECDSA P-384 (Post-Quanten)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-DSA-87 + ECDSA P-384 (post-quantum)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-DSA-87 + ECDSA P-384 (poscuántica)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-DSA-87 + ECDSA P-384 (post-quantique)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-DSA-87 + ECDSA P-384 (post-quantistica)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ML-DSA-87 + ECDSA P-384 (양자 내성)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ML-DSA-87 + ECDSA P-384（后量子）"
+          }
+        }
+      }
+    },
     "developer.n15Minutes" : {
       "extractionState" : "manual",
       "localizations" : {

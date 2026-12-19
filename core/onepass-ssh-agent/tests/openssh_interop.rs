@@ -320,3 +320,99 @@ fn ssh_keygen_signatures_verify_here() {
         );
     }
 }
+
+/// Composite algorithms the installed OpenSSH knows (`ssh -Q key`), paired
+/// with the agent key type and the `ssh-keygen -t` name. OpenSSH 10.6 ships
+/// `ssh-mldsa44-ed25519`; `ssh-mldsa87-p384` is checked when present.
+fn composite_algorithms() -> Vec<(&'static str, KeyType)> {
+    let Ok(out) = Command::new("ssh").args(["-Q", "key"]).output() else {
+        return Vec::new();
+    };
+    let known = String::from_utf8_lossy(&out.stdout).into_owned();
+    [
+        ("ssh-mldsa44-ed25519", KeyType::MlDsa44Ed25519),
+        ("ssh-mldsa87-p384", KeyType::MlDsa87P384),
+    ]
+    .into_iter()
+    .filter(|(name, _)| known.lines().any(|l| l == *name))
+    .collect()
+}
+
+#[test]
+fn composite_keys_interoperate_with_ssh_keygen() {
+    if !have_ssh_keygen() {
+        return;
+    }
+    let algorithms = composite_algorithms();
+    if algorithms.is_empty() {
+        eprintln!("skipping: OpenSSH without composite post-quantum keys");
+        return;
+    }
+    let dir = TempDir::new().unwrap();
+    let message = b"post-quantum composite\n";
+    fs::write(dir.path().join("msg"), message).unwrap();
+    let data = sshsig_signed_data("file", message);
+    for (i, (name, t)) in algorithms.into_iter().enumerate() {
+        // ssh-keygen key: imported here, its SSHSIG verifies here.
+        let file = format!("pq{i}");
+        generate_with_keygen(dir.path(), &file, &["-t", name], "");
+        let public = fs::read_to_string(dir.path().join(format!("{file}.pub"))).unwrap();
+        let private = fs::read_to_string(dir.path().join(&file)).unwrap();
+        let key =
+            AgentKey::from_private_text(&private, None).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(key.algorithm_name(), name);
+        assert_eq!(key.public_openssh(""), without_comment(&public), "{name}");
+        keygen(
+            dir.path(),
+            &["-q", "-Y", "sign", "-f", &file, "-n", "file", "msg"],
+        );
+        let text = fs::read_to_string(dir.path().join("msg.sig")).unwrap();
+        fs::remove_file(dir.path().join("msg.sig")).unwrap();
+        let (blob, _, sig) = sshsig_parse(&text);
+        assert_eq!(blob, key.public_blob(), "{name}");
+        verify_signature(&blob, &data, &sig).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(
+            verify_signature(&blob, b"tampered", &sig),
+            Err(KeyError::Crypto),
+            "{name}"
+        );
+
+        // Agent key: exported file read by ssh-keygen, its SSHSIG verified
+        // by ssh-keygen.
+        let ours = AgentKey::generate(t).unwrap();
+        let path = dir.path().join(format!("ours{i}"));
+        write_private(&path, &ours.to_openssh_private("exported").unwrap());
+        let out = keygen(dir.path(), &["-y", "-f", path.to_str().unwrap()]);
+        assert_eq!(
+            without_comment(&String::from_utf8(out.stdout).unwrap()),
+            ours.public_openssh(""),
+            "{name}"
+        );
+        let sig = ours.sign(&data, 0).unwrap();
+        let sig_path = format!("ours{i}.sig");
+        fs::write(
+            dir.path().join(&sig_path),
+            sshsig_armor(&ours.public_blob(), "file", &sig),
+        )
+        .unwrap();
+        let signers = format!("pqsigners{i}");
+        fs::write(
+            dir.path().join(&signers),
+            format!("signer@example.com {}\n", ours.public_openssh("")),
+        )
+        .unwrap();
+        let status = Command::new("ssh-keygen")
+            .args(["-Y", "verify", "-f", &signers, "-I", "signer@example.com"])
+            .args(["-n", "file", "-s", &sig_path])
+            .current_dir(dir.path())
+            .env("HOME", dir.path())
+            .stdin(fs::File::open(dir.path().join("msg")).unwrap())
+            .output()
+            .unwrap();
+        assert!(
+            status.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&status.stderr)
+        );
+    }
+}

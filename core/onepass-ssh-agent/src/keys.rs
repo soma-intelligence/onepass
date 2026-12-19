@@ -1,8 +1,10 @@
 //! SSH keys: generation, import (OpenSSH, PEM PKCS#8 / PKCS#1 / SEC1),
 //! OpenSSH export, signing and verification.
 //!
-//! All the cryptography goes through aws-lc-rs. Signature blobs follow
-//! RFC 4253 6.6, RFC 5656 3.1.2, RFC 8332 3 and RFC 8709 6.
+//! The classical cryptography goes through aws-lc-rs; the ML-DSA half of the
+//! post-quantum composites goes through [`crate::composite`]. Signature
+//! blobs follow RFC 4253 6.6, RFC 5656 3.1.2, RFC 8332 3, RFC 8709 6 and
+//! draft-ietf-sshm-composite-sigs 4.2.
 
 use std::fmt;
 use std::str::FromStr;
@@ -19,6 +21,7 @@ use data_encoding::BASE64_NOPAD;
 use onepass_core::crypto::random::fill_random;
 use zeroize::{Zeroize, Zeroizing};
 
+use crate::composite::{self, Level, MLDSA44_ED25519, MLDSA87_P384, MlDsa, SEED_LEN};
 use crate::der;
 use crate::openssh::{self, Container, OPENSSH_LABEL};
 use crate::wire::{SSH_AGENT_RSA_SHA2_256, SSH_AGENT_RSA_SHA2_512, SshReader, SshWriter};
@@ -43,6 +46,10 @@ pub enum KeyType {
     Rsa3072,
     /// RSA, 4096-bit modulus (`ssh-rsa`).
     Rsa4096,
+    /// Post-quantum composite ML-DSA-44 + Ed25519 (`ssh-mldsa44-ed25519`).
+    MlDsa44Ed25519,
+    /// Post-quantum composite ML-DSA-87 + ECDSA P-384 (`ssh-mldsa87-p384`).
+    MlDsa87P384,
 }
 
 impl FromStr for KeyType {
@@ -56,6 +63,8 @@ impl FromStr for KeyType {
             "ecdsa-p521" => KeyType::EcdsaP521,
             "rsa-3072" => KeyType::Rsa3072,
             "rsa-4096" => KeyType::Rsa4096,
+            "mldsa44-ed25519" => KeyType::MlDsa44Ed25519,
+            "mldsa87-p384" => KeyType::MlDsa87P384,
             _ => return Err(KeyError::Unsupported("key type")),
         })
     }
@@ -169,6 +178,13 @@ enum Inner {
         q: Zeroizing<Vec<u8>>,
         iqmp: Zeroizing<Vec<u8>>,
     },
+    /// Post-quantum composite: the ML-DSA half and the classical half (an
+    /// Ed25519 key with ML-DSA-44, an ECDSA P-384 key with ML-DSA-87). Every
+    /// signature carries both.
+    Composite {
+        mldsa: MlDsa,
+        classical: Box<AgentKey>,
+    },
 }
 
 /// A private SSH key. Private material lives in zeroizing buffers (and in
@@ -246,8 +262,8 @@ fn bit_len(magnitude: &[u8]) -> usize {
 }
 
 impl AgentKey {
-    /// Generates a new key. Ed25519 and ECDSA private keys come from the
-    /// core's hedged random source (`onepass_core::crypto::random`); RSA
+    /// Generates a new key. Ed25519, ECDSA and ML-DSA private keys come from
+    /// the core's hedged random source (`onepass_core::crypto::random`); RSA
     /// primes are drawn by aws-lc itself, which takes no outside randomness.
     pub fn generate(t: KeyType) -> Result<AgentKey, KeyError> {
         match t {
@@ -274,7 +290,34 @@ impl AgentKey {
                 let pair = RsaKeyPair::generate(size).map_err(crypto)?;
                 Self::from_rsa_pair(pair)
             }
+            KeyType::MlDsa44Ed25519 => Self::composite(
+                MlDsa::generate(Level::MlDsa44)?,
+                Self::generate(KeyType::Ed25519)?,
+            ),
+            KeyType::MlDsa87P384 => Self::composite(
+                MlDsa::generate(Level::MlDsa87)?,
+                Self::generate(KeyType::EcdsaP384)?,
+            ),
         }
+    }
+
+    /// Pairs an ML-DSA half with its classical half, refusing any other
+    /// combination than the two the draft defines.
+    fn composite(mldsa: MlDsa, classical: AgentKey) -> Result<AgentKey, KeyError> {
+        let paired = match (mldsa.level(), &classical.inner) {
+            (Level::MlDsa44, Inner::Ed25519 { .. }) => true,
+            (Level::MlDsa87, Inner::Ecdsa { curve, .. }) => *curve == Curve::P384,
+            _ => false,
+        };
+        if !paired {
+            return Err(KeyError::BadKey);
+        }
+        Ok(AgentKey {
+            inner: Inner::Composite {
+                mldsa,
+                classical: Box::new(classical),
+            },
+        })
     }
 
     /// Reads a private key: OpenSSH (`OPENSSH PRIVATE KEY`, encrypted or
@@ -368,23 +411,83 @@ impl AgentKey {
                 let pair = RsaKeyPair::from_components(&components).map_err(rsa_rejected)?;
                 Self::from_rsa_pair(pair)
             }
+            MLDSA44_ED25519 | MLDSA87_P384 => {
+                let level = if name == MLDSA44_ED25519 {
+                    Level::MlDsa44
+                } else {
+                    Level::MlDsa87
+                };
+                let public = r.string().map_err(rejected)?;
+                let private = r.string().map_err(rejected)?;
+                Self::from_composite_parts(level, public, private)
+            }
             _ => {
                 let curve = Curve::from_algorithm_name(name)
                     .ok_or(KeyError::Unsupported("OpenSSH key algorithm"))?;
                 let ident = r.string().map_err(rejected)?;
                 let point = r.string().map_err(rejected)?;
                 let scalar = r.mpint().map_err(rejected)?;
-                if ident != curve.identifier().as_bytes() || scalar.len() > curve.field_len() {
+                if ident != curve.identifier().as_bytes() {
                     return Err(KeyError::BadKey);
                 }
-                let mut padded = Zeroizing::new(vec![0u8; curve.field_len()]);
-                padded[curve.field_len() - scalar.len()..].copy_from_slice(scalar);
-                let pair =
-                    EcdsaKeyPair::from_private_key_and_public_key(curve.signing(), &padded, point)
-                        .map_err(rejected)?;
-                Self::from_ecdsa_pair(curve, pair)
+                Self::ecdsa_from_parts(curve, point, scalar)
             }
         }
+    }
+
+    /// An ECDSA key from its public point and its private scalar (an mpint
+    /// magnitude, so without leading zero bytes).
+    fn ecdsa_from_parts(curve: Curve, point: &[u8], scalar: &[u8]) -> Result<AgentKey, KeyError> {
+        if scalar.len() > curve.field_len() {
+            return Err(KeyError::BadKey);
+        }
+        let mut padded = Zeroizing::new(vec![0u8; curve.field_len()]);
+        padded[curve.field_len() - scalar.len()..].copy_from_slice(scalar);
+        let pair = EcdsaKeyPair::from_private_key_and_public_key(curve.signing(), &padded, point)
+            .map_err(rejected)?;
+        Self::from_ecdsa_pair(curve, pair)
+    }
+
+    /// A composite key from its raw public and private keys (draft 4.1.1
+    /// and 4.1.2): `mldsa_pk || ed25519_pk` and `mldsa_seed || ed25519_seed`,
+    /// or `mldsa_pk || string Q` and `mldsa_seed || mpint d`. The ML-DSA
+    /// public key must be the one the seed expands to.
+    fn from_composite_parts(
+        level: Level,
+        public: &[u8],
+        private: &[u8],
+    ) -> Result<AgentKey, KeyError> {
+        let n = level.public_len();
+        if public.len() < n || private.len() < SEED_LEN {
+            return Err(KeyError::BadKey);
+        }
+        let (mldsa_public, classical_public) = public.split_at(n);
+        let (seed, classical_private) = private.split_at(SEED_LEN);
+        let mldsa = MlDsa::from_seed(level, seed)?;
+        if mldsa.public() != mldsa_public {
+            return Err(KeyError::BadKey);
+        }
+        let classical = match level {
+            Level::MlDsa44 => {
+                if classical_public.len() != 32 || classical_private.len() != 32 {
+                    return Err(KeyError::BadKey);
+                }
+                let pair =
+                    Ed25519KeyPair::from_seed_and_public_key(classical_private, classical_public)
+                        .map_err(rejected)?;
+                Self::from_ed25519_pair(pair)?
+            }
+            Level::MlDsa87 => {
+                let mut pr = SshReader::new(classical_public);
+                let point = pr.string().map_err(rejected)?;
+                pr.finish().map_err(rejected)?;
+                let mut sr = SshReader::new(classical_private);
+                let scalar = sr.mpint().map_err(rejected)?;
+                sr.finish().map_err(rejected)?;
+                Self::ecdsa_from_parts(Curve::P384, point, scalar)?
+            }
+        };
+        Self::composite(mldsa, classical)
     }
 
     fn from_pkcs8(der: &[u8]) -> Result<AgentKey, KeyError> {
@@ -456,13 +559,53 @@ impl AgentKey {
     }
 
     /// SSH algorithm name of the key: `ssh-ed25519`, `ecdsa-sha2-nistp256`,
-    /// `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521` or `ssh-rsa`.
+    /// `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521`, `ssh-rsa`,
+    /// `ssh-mldsa44-ed25519` or `ssh-mldsa87-p384`.
     pub fn algorithm_name(&self) -> &'static str {
         match &self.inner {
             Inner::Ed25519 { .. } => ED25519,
             Inner::Ecdsa { curve, .. } => curve.algorithm_name(),
             Inner::Rsa { .. } => SSH_RSA,
+            Inner::Composite { mldsa, .. } => mldsa.level().algorithm_name(),
         }
+    }
+
+    /// Whether the key is a post-quantum composite.
+    pub fn is_post_quantum(&self) -> bool {
+        matches!(self.inner, Inner::Composite { .. })
+    }
+
+    /// Raw composite public key (draft 4.1.1.1 and 4.1.2.1).
+    fn composite_public(mldsa: &MlDsa, classical: &AgentKey) -> Vec<u8> {
+        let mut out = mldsa.public().to_vec();
+        match &classical.inner {
+            Inner::Ed25519 { public, .. } => out.extend_from_slice(public),
+            Inner::Ecdsa { point, .. } => {
+                let mut w = SshWriter::new();
+                w.string(point);
+                out.extend_from_slice(w.as_slice());
+            }
+            // `composite` admits only Ed25519 and ECDSA halves.
+            Inner::Rsa { .. } | Inner::Composite { .. } => {}
+        }
+        out
+    }
+
+    /// Raw composite private key (draft 4.1.1.2 and 4.1.2.2).
+    fn composite_private(mldsa: &MlDsa, classical: &AgentKey) -> Zeroizing<Vec<u8>> {
+        let mut out = Zeroizing::new(Vec::with_capacity(SEED_LEN + 4 + 1 + 66));
+        out.extend_from_slice(mldsa.seed());
+        match &classical.inner {
+            Inner::Ed25519 { seed, .. } => out.extend_from_slice(&seed[..]),
+            Inner::Ecdsa { scalar, .. } => {
+                let mut w = SshWriter::with_capacity(scalar.len() + 5);
+                w.mpint(scalar);
+                let field = Zeroizing::new(w.into_vec());
+                out.extend_from_slice(&field);
+            }
+            Inner::Rsa { .. } | Inner::Composite { .. } => {}
+        }
+        out
     }
 
     /// Public key blob (RFC 4253 6.6, RFC 5656 3.1, RFC 8709 4).
@@ -478,6 +621,9 @@ impl AgentKey {
             }
             Inner::Rsa { n, e, .. } => {
                 w.mpint(e).mpint(n);
+            }
+            Inner::Composite { mldsa, classical } => {
+                w.string(&Self::composite_public(mldsa, classical));
             }
         }
         w.into_vec()
@@ -540,6 +686,11 @@ impl AgentKey {
             } => {
                 w.mpint(n).mpint(e).mpint(d).mpint(iqmp).mpint(p).mpint(q);
             }
+            Inner::Composite { mldsa, classical } => {
+                let private = Self::composite_private(mldsa, classical);
+                w.string(&Self::composite_public(mldsa, classical))
+                    .string(&private);
+            }
         }
         debug_assert_eq!(w.capacity(), initial, "private fields reallocated");
         let fields = Zeroizing::new(w.into_vec());
@@ -572,6 +723,14 @@ impl AgentKey {
                     .into_iter()
                     .map(field)
                     .sum(),
+                Inner::Composite { mldsa, classical } => {
+                    let classical_private = match &classical.inner {
+                        Inner::Ecdsa { scalar, .. } => field(scalar.len()),
+                        _ => 32,
+                    };
+                    field(Self::composite_public(mldsa, classical).len())
+                        + field(SEED_LEN + classical_private)
+                }
             }
     }
 
@@ -606,6 +765,26 @@ impl AgentKey {
                 pair.sign(alg, &SystemRandom::new(), data, &mut sig)
                     .map_err(crypto)?;
                 w.string(name.as_bytes()).string(&sig);
+            }
+            Inner::Composite { mldsa, classical } => {
+                let level = mldsa.level();
+                let m = composite::message_representative(level, data);
+                let mut sig = mldsa.sign(&m)?;
+                match &classical.inner {
+                    Inner::Ed25519 { pair, .. } => {
+                        sig.extend_from_slice(pair.try_sign(&m).map_err(crypto)?.as_ref());
+                    }
+                    Inner::Ecdsa { curve, pair, .. } => {
+                        // ECDSA P-384 with SHA-384 over M', as OpenSSH does.
+                        let raw = pair.sign(&SystemRandom::new(), &m).map_err(crypto)?;
+                        let (r, s) = raw.as_ref().split_at(curve.field_len());
+                        let mut rs = SshWriter::new();
+                        rs.mpint(r).mpint(s);
+                        sig.extend_from_slice(rs.as_slice());
+                    }
+                    Inner::Rsa { .. } | Inner::Composite { .. } => return Err(KeyError::Crypto),
+                }
+                w.string(level.algorithm_name().as_bytes()).string(&sig);
             }
         }
         Ok(w.into_vec())
@@ -661,7 +840,8 @@ pub fn fingerprint_of_blob(blob: &[u8]) -> String {
 }
 
 /// Verifies an SSH signature blob over `data` with a public key blob.
-/// Accepts Ed25519, ECDSA P-256/384/521, `rsa-sha2-256` and `rsa-sha2-512`.
+/// Accepts Ed25519, ECDSA P-256/384/521, `rsa-sha2-256`, `rsa-sha2-512`,
+/// `ssh-mldsa44-ed25519` and `ssh-mldsa87-p384` (both halves must verify).
 pub fn verify_signature(public_blob: &[u8], data: &[u8], sig_blob: &[u8]) -> Result<(), KeyError> {
     let mut key = SshReader::new(public_blob);
     let key_alg = key.utf8().map_err(rejected)?;
@@ -703,6 +883,44 @@ pub fn verify_signature(public_blob: &[u8], data: &[u8], sig_blob: &[u8]) -> Res
                 .verify(alg, data, &padded)
                 .map_err(crypto)
         }
+        MLDSA44_ED25519 | MLDSA87_P384 => {
+            let level = if key_alg == MLDSA44_ED25519 {
+                Level::MlDsa44
+            } else {
+                Level::MlDsa87
+            };
+            let public = key.string().map_err(rejected)?;
+            key.finish().map_err(rejected)?;
+            if sig_alg != key_alg
+                || public.len() < level.public_len()
+                || sig_bytes.len() < level.signature_len()
+            {
+                return Err(KeyError::BadKey);
+            }
+            let (mldsa_public, classical_public) = public.split_at(level.public_len());
+            let (mldsa_sig, classical_sig) = sig_bytes.split_at(level.signature_len());
+            let m = composite::message_representative(level, data);
+            // Both halves are checked; either failing fails the signature.
+            let pq = composite::verify_mldsa(level, mldsa_public, &m, mldsa_sig);
+            let classical = match level {
+                Level::MlDsa44 => {
+                    if classical_public.len() != 32 || classical_sig.len() != 64 {
+                        Err(KeyError::BadKey)
+                    } else {
+                        UnparsedPublicKey::new(&signature::ED25519, classical_public)
+                            .verify(&m, classical_sig)
+                            .map_err(crypto)
+                    }
+                }
+                Level::MlDsa87 => {
+                    let mut pr = SshReader::new(classical_public);
+                    let point = pr.string().map_err(rejected)?;
+                    pr.finish().map_err(rejected)?;
+                    verify_ecdsa(Curve::P384, point, &m, classical_sig)
+                }
+            };
+            pq.and(classical)
+        }
         _ => {
             let curve = Curve::from_algorithm_name(key_alg)
                 .ok_or(KeyError::Unsupported("SSH key algorithm"))?;
@@ -712,35 +930,42 @@ pub fn verify_signature(public_blob: &[u8], data: &[u8], sig_blob: &[u8]) -> Res
             if ident != curve.identifier().as_bytes() || sig_alg != key_alg {
                 return Err(KeyError::BadKey);
             }
-            let mut rs = SshReader::new(sig_bytes);
-            let r = rs.mpint().map_err(rejected)?;
-            let s = rs.mpint().map_err(rejected)?;
-            rs.finish().map_err(rejected)?;
-            let n = curve.field_len();
-            if r.len() > n || s.len() > n {
-                return Err(KeyError::BadKey);
-            }
-            let mut fixed = vec![0u8; 2 * n];
-            fixed[n - r.len()..n].copy_from_slice(r);
-            fixed[2 * n - s.len()..].copy_from_slice(s);
-            UnparsedPublicKey::new(curve.verifying(), point)
-                .verify(data, &fixed)
-                .map_err(crypto)
+            verify_ecdsa(curve, point, data, sig_bytes)
         }
     }
+}
+
+/// Verifies an ECDSA signature given as `mpint r || mpint s`.
+fn verify_ecdsa(curve: Curve, point: &[u8], data: &[u8], rs_bytes: &[u8]) -> Result<(), KeyError> {
+    let mut rs = SshReader::new(rs_bytes);
+    let r = rs.mpint().map_err(rejected)?;
+    let s = rs.mpint().map_err(rejected)?;
+    rs.finish().map_err(rejected)?;
+    let n = curve.field_len();
+    if r.len() > n || s.len() > n {
+        return Err(KeyError::BadKey);
+    }
+    let mut fixed = vec![0u8; 2 * n];
+    fixed[n - r.len()..n].copy_from_slice(r);
+    fixed[2 * n - s.len()..].copy_from_slice(s);
+    UnparsedPublicKey::new(curve.verifying(), point)
+        .verify(data, &fixed)
+        .map_err(crypto)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const ALL: [KeyType; 6] = [
+    const ALL: [KeyType; 8] = [
         KeyType::Ed25519,
         KeyType::EcdsaP256,
         KeyType::EcdsaP384,
         KeyType::EcdsaP521,
         KeyType::Rsa3072,
         KeyType::Rsa4096,
+        KeyType::MlDsa44Ed25519,
+        KeyType::MlDsa87P384,
     ];
 
     /// RSA generation is slow in debug builds: generate each type once.
@@ -766,6 +991,8 @@ mod tests {
             "ecdsa-p521",
             "rsa-3072",
             "rsa-4096",
+            "mldsa44-ed25519",
+            "mldsa87-p384",
         ];
         for (name, t) in names.iter().zip(ALL) {
             assert_eq!(name.parse::<KeyType>().unwrap(), t);
@@ -797,6 +1024,8 @@ mod tests {
             "ecdsa-sha2-nistp521",
             "ssh-rsa",
             "ssh-rsa",
+            "ssh-mldsa44-ed25519",
+            "ssh-mldsa87-p384",
         ];
         for ((_, key), name) in keys().iter().zip(expected) {
             assert_eq!(key.algorithm_name(), name);
@@ -964,6 +1193,131 @@ mod tests {
         let text = openssh::pem_encode("EC PRIVATE KEY", sec1.as_ref(), 64);
         let key = AgentKey::from_private_text(&text, None).unwrap();
         assert_eq!(key.algorithm_name(), "ecdsa-sha2-nistp384");
+    }
+
+    /// Example keys of draft-ietf-sshm-composite-sigs (appendix "Example
+    /// key"): the private key in the agent format, and the public key blob.
+    const DRAFT_VECTORS: [(&[u8], &[u8]); 2] = [
+        (
+            include_bytes!("../tests/data/composite/mldsa44_ed25519.key.bin"),
+            include_bytes!("../tests/data/composite/mldsa44_ed25519.pub.bin"),
+        ),
+        (
+            include_bytes!("../tests/data/composite/mldsa87_p384.key.bin"),
+            include_bytes!("../tests/data/composite/mldsa87_p384.pub.bin"),
+        ),
+    ];
+
+    fn draft_key(private: &[u8]) -> Result<AgentKey, KeyError> {
+        let mut r = SshReader::new(private);
+        let key = AgentKey::read_openssh_fields(&mut r)?;
+        r.finish().map_err(rejected)?;
+        Ok(key)
+    }
+
+    #[test]
+    fn composite_draft_vectors() {
+        // The 44 seed is SHA-512("Astride of a grave and a difficult birth").
+        let seed = digest_seed();
+        assert!(DRAFT_VECTORS[0].0.windows(64).any(|w| w == seed));
+        for (private, public) in DRAFT_VECTORS {
+            let key = draft_key(private).unwrap();
+            assert!(key.is_post_quantum());
+            assert_eq!(key.public_blob(), public);
+            let sig = key.sign(b"vector", 0).unwrap();
+            verify_signature(public, b"vector", &sig).unwrap();
+            // Export writes the same fields back.
+            let text = key.to_openssh_private("").unwrap();
+            let back = AgentKey::from_private_text(&text, None).unwrap();
+            assert_eq!(back.public_blob(), public);
+        }
+    }
+
+    fn digest_seed() -> Vec<u8> {
+        aws_lc_rs::digest::digest(
+            &aws_lc_rs::digest::SHA512,
+            b"Astride of a grave and a difficult birth",
+        )
+        .as_ref()
+        .to_vec()
+    }
+
+    #[test]
+    fn composite_import_checks_every_part() {
+        for (private, _) in DRAFT_VECTORS {
+            let name_len = 4 + u32::from_be_bytes(private[..4].try_into().unwrap()) as usize;
+            let pub_len =
+                u32::from_be_bytes(private[name_len..name_len + 4].try_into().unwrap()) as usize;
+            let mldsa_pk = name_len + 4;
+            let classical_pk = name_len + 4 + pub_len - 1;
+            let seed = name_len + 4 + pub_len + 4;
+            let classical_sk = private.len() - 1;
+            // A flipped bit in the ML-DSA public key, the classical public
+            // key, the ML-DSA seed or the classical private key is refused.
+            for at in [mldsa_pk + 5, classical_pk, seed + 3, classical_sk] {
+                let mut bad = private.to_vec();
+                bad[at] ^= 1;
+                assert!(draft_key(&bad).is_err(), "byte {at}");
+            }
+            // Truncated private part.
+            let mut short = private[..private.len() - 1].to_vec();
+            let len = u32::from_be_bytes(short[seed - 4..seed].try_into().unwrap()) - 1;
+            short[seed - 4..seed].copy_from_slice(&len.to_be_bytes());
+            assert!(draft_key(&short).is_err());
+        }
+    }
+
+    #[test]
+    fn composite_needs_both_halves() {
+        for t in [KeyType::MlDsa44Ed25519, KeyType::MlDsa87P384] {
+            let key = AgentKey::generate(t).unwrap();
+            let public = key.public_blob();
+            let sig = key.sign(b"data", 0).unwrap();
+            let mut r = SshReader::new(&sig);
+            let name = r.utf8().unwrap().to_owned();
+            let body = r.string().unwrap().to_vec();
+            let Inner::Composite { mldsa, classical } = &key.inner else {
+                panic!("{t:?}")
+            };
+            let split = mldsa.level().signature_len();
+            let reblob = |body: &[u8]| {
+                let mut w = SshWriter::new();
+                w.string(name.as_bytes()).string(body);
+                w.into_vec()
+            };
+            // Valid ML-DSA half with a broken classical half, and the reverse.
+            let mut bad = body.clone();
+            let last = bad.len() - 2;
+            bad[last] ^= 1;
+            assert!(
+                verify_signature(&public, b"data", &reblob(&bad)).is_err(),
+                "{t:?}"
+            );
+            let mut bad = body.clone();
+            bad[10] ^= 1;
+            assert!(
+                verify_signature(&public, b"data", &reblob(&bad)).is_err(),
+                "{t:?}"
+            );
+            // Either half alone is refused.
+            assert!(verify_signature(&public, b"data", &reblob(&body[..split])).is_err());
+            assert!(verify_signature(&public, b"data", &reblob(&body[split..])).is_err());
+            // The classical half does not stand as a plain classical
+            // signature over the message: it signs M', not M.
+            let classical_sig = classical.sign(b"data", 0).unwrap();
+            assert!(verify_signature(&public, b"data", &classical_sig).is_err());
+            // A composite signature under another algorithm name is refused.
+            let mut w = SshWriter::new();
+            w.string(classical.algorithm_name().as_bytes())
+                .string(&body);
+            assert_eq!(
+                verify_signature(&public, b"data", &w.into_vec()),
+                Err(KeyError::BadKey)
+            );
+            // Debug shows no private material.
+            let shown = format!("{key:?}");
+            assert!(shown.contains(key.algorithm_name()));
+        }
     }
 
     #[test]

@@ -204,6 +204,10 @@ pub enum FfiSshKeyType {
     EcdsaP521,
     Rsa3072,
     Rsa4096,
+    /// Post-quantum composite `ssh-mldsa44-ed25519` (OpenSSH 10.6 and later).
+    MlDsa44Ed25519,
+    /// Post-quantum composite `ssh-mldsa87-p384`.
+    MlDsa87P384,
 }
 
 impl From<FfiSshKeyType> for KeyType {
@@ -215,6 +219,8 @@ impl From<FfiSshKeyType> for KeyType {
             FfiSshKeyType::EcdsaP521 => KeyType::EcdsaP521,
             FfiSshKeyType::Rsa3072 => KeyType::Rsa3072,
             FfiSshKeyType::Rsa4096 => KeyType::Rsa4096,
+            FfiSshKeyType::MlDsa44Ed25519 => KeyType::MlDsa44Ed25519,
+            FfiSshKeyType::MlDsa87P384 => KeyType::MlDsa87P384,
         }
     }
 }
@@ -502,5 +508,41 @@ mod tests {
         assert_eq!(entries[0].action, KeyUseAction::Signed);
         assert_eq!(entries[0].field, "Private key");
         assert_eq!(entries[0].client, "ssh");
+    }
+
+    #[test]
+    fn post_quantum_keys_are_generated_and_offered() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("onepass.db").to_string_lossy().into_owned();
+        let kdf = crate::FfiKdfParams {
+            m_kib: 8192,
+            t: 1,
+            p: 1,
+        };
+        let session = crate::create_account_with_kdf(path, "Cafe-etoile".into(), kdf)
+            .unwrap()
+            .session;
+        let vault_id = session.vaults().unwrap()[0].id.clone();
+        for (t, name) in [
+            (FfiSshKeyType::MlDsa44Ed25519, "ssh-mldsa44-ed25519 "),
+            (FfiSshKeyType::MlDsa87P384, "ssh-mldsa87-p384 "),
+        ] {
+            let new = FfiNewSshKey {
+                vault_id: vault_id.clone(),
+                title: name.trim().into(),
+                hosts: Vec::new(),
+                use_in_agent: true,
+                confirm_each_use: false,
+                comment: None,
+            };
+            session.generate_ssh_key(t, new).unwrap();
+        }
+        let offered = session.agent_keys().unwrap();
+        for name in ["ssh-mldsa44-ed25519 ", "ssh-mldsa87-p384 "] {
+            assert!(
+                offered.iter().any(|k| k.public_key.starts_with(name)),
+                "{name}"
+            );
+        }
     }
 }

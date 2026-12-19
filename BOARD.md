@@ -56,8 +56,8 @@
   Reste : Non commité. Codé et vérifié en tests/simulateur : verrouillage auto par défaut jamais, place gardée, porte ~0,45 s, Face ID 200 ms, splash 0,65 s, liste AutoFill (compte choisi dans l'heure en tête), code 2FA copié après remplissage (réglage), copie code/mot de passe par balayage et appui long. Install iPhone en échec : téléphone indisponible (CoreDeviceError 4016). Reste : install, essai de Quentin, cause QuickType non reproduite, commit.
 - OP-54 P1 Issue #47 : retirer les usages classiques seuls (scellement privacy, packs signés, Guarded Kit) `since:2026-12-18`
   Reste : PR #49 poussée sur fix/op-54-pq-hybrid, réponse postée sur #47. Profil privacy en ML-KEM-1024 + X25519 (ancien format refusé), realm en OPGRQ02/OPGRS02, cible fuzz de vérif de signature de pack ajoutée, tests Rust, FFI et Swift verts. Restent : clés de prod à créer par Quentin (nouvelle clé PRIVACY_AGENT_SEAL_KEY 3200 octets avant d'activer le mode B ; clé hybride du pack de sites : pack_sign keygen, secret SITE_PACK_SIGNING_KEY, variable SITE_PACK_PUBLIC_KEY, SitePackStore.publicKey). `rng_guard` à vérifier pour le nouvel encapsulate(). Relecture de PR #49 en attente. Suites SSH et passkeys déplacées vers OP-55.
-- OP-55 P2 SSH mldsa44-ed25519 et passkeys ML-DSA (issue #50) `since:2026-12-18`
-  Reste : issue #50 ouverte. Agent SSH gère déjà nistp384 et nistp521 ; reste mldsa44-ed25519, en cours sur cette branche (empilée sur PR #49). Passkeys : aws-lc-rs n'expose pas le contexte ML-DSA (ctx=Label) ; évaluer libcrux-ml-dsa (déjà dans le lockfile) avec les vecteurs B.1.1 et B.1.2 du draft IETF, pas encore validés. Rebaser si PR #49 change.
+- OP-55 P1 Clés SSH ML-DSA composites et passkeys ES384 (issue #50) `since:2026-12-18`
+  Reste : SSH fait : ssh-mldsa44-ed25519 et ssh-mldsa87-p384 (libcrux-ml-dsa, vecteurs du draft, interop ssh-keygen/ssh-add 10.6, cible fuzz ssh_private_key). Reste : passkeys ES384 (core, FFI, AutoFill, extension, CXF), PR. Branche empilée sur PR #49.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
