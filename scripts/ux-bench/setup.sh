@@ -105,6 +105,12 @@ build_mac() {
   if [ "$DRY" != 1 ] && [ ! -d "$app" ]; then echo "OnePass.app not found in Debug"; return 1; fi
   step mkdir -p "$RUN/mac" || return 1
   step ditto "$app" "$RUN/mac/OnePass.app" || return 1
+  # Accessibility driver, recompiled only when its source is newer.
+  local src="$ROOT/bench/ux/drivers/mac-ax.swift" bin="$BUILD/bin/mac-ax"
+  if [ ! -x "$bin" ] || [ "$src" -nt "$bin" ]; then
+    step mkdir -p "$BUILD/bin" || return 1
+    bstep swiftc -O "$src" -o "$bin" || return 1
+  fi
 }
 
 build_ext() {
