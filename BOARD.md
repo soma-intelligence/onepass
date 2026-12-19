@@ -57,7 +57,7 @@
 - OP-54 P1 Issue #47 : retirer les usages classiques seuls (scellement privacy, packs signés, Guarded Kit) `since:2026-12-18`
   Reste : PR #49 poussée sur fix/op-54-pq-hybrid, réponse postée sur #47. Profil privacy en ML-KEM-1024 + X25519 (ancien format refusé), realm en OPGRQ02/OPGRS02, cible fuzz de vérif de signature de pack ajoutée, tests Rust, FFI et Swift verts. Restent : clés de prod à créer par Quentin (nouvelle clé PRIVACY_AGENT_SEAL_KEY 3200 octets avant d'activer le mode B ; clé hybride du pack de sites : pack_sign keygen, secret SITE_PACK_SIGNING_KEY, variable SITE_PACK_PUBLIC_KEY, SitePackStore.publicKey). `rng_guard` à vérifier pour le nouvel encapsulate(). Relecture de PR #49 en attente. Suites SSH et passkeys déplacées vers OP-55.
 - OP-55 P1 Clés SSH ML-DSA composites et passkeys ES384 (issue #50) `since:2026-12-18`
-  Reste : SSH fait : ssh-mldsa44-ed25519 et ssh-mldsa87-p384 (libcrux-ml-dsa, vecteurs du draft, interop ssh-keygen/ssh-add 10.6, cible fuzz ssh_private_key). Reste : passkeys ES384 (core, FFI, AutoFill, extension, CXF), PR. Branche empilée sur PR #49.
+  Reste : SSH (ssh-mldsa44-ed25519, ssh-mldsa87-p384) et passkeys ES384 codés et testés, branche feat/op-55-ssh-mldsa empilée sur PR #49. Reste : relecture de la PR, puis rebase sur main une fois #49 fusionnée. ML-DSA WebAuthn (COSE -48 à -50) hors périmètre.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France

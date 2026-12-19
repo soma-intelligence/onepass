@@ -548,6 +548,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             clientDataHash: passkeyRequest.clientDataHash,
             excludedCredentialIDs: passkeyRequest.excludedCredentials?.map(\.credentialID) ?? [],
             supportsES256: algorithms.isEmpty || algorithms.contains(.ES256),
+            algorithms: algorithms.map { Int64($0.rawValue) },
             prf: Self.registrationPrf(passkeyRequest.extensionInput)))
     }
 

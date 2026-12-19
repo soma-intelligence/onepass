@@ -54,14 +54,19 @@ public struct PasskeyRegistrationRequest: Sendable, Equatable {
     public var clientDataHash: Data
     /// Credentials the relying party already holds for this user: creation refused if Cleon has one.
     public var excludedCredentialIDs: [Data]
-    /// ES256 (P-256) is among the accepted algorithms. Cleon creates ES256 passkeys only.
+    /// ES256 (P-256) is among the accepted algorithms, or the list is empty (WebAuthn default).
     public var supportsES256: Bool
+    /// COSE algorithms the relying party accepts, in its order of preference (`pubKeyCredParams`).
+    /// The core creates the first of ES256 (-7) and ES384 (-35) listed; empty means ES256.
+    public var algorithms: [Int64]
+    /// Cleon can create a passkey the relying party accepts: ES256 or ES384 (COSE -35) is listed.
+    public var canCreate: Bool { supportsES256 || algorithms.contains(-35) }
     /// The PRF salts to evaluate at creation (`prf.eval`), nil when none came.
     public var prf: PrfInput?
 
     public init(
         rpID: String, userName: String, userHandle: Data, clientDataHash: Data,
-        excludedCredentialIDs: [Data], supportsES256: Bool, prf: PrfInput? = nil
+        excludedCredentialIDs: [Data], supportsES256: Bool, algorithms: [Int64] = [], prf: PrfInput? = nil
     ) {
         self.rpID = rpID
         self.userName = userName
@@ -69,6 +74,7 @@ public struct PasskeyRegistrationRequest: Sendable, Equatable {
         self.clientDataHash = clientDataHash
         self.excludedCredentialIDs = excludedCredentialIDs
         self.supportsES256 = supportsES256
+        self.algorithms = algorithms
         self.prf = prf
     }
 }

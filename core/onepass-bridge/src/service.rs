@@ -55,9 +55,8 @@ use crate::provider::{ProviderId, from_host};
 use crate::quirks::quirk_rules;
 use crate::session::UsernameSalt;
 use crate::webauthn_rp::{
-    Ceremony, ES256, MAX_CHALLENGE, MAX_CREDENTIAL_ID, MAX_EXCLUDE, MAX_USER_HANDLE, b64url,
-    check_user_name, client_data_hash, client_data_json, from_b64url, p256_spki, passkey_origin,
-    rp_id_for,
+    Ceremony, MAX_ALGS, MAX_CHALLENGE, MAX_CREDENTIAL_ID, MAX_EXCLUDE, MAX_USER_HANDLE, b64url,
+    check_user_name, client_data_hash, client_data_json, from_b64url, passkey_origin, rp_id_for,
 };
 use crate::{AppErrorCode, BridgeError, Result};
 
@@ -1395,6 +1394,7 @@ impl<V: VaultAccess> Service<V> {
                 challenge,
                 exclude,
                 vault_id,
+                algs,
                 ..
             } => {
                 let new = NewPasskey {
@@ -1405,6 +1405,7 @@ impl<V: VaultAccess> Service<V> {
                     challenge,
                     exclude,
                     vault_id: vault_id.as_deref(),
+                    algs,
                 };
                 self.passkey_create(*ctx, o, new, now)
             }
@@ -3089,9 +3090,10 @@ impl<V: VaultAccess> Service<V> {
         })
     }
 
-    /// A new ES256 passkey, stored in the site's login of `user_name`, else
-    /// in a new login. `excluded` when a live item already holds one of
-    /// `exclude` for this `rp_id`.
+    /// A new passkey (ES256, or ES384 when the page lists it before ES256),
+    /// stored in the site's login of `user_name`, else in a new login.
+    /// `excluded` when a live item already holds one of `exclude` for this
+    /// `rp_id`.
     fn passkey_create(
         &mut self,
         ctx: Ctx,
@@ -3105,9 +3107,10 @@ impl<V: VaultAccess> Service<V> {
         let user_handle = from_b64url(new.user_handle, MAX_USER_HANDLE)?;
         let challenge = from_b64url(new.challenge, MAX_CHALLENGE)?;
         let user_name = check_user_name(new.user_name)?;
-        if new.exclude.len() > MAX_EXCLUDE {
+        if new.exclude.len() > MAX_EXCLUDE || new.algs.len() > MAX_ALGS {
             return Err(AppErrorCode::Invalid);
         }
+        let alg = webauthn::PasskeyAlgorithm::choose(new.algs).ok_or(AppErrorCode::Invalid)?;
         let exclude = new
             .exclude
             .iter()
@@ -3160,12 +3163,12 @@ impl<V: VaultAccess> Service<V> {
                 (new_passkey_login(vault_id, &rp, user_name), true)
             }
         };
-        let cred = webauthn::new_credential(&rp, user_name, &user_handle, at)
+        let cred = webauthn::new_credential_with(alg, &rp, user_name, &user_handle, at)
             .map_err(|_| AppErrorCode::Invalid)?;
         let client_data = client_data_json(Ceremony::Create, &challenge, &page)?;
         let reg = webauthn::registration_with_uv(&cred, &client_data_hash(&client_data), false)
             .map_err(|_| AppErrorCode::Internal)?;
-        let public_key = p256_spki(&public_point(&cred)?)?;
+        let public_key = webauthn::public_key_spki(&cred).map_err(|_| AppErrorCode::Internal)?;
         if created {
             item.record(at, EventKind::Created);
         }
@@ -3186,17 +3189,9 @@ impl<V: VaultAccess> Service<V> {
             attestation_object: b64url(&reg.attestation_object),
             authenticator_data: b64url(&reg.authenticator_data),
             public_key: b64url(&public_key),
-            public_key_algorithm: ES256,
+            public_key_algorithm: alg.cose(),
         })
     }
-}
-
-/// Uncompressed public point of a passkey's P-256 key.
-fn public_point(cred: &onepass_core::model::PasskeyCredential) -> OpResult<Vec<u8>> {
-    use aws_lc_rs::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair};
-    let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &cred.private_key)
-        .map_err(|_| AppErrorCode::Internal)?;
-    Ok(pair.public_key().as_ref().to_vec())
 }
 
 /// A new login for a passkey: titled by the relying party, its URL (rule
@@ -3233,6 +3228,7 @@ struct NewPasskey<'a> {
     challenge: &'a str,
     exclude: &'a [String],
     vault_id: Option<&'a str>,
+    algs: &'a [i64],
 }
 
 /// What `note_autofill` carries, borrowed from the request.

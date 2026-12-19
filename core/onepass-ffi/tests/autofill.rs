@@ -154,6 +154,7 @@ fn creation(vault: &str, item_id: Option<String>, rp_id: &str, user: &str) -> Ff
         user_handle: vec![1, 2, 3, 4],
         client_data_hash: vec![9; 32],
         excluded_credential_ids: Vec::new(),
+        algorithms: None,
     }
 }
 
@@ -846,6 +847,64 @@ fn public_key(attestation: &[u8], credential_id: &[u8]) -> Vec<u8> {
     point.extend_from_slice(&cose[10..42]);
     point.extend_from_slice(&cose[45..77]);
     point
+}
+
+#[test]
+fn passkey_algorithm_follows_the_relying_party() {
+    use aws_lc_rs::signature::ECDSA_P384_SHA384_ASN1;
+    let fx = fixture();
+    // ES384 listed before ES256: an ES384 passkey, {3: -35, -1: 2}.
+    let mut req = creation(&fx.vault_id, None, "example.com", "camille");
+    req.algorithms = Some(vec![-8, -35, -7]);
+    let reg = fx.session.create_passkey(req, None).unwrap();
+    let at = reg
+        .attestation_object
+        .windows(16)
+        .position(|w| w == onepass_core::webauthn::AAGUID)
+        .unwrap();
+    let cose = &reg.attestation_object[at + 16 + 2 + reg.credential_id.len()..];
+    assert_eq!(
+        &cose[..11],
+        &[
+            0xa5, 0x01, 0x02, 0x03, 0x38, 0x22, 0x20, 0x02, 0x21, 0x58, 0x30
+        ]
+    );
+    let point: Vec<u8> = [&[0x04][..], &cose[11..59], &cose[62..110]].concat();
+    let hash = vec![0x42; 32];
+    let a = fx
+        .session
+        .passkey_assertion(
+            fx.vault_id.clone(),
+            reg.item_id.clone(),
+            reg.credential_id.clone(),
+            hash.clone(),
+            None,
+        )
+        .unwrap();
+    let mut msg = a.authenticator_data.clone();
+    msg.extend_from_slice(&hash);
+    UnparsedPublicKey::new(&ECDSA_P384_SHA384_ASN1, &point)
+        .verify(&msg, &a.signature)
+        .unwrap();
+
+    // ES256 first, or an empty list: ES256 as before.
+    for algorithms in [Some(vec![-7, -35]), Some(Vec::new()), None] {
+        let mut req = creation(&fx.vault_id, None, "example.org", "camille");
+        req.algorithms = algorithms;
+        let reg = fx.session.create_passkey(req, None).unwrap();
+        public_key(&reg.attestation_object, &reg.credential_id);
+    }
+
+    // Neither ES256 nor ES384: refused, nothing stored.
+    let mut req = creation(&fx.vault_id, None, "example.net", "camille");
+    req.algorithms = Some(vec![-8, -257]);
+    assert!(fx.session.create_passkey(req, None).is_err());
+    assert!(
+        fx.session
+            .autofill_candidates("example.net".into(), false, Vec::new())
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]

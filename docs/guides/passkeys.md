@@ -1,6 +1,6 @@
 # Does Cleon support passkeys?
 
-Yes. Cleon creates and uses passkeys on iPhone, iPad and Mac through the system AutoFill provider, and in Chrome, Firefox and Safari through its browser extension. The private key is generated and used inside the Rust core (`onepass-core::webauthn`, ECDSA P-256 / ES256 via `aws-lc-rs`) and never crosses into Swift or the extension: Swift and the browser only receive the attestation, authenticator data and signature. Passkeys are stored on the Login item, encrypted like any other value, and sync with the vault.
+Yes. Cleon creates and uses passkeys on iPhone, iPad and Mac through the system AutoFill provider, and in Chrome, Firefox and Safari through its browser extension. The private key is generated and used inside the Rust core (`onepass-core::webauthn`, ECDSA P-256 / ES256 or P-384 / ES384 via `aws-lc-rs`) and never crosses into Swift or the extension: Swift and the browser only receive the attestation, authenticator data and signature. Passkeys are stored on the Login item, encrypted like any other value, and sync with the vault.
 
 ## Use a passkey on iPhone, iPad or Mac
 
@@ -25,7 +25,7 @@ Rate limits stop a page from opening windows in a loop: at most 3 windows per ta
 
 | Property | Value |
 |---|---|
-| Algorithm | ES256 (ECDSA P-256) only |
+| Algorithm | ES256 (ECDSA P-256) or ES384 (ECDSA P-384): the first of the two in the site's `pubKeyCredParams`, ES256 when the list is empty |
 | Storage | PKCS#8 DER in the Login's `passkeys` field, encrypted |
 | Credential id | 16 random bytes |
 | Signature counter | Always 0 (synced passkeys cannot keep a monotonic counter) |

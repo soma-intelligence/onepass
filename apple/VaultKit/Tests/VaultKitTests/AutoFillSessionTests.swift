@@ -370,6 +370,41 @@ struct AutoFillSessionTests {
         #expect(store.removeCount == 1)
     }
 
+    @Test func passkeyAlgorithmFollowsTheRelyingParty() async throws {
+        let h = try SessionHarness()
+        defer { h.cleanUp() }
+        let session = autofillSession(h, store: InMemoryIdentityStore())
+        _ = try await session.createAccount(password: testPassword, displayName: "", mode: .personal)
+        let vaultID = session.allVaults[0].id
+        func create(_ algorithms: [Int64]?) async throws -> FfiPasskeyRegistration {
+            try await session.createPasskey(FfiPasskeyCreation(
+                vaultId: vaultID, itemId: nil, rpId: "example.com", userName: "camille",
+                userHandle: Data([1, 2, 3, 4]), clientDataHash: Data(repeating: 9, count: 32),
+                excludedCredentialIds: [], algorithms: algorithms))
+        }
+        // COSE key headers: {1: 2, 3: -35, -1: 2 ...} for ES384, {1: 2, 3: -7, -1: 1 ...} for ES256.
+        let es384 = Data([0xa5, 0x01, 0x02, 0x03, 0x38, 0x22, 0x20, 0x02])
+        let es256 = Data([0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01])
+        let preferred = try await create([-35, -7])
+        #expect(preferred.attestationObject.range(of: es384) != nil)
+        let assertion = try await session.passkeyAssertion(
+            vaultID: vaultID, itemID: preferred.itemId, credentialID: preferred.credentialId,
+            clientDataHash: Data(repeating: 7, count: 32), prf: nil)
+        #expect(!assertion.signature.isEmpty)
+        #expect(try await create([-7, -35]).attestationObject.range(of: es256) != nil)
+        #expect(try await create(nil).attestationObject.range(of: es256) != nil)
+
+        // What the AutoFill model lets through to the core.
+        func request(_ supportsES256: Bool, _ algorithms: [Int64]) -> PasskeyRegistrationRequest {
+            PasskeyRegistrationRequest(
+                rpID: "example.com", userName: "c", userHandle: Data([1]), clientDataHash: Data(count: 32),
+                excludedCredentialIDs: [], supportsES256: supportsES256, algorithms: algorithms)
+        }
+        #expect(request(false, [-35]).canCreate)
+        #expect(request(true, []).canCreate)
+        #expect(!request(false, [-257, -8]).canCreate)
+    }
+
     @Test func passkeyAssertionCarriesPrfOutputs() async throws {
         let h = try SessionHarness()
         defer { h.cleanUp() }
