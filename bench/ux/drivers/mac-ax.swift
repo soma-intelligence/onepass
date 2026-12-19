@@ -37,10 +37,11 @@ guard AXIsProcessTrusted() else {
 let appRoot = (URL(fileURLWithPath: appPath).resolvingSymlinksInPath().path as NSString).standardizingPath
 
 func findApp() -> NSRunningApplication? {
-    NSWorkspace.shared.runningApplications.first {
-        guard let p = $0.bundleURL?.resolvingSymlinksInPath().path else { return false }
-        return p == appRoot || p.hasPrefix(appRoot + "/")
-    }
+    let apps = NSWorkspace.shared.runningApplications
+    func path(_ a: NSRunningApplication) -> String? { a.bundleURL?.resolvingSymlinksInPath().path }
+    // The main app (exact bundle path) wins; an embedded helper or extension is only a fallback.
+    if let main = apps.first(where: { path($0) == appRoot }) { return main }
+    return apps.first { path($0)?.hasPrefix(appRoot + "/") ?? false }
 }
 
 func attr(_ e: AXUIElement, _ name: String) -> AnyObject? {
@@ -55,6 +56,7 @@ func children(_ e: AXUIElement) -> [AXUIElement] {
 func frame(_ e: AXUIElement) -> [String: Double]? {
     var p = CGPoint.zero, s = CGSize.zero
     guard let pv = attr(e, kAXPositionAttribute), let sv = attr(e, kAXSizeAttribute),
+          CFGetTypeID(pv) == AXValueGetTypeID(), CFGetTypeID(sv) == AXValueGetTypeID(),
           AXValueGetValue(pv as! AXValue, .cgPoint, &p), AXValueGetValue(sv as! AXValue, .cgSize, &s)
     else { return nil }
     return ["x": Double(p.x), "y": Double(p.y), "w": Double(s.width), "h": Double(s.height)]
@@ -66,11 +68,16 @@ func scalar(_ v: AnyObject?) -> Any {
     return NSNull()
 }
 
+func nonEmpty(_ v: AnyObject?) -> AnyObject? {
+    if let s = v as? String, s.isEmpty { return nil }
+    return v
+}
+
 func node(_ e: AXUIElement, depth: Int = 0) -> [String: Any] {
     var d: [String: Any] = [
         "role": scalar(attr(e, kAXRoleAttribute)),
         "identifier": scalar(attr(e, "AXIdentifier" as String)),
-        "label": scalar(attr(e, kAXTitleAttribute) ?? attr(e, kAXDescriptionAttribute)),
+        "label": scalar(nonEmpty(attr(e, kAXTitleAttribute)) ?? nonEmpty(attr(e, kAXDescriptionAttribute))),
         "value": scalar(attr(e, kAXValueAttribute)),
         "enabled": (attr(e, kAXEnabledAttribute) as? Bool) ?? true,
     ]
@@ -197,6 +204,7 @@ case "shot":
         return area($0) < area($1)
     }
     guard let wid = win?[kCGWindowNumber as String] as? Int else { fail("mac-ax: no on-screen window", 1) }
+    try? FileManager.default.removeItem(atPath: rest[0])
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
     p.arguments = ["-x", "-o", "-l\(wid)", rest[0]]
