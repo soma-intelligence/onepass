@@ -30,6 +30,11 @@ export function validateFinding(f) {
       errs.push(`${k} must be a non-empty list of strings`);
     }
   }
+  if (Array.isArray(f.evidence)) {
+    for (const e of f.evidence) {
+      if (isStr(e) && !isPng(e) && !isVideo(e)) errs.push(`evidence must be .png, .mp4 or .mov: ${e}`);
+    }
+  }
   for (const k of ["persona", "intent"]) {
     if (f[k] !== undefined && !isStr(f[k])) errs.push(`${k} must be a non-empty string when present`);
   }
@@ -49,17 +54,16 @@ export function normalizeTitle(s) {
 }
 
 export function fingerprint(f) {
-  const key = [f.platform, f.screen, f.element, normalizeTitle(f.title)].join("|");
-  return createHash("sha256").update(key).digest("hex").slice(0, 12);
+  const key = [f.platform, f.screen, f.element, f.category, normalizeTitle(f.title)].join("|");
+  return createHash("sha1").update(key).digest("hex").slice(0, 12);
 }
 
+// Leading boundary on everything; trailing boundary on whole words only (stems may continue).
+const L = "\\p{L}";
 const SECURITY_RE = new RegExp(
-  [
-    "in (plain|clear) ?text", "en clair", "secret", "private key", "cl\\u00e9 priv\\u00e9e",
-    "origin", "origine", "wrong (site|domain)", "mauvais (site|domaine)",
-    "pairing", "appairage", "decrypt", "d\\u00e9chiffr", "crypto",
-  ].join("|"),
-  "i",
+  `(?<!${L})(?:in (?:plain|clear) ?text|en clair|secrets?|private key|cl\\u00e9 priv\\u00e9e|cle privee|origins?|origines?|wrong (?:site|domain)|mauvais (?:site|domaine)|pairing|appairage)(?!${L})`
+  + `|(?<!${L})(?:decrypt|d\\u00e9chiffr|dechiffr|crypto)`,
+  "iu",
 );
 
 export function isSecurity(f) {
@@ -67,7 +71,9 @@ export function isSecurity(f) {
   return SECURITY_RE.test(`${f.title ?? ""}\n${f.observed ?? ""}`);
 }
 
-const isVideo = (e) => !e.split("#")[0].toLowerCase().endsWith(".png");
+const VIDEO_RE = /\.(mp4|mov)(#t=[\d.]+)?$/i;
+const isVideo = (e) => VIDEO_RE.test(e);
+const isPng = (e) => e.toLowerCase().endsWith(".png");
 
 export function checkEvidence(f, runDir) {
   for (const e of f.evidence ?? []) {

@@ -102,3 +102,20 @@ test("validateFinding accepts a good finding, rejects bad ones", () => {
   assert.ok(validateFinding({ ...base, title: undefined }).some((e) => /title/.test(e)));
   assert.ok(validateFinding(null).length > 0);
 });
+
+test("category changes the fingerprint", () => {
+  assert.notEqual(fingerprint(base), fingerprint({ ...base, category: "bug" }));
+});
+
+test("evidence must be png, mp4 or mov", () => {
+  assert.ok(validateFinding({ ...base, evidence: ["shots/a.gif"] }).some((e) => /evidence/.test(e)));
+  assert.deepEqual(validateFinding({ ...base, evidence: ["a.png", "v.MOV#t=3", "v.mp4"] }), []);
+});
+
+test("security regex uses word boundaries and unaccented fallbacks", () => {
+  assert.ok(!isSecurity({ ...base, title: "original layout", observed: "the secretary view is off" }));
+  assert.ok(isSecurity({ ...base, observed: "wrong origin used" }));
+  assert.ok(isSecurity({ ...base, observed: "cle privee visible" }));
+  assert.ok(isSecurity({ ...base, observed: "erreur de dechiffrement" }));
+  assert.ok(isSecurity({ ...base, observed: "a secret is shown" }));
+});
