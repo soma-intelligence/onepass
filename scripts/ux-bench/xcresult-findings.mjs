@@ -7,16 +7,16 @@
 //       one "dbdiff" finding per failing pair of the dbdiff report
 //
 // Findings are appended to <runDir>/findings.jsonl. Pure Node, no dependency.
-import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { validateFinding } from "./lib/findings.mjs";
+import { validateFinding, checkEvidence } from "./lib/findings.mjs";
 
 const SCREENS = { Item: "item.detail" };
 const CAPTURE_SCREEN = { "item.detail": "password" };
 const SCREEN_CAPTURE = { password: "item.detail" };
-const LINE_RE = /^(.*?) \[(\w+) id="([^"]*)" label="([^"]*)"\]$/s;
+const LINE_RE = /^(.*?) \[(\w+) id="([^"]*)" label="(.*)"\]$/s;
 const NO_ELEMENT_RE = /^(.*?) \[no element\]$/s;
 
 // "testHomeAccessibilityAudit()" -> "home"; "testItemAccessibilityAudit()" -> "item.detail".
@@ -67,23 +67,52 @@ function auditFinding(a, { screen, env, evidence }) {
   };
 }
 
-// `tests` is the JSON of `xcresulttool get test-results tests`.
-export function auditFindings(tests, { env, screenshot, screenshotFor }) {
+function testFinding({ name, message }, { cell, env, evidence }) {
+  const test = name.replace(/\(\)$/, "");
+  return {
+    source: "audit", platform: "ios", screen: "home", element: "-", category: "bug", severity: "major",
+    title: `UI test failed: ${test}`,
+    observed: message,
+    expected: "The test passes",
+    steps: [`Run RXBridgeUITests/${test} on Cleon in cell ${cell}`],
+    evidence: [evidence], env,
+  };
+}
+
+const failureText = (n) => [...walk(n.children)].filter((m) => m.nodeType === "Failure Message").map((m) => String(m.name));
+
+// `tests` is the JSON of `xcresulttool get test-results tests`. `screenshotFor(screen)` returns the
+// run-relative capture of that screen or a falsy value; a finding without its own capture is dropped
+// and named in `notes` (never linked to another screen's capture). A failed test that is not an
+// audit (or an audit with no parseable line) becomes a "UI test failed" bug finding, pinned to the
+// home capture, and is always named in `notes`.
+export function auditFindings(tests, { env, cell = "", screenshotFor, notes = [] }) {
   const out = [];
   for (const n of walk(tests.testNodes)) {
     if (n.nodeType !== "Test Case" || n.result !== "Failed") continue;
     const screen = screenOf(n.name);
-    if (!screen) continue;
-    const seen = new Set(); // the audit repeats a line for each element it cannot name
-    for (const m of walk(n.children)) {
-      if (m.nodeType !== "Failure Message") continue;
-      for (const line of String(m.name).split("\n")) {
-        const a = parseAuditLine(line);
-        if (!a || seen.has(line.trim())) continue;
-        seen.add(line.trim());
-        out.push(auditFinding(a, { screen, env, evidence: screenshotFor?.(screen) ?? screenshot }));
+    const messages = failureText(n);
+    let issues = 0;
+    if (screen) {
+      const seen = new Set(); // the audit repeats a line for each element it cannot name
+      const evidence = screenshotFor?.(screen);
+      for (const msg of messages) {
+        for (const line of msg.split("\n")) {
+          const a = parseAuditLine(line);
+          if (!a || seen.has(line.trim())) continue;
+          seen.add(line.trim());
+          issues++;
+          if (evidence) out.push(auditFinding(a, { screen, env, evidence }));
+          else notes.push(`design pass: cell ${cell}: audit finding "${a.description}" on ${screen} dropped, no ${screen} capture`);
+        }
       }
     }
+    if (screen && issues > 0) continue;
+    const message = messages.join(" | ").replace(/\s+/g, " ").trim() || "no failure message";
+    notes.push(`design pass: cell ${cell}: test ${n.name} failed: ${message}`);
+    const evidence = screenshotFor?.("home");
+    if (evidence) out.push(testFinding({ name: n.name, message }, { cell, env, evidence }));
+    else notes.push(`design pass: cell ${cell}: no finding for ${n.name}, no home capture`);
   }
   return out;
 }
@@ -105,7 +134,7 @@ export function dbdiffFindings(report, { env, exists, dir = "dbdiff" }) {
     if (row.passed) continue;
     const screen = screenOfCapture(row.name);
     const diff = `${dir}/images/${slugify(row.name)}-diff.png`;
-    const shot = `shots/design/${env.theme}-${env.text_size}-${env.locale}/${row.name}.png`;
+    const shot = `shots/design/${env.theme}-${env.text_size}-${env.locale}/${row.name.replace(/@\dx$/i, "")}.png`;
     const evidence = [exists(diff) ? diff : shot];
     const detail = (row.problems ?? []).join("; ") || "the capture differs from the Penpot board";
     out.push({
@@ -134,12 +163,18 @@ function baseEnv(runDir) {
   };
 }
 
-function append(runDir, findings) {
+function note(runDir, line) {
+  console.error(line);
+  appendFileSync(path.join(runDir, "report.md"), line + "\n");
+}
+
+export function append(runDir, findings, cell) {
   const lines = [];
   for (const f of findings) {
     const errs = validateFinding(f);
-    if (errs.length) {
-      console.error(`dropped invalid finding "${f.title}": ${errs.join("; ")}`);
+    const bad = errs.length ? errs.join("; ") : checkEvidence(f, runDir);
+    if (bad) {
+      note(runDir, `design pass: cell ${cell}: dropped finding "${f.title}": ${bad}`);
       continue;
     }
     lines.push(JSON.stringify(f));
@@ -165,16 +200,15 @@ function main(argv) {
     const raw = execFileSync("xcrun", ["xcresulttool", "get", "test-results", "tests", "--path", input, "--compact"],
       { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
     const shotsRel = `shots/design/${cell}`;
-    const pngs = existsSync(path.join(runDir, shotsRel))
-      ? readdirSync(path.join(runDir, shotsRel)).filter((f) => f.endsWith(".png")) : [];
     const screenshotFor = (screen) => {
-      const want = `iphone-${CAPTURE_SCREEN[screen] ?? screen}-${env.theme}`;
-      const hit = pngs.find((f) => f.toLowerCase().startsWith(want)) ?? pngs[0];
-      return hit ? `${shotsRel}/${hit}` : `${shotsRel}/${want}.png`;
+      const rel = `${shotsRel}/iphone-${CAPTURE_SCREEN[screen] ?? screen}-${env.theme}.png`;
+      return existsSync(path.join(runDir, rel)) ? rel : null;
     };
-    found = auditFindings(JSON.parse(raw), { env, screenshotFor });
+    const notes = [];
+    found = auditFindings(JSON.parse(raw), { env, cell, screenshotFor, notes });
+    for (const l of notes) note(runDir, l);
   }
-  const n = append(runDir, found);
+  const n = append(runDir, found, cell);
   console.log(`${n} ${dbdiff ? "dbdiff" : "audit"} finding(s) for ${cell}`);
   return 0;
 }
