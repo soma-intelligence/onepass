@@ -18,8 +18,8 @@ Order: `scripts/ux-bench/setup.sh`, then the design pass and the persona agents 
 
 ## Rules of a pass
 
-- iOS: `Cleon` only. The app is uninstalled at the start of a pass, then installed fresh and launched with `-OnePassDemoData YES -OnePassRX YES`. `Cleon` is shut down at the end.
-- Mac: Debug build launched with `-OnePassDemoData YES -OnePassRX YES` from `build/ux-bench/<run>/mac/`. The real vault and `/Applications` are never touched.
+- iOS: `Cleon` only. The app is uninstalled at the start of a pass, then installed fresh and launched with `-OnePassDemoData YES -OnePassRX YES`. No other launch argument is allowed, except `-OnePassDemoOnboarding YES` for onboarding sessions only (P1, P2): it runs the onboarding on the empty demo store, with the same isolation, and its import step offers a fictional export. `Cleon` is shut down at the end.
+- Mac: Debug build launched with the same arguments (and the same single exception) from `build/ux-bench/<run>/mac/`. The real vault and `/Applications` are never touched.
 - Extension: the dev native host with the fictional fixture vault (`extension/e2e/host.ts`), a fresh Chromium profile per pass. Never the real browser profile or a real vault.
 - One pass at a time: lock directory `build/ux-bench/.lock`, created atomically. A second pass refuses to start and names the holder. A lock older than 6 hours is stale.
 - Teardown always runs: `Cleon` shut down, Mac app quit, Chromium and host stopped, lock removed.
@@ -58,7 +58,7 @@ Verified by code reading only, not yet by a live check. Demo mode keeps the vaul
 Think-aloud line (one per step; `intent` written before the action, `observed` after):
 
 ```json
-{"t":12.4,"intent":"I want to copy my bank password","action":"tap rx.item.action.password","observed":"No toast; I do not know if it worked","feeling":"doubt","severity":"minor"}
+{"t":12.4,"intent":"I want to copy my bank password","action":"tap list.copy.password","observed":"No toast; I do not know if it worked","feeling":"doubt","severity":"minor"}
 ```
 
 Findings follow `schema/finding.schema.json`. `screen` is a name from the vocabulary below; `element` is the accessibility identifier, or `-`.
