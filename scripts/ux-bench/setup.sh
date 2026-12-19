@@ -51,66 +51,76 @@ OK_PLATFORMS=()
 
 heavy() { "$ROOT/scripts/heavy.sh" "$@"; }
 
+SETUPLOG="$RUN/setup.log"
+CUR=""
+# step <cmd...>: runs a command. In dry mode only logs it. A build step (bstep) fails in dry
+# mode when UX_BENCH_FAKE_BUILD_FAIL names the current platform.
+step() {
+  echo "[$CUR] $*" >>"$SETUPLOG"
+  if [ "$DRY" = 1 ]; then return 0; fi
+  "$@"
+}
+bstep() {
+  if [ "$DRY" = 1 ] && [ "${UX_BENCH_FAKE_BUILD_FAIL:-}" = "$CUR" ]; then
+    echo "[$CUR] FAIL $*" >>"$SETUPLOG"
+    echo "fake build failure for $CUR" >&2
+    return 1
+  fi
+  step "$@"
+}
+
 # blocked <platform> <log>: records the failure, the platform is dropped.
 blocked() {
   echo "BLOCKED $1: $2" >>"$REPORT"
   echo "BLOCKED $1: $2" >&2
 }
 
+# Each build function checks every step itself (set -e is off when it runs under "if").
+IOS_APP_DIR="$ROOT/apple/DerivedData/Build/Products/Debug-iphonesimulator"
+MAC_APP_DIR="$ROOT/apple/DerivedData/Build/Products/Debug"
+
 build_ios() {
-  local log="$RUN/logs/ios-build.log"
-  (
-    set -e
-    if ! xcrun simctl list devices | grep -q "Cleon ("; then
-      echo "Cleon missing, recreating it" >&2
-      xcrun simctl create "Cleon" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-2
-    fi
-    heavy make -C "$ROOT/apple" core
-    heavy xcodebuild -project "$ROOT/apple/OnePass.xcodeproj" -scheme OnePass \
-      -destination 'platform=iOS Simulator,name=Cleon' -derivedDataPath "$ROOT/apple/DerivedData" \
-      CODE_SIGN_IDENTITY=- build
-    app="$(find "$ROOT/apple/DerivedData/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name 'OnePass.app' | head -1)"
-    [ -n "$app" ] || { echo "OnePass.app not found in Debug-iphonesimulator" ; exit 1; }
-    xcrun simctl boot "Cleon" 2>/dev/null || true
-    xcrun simctl bootstatus "Cleon" -b >/dev/null
-    xcrun simctl uninstall "Cleon" "$BUNDLE_ID" 2>/dev/null || true
-    xcrun simctl install "Cleon" "$app"
-  ) >"$log" 2>&1
+  # A stale app from an earlier build must never be installed after a failed build.
+  step rm -rf "$IOS_APP_DIR/OnePass.app" || return 1
+  if [ "$DRY" != 1 ] && ! xcrun simctl list devices | grep -q "Cleon ("; then
+    echo "Cleon missing, recreating it" >&2
+    xcrun simctl create "Cleon" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-2 || return 1
+  fi
+  bstep heavy make -C "$ROOT/apple" core || return 1
+  bstep heavy xcodebuild -project "$ROOT/apple/OnePass.xcodeproj" -scheme OnePass \
+    -destination 'platform=iOS Simulator,name=Cleon' -derivedDataPath "$ROOT/apple/DerivedData" \
+    CODE_SIGN_IDENTITY=- build || return 1
+  local app="$IOS_APP_DIR/OnePass.app"
+  if [ "$DRY" != 1 ] && [ ! -d "$app" ]; then echo "OnePass.app not found in Debug-iphonesimulator"; return 1; fi
+  step xcrun simctl boot "Cleon" 2>/dev/null || true
+  step xcrun simctl bootstatus "Cleon" -b >/dev/null || return 1
+  step xcrun simctl uninstall "Cleon" "$BUNDLE_ID" 2>/dev/null || true
+  step xcrun simctl install "Cleon" "$app" || return 1
 }
 
 build_mac() {
-  local log="$RUN/logs/mac-build.log"
-  (
-    set -e
-    heavy make -C "$ROOT/apple" build-mac
-    app="$(find "$ROOT/apple/DerivedData/Build/Products/Debug" -maxdepth 1 -name 'OnePass.app' | head -1)"
-    [ -n "$app" ] || { echo "OnePass.app not found in Debug"; exit 1; }
-    mkdir -p "$RUN/mac"
-    ditto "$app" "$RUN/mac/OnePass.app"
-  ) >"$log" 2>&1
+  step rm -rf "$MAC_APP_DIR/OnePass.app" "$RUN/mac" || return 1
+  bstep heavy make -C "$ROOT/apple" build-mac || return 1
+  local app="$MAC_APP_DIR/OnePass.app"
+  if [ "$DRY" != 1 ] && [ ! -d "$app" ]; then echo "OnePass.app not found in Debug"; return 1; fi
+  step mkdir -p "$RUN/mac" || return 1
+  step ditto "$app" "$RUN/mac/OnePass.app" || return 1
 }
 
 build_ext() {
-  local log="$RUN/logs/ext-build.log"
-  (
-    set -e
-    if [ ! -d "$ROOT/extension/node_modules" ]; then
-      npm --prefix "$ROOT/extension" ci
-    fi
-    npm --prefix "$ROOT/extension" run build
-    cd "$ROOT/core"
-    heavy cargo build --locked -p onepass-native-host
-  ) >"$log" 2>&1
+  if [ ! -d "$ROOT/extension/node_modules" ]; then
+    bstep npm --prefix "$ROOT/extension" ci || return 1
+  fi
+  bstep npm --prefix "$ROOT/extension" run build || return 1
+  # In core/ so that its rust-toolchain.toml applies.
+  ( cd "$ROOT/core" && bstep heavy cargo build --locked -p onepass-native-host ) || return 1
 }
 
 IFS=',' read -r -a REQUESTED <<<"$PLATFORMS"
 for p in "${REQUESTED[@]}"; do
   case "$p" in ios|mac|ext) ;; *) echo "unknown platform: $p" >&2; exit 64 ;; esac
-  if [ "$DRY" = 1 ]; then
-    OK_PLATFORMS+=("$p")
-    continue
-  fi
-  if "build_$p"; then
+  CUR="$p"
+  if "build_$p" >"$RUN/logs/$p-build.log" 2>&1; then
     OK_PLATFORMS+=("$p")
   else
     blocked "$p" "$RUN/logs/$p-build.log"

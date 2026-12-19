@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -78,4 +78,73 @@ test("teardown removes the lock and is safe twice, even without run dir", () => 
   const t = spawnSync("bash", [TEARDOWN, join(build, "nope")], { env: env(build), encoding: "utf8" });
   assert.equal(t.status, 0, t.stderr);
   assert.ok(readdirSync(build).length >= 1);
+});
+
+function envWith(build, extra) {
+  return { ...env(build), ...extra };
+}
+
+test("a failed build is BLOCKED, dropped from run.json, and nothing is installed", () => {
+  const build = mkdtempSync(join(tmpdir(), "uxb-"));
+  const r = spawnSync("bash", [SETUP, "--platforms", "ios,ext"], {
+    env: envWith(build, { UX_BENCH_FAKE_BUILD_FAIL: "ios" }),
+    encoding: "utf8",
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const runDir = lastLine(r.stdout);
+  const report = readFileSync(join(runDir, "report.md"), "utf8");
+  assert.match(report, /^BLOCKED ios: .*ios-build\.log/m);
+  const run = JSON.parse(readFileSync(join(runDir, "run.json"), "utf8"));
+  assert.deepEqual(run.platforms, ["ext"]);
+  const log = readFileSync(join(runDir, "setup.log"), "utf8");
+  assert.ok(log.includes("rm -rf"), "stale app removed before the build");
+  assert.ok(!log.includes("simctl install"), "no install after a failed build");
+  assert.ok(!log.includes("simctl uninstall"));
+  assert.ok(log.includes("[ext]"), "other platforms still run");
+});
+
+test("a successful ios build installs after uninstalling", () => {
+  const build = mkdtempSync(join(tmpdir(), "uxb-"));
+  const r = setup(build, "ios");
+  const log = readFileSync(join(lastLine(r.stdout), "setup.log"), "utf8");
+  assert.ok(log.indexOf("simctl uninstall") < log.indexOf("simctl install"));
+  assert.ok(log.indexOf("rm -rf") < log.indexOf("xcodebuild"));
+});
+
+test("teardown of run A leaves the lock of run B alone", () => {
+  const build = mkdtempSync(join(tmpdir(), "uxb-"));
+  const a = lastLine(setup(build, "ios").stdout);
+  spawnSync("bash", [TEARDOWN, a], { env: env(build) });
+  const b = lastLine(setup(build, "ios").stdout);
+  const t = spawnSync("bash", [TEARDOWN, a], { env: env(build), encoding: "utf8" });
+  assert.equal(t.status, 0);
+  assert.match(t.stderr, /belongs to/);
+  assert.ok(existsSync(join(build, ".lock", "holder")), "B keeps its lock");
+  spawnSync("bash", [TEARDOWN, b], { env: env(build) });
+  assert.ok(!existsSync(join(build, ".lock")));
+});
+
+test("an unparsable holder is stale only when the lock dir is old", () => {
+  const build = mkdtempSync(join(tmpdir(), "uxb-"));
+  mkdirSync(join(build, ".lock"), { recursive: true });
+  writeFileSync(join(build, ".lock", "holder"), "garbage\n");
+  assert.equal(setup(build).status, 3, "fresh garbled lock is held");
+  const old = new Date(Date.now() - 7 * 3600 * 1000);
+  utimesSync(join(build, ".lock"), old, old);
+  assert.equal(setup(build).status, 0, "old garbled lock is stale");
+});
+
+test("two setups racing on a stale lock: exactly one wins", async () => {
+  const build = mkdtempSync(join(tmpdir(), "uxb-"));
+  mkdirSync(join(build, ".lock"), { recursive: true });
+  const old = new Date(Date.now() - 7 * 3600 * 1000).toISOString().replace(/\.\d+Z$/, "Z");
+  writeFileSync(join(build, ".lock", "holder"), `2020-01-01-1 ${old}\n`);
+  const run = () =>
+    new Promise((res) => {
+      const c = spawn("bash", [SETUP, "--platforms", "ios"], { env: env(build) });
+      c.on("close", (code) => res(code));
+    });
+  const codes = await Promise.all([run(), run(), run()]);
+  assert.equal(codes.filter((c) => c === 0).length, 1, JSON.stringify(codes));
+  assert.ok(codes.every((c) => c === 0 || c === 3));
 });
