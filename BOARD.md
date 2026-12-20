@@ -59,7 +59,7 @@
 - OP-55 P1 Clés SSH ML-DSA composites et passkeys ES384 (issue #50) `since:2026-12-18`
   Reste : PR #51 ouverte (base fix/op-54-pq-hybrid), réponse postée sur #50. SSH (ssh-mldsa44-ed25519, ssh-mldsa87-p384) et passkeys ES384 codés et testés. Build Mac OK. Clippy : échec dû au WIP non commité de fill_plan/score.rs, à relancer sans ce WIP. Reste : relecture de #51, puis la recibler sur main une fois #49 fusionnée. ML-DSA WebAuthn (COSE -48 à -50) hors périmètre.
 - OP-56 P2 Banc UX Cleon : test utilisateur et design qui créent les issues (sim Cleon, Mac, extension) `since:2026-12-19`
-  Reste : Passe Mac et extension pas encore jouées; PR de feat/ux-bench à ouvrir; finding sécurité Secret Key en clair (onboarding) à traiter via SECURITY.md
+  Reste : Relire les 62 brouillons de 2026-12-20-1 puis publier; 6 faux positifs sécurité (Crypto, pairing, Secrets on Disk) à trancher; PR feat/ux-bench
 - OP-57 P2 Mac verre liquide : pages dans le panneau de contenu `since:2026-12-19`
   Reste : Revue et merge de fix/mac-glass-pages
 
