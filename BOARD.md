@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:57 -->
+<!-- board v1 prefix:OP next:58 -->
 
 ## Roadmap
 
@@ -60,6 +60,8 @@
   Reste : PR #51 ouverte (base fix/op-54-pq-hybrid), réponse postée sur #50. SSH (ssh-mldsa44-ed25519, ssh-mldsa87-p384) et passkeys ES384 codés et testés. Build Mac OK. Clippy : échec dû au WIP non commité de fill_plan/score.rs, à relancer sans ce WIP. Reste : relecture de #51, puis la recibler sur main une fois #49 fusionnée. ML-DSA WebAuthn (COSE -48 à -50) hors périmètre.
 - OP-56 P2 Banc UX Cleon : test utilisateur et design qui créent les issues (sim Cleon, Mac, extension) `since:2026-12-19`
   Reste : Passe Mac et extension pas encore jouées; PR de feat/ux-bench à ouvrir; finding sécurité Secret Key en clair (onboarding) à traiter via SECURITY.md
+- OP-57 P2 Mac verre liquide : pages dans le panneau de contenu `since:2026-12-19`
+  Reste : Revue et merge de fix/mac-glass-pages
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
