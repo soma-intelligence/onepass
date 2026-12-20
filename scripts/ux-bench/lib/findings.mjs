@@ -66,11 +66,24 @@ const SECURITY_RE = new RegExp(
   "iu",
 );
 
+// "Secret Key" is the name of a product screen and checkbox, not a leak by itself.
+// A finding that names it is security only when it also says the key is exposed.
+const SECRET_KEY_RE = new RegExp(`(?<!${L})(?:secret[ -]keys?|cl(?:\u00e9|e)s? secr(?:\u00e8|e)tes?)(?!${L})`, "giu");
+const EXPOSED_RE = new RegExp(
+  `(?<!${L})(?:shown|shows?|displayed|displays?|visible|in (?:plain|clear)|en clair|copied|copi\u00e9e?|affich\u00e9e?|`
+  + `revea\\p{L}*|r\u00e9v\u00e9l\\p{L}*|expos\\p{L}*|leak\\p{L}*|fuit\\p{L}*)(?!${L})`,
+  "iu",
+);
+
 export function isSecurity(f) {
   if (f.category === "security") return true;
-  const text = [f.title, f.observed, f.expected, Array.isArray(f.steps) ? f.steps.join("\n") : f.steps, f.intent]
+  let text = [f.title, f.observed, f.expected, Array.isArray(f.steps) ? f.steps.join("\n") : f.steps, f.intent]
     .filter((v) => typeof v === "string")
     .join("\n");
+  if (text.search(SECRET_KEY_RE) !== -1) {
+    if (EXPOSED_RE.test(text)) return true;
+    text = text.replace(SECRET_KEY_RE, " ");
+  }
   return SECURITY_RE.test(text);
 }
 

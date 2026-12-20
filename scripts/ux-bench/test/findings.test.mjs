@@ -120,6 +120,17 @@ test("security regex uses word boundaries and unaccented fallbacks", () => {
   assert.ok(isSecurity({ ...base, observed: "a secret is shown" }));
 });
 
+test("Secret Key as a screen name is not security, unless it is exposed", () => {
+  assert.ok(!isSecurity({ ...base, observed: "I ticked the Secret Key checkbox and Continue ignored my tap" }));
+  assert.ok(!isSecurity({ ...base, title: "Store Your Secret Key step has no Skip", observed: "Only a Continue button" }));
+  assert.ok(!isSecurity({ ...base, observed: "la case Clé secrète ne répond pas" }));
+  assert.ok(isSecurity({ ...base, observed: "The full Secret Key is shown on the home screen" }));
+  assert.ok(isSecurity({ ...base, observed: "La clé secrète est affichée en clair" }));
+  assert.ok(isSecurity({ ...base, observed: "Secret Key copied without a reveal" }));
+  assert.ok(isSecurity({ ...base, observed: "the Secret Key screen also prints a private key" }));
+  assert.ok(isSecurity({ ...base, observed: "a secret is shown" }));
+});
+
 test("security guard scans expected, steps and intent", () => {
   assert.ok(isSecurity({ ...base, expected: "The password should never appear in clear text" }));
   assert.ok(isSecurity({ ...base, steps: ["Open Cleon", "Observe the private key on screen"] }));
