@@ -117,7 +117,9 @@ build_ext() {
   if [ ! -d "$ROOT/extension/node_modules" ]; then
     bstep npm --prefix "$ROOT/extension" ci || return 1
   fi
-  bstep npm --prefix "$ROOT/extension" run build || return 1
+  # The development native host's build, as the e2e suite and ux-driver.ts expect: the
+  # release build looks for the production host and the extension never reaches the demo vault.
+  ( cd "$ROOT/extension" && bstep node build.mjs chromium --dev-host ) || return 1
   # In core/ so that its rust-toolchain.toml applies.
   ( cd "$ROOT/core" && bstep heavy cargo build --locked -p onepass-native-host ) || return 1
 }
