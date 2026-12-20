@@ -20,6 +20,7 @@ struct RXMacHome: View {
     /// The hero's picture, picked in Réglages > Général (Lava 3 when nothing is stored).
     @AppStorage(RXWallpaper.storageKey, store: AppModel.browseDefaults) private var wallpaperID = RXWallpaper.platformDefault
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.macGlass) private var macGlass
 
     private typealias RX = Theme.RX
 
@@ -64,7 +65,8 @@ struct RXMacHome: View {
             .padding(.vertical, RX.Space.l)
             .frame(maxWidth: .infinity)
         }
-        .background(RX.Palette.pageBackground.color)
+        // "Verre liquide": the content panel behind the page carries the background.
+        .background(macGlass ? Color.clear : RX.Palette.pageBackground.color)
         .environment(\.rxCards, true)
         .task(id: session.summariesRevision) { model.watchtower.refreshIfNeeded(session) }
         // ⌘F (Édition > Rechercher) on Home focuses this field instead of opening the list.

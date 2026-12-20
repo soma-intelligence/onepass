@@ -72,18 +72,46 @@ struct MacGlassPanel: View {
 }
 
 /// The content panel right of the sidebar: a second rounded panel, smoked darker than the
-/// sidebar, so the list and the detail read as one surface floating on the backdrop.
+/// sidebar, so the list and the detail (or a full page) read as one surface floating on the
+/// backdrop.
 struct MacGlassContentPane: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: MacGlass.panelRadius, style: .continuous)
         shape
             .fill(Color(red: 0.03, green: 0.03, blue: 0.06).opacity(0.62))
             .overlay { shape.strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
+            .modifier(MacGlassPaneInset())
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The content panel's place in the window: inset from the top, trailing and bottom edges; the
+/// leading edge meets the sidebar column, whose own panel keeps the gap.
+private struct MacGlassPaneInset: ViewModifier {
+    func body(content: Content) -> some View {
+        content
             .padding(.top, MacGlass.panelInset)
             .padding(.trailing, MacGlass.panelInset)
             .padding(.bottom, MacGlass.panelInset)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// The column right of the sidebar in the glass look: the content panel behind it, and its
+    /// rows, cards and scroll bars clipped to the panel's rounded shape, so nothing runs past the
+    /// panel's edge onto the backdrop. Off: unchanged.
+    @ViewBuilder func macGlassContentPane(_ on: Bool) -> some View {
+        if on {
+            mask {
+                RoundedRectangle(cornerRadius: MacGlass.panelRadius, style: .continuous)
+                    .modifier(MacGlassPaneInset())
+                    .ignoresSafeArea()
+            }
+            .background { MacGlassContentPane().ignoresSafeArea() }
+        } else {
+            self
+        }
     }
 }
 

@@ -8,6 +8,9 @@ import VaultKit
 struct WatchtowerPage: View {
     @Environment(AppModel.self) private var model
     @AppStorage(RXDesign.storageKey, store: AppModel.browseDefaults) private var rxDesign = RXDesign.launchDefault
+    #if os(macOS)
+    @Environment(\.macGlass) private var macGlass
+    #endif
 
     private var watchtower: WatchtowerModel { model.watchtower }
 
@@ -30,7 +33,8 @@ struct WatchtowerPage: View {
         }
         #if os(macOS)
         .background {
-            if rxDesign { Theme.RX.Palette.pageBackground.color.ignoresSafeArea() }
+            // "Verre liquide": the content panel behind the page carries the background.
+            if rxDesign && !macGlass { Theme.RX.Palette.pageBackground.color.ignoresSafeArea() }
         }
         #endif
         .navigationTitle("Watchtower")

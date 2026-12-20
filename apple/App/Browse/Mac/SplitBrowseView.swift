@@ -132,7 +132,7 @@ private struct ItemsPane: View {
             }
             .ignoresSafeArea(.container, edges: .top)
             .background { TitlebarHeightReader(height: $barHeight) }
-            .background { if macGlass { MacGlassContentPane().ignoresSafeArea() } }
+            .macGlassContentPane(macGlass)
         }
         // No bar background of its own: the title bar shows the detail's wash through, as it did
         // over the detail column alone.
@@ -197,6 +197,9 @@ private extension Double {
 /// "+" stays where the item list has it.
 struct PageColumn: View {
     @Environment(AppModel.self) private var model
+    #if os(macOS)
+    @Environment(\.macGlass) private var macGlass
+    #endif
     let page: BrowsePage
 
     var body: some View {
@@ -220,6 +223,9 @@ struct PageColumn: View {
             .headerFade(color: Color(uiColor: .systemBackground))
             #endif
             #if os(macOS)
+            // "Verre liquide": the page floats in the same rounded panel as the item list, instead
+            // of an opaque sheet running to the window edges.
+            .macGlassContentPane(macGlass)
             .toolbar(removing: .title)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
