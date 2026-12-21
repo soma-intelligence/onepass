@@ -63,9 +63,9 @@
 - OP-57 P2 Mac verre liquide : pages dans le panneau de contenu `since:2026-12-19`
   Reste : Revue et merge de fix/mac-glass-pages
 - OP-58 P1 Passe finale : détection du compte partout, reprise de page, icônes verre indigo, finition UI Mac/iPhone/extension `since:2026-12-21`
-  Reste : Icônes faites (44, Azure, style verre indigo). Spec écrite (docs/superpowers/specs/2026-12-21-account-environment-and-polish-design.md). Détection, reprise et finition UI en cours, non commité. Les 5 agents lancés n'ont rendu aucun résultat : vérifier git status et git diff avant relance. Relancer les tests UI échoués sur iPhone entre 15 h 25 et 15 h 31 (collision de simulateur) et refaire les captures prises dans ce créneau. Créneau de 5 min sur iPhone à donner à la session demo.nouveautes.app une fois les agents iPhone finis.
+  Reste : Icônes faites (44, Azure, style verre indigo). Spec écrite (docs/superpowers/specs/2026-12-21-account-environment-and-polish-design.md). Détection, reprise et finition UI en cours, non commité. Les 5 agents lancés n'ont rendu aucun résultat : vérifier git status et git diff avant relance. Relancer les tests UI échoués sur iPhone entre 15 h 25 et 15 h 31 (collision de simulateur) et refaire les captures prises dans ce créneau. Créneau de 5 min sur iPhone à donner à la session demo.nouveautes.app une fois les agents iPhone finis. Périmètre exact de l'option C à trancher si la spec reste floue.
 - OP-59 P2 Nouvelles directions d'icône Cléon (3 styles, modèles image Azure) `since:2026-12-19`
-  Reste : 3 directions générées sur Azure, sortie non confirmée dans le log de session ; intégration dans l'asset catalog non faite.
+  Reste : 3 directions générées sur Azure et montrées à Quentin, choix pas encore fait ; intégration dans l'asset catalog non faite.
   Bloqué : Quentin choisit une des 3 directions d'icône avant toute intégration dans l'asset catalog.
 
 ## Blocked
