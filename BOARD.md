@@ -63,6 +63,10 @@
 - OP-57 P2 Mac verre liquide : pages dans le panneau de contenu `since:2026-12-19`
   Reste : Revue et merge de fix/mac-glass-pages
 - OP-58 P1 Passe finale : détection du compte partout, reprise de page, icônes verre indigo, finition UI Mac/iPhone/extension `since:2026-12-21`
+  Reste : Icônes faites (44, Azure, style verre indigo). Spec écrite (docs/superpowers/specs/2026-12-21-account-environment-and-polish-design.md). Détection, reprise et finition UI en cours, non commité. Les 5 agents lancés n'ont rendu aucun résultat : vérifier git status et git diff avant relance. Relancer les tests UI échoués sur iPhone entre 15 h 25 et 15 h 31 (collision de simulateur) et refaire les captures prises dans ce créneau. Créneau de 5 min sur iPhone à donner à la session demo.nouveautes.app une fois les agents iPhone finis.
+- OP-59 P2 Nouvelles directions d'icône Cléon (3 styles, modèles image Azure) `since:2026-12-19`
+  Reste : 3 directions générées sur Azure, sortie non confirmée dans le log de session ; intégration dans l'asset catalog non faite.
+  Bloqué : Quentin choisit une des 3 directions d'icône avant toute intégration dans l'asset catalog.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -84,9 +88,6 @@
   Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
   Bloqué : recherche INPI, EUIPO et WIPO à faire à la main ou par un conseil (USPTO propre en classes 9/42/45, marques CLEO proches) ; rapport docs/naming/2026-12-04-cleon-name-check.md. Renommage store et dépôt suspendu d'ici là
-- OP-59 P2 Nouvelles directions d'icône Cléon (3 styles, modèles image Azure) `since:2026-12-19`
-  Reste : 3 directions générées sur Azure, sortie non confirmée dans le log de session ; intégration dans l'asset catalog non faite.
-  Bloqué : Quentin choisit une des 3 directions d'icône avant toute intégration dans l'asset catalog.
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
