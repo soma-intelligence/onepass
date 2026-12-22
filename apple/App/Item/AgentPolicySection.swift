@@ -15,48 +15,57 @@ struct AgentPolicySection: View {
     let save: (FfiAgentPolicy) async -> Void
     let revoke: () async -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editing = false
     @State private var confirmRevoke = false
+    @State private var expanded = false
+
+    /// Nobody touched the rules and no agent is known here: the name alone, its actions a click
+    /// away. "Révoquer l'accès" in plain sight read as if an agent already had some.
+    private func untouched(_ policy: FfiAgentPolicy) -> Bool {
+        policy.state == .unset && policy.revokedAt == nil && agents.isEmpty
+    }
 
     var body: some View {
         if let policy {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Text("item.agentPolicy")
-                    .textCase(.uppercase)
-                    .font(.caption.weight(.bold))
-                    .tracking(0.6)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, Theme.Space.l)
-                    .accessibilityAddTraits(.isHeader)
+                // The folded row carries the name itself.
+                if !(untouched(policy) && editable) { CardTitle("item.agentPolicy") }
                 EditorCard {
-                    summaryRow(policy)
+                    if untouched(policy), editable {
+                        foldRow
+                    } else {
+                        summaryRow(policy)
+                    }
                     if let revoked = policy.revokedAt {
                         CardDivider()
                         HStack {
                             Text("item.agentPolicy.lastRevoked")
                                 .font(.subheadline)
-                            Spacer(minLength: 8)
+                            Spacer(minLength: Theme.Space.s)
                             Text(Date(timeIntervalSince1970: TimeInterval(revoked)), format: .relative(presentation: .named))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                         }
                         .editorRowPadding()
                         .accessibilityElement(children: .combine)
                     }
-                    if editable, policy.state != .unreadable {
+                    if editable, policy.state != .unreadable, expanded || !untouched(policy) {
                         CardDivider()
-                        Button("item.agentPolicy.edit") { editing = true }
+                        Button { editing = true } label: { Text("item.agentPolicy.edit").cardRowTarget() }
                             .buttonStyle(.borderless)
-                            .editorRowPadding()
+                            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
                             .accessibilityIdentifier("item.agentPolicy.edit")
                         CardDivider()
-                        Button("item.agentPolicy.revoke", role: .destructive) { confirmRevoke = true }
-                            .buttonStyle(.borderless)
-                            .editorRowPadding()
+                        Button(role: .destructive) { confirmRevoke = true } label: {
+                            Text("item.agentPolicy.revoke").cardRowTarget()
+                        }
+                        .buttonStyle(.borderless)
                             .accessibilityIdentifier("item.agentPolicy.revoke")
                     }
                 }
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("item.agentPolicy")
             .sheet(isPresented: $editing) {
                 AgentPolicyEditor(initial: policy, agents: agents) { edited in
@@ -76,27 +85,54 @@ struct AgentPolicySection: View {
     }
 
     private func summaryRow(_ policy: FfiAgentPolicy) -> some View {
-        HStack(spacing: Theme.Space.m) {
-            Image(systemName: Self.symbol(policy))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.secondary)
-                .frame(width: 20)
-                .accessibilityHidden(true)
-            Text(Self.summary(policy))
-                .font(.subheadline)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
+        summaryLine(policy, text: Self.summary(policy))
+            .editorRowPadding()
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("item.agentPolicy.summary")
+    }
+
+    private var foldRow: some View {
+        Button {
+            withAnimation(FoldMotion.animation(reduceMotion: reduceMotion)) { expanded.toggle() }
+        } label: {
+            HStack(spacing: 0) {
+                Text("item.agentPolicy")
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Theme.Space.s)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+                    .accessibilityHidden(true)
+            }
+            .cardRowTarget()
         }
-        .editorRowPadding()
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .accessibilityValue(expanded ? Text("item.expanded") : Text("item.collapsed"))
         .accessibilityIdentifier("item.agentPolicy.summary")
     }
 
-    static func symbol(_ p: FfiAgentPolicy) -> String {
+    private func summaryLine(_ policy: FfiAgentPolicy, text: LocalizedStringKey) -> some View {
+        HStack(spacing: Theme.Space.m) {
+            if let symbol = Self.symbol(policy) {
+                Image(systemName: symbol)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                    .frame(minWidth: 20)
+                    .accessibilityHidden(true)
+            }
+            Text(text)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: Theme.Space.s)
+        }
+    }
+
+    /// Only the two states that refuse agents have a symbol: the others are the normal case.
+    static func symbol(_ p: FfiAgentPolicy) -> String? {
         switch p.state {
         case .unreadable: return "exclamationmark.triangle"
-        case .unset: return "sparkles"
-        case .set: return p.blocked ? "hand.raised" : "sparkles"
+        case .unset: return nil
+        case .set: return p.blocked ? "hand.raised" : nil
         }
     }
 
@@ -141,14 +177,14 @@ struct AgentPolicyEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle("agentPolicy.blocked", isOn: $draft.blocked)
+                    NamedToggle("agentPolicy.blocked", isOn: $draft.blocked)
                         .accessibilityIdentifier("agentPolicy.blocked")
                 } footer: {
                     Text("agentPolicy.blocked.footer")
                 }
                 if !draft.blocked {
                     Section {
-                        Toggle("agentPolicy.everyUse", isOn: $draft.everyUse)
+                        NamedToggle("agentPolicy.everyUse", isOn: $draft.everyUse)
                             .accessibilityIdentifier("agentPolicy.everyUse")
                         if !draft.everyUse {
                             Picker("agentPolicy.grantTtl", selection: $draft.grantTtlSecs) {
@@ -156,16 +192,19 @@ struct AgentPolicyEditor: View {
                                     Text(Self.ttlLabel(v)).tag(v)
                                 }
                             }
+                            .accessibilityLabel(Text("agentPolicy.grantTtl"))
                             Picker("agentPolicy.maxUses", selection: $draft.grantMaxUses) {
                                 ForEach(Self.countChoices, id: \.self) { v in
                                     Text(Self.countLabel(v)).tag(v)
                                 }
                             }
+                            .accessibilityLabel(Text("agentPolicy.maxUses"))
                             Picker("agentPolicy.ratePerHour", selection: $draft.ratePerHour) {
                                 ForEach(Self.countChoices, id: \.self) { v in
                                     Text(Self.countLabel(v)).tag(v)
                                 }
                             }
+                            .accessibilityLabel(Text("agentPolicy.ratePerHour"))
                         }
                     } header: {
                         Text("agentPolicy.grant")
@@ -174,7 +213,7 @@ struct AgentPolicyEditor: View {
                     }
                     Section {
                         ForEach(Self.tools, id: \.self) { tool in
-                            Toggle(Self.toolLabel(tool), isOn: toolBinding(tool))
+                            NamedToggle(Self.toolLabel(tool), isOn: toolBinding(tool))
                         }
                     } header: {
                         Text("agentPolicy.tools")
@@ -212,9 +251,12 @@ struct AgentPolicyEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
+                        .tint(.primary)
+                        .accessibilityIdentifier("agentPolicy.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Enregistrer") { Task { await commit(reset: false) } }
+                        .sheetConfirmStyle()
                         .disabled(saving)
                         .accessibilityIdentifier("agentPolicy.save")
                 }
@@ -235,15 +277,11 @@ struct AgentPolicyEditor: View {
                     Text(verbatim: picks.first { $0.0 == value }?.1 ?? value)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Spacer(minLength: 8)
-                    Button {
+                    Spacer(minLength: Theme.Space.s)
+                    RemoveRowButton {
                         list.wrappedValue.removeAll { $0 == value }
-                    } label: {
-                        Image(systemName: "minus.circle.fill")
-                            .foregroundStyle(.red)
                     }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Text("agentPolicy.remove"))
+                    .accessibilityLabel(Text("Retirer \(picks.first { $0.0 == value }?.1 ?? value)"))
                 }
             }
             ForEach(picks.filter { !list.wrappedValue.contains($0.0) }, id: \.0) { pick in
@@ -256,6 +294,8 @@ struct AgentPolicyEditor: View {
             }
             HStack {
                 TextField(text: entry, prompt: Text(verbatim: prompt)) { Text(title) }
+                    .labelsHidden()
+                    .accessibilityLabel(Text(title))
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .textInputAutocapitalization(.never)

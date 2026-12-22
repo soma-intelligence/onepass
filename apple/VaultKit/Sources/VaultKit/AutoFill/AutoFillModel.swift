@@ -54,6 +54,9 @@ public final class AutoFillModel {
     @ObservationIgnored private let ownAppIDs: Set<String>
     @ObservationIgnored private let onComplete: (AutoFillResult) -> Void
     @ObservationIgnored private var wrote = false
+    /// The verification code of the Login whose password was just filled, copied once the request
+    /// ends (after the lock, which clears the clipboard): the next page of the sign-in pastes it.
+    @ObservationIgnored private var codeAfterFill: String?
     /// The service each Login of the current list matched (`"<vault id>:<item id>"` to service): what a
     /// fill from the list remembers. `others` are not in it.
     @ObservationIgnored private var listedServices: [String: AutoFillService] = [:]
@@ -450,6 +453,7 @@ public final class AutoFillModel {
                 result = code
             } else {
                 result = passwordResult(item)
+                keepCode(of: item)
             }
             var bound = false
             if let app, let saved = await bind(item, to: app) {
@@ -602,6 +606,7 @@ public final class AutoFillModel {
         case .password:
             if let item {
                 await noteUse(item, service: services.first)
+                keepCode(of: item)
                 finish(passwordResult(item))
             } else {
                 screen = try await listScreen(services: services, passkey: nil, oneTimeCode: false)
@@ -996,7 +1001,26 @@ public final class AutoFillModel {
         if !keepUnlocked(after: result) { session.lock(publishPending: false, stampsAccountLock: false) }
         // The environment's notifier is `store-changed` in production (tests use their own name).
         if wrote { session.environment.storeChanges.post() }
+        if case .password = result { copyKeptCode() } else { codeAfterFill = nil }
         onComplete(result)
+    }
+
+    /// Keeps the Login's current verification code for `copyKeptCode` ("Copier le code après le
+    /// remplissage", on by default). Nothing without a code, a code that cannot be read, or the
+    /// setting off.
+    private func keepCode(of item: FfiItem) {
+        guard session.environment.settings.copyCodeAfterFill,
+            case .oneTimeCode(let code)? = try? oneTimeCodeResult(item)
+        else { return }
+        codeAfterFill = code
+    }
+
+    /// Copies the kept code: local only, concealed, gone after `Clipboard.defaultClearAfter`. Written
+    /// straight to the pasteboard after the lock (the session's clipboard clears at the lock).
+    private func copyKeptCode() {
+        guard let code = codeAfterFill else { return }
+        codeAfterFill = nil
+        session.environment.pasteboard.write(code, concealed: true, expiresAfter: Clipboard.defaultClearAfter)
     }
 
     // MARK: - Unlock window (90 seconds, same service)
@@ -1058,6 +1082,7 @@ public final class AutoFillModel {
             switch kind {
             case .password:
                 result = passwordResult(item)
+                keepCode(of: item)
             case .oneTimeCode:
                 guard let code = try oneTimeCodeResult(item) else { return nil }
                 result = code
@@ -1068,6 +1093,7 @@ public final class AutoFillModel {
             isFinished = true
             screen = .finished
             if wrote { session.environment.storeChanges.post() }
+            copyKeptCode()
             return result
         } catch {
             if session.state == .unlocked { session.lastError = nil }

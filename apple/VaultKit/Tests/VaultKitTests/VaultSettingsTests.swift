@@ -16,6 +16,8 @@ struct VaultSettingsTests {
         withSettings { s in
             #expect(s.deviceMode == .personal)
             #expect(s.autoLockDelay == .platformDefault)
+            // A quick switch to another app (copy a code, paste it in Safari) never locks by default.
+            #expect(!AutoLockDelay.platformDefault.locksInBackground)
             #expect(s.hiddenVaultIDs.isEmpty)
             #expect(s.siteIconsEnabled)
             #expect(!s.biometricsWanted)
@@ -24,7 +26,8 @@ struct VaultSettingsTests {
             #expect(s.lockoutUntil == nil)
             #expect(s.accountID == nil)
             #expect(s.displayName == "")
-            #expect(s.effectiveAutoLockSeconds == 900)
+            // Never locks by itself by default (owner decision 2026-12-15).
+            #expect(s.effectiveAutoLockSeconds == nil)
         }
     }
 
@@ -57,12 +60,37 @@ struct VaultSettingsTests {
         #expect(DeviceMode.shared.forcedAutoLock == 300)
         withSettings { s in
             s.deviceMode = .shared
+            // Nothing chosen yet: the settings show what applies.
+            #expect(s.autoLockDelay == .fiveMinutes)
+            #expect(s.effectiveAutoLockSeconds == 300)
             s.autoLockDelay = .never
+            #expect(s.autoLockDelay == .fiveMinutes)
             #expect(s.effectiveAutoLockSeconds == 300)
             s.autoLockDelay = .oneMinute
+            #expect(s.autoLockDelay == .oneMinute)
             #expect(s.effectiveAutoLockSeconds == 60)
+            s.autoLockDelay = .immediately
+            #expect(s.autoLockDelay == .immediately)
             s.autoLockDelay = .oneHour
+            #expect(s.autoLockDelay == .fiveMinutes)
             #expect(s.effectiveAutoLockSeconds == 300)
+        }
+    }
+
+    @Test func screenLockWaitsFiveMinutesUnlessToldOtherwise() {
+        withSettings { s in
+            #expect(s.screenLockDelay == .fiveMinutes)
+            #expect(s.screenLockGrace == .seconds(300))
+            s.screenLockDelay = .immediately
+            #expect(s.screenLockDelay == .immediately)
+            #expect(s.screenLockGrace == nil)
+            s.screenLockDelay = .fiveMinutes
+            #expect(s.screenLockGrace == .seconds(300))
+            // Locking as the app leaves the screen leaves nothing to wait for.
+            s.autoLockDelay = .immediately
+            #expect(s.screenLockGrace == nil)
+            s.autoLockDelay = .oneMinute
+            #expect(s.screenLockGrace == .seconds(300))
         }
     }
 

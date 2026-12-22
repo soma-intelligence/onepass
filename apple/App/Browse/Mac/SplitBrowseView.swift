@@ -9,8 +9,8 @@ struct SplitBrowseView: View {
     @Environment(AppModel.self) private var model
     @State private var visibility: NavigationSplitViewVisibility = .all
     #if os(macOS)
-    @Environment(\.colorScheme) private var scheme
     @AppStorage(RXDesign.storageKey, store: AppModel.browseDefaults) private var rxDesign = RXDesign.launchDefault
+    @State private var sidebarWidth: CGFloat = 0
     #endif
 
     var body: some View {
@@ -21,6 +21,7 @@ struct SplitBrowseView: View {
             // at the right edge (a third split column would cut the bar at the list's edge).
             NavigationSplitView(columnVisibility: $visibility) {
                 sidebar
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sidebarWidth = $0 }
             } detail: {
                 if model.page == .items {
                     ItemsPane()
@@ -28,11 +29,19 @@ struct SplitBrowseView: View {
                     PageColumn(page: model.page)
                 }
             }
-            // "Verre liquide" (dark): the blurred backdrop behind every column.
-            .background {
-                if MacGlass.isOn(rx: rxDesign, scheme: scheme) { MacGlassBackdrop().ignoresSafeArea() }
+            // AppKit paints a divider between the two matching materials. Carry the frost
+            // across that seam without intercepting the native split view's resize handle.
+            .overlay(alignment: .leading) {
+                if rxDesign, visibility != .detailOnly, sidebarWidth > 0 {
+                    MacGlassBackdrop()
+                        .frame(width: 3)
+                        .padding(.leading, sidebarWidth - 1)
+                        .ignoresSafeArea(.container, edges: .vertical)
+                        .allowsHitTesting(false)
+                }
             }
-            .environment(\.macGlass, MacGlass.isOn(rx: rxDesign, scheme: scheme))
+            .environment(\.macGlass, rxDesign)
+            .environment(\.macSidebarShown, visibility != .detailOnly)
             // RX: Réglages, a popup over the whole window (sidebar included).
             .modifier(RXMacSettingsPopupHost())
             #else
@@ -73,7 +82,16 @@ struct SplitBrowseView: View {
     private var sidebar: some View {
         Sidebar()
             #if os(macOS)
+            // The content's own floor: at the first launch the split view opened the column at half
+            // the width asked for below.
+            .frame(minWidth: 280)
             .navigationSplitViewColumnWidth(min: 280, ideal: 290, max: 360)
+            // Our own button: the system's glyph is white on the light frost.
+            .toolbar(removing: .sidebarToggle)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) { SidebarToggle(visibility: $visibility) }
+                    .sharedBackgroundVisibility(.hidden)
+            }
             #else
             .navigationSplitViewColumnWidth(min: 290, ideal: 300, max: 360)
             #endif
@@ -81,6 +99,32 @@ struct SplitBrowseView: View {
 }
 
 #if os(macOS)
+extension EnvironmentValues {
+    /// The sidebar is beside the page: the page does not repeat what it lists (vaults, counts).
+    @Entry var macSidebarShown = true
+}
+
+/// Hides or shows the sidebar (also Présentation > Masquer la barre latérale). It stays in the bar
+/// once the column is hidden.
+private struct SidebarToggle: View {
+    @Binding var visibility: NavigationSplitViewVisibility
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var shown: Bool { visibility != .detailOnly }
+
+    var body: some View {
+        Button {
+            withAnimation(Motion.layout(reduceMotion: reduceMotion)) { visibility = shown ? .detailOnly : .all }
+        } label: {
+            Image(systemName: "sidebar.leading")
+        }
+        .buttonStyle(QuietIconButtonStyle())
+        .help(shown ? "browse.sidebar.hide" : "browse.sidebar.show")
+        .accessibilityLabel(shown ? Text("browse.sidebar.hide") : Text("browse.sidebar.show"))
+        .accessibilityIdentifier("sidebar.toggle")
+    }
+}
+
 /// Mac, right of the sidebar on the item list: the list, a divider dragged to resize it, then the
 /// detail. One SwiftUI tree (not `HSplitView`, whose AppKit panes drop their toolbar items), so the
 /// list's search and the detail's actions share the title bar above both.
@@ -91,7 +135,6 @@ private struct ItemsPane: View {
     @AppStorage(RXDesign.storageKey, store: AppModel.browseDefaults) private var rxDesign = RXDesign.launchDefault
     /// The window's title bar (toolbar included), measured from the window.
     @State private var barHeight: CGFloat = 52
-    @Environment(\.macGlass) private var macGlass
 
     private static let listRange = 280.0...440.0
 
@@ -105,37 +148,21 @@ private struct ItemsPane: View {
                 HStack(spacing: 0) {
                     ItemListColumn()
                         .frame(width: list)
-                        // Rows scrolling up fade out under the bar, as in the sidebar (the table
-                        // gets no system edge effect).
-                        .mask {
-                            VStack(spacing: 0) {
-                                Color.clear.frame(height: barHeight)
-                                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                                    .frame(height: 12)
-                                Rectangle()
-                            }
-                            .ignoresSafeArea()
-                        }
                     divider
                     DetailColumn()
                         .frame(minWidth: Self.detailMinimum, maxWidth: .infinity)
-                        .mask { barEdgeFade.ignoresSafeArea() }
                 }
                 // The title bar's row above: the list's search field fills what its items leave.
                 .environment(\.titleBarRoom, proxy.size.width)
-                // The pane runs under the title bar (so the detail's wash shows through it). An
-                // empty bar of the title bar's height gives the room back: rows and cards start
-                // below it, and the detail's scroll view gets the system's soft edge under it.
+                // The controls of the title bar sit on the frost, the pane starts under them: an
+                // empty bar of the title bar's height gives the rows and the cards that start.
                 .safeAreaBar(edge: .top, spacing: 0) { Color.clear.frame(height: barHeight) }
-                // RX: the title bar is see-through; rows and cards only fade softly under it.
-                .scrollEdgeEffectStyle(rxDesign ? .soft : .automatic, for: .top)
             }
             .ignoresSafeArea(.container, edges: .top)
             .background { TitlebarHeightReader(height: $barHeight) }
-            .background { if macGlass { MacGlassContentPane().ignoresSafeArea() } }
+            .macGlassContentPane(top: rxDesign ? barHeight : MacGlass.inset)
         }
-        // No bar background of its own: the title bar shows the detail's wash through, as it did
-        // over the detail column alone.
+        // No bar background of its own: the title bar shows the frost.
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         // The split view only knows its columns: this floor keeps the window from shrinking under
         // the narrowest list and detail (and the title bar's row from spilling into its menu).
@@ -144,25 +171,6 @@ private struct ItemsPane: View {
     }
 
     private static let detailMinimum = 320.0
-
-    /// The detail's glow fades in from the list's side across the title bar, so the bar has no
-    /// hard edge where the list ends; just below the bar the detail is whole again. Two layers
-    /// (their alphas add up): a fade from the left edge, and a band that is opaque below the bar.
-    private var barEdgeFade: some View {
-        ZStack {
-            HStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 110)
-                Color.black
-            }
-            VStack(spacing: 0) {
-                Color.clear.frame(height: barHeight)
-                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 30)
-                Rectangle()
-            }
-        }
-    }
 
     /// The system's thin separator line, with a wider invisible grip and the resize cursor. It stops
     /// under the title bar, so the search field runs across unbroken.
@@ -192,12 +200,14 @@ private extension Double {
 }
 #endif
 
-/// Right of the sidebar when a full page is chosen. On the Mac the page names itself in its own
-/// heading, so the title bar shows no title (the account stays where it is on the item list), and
-/// "+" stays where the item list has it.
+/// Full pages supply their own heading. Home groups New Item with its other actions.
 struct PageColumn: View {
     @Environment(AppModel.self) private var model
     let page: BrowsePage
+    #if os(macOS)
+    /// The window's title bar (toolbar included), measured from the window.
+    @State private var barHeight: CGFloat = 52
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -220,16 +230,29 @@ struct PageColumn: View {
             .headerFade(color: Color(uiColor: .systemBackground))
             #endif
             #if os(macOS)
+            // The title bar's height as an inset of the page's own: Réglages hides the title bar, and
+            // the page behind must not jump up.
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: barHeight) }
+            .ignoresSafeArea(.container, edges: .top)
+            .background { TitlebarHeightReader(height: $barHeight) }
+            // Home has nothing in the title bar: its pane fills the frame.
+            .macGlassContentPane(top: page == .home ? MacGlass.inset : barHeight)
             .toolbar(removing: .title)
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        model.showNewItemPicker = true
-                    } label: {
-                        Label("Nouvel élément", systemImage: "plus")
+                if page != .home {
+                    ToolbarSpacer(.flexible)
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            model.showNewItemPicker = true
+                        } label: {
+                            Label("Nouvel élément", systemImage: "plus")
+                        }
+                        .buttonStyle(QuietIconButtonStyle())
+                        .help("browse.newItemN")
+                        .accessibilityIdentifier("items.new")
                     }
-                    .help("browse.newItemN")
-                    .accessibilityIdentifier("items.new")
+                    .sharedBackgroundVisibility(.hidden)
                 }
             }
             #endif
@@ -277,22 +300,34 @@ struct DetailColumn: View {
             }
             .animation(.easeInOut(duration: 0.18), value: shownRef)
             .task(id: ref) { await show(ref) }
+            .task(id: SecretsRead(ref: ref, revision: model.session.summariesRevision)) {
+                await model.readSelectionSecrets()
+            }
             #else
             ItemDetailView(ref: ref).id(ref)
                 #if os(iOS)
                 .headerFade()
                 #endif
             #endif
+        } else if model.listIsEmpty {
+            Color.clear
+                .accessibilityHidden(true)
         } else {
-            // The vault picture alone carries the empty state; the words stay for VoiceOver.
-            VaultIllustration(size: 340, tint: Theme.accent)
+            Text("browse.noItemSelected")
+                .font(.title3)
+                .foregroundStyle(Color.secondaryInk)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityElement()
                 .accessibilityLabel(Text("browse.noItemSelectedChoose"))
         }
     }
 
     #if os(macOS)
+    /// Another item, or the same one changed: its secrets are read again.
+    private struct SecretsRead: Equatable {
+        let ref: ItemRef
+        let revision: Int
+    }
+
     /// Reads the item, then puts it on screen. A failed read still swaps: the detail shows its error.
     private func show(_ ref: ItemRef) async {
         guard ref != shownRef else { return }

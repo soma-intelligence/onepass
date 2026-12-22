@@ -30,11 +30,13 @@ struct BarcodeEditor: View {
             TextField(field.displayLabel, text: text, prompt: Text("item.codeValue"))
                 .font(.body.monospaced())
                 .fieldInput(.text)
+                .editorFieldName(field.displayLabel)
                 .accessibilityIdentifier("editor.field.\(field.id)")
             Picker("item.format", selection: format) {
                 ForEach(BarcodeRenderer.formats, id: \.self) { Text(BarcodeRenderer.name($0)).tag($0) }
             }
             .pickerStyle(.menu)
+            .accessibilityLabel(Text("item.format"))
             .disabled(parts.value.isEmpty)
         }
     }
@@ -95,7 +97,7 @@ struct BarcodeLargeView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: Theme.Space.lx) {
             Text(label).font(.headline)
             if let image = BarcodeRenderer.image(value, format: format) {
                 Image(decorative: image, scale: 1)
@@ -112,10 +114,10 @@ struct BarcodeLargeView: View {
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.4)
                 .textSelection(.enabled)
-            Text(BarcodeRenderer.name(format)).font(.footnote).foregroundStyle(.secondary)
+            Text(BarcodeRenderer.name(format)).font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color)
             Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
         }
-        .padding(28)
+        .padding(Theme.Space.xl)
         .presentationDetents([.large])
     }
 }

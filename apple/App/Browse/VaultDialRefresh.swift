@@ -168,7 +168,7 @@ struct VaultDialHeader: View {
     var body: some View {
         TimelineView(.animation(paused: !animating)) { timeline in
             let s = state(at: timeline.date)
-            vault(wheelAngle: s.dial + s.handle, open: s.open)
+            vault(wheelAngle: s.dial + s.handle)
                 .scaleEffect(s.scale)
                 .opacity(s.alpha)
                 .offset(y: s.lift)
@@ -179,19 +179,12 @@ struct VaultDialHeader: View {
 
     // MARK: Pieces
 
-    private func vault(wheelAngle: CGFloat, open: CGFloat) -> some View {
+    private func vault(wheelAngle: CGFloat) -> some View {
         ZStack {
             Image("refresh-door")
                 .resizable()
                 .frame(width: Self.door, height: Self.door)
                 .shadow(color: .black.opacity(scheme == .dark ? 0.55 : 0.18), radius: 10, y: 6)
-            // The keyhole's light as the lock opens: a soft indigo bloom under the wheel's hub.
-            Circle()
-                .fill(RadialGradient(colors: [Theme.accent.opacity(0.55), Theme.accent.opacity(0)],
-                                     center: .center, startRadius: 0, endRadius: Self.wheel * 0.42))
-                .frame(width: Self.wheel, height: Self.wheel)
-                .opacity(open)
-                .blendMode(scheme == .dark ? .plusLighter : .normal)
             Image("refresh-wheel")
                 .resizable()
                 .frame(width: Self.wheel, height: Self.wheel)
@@ -203,7 +196,7 @@ struct VaultDialHeader: View {
     // MARK: Motion
 
     private struct Pose {
-        var dial: CGFloat = 0, handle: CGFloat = 0, open: CGFloat = 0
+        var dial: CGFloat = 0, handle: CGFloat = 0
         var alpha: CGFloat = 1, scale: CGFloat = 1, lift: CGFloat = 0
     }
 
@@ -211,11 +204,6 @@ struct VaultDialHeader: View {
         static func clamp(_ v: CGFloat) -> CGFloat { min(1, max(0, v)) }
         static func out(_ k: CGFloat) -> CGFloat { 1 - pow(1 - k, 3) }
         static func inOut(_ k: CGFloat) -> CGFloat { k < 0.5 ? 4 * k * k * k : 1 - pow(-2 * k + 2, 3) / 2 }
-        /// Ease out with a small overshoot, the way a heavy dial settles on its number.
-        static func settle(_ k: CGFloat) -> CGFloat {
-            let c1: CGFloat = 1.2, c3 = c1 + 1
-            return 1 + c3 * pow(k - 1, 3) + c1 * pow(k - 1, 2)
-        }
     }
 
     /// The combination, as (seconds turning, degrees, seconds resting on the number): right past two
@@ -229,7 +217,7 @@ struct VaultDialHeader: View {
         let laps = floor(t / loop)
         var local = t - laps * loop, angle = pullAngle(1) + laps * loopTurn
         for (turn, by, rest) in moves {
-            if local < turn { return angle + by * Curve.settle(local / turn) }
+            if local < turn { return angle + by * Curve.out(local / turn) }
             angle += by
             local -= turn
             if local < rest { return angle }
@@ -251,16 +239,14 @@ struct VaultDialHeader: View {
         case .finishing(let since, let refreshed):
             let s = CGFloat(now.timeIntervalSince(since))
             if reduceMotion {
-                p.open = C.clamp(s / 0.2)
                 p.alpha = 1 - C.clamp((s - 0.4) / 0.5)
                 return p
             }
             // Back to the nearest 0 the short way, then the handle throws the bolts.
             let from = Self.combination(CGFloat(since.timeIntervalSince(refreshed)))
             let home = (from / 360).rounded() * 360
-            p.dial = from + (home - from) * C.settle(C.clamp(s / 0.36))
-            p.open = C.clamp((s - 0.3) / 0.12)
-            p.handle = 90 * C.settle(C.clamp((s - 0.34) / 0.3))
+            p.dial = from + (home - from) * C.out(C.clamp(s / 0.36))
+            p.handle = 90 * C.out(C.clamp((s - 0.34) / 0.3))
             let leave = C.inOut(C.clamp((s - 0.68) / 0.32))
             p.alpha = 1 - leave
             p.lift = -leave * 18

@@ -22,68 +22,25 @@ extension ProFeature {
     }
 }
 
-/// What the paywall says Cléon does: four things it really does, each a title and one line. Famille
-/// swaps the agents line for the shared vault.
+/// The features a plan unlocks, as the paywall lists them: each one exists and is gated by
+/// `ProFeature.minimumTier`.
 enum PaywallBenefit: Hashable, CaseIterable {
-    case encryption, autofill, watchtower, agents, family
+    case sharing, travelMode, attachments, developer
+    case familyVault, familyRecovery, allPro
 
     static func list(for tier: PlanTier) -> [PaywallBenefit] {
-        tier >= .family ? [.encryption, .autofill, .watchtower, .family] : [.encryption, .autofill, .watchtower, .agents]
-    }
-
-    var symbol: String {
-        switch self {
-        case .encryption: "lock.shield.fill"
-        case .autofill: "person.badge.key.fill"
-        case .watchtower: "checkmark.shield.fill"
-        case .agents: "sparkles"
-        case .family: "person.3.fill"
-        }
+        tier >= .family ? [.familyVault, .familyRecovery, .allPro] : [.sharing, .travelMode, .attachments, .developer]
     }
 
     var title: LocalizedStringKey {
         switch self {
-        case .encryption: "pro.paywall.benefit.encryption.title"
-        case .autofill: "pro.paywall.benefit.autofill.title"
-        case .watchtower: "pro.paywall.benefit.watchtower.title"
-        case .agents: "pro.paywall.benefit.agents.title"
-        case .family: "pro.paywall.benefit.family.title"
+        case .sharing: "pro.paywall.benefit.sharing"
+        case .travelMode: "pro.paywall.benefit.travelMode"
+        case .attachments: "pro.paywall.benefit.attachments"
+        case .developer: "pro.paywall.benefit.developer"
+        case .familyVault: "pro.paywall.benefit.familyVault"
+        case .familyRecovery: "pro.paywall.benefit.familyRecovery"
+        case .allPro: "pro.paywall.benefit.allPro"
         }
-    }
-
-    var detail: LocalizedStringKey {
-        switch self {
-        case .encryption: "pro.paywall.benefit.encryption.detail"
-        case .autofill: "pro.paywall.benefit.autofill.detail"
-        case .watchtower: "pro.paywall.benefit.watchtower.detail"
-        case .agents: "pro.paywall.benefit.agents.detail"
-        case .family: "pro.paywall.benefit.family.detail"
-        }
-    }
-}
-
-/// One benefit: a symbol, the title in bold, the line under it.
-struct PaywallBenefitRow: View {
-    let benefit: PaywallBenefit
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: benefit.symbol)
-                .font(.title3)
-                .foregroundStyle(.primary)
-                .frame(width: 28)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(benefit.title)
-                    .font(.headline)
-                Text(benefit.detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("pro.paywall.benefit.\(benefit)")
     }
 }

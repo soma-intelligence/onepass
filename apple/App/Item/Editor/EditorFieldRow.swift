@@ -30,6 +30,7 @@ struct EditorFieldRow: View {
             }
             .editorRowPadding()
             .id(ItemEditorModel.anchor(sectionID: sectionID, fieldIndex: index))
+            .environment(\.editorFieldName, Self.spokenLabel(field, item: item))
             // Its place in the keyboard chain (Return and "Suivant" move to the next row).
             .environment(\.editorFocusID, Self.focusID(sectionID: sectionID, key: key))
         }
@@ -41,7 +42,8 @@ struct EditorFieldRow: View {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 TextField("item.label", text: labelBinding, prompt: Text(ItemDraft.defaultLabel(field.kind)))
                     .font(.callout)
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                    .accessibilityLabel(Text("item.label"))
                     .accessibilityIdentifier("editor.label.\(field.id)")
                 FieldEditor(field: field, itemType: item.itemType, ownID: item.id, value: valueBinding)
                 if let message = editor.message(sectionID: sectionID, fieldIndex: index) {
@@ -153,11 +155,26 @@ struct EditorFieldRow: View {
         item.itemType == .login && sectionID == item.sections.first?.id && (field.id == "username" || field.id == "password")
     }
 
-    /// The row's label, lowercased first, with "*" when required (a provider waives the username).
+    /// The row's label as on the item's page, with "*" when required (a provider waives the username).
     static func label(_ field: FfiField, item: FfiItem) -> String {
-        let text = field.displayLabel(itemType: item.itemType).lowercasedFirst
+        let text = field.displayLabel(itemType: item.itemType).detailLabelCase
+        return isRequired(field, item: item) ? "\(text) *" : text
+    }
+
+    /// The control's name: "Username, required" in words, without the asterisk. Nil where the row
+    /// holds several controls that name themselves (an address, a place) or none.
+    static func spokenLabel(_ field: FfiField, item: FfiItem) -> String? {
+        switch field.kind {
+        case .address, .location, .itemLink, .passkey, .file: return nil
+        default: break
+        }
+        let name = field.displayLabel(itemType: item.itemType)
+        return isRequired(field, item: item) ? String(localized: "editor.field.required \(name)") : name
+    }
+
+    private static func isRequired(_ field: FfiField, item: FfiItem) -> Bool {
         let waived = item.itemType == .login && field.id == "username" && item.signInProvider != nil
-        return field.required && !waived ? "\(text) *" : text
+        return field.required && !waived
     }
 
     private var valueBinding: Binding<FfiFieldValue> {
@@ -185,7 +202,7 @@ struct EditorFieldRow: View {
 }
 
 extension String {
-    /// "Codes de secours 2FA" → "codes de secours 2FA", for "Ajouter codes de secours 2FA". An
+    /// "Codes de secours 2FA" gives "codes de secours 2FA", for "Ajouter codes de secours 2FA". An
     /// acronym first ("PIN", "URL") stays as is.
     var lowercasedFirst: String {
         guard let first, first.isUppercase else { return self }

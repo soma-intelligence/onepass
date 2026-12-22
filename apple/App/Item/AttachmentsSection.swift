@@ -19,8 +19,13 @@ struct ItemAttachmentsSection: View {
     let item: FfiItem
     /// Adding and deleting are offered (not in the trash, not in a read-only window).
     let editable: Bool
+    var place = Place.card
     /// The item as stored after a change.
     let onUpdate: (FfiItem) -> Void
+
+    /// `card`: the files. Without a file only the importer is left: a row of the details card, or a
+    /// button of the navigation bar (logins on iPhone).
+    enum Place { case card, row, toolbar }
 
     @State private var picking = false
     @State private var busy = false
@@ -33,36 +38,60 @@ struct ItemAttachmentsSection: View {
 
     var body: some View {
         if !item.attachments.isEmpty || editable {
+            Group {
+                switch place {
+                case .toolbar:
+                    Button("item.addFile", systemImage: "paperclip", action: pickFile)
+                        .labelStyle(.iconOnly)
+                        .disabled(busy)
+                        .tint(.primary)
+                        .accessibilityIdentifier("item.attachment.add")
+                        .alert("item.addFile", isPresented: Binding(
+                            get: { errorMessage != nil },
+                            set: { if !$0 { errorMessage = nil } }
+                        )) {
+                            Button("common.done", role: .cancel) {}
+                        } message: {
+                            Text(errorMessage ?? "")
+                        }
+                case .row:
+                    VStack(alignment: .leading, spacing: 0) {
+                        addButton
+                        errorRow
+                    }
+                    .disabled(busy)
+                    .overlay { if busy { ProgressView().controlSize(.small) } }
+                case .card:
+                    attachmentCard
+                }
+            }
+            .paywallHost()
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.item]) { result in
+                if case .success(let url) = result { Task { await attach(url) } }
+            }
+        }
+    }
+
+    private var attachmentCard: some View {
+        Group {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Text(String(localized: "item.attachments").uppercased())
-                    .font(.caption.weight(.bold))
-                    .tracking(0.6)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, Theme.Space.l)
-                    .accessibilityAddTraits(.isHeader)
+                CardTitle("item.attachments")
                 EditorCard {
                     ForEach(Array(item.attachments.enumerated()), id: \.element.id) { index, attachment in
                         if index > 0 { CardDivider() }
                         row(attachment)
                     }
                     if editable {
-                        if !item.attachments.isEmpty { CardDivider() }
+                        CardDivider()
                         addButton
                     }
-                    if let errorMessage {
-                        CardDivider()
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(.callout)
-                            .foregroundStyle(.red)
-                            .editorRowPadding()
-                            .accessibilityIdentifier("item.attachments.error")
-                    }
+                    errorRow
                 }
                 .disabled(busy)
                 .overlay { if busy { ProgressView().controlSize(.small) } }
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("item.attachments")
-            .paywallHost()
             #if DEBUG
             .task(id: item.attachments.first?.id) {
                 // Captures (`-OnePassDebugAttachmentPreview YES`): the first file opens in the preview.
@@ -74,9 +103,6 @@ struct ItemAttachmentsSection: View {
                 }
             }
             #endif
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.item]) { result in
-                if case .success(let url) = result { Task { await attach(url) } }
-            }
             .fileExporter(
                 isPresented: Binding(get: { exporting != nil }, set: { if !$0 { exporting = nil } }),
                 document: exporting,
@@ -102,26 +128,34 @@ struct ItemAttachmentsSection: View {
         }
     }
 
+    @ViewBuilder private var errorRow: some View {
+        if let errorMessage {
+            CardDivider()
+            Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                .font(.callout)
+                .foregroundStyle(Theme.RX.Palette.negative.color)
+                .editorRowPadding()
+                .accessibilityIdentifier("item.attachments.error")
+        }
+    }
+
     private func row(_ attachment: FfiAttachment) -> some View {
         HStack(spacing: Theme.Space.m) {
             Button {
                 Task { await open(attachment, then: .preview) }
             } label: {
                 HStack(spacing: Theme.Space.m) {
-                    Image(systemName: Self.symbol(of: attachment))
-                        .font(.title3)
-                        .foregroundStyle(Theme.readableAccent)
-                        .frame(width: 28)
                     VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                         Text(attachment.name)
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Text(ByteCountFormatter.string(fromByteCount: Int64(clamping: attachment.size), countStyle: .file))
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     }
                     Spacer(minLength: 0)
                 }
+                .frame(minHeight: Theme.RX.Metrics.minTapTarget)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -134,44 +168,39 @@ struct ItemAttachmentsSection: View {
                     Button("item.delete", systemImage: "trash", role: .destructive) { confirmRemove = attachment }
                 }
             } label: {
-                Image(systemName: "ellipsis.circle")
-                    .foregroundStyle(.secondary)
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                    .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
+                    .contentShape(.rect)
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
             .fixedSize()
-            .accessibilityLabel("item.fileActions")
+            .accessibilityLabel(Text("app.actionsFor \(attachment.name)"))
             .accessibilityIdentifier("item.attachment.menu")
         }
         .editorRowPadding()
     }
 
+    private func pickFile() {
+        guard editable, !busy, item.attachments.count < 32, model.unlock(.attachments) else { return }
+        errorMessage = nil
+        picking = true
+    }
+
     private var addButton: some View {
-        Button {
-            guard model.unlock(.attachments) else { return }
-            errorMessage = nil
-            picking = true
-        } label: {
-            HStack(spacing: 8) {
-                Label("item.addFile", systemImage: "paperclip")
+        Button(action: pickFile) {
+            HStack(spacing: Theme.Space.s) {
+                Text("item.addFile")
+                    .foregroundStyle(Theme.RX.Palette.textPrimary.color)
                 ProBadge(.attachments)
                 Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect)
+            .cardRowTarget()
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Theme.readableAccent)
-        .editorRowPadding()
         .disabled(item.attachments.count >= 32)
         .accessibilityIdentifier("item.attachment.add")
-    }
-
-    static func symbol(of a: FfiAttachment) -> String {
-        let type = UTType(mimeType: a.mime) ?? UTType(filenameExtension: (a.name as NSString).pathExtension)
-        if type?.conforms(to: .pdf) == true { return "doc.richtext" }
-        if type?.conforms(to: .image) == true { return "photo" }
-        return "doc"
     }
 
     // MARK: - Actions
@@ -294,6 +323,7 @@ struct AttachmentFile: FileDocument {
 /// says it has no preview.
 struct AttachmentPreviewSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let request: AttachmentPreviewRequest
     let export: () -> Void
 
@@ -327,7 +357,7 @@ struct AttachmentPreviewSheet: View {
         if let document {
             PDFDocumentView(document: document, page: $page)
                 .onAppear { pages = document.pageCount }
-                .padding(.top, 58)
+                .padding(.top, Theme.Space.l + Theme.RX.Metrics.minTapTarget + Theme.Space.m)
                 .padding(.horizontal, Theme.Space.m)
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("item.attachment.preview.pdf")
@@ -337,11 +367,11 @@ struct AttachmentPreviewSheet: View {
                 .scaledToFit()
                 .padding(Theme.Space.xl)
         } else {
-            ContentUnavailableView {
-                Label(request.attachment.name, systemImage: "doc")
-            } description: {
-                Text("item.noPreviewForKind")
-            }
+            // The capsule below names the file.
+            Text("item.noPreviewForKind")
+                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                .multilineTextAlignment(.center)
+                .padding(Theme.Space.xl)
         }
     }
 
@@ -350,9 +380,9 @@ struct AttachmentPreviewSheet: View {
             dismiss()
         } label: {
             Image(systemName: "xmark")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 30, height: 30)
+                .frame(width: Theme.RX.Metrics.minTapTarget, height: Theme.RX.Metrics.minTapTarget)
                 .glassEffect(.regular.interactive(), in: .circle)
                 .contentShape(.circle)
         }
@@ -372,18 +402,19 @@ struct AttachmentPreviewSheet: View {
             if pages > 1 {
                 Text("\(page) / \(pages)")
                     .font(.callout.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.numericText())
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                    .contentTransition(reduceMotion ? .identity : .numericText())
                     .accessibilityLabel(String(localized: "item.pageOf \(page) \(pages)"))
             }
-            Divider().frame(height: 16)
             Button {
                 dismiss()
                 export()
             } label: {
                 Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.callout.weight(.medium))
                     .foregroundStyle(.primary)
+                    .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .help("item.export")
@@ -391,9 +422,9 @@ struct AttachmentPreviewSheet: View {
             .accessibilityIdentifier("item.attachment.preview.export")
         }
         .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
+        .padding(.vertical, Theme.Space.xs)
         .glassEffect(.regular, in: .capsule)
-        .animation(.snappy, value: page)
+        .animation(reduceMotion ? nil : Motion.control(reduceMotion: false), value: page)
     }
 
     /// The light grey the pages lie on.
@@ -420,14 +451,13 @@ final class PDFPageTracker: NSObject {
     }
 }
 
-/// Pages one under the other, fitted to the width with a margin all around, a soft shadow, on the
-/// reader's grey.
+/// Pages one under the other, fitted to the width with a margin all around, on the reader's grey.
 private func configure(_ view: PDFView, document: PDFDocument, tracker: PDFPageTracker) {
     view.document = document
     view.displayMode = .singlePageContinuous
     view.displayDirection = .vertical
     view.displaysPageBreaks = true
-    view.pageShadowsEnabled = true
+    view.pageShadowsEnabled = false
     #if os(macOS)
     view.pageBreakMargins = NSEdgeInsets(top: 6, left: 18, bottom: 18, right: 18)
     view.backgroundColor = NSColor(AttachmentPreviewSheet.backdrop)

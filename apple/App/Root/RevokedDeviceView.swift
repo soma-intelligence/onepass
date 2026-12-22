@@ -15,10 +15,10 @@ struct RevokedDeviceView: View {
     private var eraseFailed: Bool { model.session.revokedEraseFailed }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: Theme.Space.l) {
             Image(systemName: "iphone.slash")
-                .font(.system(size: 52, weight: .light))
-                .foregroundStyle(.secondary)
+                .font(.largeTitle)
+                .foregroundStyle(.secondaryInk)
                 .accessibilityHidden(true)
             Text(VaultError.deviceRevoked.localizedMessage)
                 .font(.title2.bold())
@@ -31,12 +31,12 @@ struct RevokedDeviceView: View {
                     Text("root.onepassDataStaysEncrypted")
                 }
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.secondaryInk)
             .multilineTextAlignment(.center)
             .accessibilityIdentifier("revoked.detail")
             if let eraseAt = model.session.quarantineEraseAt, !eraseFailed {
                 // Key rotation v2 quarantine: the date the device erases itself and the time left.
-                VStack(spacing: 4) {
+                VStack(spacing: Theme.Space.xs) {
                     Text("root.quarantineErasesOn \(eraseAt.formatted(date: .long, time: .shortened))")
                     Text("root.quarantineTimeLeft \(Text(eraseAt, style: .relative))")
                         .monospacedDigit()
@@ -56,13 +56,13 @@ struct RevokedDeviceView: View {
                 Text(eraseFailed ? "Réessayer" : "Effacer cet appareil")
                     .font(.headline).frame(minWidth: 160).frame(height: Platform.isMac ? 24 : 40)
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.glassProminent).tint(Theme.accent)
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
             .accessibilityIdentifier("revoked.continue")
         }
         .frame(maxWidth: 440)
-        .padding(32)
+        .padding(Theme.Space.xxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .confirmationDialog(
             "Effacer les données Cleon de cet appareil ?", isPresented: $confirmErase, titleVisibility: .visible
@@ -96,17 +96,17 @@ struct ErasedDeviceView: View {
     }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: Theme.Space.l) {
             Image(systemName: "checkmark.shield")
-                .font(.system(size: 52, weight: .light))
-                .foregroundStyle(.secondary)
+                .font(.largeTitle)
+                .foregroundStyle(.secondaryInk)
                 .accessibilityHidden(true)
             Text("root.erasedTitle")
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("erased.title")
             Text(reason)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("erased.reason")
             Text("root.erasedWhatToDo")
@@ -119,13 +119,13 @@ struct ErasedDeviceView: View {
                 Text("common.continue")
                     .font(.headline).frame(minWidth: 160).frame(height: Platform.isMac ? 24 : 40)
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.glassProminent).tint(Theme.accent)
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
             .accessibilityIdentifier("erased.continue")
         }
         .frame(maxWidth: 440)
-        .padding(32)
+        .padding(Theme.Space.xxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

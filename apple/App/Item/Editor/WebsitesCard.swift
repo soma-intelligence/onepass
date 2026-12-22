@@ -3,7 +3,7 @@ import SwiftUI
 import VaultKit
 
 /// The websites card: each website with its match rule and (−), a ☰ handle when there are two or
-/// more, then "+ ajouter un autre site". The card itself moves with `handle`.
+/// more, then "+ Ajouter un site web". The card itself moves with `handle`.
 struct WebsitesCard: View {
     @Bindable var editor: ItemEditorModel
     let handle: ReorderHandle
@@ -24,12 +24,8 @@ struct WebsitesCard: View {
                     }
                 }
                 if !editor.urlKeys.isEmpty { CardDivider() }
-                AddRowButton(
-                    title: editor.urlKeys.isEmpty ? String(localized: "item.addWebsite") : String(localized: "item.addAnotherWebsite")
-                ) {
-                    editor.addURL()
-                }
-                .accessibilityIdentifier("editor.addURL")
+                AddRowButton(title: String(localized: "item.addWebsite")) { editor.addURL() }
+                    .accessibilityIdentifier("editor.addURL")
             }
         }
     }
@@ -51,6 +47,7 @@ private struct UrlRow: View {
     @Bindable var editor: ItemEditorModel
     let key: UUID
     let handle: ReorderHandle?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var position: Int { editor.urlIndex(of: key) ?? 0 }
     private var url: FfiUrl? { editor.urlIndex(of: key).flatMap { editor.draft.item.urls[safe: $0] } }
@@ -66,38 +63,48 @@ private struct UrlRow: View {
 
     var body: some View {
         let many = editor.urlKeys.count > 1
-        HStack(alignment: .center, spacing: Theme.Space.m) {
+        // At the accessibility text sizes the two controls go under the address: beside it, only
+        // "https://" was left.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Space.m))
+        layout {
             if let handle { handle.padding(.leading, -Theme.Space.s) }
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 EditorLabel(many && (url?.primary ?? false) ? String(localized: "item.primaryWebsite") : String(localized: "app.website"))
+                    .accessibilityHidden(!many)
                 TextField("app.website", text: binding(\.url, default: ""), prompt: Text("https://"))
                     .labelsHidden()
                     .fieldInput(.url)
+                    .accessibilityLabel(Text("app.website"))
                     .accessibilityIdentifier("editor.url.\(position)")
             }
-            Menu {
-                Picker("item.matching", selection: binding(\.rule, default: .domain)) {
-                    ForEach(UrlRules.all, id: \.self) { Text(UrlRules.label($0)).tag($0) }
-                }
-                .pickerStyle(.inline)
-                if many {
-                    Button("item.mainWebsite", systemImage: "star") {
-                        if let i = editor.urlIndex(of: key) { editor.draft.setPrimaryURL(at: i) }
+            HStack(spacing: Theme.Space.m) {
+                Menu {
+                    Picker("item.matching", selection: binding(\.rule, default: .domain)) {
+                        ForEach(UrlRules.all, id: \.self) { Text(UrlRules.label($0)).tag($0) }
                     }
+                    .pickerStyle(.inline)
+                    if many {
+                        Button("item.mainWebsite") {
+                            if let i = editor.urlIndex(of: key) { editor.draft.setPrimaryURL(at: i) }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").editorTapTarget()
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 }
-            } label: {
-                Image(systemName: "slider.horizontal.3").font(.title3).foregroundStyle(.secondary)
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("item.matchingForAutofill")
+                .accessibilityLabel(Text("item.matching"))
+                RemoveRowButton {
+                    if let i = editor.urlIndex(of: key) { editor.removeURL(at: i) }
+                }
+                .accessibilityLabel(Text("item.removeWebsite"))
             }
-            .menuStyle(.button)
-            .buttonStyle(.borderless)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("item.matchingForAutofill")
-            .accessibilityLabel(Text("item.matching"))
-            RemoveRowButton {
-                if let i = editor.urlIndex(of: key) { editor.removeURL(at: i) }
-            }
-            .accessibilityLabel(Text("item.removeWebsite"))
         }
         .editorRowPadding()
     }

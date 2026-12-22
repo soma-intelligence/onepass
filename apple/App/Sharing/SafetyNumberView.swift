@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -13,16 +14,17 @@ struct SafetyNumberView: View {
     var body: some View {
         Form {
             Section {
-                Text(contact.safetyNumber)
-                    .font(.system(.title2, design: .monospaced).weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("sharing.safetyNumber")
-            } header: {
-                Text("sharing.contact.safetyNumber")
-            } footer: {
-                Text("sharing.safety.footer \(contact.nameLocal)")
+                VStack(spacing: Theme.Space.m) {
+                    Text(contact.safetyNumber)
+                        .font(.system(.title2, design: .monospaced).weight(.semibold))
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("sharing.safetyNumber")
+                    Text("sharing.safety.footer \(contact.nameLocal)")
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, Theme.Space.s)
+                .frame(maxWidth: .infinity)
             }
             Section {
                 Button("sharing.safety.match") { confirm() }

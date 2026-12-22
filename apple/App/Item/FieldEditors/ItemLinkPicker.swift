@@ -21,7 +21,7 @@ struct ItemLinkPicker: View {
                 picking = true
             } label: {
                 if let id = linkedID {
-                    Label(Self.title(of: id, in: model.session), systemImage: "link")
+                    Text(verbatim: Self.title(of: id, in: model.session))
                 } else {
                     Text("item.chooseItem")
                 }
@@ -32,7 +32,7 @@ struct ItemLinkPicker: View {
                 Button("common.remove", systemImage: "xmark.circle.fill") { value = .empty }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
             }
         }
         .sheet(isPresented: $picking) {
@@ -72,7 +72,7 @@ struct ItemPickerList: View {
                         VStack(alignment: .leading) {
                             Text(summary.title).foregroundStyle(.primary)
                             if !summary.listSubtitle.isEmpty {
-                                Text(summary.listSubtitle).font(.footnote).foregroundStyle(.secondary)
+                                Text(summary.listSubtitle).font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color)
                             }
                         }
                     }
@@ -209,17 +209,14 @@ enum PendingSignInProvider {
     static var value: (itemID: String, provider: LoginProvider)?
 }
 
-/// The mark of a provider in one color on a neutral rounded square: its logo when the catalog has
-/// one, the four squares for Microsoft, else its letters.
+/// The mark of a provider in one color, on nothing: its logo when the catalog has one, the four squares for Microsoft, else its letters.
 struct ProviderMark: View {
     let provider: LoginProvider?
     var size: CGFloat = 20
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size / 4, style: .continuous)
-            .fill(.primary.opacity(0.1))
+        glyph
             .frame(width: size, height: size)
-            .overlay { glyph }
             .accessibilityHidden(true)
     }
 
@@ -229,16 +226,16 @@ struct ProviderMark: View {
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(width: size * 0.56, height: size * 0.56)
+                .frame(width: size * 0.7, height: size * 0.7)
         } else if provider == .microsoft || provider == .entraID {
-            let cell = size * 0.25
+            let cell = size * 0.32
             Grid(horizontalSpacing: size * 0.05, verticalSpacing: size * 0.05) {
                 GridRow { Rectangle().frame(width: cell, height: cell); Rectangle().frame(width: cell, height: cell) }
                 GridRow { Rectangle().frame(width: cell, height: cell); Rectangle().frame(width: cell, height: cell) }
             }
         } else if let provider {
             Text(provider.mark)
-                .font(.system(size: size * (provider.mark.count > 1 ? 0.42 : 0.55), weight: .bold, design: .rounded))
+                .font(.system(size: size * (provider.mark.count > 1 ? 0.52 : 0.68), weight: .bold))
         } else {
             Image(systemName: "key.fill").font(.system(size: size * 0.48, weight: .semibold))
         }
@@ -287,10 +284,8 @@ struct LoginUsernameRow<Field: View>: View {
     /// "Avec…": the providers a login can sign in through.
     private var providerMenu: some View {
         Menu {
-            Section("item.signsInWith") {
-                ForEach(LoginProvider.primary) { provider in
-                    Button(provider.name) { choosing = provider }
-                }
+            ForEach(LoginProvider.primary) { provider in
+                Button(provider.name) { choosing = provider }
             }
             Menu("item.other") {
                 ForEach(LoginProvider.allCases.filter { !LoginProvider.primary.contains($0) }) { provider in
@@ -298,9 +293,10 @@ struct LoginUsernameRow<Field: View>: View {
                 }
             }
         } label: {
-            Label("item.signInWith", systemImage: "person.crop.circle.badge.checkmark")
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Theme.accent)
+            Text("item.signInWith")
+                .font(.callout)
+                .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+                .frame(minHeight: Theme.RX.Metrics.minTapTarget)
                 .contentShape(.rect)
         }
         .menuStyle(.button)
@@ -334,8 +330,8 @@ struct SignInAccountLine: View {
                     .foregroundStyle(.primary)
                 if let account, !account.listSubtitle.isEmpty {
                     Text(account.listSubtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -362,7 +358,7 @@ struct SignInAccountChooser: View {
                 Section {
                     if accounts.isEmpty {
                         Text("item.noItemLooksLike \(provider.name)")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     }
                     ForEach(accounts, id: \.id) { summary in
                         Button {
@@ -376,7 +372,7 @@ struct SignInAccountChooser: View {
                                 VStack(alignment: .leading) {
                                     Text(summary.title).foregroundStyle(.primary)
                                     if !summary.listSubtitle.isEmpty {
-                                        Text(summary.listSubtitle).font(.footnote).foregroundStyle(.secondary)
+                                        Text(summary.listSubtitle).font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color)
                                     }
                                 }
                             }
@@ -389,7 +385,8 @@ struct SignInAccountChooser: View {
                     Text("item.accounts \(provider.name)")
                 }
                 Section {
-                    Button("item.chooseAnotherItem", systemImage: "magnifyingglass") { pickingOther = true }
+                    Button("item.chooseAnotherItem") { pickingOther = true }
+                        .tint(.primary)
                         .accessibilityIdentifier("signIn.other")
                 }
             }

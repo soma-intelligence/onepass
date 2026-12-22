@@ -8,6 +8,8 @@ struct TagEditor: View {
     @Environment(AppModel.self) private var model
     @Binding var draft: ItemDraft
     @State private var newTag = ""
+    /// Room for its prompt at every text size.
+    @ScaledMetric(relativeTo: .body) private var fieldWidth: CGFloat = 110
 
     private var suggestions: [String] {
         let used = Set(draft.item.tags.map { $0.lowercased() })
@@ -27,11 +29,9 @@ struct TagEditor: View {
                 } label: {
                     HStack(spacing: Theme.Space.s) {
                         Text(tag)
-                        Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                        Image(systemName: "xmark").font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     }
-                    .padding(.horizontal, Theme.Space.m)
-                    .padding(.vertical, Theme.Space.s)
-                    .background(.fill.tertiary, in: Capsule())
+                    .tagChip()
                 }
                 .buttonStyle(.plain)
                 .visionHoverEffect()
@@ -39,32 +39,33 @@ struct TagEditor: View {
                 .accessibilityLabel(Text("item.removeTag \(tag)"))
             }
             HStack(spacing: Theme.Space.s) {
-                Image(systemName: "plus").font(.callout.weight(.semibold))
-                TextField("item.tag", text: $newTag, prompt: Text("item.addTag").foregroundStyle(Theme.accent.mix(with: .white, by: 0.3)))
+                Image(systemName: "plus").accessibilityHidden(true)
+                TextField("item.tag", text: $newTag, prompt: Text("item.addTag").foregroundStyle(Theme.RX.Palette.textSecondary.color))
                     .labelsHidden()
                     .textFieldStyle(.plain)
                     .onSubmit(add)
                     .fieldInput(.text)
-                    .frame(width: 110)
+                    .accessibilityLabel(Text("item.addTag"))
+                    .frame(minWidth: 60, idealWidth: fieldWidth, maxWidth: fieldWidth)
                     .accessibilityIdentifier("editor.tag")
             }
-            .foregroundStyle(Theme.accent.mix(with: .white, by: 0.3))
-            .padding(.horizontal, Theme.Space.m)
-            .padding(.vertical, Theme.Space.s)
-            .overlay { Capsule().strokeBorder(Theme.accent.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }
+            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+            .frame(minHeight: Theme.RX.Metrics.minTapTarget)
         }
         let suggestions = suggestions
         if !suggestions.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Theme.Space.s) {
                     ForEach(suggestions, id: \.self) { tag in
-                        Button(tag) {
+                        Button {
                             draft.addTag(tag)
                             newTag = ""
+                        } label: {
+                            Text(verbatim: tag).font(.callout)
+                                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                                .tagChip()
                         }
-                        .font(.footnote)
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -77,15 +78,34 @@ struct TagEditor: View {
     }
 }
 
+private extension View {
+    /// A tag's capsule, in the full height a finger needs.
+    func tagChip() -> some View {
+        padding(.horizontal, Theme.Space.m)
+            .padding(.vertical, Theme.Space.xs)
+            .background(.fill.tertiary, in: Capsule())
+            .frame(minHeight: Theme.RX.Metrics.minTapTarget)
+            .contentShape(.rect)
+    }
+}
+
 /// Wraps its children onto as many lines as needed (tag chips).
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
+
+    /// The child's own size; one wider than the whole line (a long tag at a large text size) takes
+    /// the line and wraps inside it.
+    private func size(of view: LayoutSubview, line width: CGFloat) -> CGSize {
+        let size = view.sizeThatFits(.unspecified)
+        guard size.width > width else { return size }
+        return view.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = size(of: view, line: width)
             if x > 0, x + size.width > width {
                 y += line + spacing
                 x = 0
@@ -101,7 +121,7 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = size(of: view, line: bounds.width)
             if x > bounds.minX, x + size.width > bounds.maxX {
                 y += line + spacing
                 x = bounds.minX

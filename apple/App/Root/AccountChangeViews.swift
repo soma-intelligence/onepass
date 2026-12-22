@@ -15,7 +15,7 @@ struct UseICloudAccountButton: View {
         Button {
             Task { await check() }
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: Theme.Space.s) {
                 Text("root.useIcloudAccount")
                 if working { ProgressView().controlSize(.small) }
             }
@@ -76,21 +76,22 @@ struct AccountChangedCard: View {
     var compact = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("app.icloudAccountChanged", systemImage: "person.crop.circle.badge.exclamationmark")
-                .font(compact ? .footnote.weight(.semibold) : .subheadline.weight(.semibold))
-                .foregroundStyle(.orange)
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text("app.icloudAccountChanged")
+                .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
             Text("root.syncPausedAndVault")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             UseICloudAccountButton()
-                .buttonStyle(.glass)
-                .controlSize(compact ? .small : .regular)
+                .neutralGlass()
+                .controlSize(compact ? .regular : .large)
         }
-        .padding(compact ? 10 : 14)
+        .padding(compact ? Theme.Space.m : Theme.Space.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Theme.card, in: .rect(cornerRadius: compact ? Theme.RX.Radius.chip : Theme.RX.Radius.card, style: .continuous))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sync.accountChanged.banner")
     }
 }
@@ -122,14 +123,14 @@ struct IgnoredDeletionsView: View {
         Form {
             Section {
                 if entries.isEmpty {
-                    Text("root.noRefusedDeletions").foregroundStyle(.secondary)
+                    Text("root.noRefusedDeletions").foregroundStyle(.secondaryInk)
                 }
                 ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                         Text(Self.kindLabel(entry.kind))
-                        Text("\(Self.shortID(entry.id)) · \(Self.date(entry.at))")
+                        Text(verbatim: "\(Self.shortID(entry.id)), \(Self.date(entry.at))")
                             .font(.footnote.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryInk)
                     }
                     .accessibilityElement(children: .combine)
                 }

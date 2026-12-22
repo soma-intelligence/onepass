@@ -6,6 +6,7 @@ import SwiftUI
 struct TotpRing: View {
     let remaining: UInt32
     let period: UInt32
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var fraction: Double {
         guard period > 0 else { return 0 }
@@ -20,10 +21,7 @@ struct TotpRing: View {
                 .stroke(Theme.Wash.countdownColor(Theme.accent, secondsLeft: Double(remaining)),
                         style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .animation(.linear(duration: 1), value: fraction)
-            Text("totpRing.text \(remaining)")
-                .font(.system(size: 9, weight: .semibold))
-                .monospacedDigit()
+                .animation(reduceMotion ? nil : .linear(duration: 1), value: fraction)
         }
         .accessibilityElement()
         .accessibilityLabel(Text("totpRing.secondsLeft \(remaining)"))

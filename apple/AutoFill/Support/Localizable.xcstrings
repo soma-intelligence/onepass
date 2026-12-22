@@ -281,46 +281,6 @@
         }
       }
     },
-    "Déverrouiller Cleon" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon entsperren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlock Cleon"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desbloquear Cleon"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sblocca Cleon"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon 잠금 해제"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "解锁 Cleon"
-          }
-        }
-      }
-    },
     "Fermer" : {
       "localizations" : {
         "de" : {
@@ -1202,6 +1162,7 @@
       }
     },
     "views.addTo" : {
+      "comment" : "AutoFill, new passkey: header of the logins it can be added to",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -1213,7 +1174,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add to"
+            "value" : "Add To"
           }
         },
         "es" : {
@@ -1225,7 +1186,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ajouter à"
+            "value" : "Ajouter à"
           }
         },
         "it" : {
@@ -1244,100 +1205,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "添加到"
-          }
-        }
-      }
-    },
-    "views.addTo %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Zu %1$@ hinzufügen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add to %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir a %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter à %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiungi a %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@에 추가"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "添加到 %@"
-          }
-        }
-      }
-    },
-    "views.allItems" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Alle Objekte"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All items"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todos los elementos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "tous les éléments"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tutti gli elementi"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "모든 항목"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "所有项目"
           }
         }
       }
@@ -1397,43 +1264,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "App-ID: %@\nCleon schlägt diesen Login beim nächsten Mal in dieser App zuerst vor."
+            "value" : "App-ID: %@\nCléon schlägt diesen Login beim nächsten Mal in dieser App zuerst vor."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App ID: %@\nCleon will suggest this login first in this app next time."
+            "value" : "App ID: %@\nCléon will suggest this login first in this app next time."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ID de la app: %@\nCleon sugerirá este inicio de sesión primero en esta app la próxima vez."
+            "value" : "ID de la app: %@\nCléon sugerirá este inicio de sesión primero en esta app la próxima vez."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Identifiant de l'app : %@\nCleon proposera ce login en premier dans cette app la prochaine fois."
+            "value" : "Identifiant de l'app : %@\nCléon proposera ce login en premier dans cette app la prochaine fois."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ID dell'app: %@\nCleon suggerirà questo login per primo in questa app la prossima volta."
+            "value" : "ID dell'app: %@\nCléon suggerirà questo login per primo in questa app la prossima volta."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "앱 ID: %@\n다음부터 Cleon가 이 앱에서 이 로그인을 먼저 제안해요."
+            "value" : "앱 ID: %@\n다음부터 Cléon가 이 앱에서 이 로그인을 먼저 제안해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "App ID：%@\nCleon 下次会在此 App 中优先推荐这条登录信息。"
+            "value" : "App ID：%@\nCléon 下次会在此 App 中优先推荐这条登录信息。"
           }
         }
       }
@@ -1769,96 +1636,49 @@
         }
       }
     },
-    "views.code" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Code"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Code"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Código"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Code"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codice"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "코드"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "验证码"
-          }
-        }
-      }
-    },
     "views.createOrRestoreAccount" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Erstelle dein Konto in der Cleon-App oder stelle es wieder her. Kehre dann hierher zurück."
+            "value" : "Erstelle dein Konto in der Cléon-App oder stelle es wieder her. Kehre dann hierher zurück."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Create or restore your account in the Cleon app, then come back here."
+            "value" : "Create or restore your account in the Cléon app, then come back here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crea o restaura tu cuenta en la app Cleon y vuelve aquí."
+            "value" : "Crea o restaura tu cuenta en la app Cléon y vuelve aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crée ou restaure ton compte dans l'app Cleon, puis reviens ici."
+            "value" : "Crée ou restaure ton compte dans l'app Cléon, puis reviens ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crea o ripristina il tuo account nell'app Cleon, poi torna qui."
+            "value" : "Crea o ripristina il tuo account nell'app Cléon, poi torna qui."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon 앱에서 계정을 만들거나 복원한 다음 여기로 돌아오세요."
+            "value" : "Cléon 앱에서 계정을 만들거나 복원한 다음 여기로 돌아오세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 Cleon App 中创建或恢复你的账户，然后返回此处。"
+            "value" : "在 Cléon App 中创建或恢复你的账户，然后返回此处。"
           }
         }
       }
@@ -1916,95 +1736,49 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Gib deinen Secret Key in der Cleon-App auf diesem Gerät ein. Kehre dann hierher zurück."
+            "value" : "Gib deinen Secret Key in der Cléon-App auf diesem Gerät ein. Kehre dann hierher zurück."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter your Secret Key in the Cleon app on this device, then come back here."
+            "value" : "Enter your Secret Key in the Cléon app on this device, then come back here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Introduce tu Secret Key en la app Cleon de este dispositivo y vuelve aquí."
+            "value" : "Introduce tu Secret Key en la app Cléon de este dispositivo y vuelve aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saisis ta Secret Key dans l'app Cleon sur cet appareil, puis reviens ici."
+            "value" : "Saisis ta Secret Key dans l'app Cléon sur cet appareil, puis reviens ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inserisci la tua Secret Key nell'app Cleon su questo dispositivo, poi torna qui."
+            "value" : "Inserisci la tua Secret Key nell'app Cléon su questo dispositivo, poi torna qui."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 기기의 Cleon 앱에서 Secret Key를 입력한 다음 여기로 돌아오세요."
+            "value" : "이 기기의 Cléon 앱에서 Secret Key를 입력한 다음 여기로 돌아오세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在此设备的 Cleon App 中输入你的 Secret Key，然后返回此处。"
-          }
-        }
-      }
-    },
-    "views.fieldToInsert" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Feld zum Einfügen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Field to insert"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Campo que insertar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "champ à insérer"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Campo da inserire"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "삽입할 필드"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "要插入的字段"
+            "value" : "在此设备的 Cléon App 中输入你的 Secret Key，然后返回此处。"
           }
         }
       }
     },
     "views.forSite %@" : {
+      "comment" : "AutoFill list: header of the logins of the site or app asking",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -2028,7 +1802,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "pour %@"
+            "value" : "Pour %@"
           }
         },
         "it" : {
@@ -2075,7 +1849,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "pour ce site"
+            "value" : "Pour ce site"
           }
         },
         "it" : {
@@ -2286,100 +2060,6 @@
         }
       }
     },
-    "views.itemUpdated" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Objekt aktualisiert"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Item updated"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elemento actualizado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "élément mis à jour"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elemento aggiornato"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "항목 업데이트됨"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "项目已更新"
-          }
-        }
-      }
-    },
-    "views.login" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Login"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Login"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inicio de sesión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "connexion"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Login"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "로그인"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "登录信息"
-          }
-        }
-      }
-    },
     "views.newItem" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2405,53 +2085,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nouvel élément"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuovo elemento"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "새 항목"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "新建项目"
-          }
-        }
-      }
-    },
-    "views.newItemHeader" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Neues Objekt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New item"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elemento nuevo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nouvel élément"
           }
         },
         "it" : {
@@ -2517,53 +2150,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "新建登录信息"
-          }
-        }
-      }
-    },
-    "views.newLoginFor %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Neuer Login für %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New login for %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuevo inicio de sesión para %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouveau login pour %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuovo login per %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@용 새 로그인"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "为 %@ 新建登录信息"
           }
         }
       }
@@ -2756,53 +2342,6 @@
         }
       }
     },
-    "views.noItemsForSite" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Keine Objekte für diese Website."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No items for this site."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay elementos para este sitio."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun élément pour ce site."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun elemento per questo sito."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "이 사이트의 항목이 없어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "没有适用于此网站的项目。"
-          }
-        }
-      }
-    },
     "views.noResults" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2846,53 +2385,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "没有结果。"
-          }
-        }
-      }
-    },
-    "views.noResultsForSite" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Keine Ergebnisse für diese Website."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No results for this site."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay resultados para este sitio."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun résultat pour ce site."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun risultato per questo sito."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "이 사이트의 결과가 없어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "没有适用于此网站的结果。"
           }
         }
       }
@@ -2944,143 +2436,49 @@
         }
       }
     },
-    "views.onepass" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cleon"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cleon"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cleon"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cleon"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon"
-          }
-        }
-      }
-    },
-    "views.onepassAccount" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon-Konto"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cleon account"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuenta de Cleon"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compte Cleon"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Account Cleon"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon 계정"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon 账户"
-          }
-        }
-      }
-    },
     "views.onepassReady" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon ist bereit"
+            "value" : "Cléon ist bereit"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Is Ready"
+            "value" : "Cléon Is Ready"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon está listo"
+            "value" : "Cléon está listo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon est prêt"
+            "value" : "Cléon est prêt"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon è pronto"
+            "value" : "Cléon è pronto"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon 준비 완료"
+            "value" : "Cléon 준비 완료"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon 已就绪"
+            "value" : "Cléon 已就绪"
           }
         }
       }
@@ -3091,90 +2489,91 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Öffne Cleon, um mehr zu erfahren."
+            "value" : "Öffne Cléon, um mehr zu erfahren."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Cleon to learn more."
+            "value" : "Open Cléon to learn more."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Cleon para saber más."
+            "value" : "Abre Cléon para saber más."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre Cleon pour en savoir plus."
+            "value" : "Ouvre Cléon pour en savoir plus."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri Cleon per saperne di più."
+            "value" : "Apri Cléon per saperne di più."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "자세히 알아보려면 Cleon를 여세요."
+            "value" : "자세히 알아보려면 Cléon를 여세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打开 Cleon 以了解更多。"
+            "value" : "打开 Cléon 以了解更多。"
           }
         }
       }
     },
     "views.openOnepassToSet" : {
+      "comment" : "AutoFill: title when nothing can be filled before the app is opened; the sentence below says what to do",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Öffne Cleon, um deinen Tresor einzurichten"
+            "value" : "Cléon öffnen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Cleon to set up your vault"
+            "value" : "Open Cléon"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Cleon para configurar tu bóveda"
+            "value" : "Abre Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre Cleon pour configurer ton coffre"
+            "value" : "Ouvre Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri Cleon per configurare la tua cassaforte"
+            "value" : "Apri Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "보관함을 설정하려면 Cleon를 여세요."
+            "value" : "Cléon 열기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打开 Cleon 以设置你的保险库"
+            "value" : "打开 Cléon"
           }
         }
       }
@@ -3185,48 +2584,49 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Öffne Cleon, um deinen Tresor einzurichten und dich anzumelden."
+            "value" : "Öffne Cléon, um deinen Tresor einzurichten und dich anzumelden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Cleon to set up your vault and sign in."
+            "value" : "Open Cléon to set up your vault and sign in."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Cleon para configurar tu bóveda e iniciar sesión."
+            "value" : "Abre Cléon para configurar tu bóveda e iniciar sesión."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre Cleon pour configurer ton coffre et te connecter."
+            "value" : "Ouvre Cléon pour configurer ton coffre et te connecter."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri Cleon per configurare la tua cassaforte e accedere."
+            "value" : "Apri Cléon per configurare la tua cassaforte e accedere."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "보관함을 설정하고 로그인하려면 Cleon를 여세요."
+            "value" : "보관함을 설정하고 로그인하려면 Cléon를 여세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打开 Cleon 以设置你的保险库并登录。"
+            "value" : "打开 Cléon 以设置你的保险库并登录。"
           }
         }
       }
     },
     "views.otherItems" : {
+      "comment" : "AutoFill list: header of the logins of other sites, and the row that shows them",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -3238,7 +2638,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Other items"
+            "value" : "Other Items"
           }
         },
         "es" : {
@@ -3250,7 +2650,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "autres éléments"
+            "value" : "Autres éléments"
           }
         },
         "it" : {
@@ -3262,60 +2662,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "기타 항목"
+            "value" : "다른 항목"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "其他项目"
-          }
-        }
-      }
-    },
-    "views.passkeyStaysInOnepass" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Der Passkey bleibt in deinem Cleon-Tresor, verschlüsselt auf deinen Geräten."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The passkey stays in your Cleon vault, encrypted on your devices."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La llave de acceso se queda en tu bóveda de Cleon, cifrada en tus dispositivos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La passkey reste dans ton coffre Cleon, chiffrée sur tes appareils."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La passkey resta nella tua cassaforte Cleon, cifrata sui tuoi dispositivi."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "패스키는 기기에서 암호화되어 Cleon 보관함에 보관돼요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "通行密钥保留在你的 Cleon 保险库中，并在你的设备上加密。"
           }
         }
       }
@@ -3367,54 +2720,8 @@
         }
       }
     },
-    "views.passwordsPasskeysAndVerification" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Deine Passwörter, Passkeys und Bestätigungscodes werden über der Tastatur und über die Taste „Passwörter“ vorgeschlagen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your passwords, passkeys and verification codes are suggested above the keyboard and in the Passwords key."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tus contraseñas, llaves de acceso y códigos de verificación se sugieren encima del teclado y en la tecla Contraseñas."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tes mots de passe, passkeys et codes de vérification sont proposés au-dessus du clavier et dans la touche Mots de passe."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le tue password, passkey e codici di verifica vengono suggeriti sopra la tastiera e nel tasto Password."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "암호, 패스키, 확인 코드가 키보드 위와 암호 키에 제안돼요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "你的密码、通行密钥和验证码会显示在键盘上方及“密码”按键中，供你选用。"
-          }
-        }
-      }
-    },
     "views.recentItems" : {
+      "comment" : "AutoFill list without a site: header of the logins used last",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -3438,7 +2745,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "récents"
+            "value" : "Récents"
           }
         },
         "it" : {
@@ -3457,100 +2764,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "最近"
-          }
-        }
-      }
-    },
-    "views.results" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Ergebnisse"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Results"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resultados"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "résultats"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Risultati"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "결과"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "结果"
-          }
-        }
-      }
-    },
-    "views.save" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Sichern"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guardar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enregistrer"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Salva"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "저장"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "存储"
           }
         }
       }
@@ -3655,43 +2868,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "In Cleon sichern"
+            "value" : "In Cléon sichern"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save in Cleon"
+            "value" : "Save in Cléon"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardar en Cleon"
+            "value" : "Guardar en Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistrer dans Cleon"
+            "value" : "Enregistrer dans Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salva in Cleon"
+            "value" : "Salva in Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon에 저장"
+            "value" : "Cléon에 저장"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "存储到 Cleon"
+            "value" : "存储到 Cléon"
           }
         }
       }
@@ -3743,96 +2956,49 @@
         }
       }
     },
-    "views.savePasskeyFor %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Passkey für %@ sichern"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save a Passkey for %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guardar una llave de acceso para %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enregistrer une passkey pour %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Salva una passkey per %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@의 패스키 저장"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "为 %@ 存储通行密钥"
-          }
-        }
-      }
-    },
     "views.searchOnepass" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "In Cleon suchen"
+            "value" : "In Cléon suchen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Search Cleon"
+            "value" : "Search Cléon"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buscar en Cleon"
+            "value" : "Buscar en Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rechercher dans Cleon"
+            "value" : "Rechercher dans Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cerca in Cleon"
+            "value" : "Cerca in Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon에서 검색"
+            "value" : "Cléon에서 검색"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 Cleon 中搜索"
+            "value" : "在 Cléon 中搜索"
           }
         }
       }
@@ -4172,43 +3338,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "um %@ auszufüllen"
+            "value" : "Zum Ausfüllen von %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "to fill %@"
+            "value" : "To fill %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "para rellenar %@"
+            "value" : "Para rellenar %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "pour remplir %@"
+            "value" : "Pour remplir %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "per compilare %@"
+            "value" : "Per compilare %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@을(를) 채우려면"
+            "value" : "%@ 채우기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "以填充 %@"
+            "value" : "填充%@"
           }
         }
       }
@@ -4266,43 +3432,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Entsperre Cleon"
+            "value" : "Entsperre Cléon"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlock Cleon"
+            "value" : "Unlock Cléon"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desbloquea Cleon"
+            "value" : "Desbloquea Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déverrouille Cleon"
+            "value" : "Déverrouille Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sblocca Cleon"
+            "value" : "Sblocca Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon 잠금 해제"
+            "value" : "Cléon 잠금 해제"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "解锁 Cleon"
+            "value" : "解锁 Cléon"
           }
         }
       }
@@ -4397,53 +3563,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "更新"
-          }
-        }
-      }
-    },
-    "views.update %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ aktualisieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Update %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualizar %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettre à jour %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiorna %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 업데이트"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "更新 %@"
           }
         }
       }
@@ -4851,6 +3970,54 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "现有项目"
+          }
+        }
+      }
+    },
+    "views.regenerate" : {
+      "comment" : "AutoFill, new login: button that makes another password",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Neu generieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regenerate"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regenerar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Régénérer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rigenera"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "다시 생성"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "重新生成"
           }
         }
       }

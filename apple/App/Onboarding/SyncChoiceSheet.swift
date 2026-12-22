@@ -1,7 +1,7 @@
 import SwiftUI
 import VaultKit
 
-/// "Où est rangé mon coffre ?" (cross-platform spec D.2, point 1): the Cleon server (default),
+/// "Synchronisation", where the vault is kept (cross-platform spec D.2, point 1): the Cleon server (default),
 /// iCloud, or the user's own server with a "Tester" button (`GET /v1/config`).
 struct SyncChoiceSheet: View {
     @Binding var choice: SyncChoice
@@ -46,7 +46,7 @@ struct SyncChoiceSheet: View {
                                 .disabled(url == nil || testing)
                                 .accessibilityIdentifier("onboarding.syncChoice.test")
                             if testing { ProgressView().controlSize(.small) }
-                            if let testResult { Text(testResult).font(.footnote).foregroundStyle(.secondary) }
+                            if let testResult { Text(testResult).font(.footnote).foregroundStyle(.secondaryInk) }
                         }
                     } footer: {
                         if !urlText.isEmpty, url == nil { Text("onboarding.syncChoice.invalidURL") }
@@ -72,7 +72,7 @@ struct SyncChoiceSheet: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(.primary)
-                    if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary) }
+                    if let detail { Text(detail).font(.footnote).foregroundStyle(.secondaryInk) }
                 }
                 Spacer()
                 if option == value { Image(systemName: "checkmark").foregroundStyle(.tint) }

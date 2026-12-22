@@ -10,7 +10,6 @@ struct FreeSectionCard: View {
     let sectionID: String
     let handle: ReorderHandle
     @State private var confirmRemoval = false
-    @State private var addingField = false
 
     private var section: FfiSection? { editor.draft.item.sections.first { $0.id == sectionID } }
 
@@ -35,17 +34,10 @@ struct FreeSectionCard: View {
                             }
                         }
                         if !rows.isEmpty { CardDivider() }
-                        AddRowButton(title: String(localized: "editor.section.addField")) { addingField = true }
-                            .accessibilityIdentifier("editor.section.\(sectionID).addField")
-                            .popover(isPresented: $addingField, arrowEdge: .bottom) {
-                                CustomKindGrid { kind in
-                                    addingField = false
-                                    editor.addCustomField(kind: kind, sectionID: sectionID)
-                                }
-                                .padding(Theme.Space.m)
-                                .frame(width: 340)
-                                .presentationCompactAdaptation(.popover)
-                            }
+                        AddRowMenu(title: "editor.section.addField") {
+                            CustomFieldButtons { editor.addCustomField(kind: $0, sectionID: sectionID) }
+                        }
+                        .accessibilityIdentifier("editor.section.\(sectionID).addField")
                     }
                 }
             }
@@ -65,8 +57,9 @@ struct FreeSectionCard: View {
                 prompt: Text(ItemDraft.defaultSectionLabel())
             )
             .textFieldStyle(.plain)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.readableAccent)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+            .accessibilityLabel(Text("editor.section.name"))
             .accessibilityIdentifier("editor.section.\(sectionID).name")
             RemoveRowButton {
                 if section.fields.contains(where: { !$0.value.isBlank }) {

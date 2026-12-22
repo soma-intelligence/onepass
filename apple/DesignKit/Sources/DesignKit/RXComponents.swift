@@ -1,19 +1,11 @@
 import DesignBridgeKit
 import SwiftUI
 
-// The building blocks of the RX look, one per main component of the Penpot file (page
-// "Cleon RX · Components"): glass button, colour disc, item row, menu row, card, quick actions,
-// plan card and perk tile. They draw only; the screens wrap them in their own Button,
-// NavigationLink, ShareLink or Menu, so the actions stay where they are today.
+// The building blocks of the RX look, one per main component of the Penpot file: glass button, item
+// row, menu row, card, quick actions, plan card and perk tile. They draw only; the screens wrap them
+// in their own Button, NavigationLink, ShareLink or Menu, so the actions stay where they are today.
 
 private typealias RX = Theme.RX
-
-/// The press style of RX controls: DesignBridge's 0.97 press (D-MOTION).
-private struct RXPressStyle: ViewModifier {
-    func body(content: Content) -> some View {
-        content.buttonStyle(.dbPress)
-    }
-}
 
 // MARK: Glass
 
@@ -69,15 +61,15 @@ public struct GlassButton: View {
         Button(action: action) {
             RXGlassGlyph(systemImage: systemImage, diameter: diameter, onPhoto: onPhoto)
         }
-        .rxPress(haptic: .selection)
+        .rxPress()
         .accessibilityLabel(label)
     }
 }
 
-// MARK: Discs
+// MARK: Glyphs
 
-/// A white glyph on a coloured disc (the item lead, 44 pt, by default): the lead of an item row,
-/// a stat tile.
+/// A glyph in `color`, centred in a square of `diameter` (the item lead, 44 pt, by default): the
+/// lead of an item row. No disc behind it (docs/design-rules.md 5.1).
 public struct ColorDisc: View {
     let systemImage: String
     let color: Color
@@ -92,9 +84,8 @@ public struct ColorDisc: View {
     public var body: some View {
         Image(systemName: systemImage)
             .font(RX.Glyph.font(Theme.RX.Metrics.discGlyph(diameter: diameter) * 0.85))
-            .foregroundStyle(.white)
+            .foregroundStyle(color)
             .frame(width: diameter, height: diameter)
-            .background(color, in: Circle())
             .accessibilityHidden(true)
     }
 }
@@ -113,9 +104,13 @@ public struct RXChevron: View {
 
 // MARK: Rows
 
-/// An item row: a 44 pt lead, the title (Body medium) over its subtitle (Callout, secondary), an
-/// optional trailing value, an optional chevron. Pitch 64. Text wraps to two lines, then scales;
-/// at accessibility sizes the value moves under the title (no clipping, UX-TEXT-01).
+/// An item row: a 44 pt lead, the title (Body medium), an optional trailing value, an optional
+/// chevron. Pitch 64. Text wraps to two lines, then scales; at accessibility sizes the value moves
+/// under the title (no clipping, UX-TEXT-01).
+///
+/// `subtitle` is for variable data only: what separates two similar items (a username), a
+/// measure, the fact behind a warning (docs/design-rules.md 2.1). A list uses one case on every
+/// row, or none.
 public struct RXItemRow<Lead: View>: View {
     let lead: Lead
     let title: Text
@@ -140,13 +135,13 @@ public struct RXItemRow<Lead: View>: View {
         self.chevron = chevron
     }
 
-    /// A row whose value is a count: rolling digits (D-MOTION).
+    /// A row whose value is a count.
     public init(title: Text, subtitle: Text? = nil, count: Int, valueColor: Color? = nil,
                 chevron: Bool = false, @ViewBuilder lead: () -> Lead) {
         self.lead = lead()
         self.title = title
         self.subtitle = subtitle
-        self.value = AnyView(DBNumber(count))
+        self.value = AnyView(Text(count, format: .number))
         self.valueColor = valueColor
         self.chevron = chevron
     }
@@ -264,10 +259,10 @@ public struct RXMenuRow: View {
             if let badge {
                 badge
                     .rxFont(.footnoteBold)
-                    .foregroundStyle(RX.Palette.onAccent.color)
+                    .foregroundStyle(RX.Palette.pageBackground.color)
                     .padding(.horizontal, RX.Space.s)
                     .frame(minHeight: RX.Metrics.badgeHeight)
-                    .background(RX.Palette.accent.color, in: Capsule())
+                    .background(RX.Palette.textPrimary.color, in: Capsule())
             }
             if chevron { RXChevron() }
         }
@@ -281,7 +276,7 @@ public struct RXMenuRow: View {
 
 // MARK: Cards
 
-/// A grouped card: the card token, radius 24, 6 pt above and below its rows.
+/// A grouped card: the card token and radius, 8 pt above and below its rows.
 public struct RXCard<Content: View>: View {
     let content: Content
 
@@ -300,7 +295,8 @@ public struct RXCard<Content: View>: View {
     }
 }
 
-/// The title of a card (Headline) with an optional action on the right (Callout medium, accent).
+/// The title of a card (Headline) with an optional action on the right (Callout medium, accent):
+/// something to do, never "See all" (docs/design-rules.md 1.6).
 public struct RXCardHeader: View {
     let title: Text
     let actionTitle: Text?
@@ -325,8 +321,9 @@ public struct RXCardHeader: View {
                     actionTitle
                         .rxFont(.calloutMedium)
                         .foregroundStyle(RX.Palette.accentText.color)
+                        .frame(minHeight: RX.Metrics.minTapTarget)
                 }
-                .buttonStyle(.dbPress)
+                .rxPress()
             }
         }
         .padding(.horizontal, RX.Space.l)
@@ -378,25 +375,21 @@ public struct RXSectionTitle: View {
     }
 }
 
-/// A small tile of the stat row (Watchtower): a disc, the count (Title, rolling digits), the label
-/// (Footnote).
+/// A small tile of the stat row (Watchtower): the count (Title) over its label (Footnote).
 public struct RXStatTile: View {
-    let systemImage: String
-    let color: Color
     let value: Int
     let label: Text
 
-    public init(value: Int, label: Text, systemImage: String, color: Color) {
+    public init(value: Int, label: Text) {
         self.value = value
         self.label = label
-        self.systemImage = systemImage
-        self.color = color
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: RX.Space.s) {
-            ColorDisc(systemImage: systemImage, color: color, diameter: RX.Metrics.statDisc)
-            RXNumber(value, typography: .title)
+        VStack(alignment: .leading, spacing: RX.Space.xs) {
+            Text(value, format: .number)
+                .rxFont(.title)
+                .monospacedDigit()
                 .foregroundStyle(RX.Palette.textPrimary.color)
             label
                 .rxFont(.footnote)
@@ -412,8 +405,8 @@ public struct RXStatTile: View {
 
 // MARK: Quick actions
 
-/// One quick action: a 48 pt disc over its label (Callout medium). On a page: the raised token and
-/// an accent glyph; on a photo: glass and white.
+/// One quick action: a round 48 pt button over its label (Callout medium). On a page: the raised
+/// token; on a photo: glass and white.
 public struct QuickActionLabel: View {
     let systemImage: String
     let title: Text
@@ -439,10 +432,9 @@ public struct QuickActionLabel: View {
             } else {
                 Image(systemName: systemImage)
                     .font(RX.Glyph.font(RX.Glyph.action))
-                    .foregroundStyle(RX.Palette.accentText.color)
+                    .foregroundStyle(RX.Palette.textPrimary.color)
                     .frame(width: RX.Metrics.actionDisc, height: RX.Metrics.actionDisc)
                     .background(RX.Palette.raisedBackground.color, in: Circle())
-                    .rxRaisedShadow()
             }
             title
                 .rxFont(.calloutMedium)
@@ -505,7 +497,7 @@ extension QuickActionRow where Content == AnyView {
                 Button(action: action.action) {
                     QuickActionLabel(action.title, systemImage: action.systemImage, onPhoto: onPhoto)
                 }
-                .modifier(RXPressStyle())
+                .rxPress()
                 .accessibilityIdentifier("rx.action.\(action.id)")
             })
     }
@@ -513,233 +505,77 @@ extension QuickActionRow where Content == AnyView {
 
 // MARK: Plan card and perks
 
-/// The Plus card: over a photo hero, one translucent dark glass panel (the page sheet radius); on a
-/// plain page sheet (`onSheet`), a calm graphite panel with a soft light in its top leading corner
-/// (glass over a light sheet would leave the white words without contrast). Then the plan name
-/// (Title, bold) and one line, a row of 44 pt discs (the last one a chevron), and the art in the top
-/// trailing corner: over a hero, large and bleeding off the card's edges; on the sheet, whole and
-/// tilted, only just over the edges. The discs are
-/// plain white veils, not glass: the panel is already glass (glass only on controls). The card has a
-/// smallest height and grows with the text; at accessibility sizes the art goes, so it never
-/// covers the words, and the discs stay under the text.
+/// The plan card: the name of the plan and a chevron, on the card token. It opens the plan page or
+/// the offer. On a frosted Réglages page (`frosted`) it takes the fill and the radius of the other
+/// frosted cards.
 public struct PlanCard: View {
     let title: Text
-    let subtitle: Text
-    let art: Image?
-    let perks: [String]
-    let onSheet: Bool
     let frosted: Bool
-    /// The page's appearance (the card itself is drawn dark).
-    @Environment(\.colorScheme) private var pageScheme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    /// `perks`: the SF Symbols of the discs, left to right. `onSheet`: the card sits on the page
-    /// sheet instead of over a photo hero.
-    /// `frosted`: the card sits on a frosted Réglages page (RXFrosted): a frosted panel, the art
-    /// large off the corner as over a hero.
-    public init(title: Text, subtitle: Text, art: Image?, perks: [String], onSheet: Bool = false, frosted: Bool = false) {
-        self.frosted = frosted
+    public init(title: Text, frosted: Bool = false) {
         self.title = title
-        self.subtitle = subtitle
-        self.art = art
-        self.perks = perks
-        self.onSheet = onSheet
+        self.frosted = frosted
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: RX.Radius.pageSheet, style: .continuous)
-        let large = dynamicTypeSize.isAccessibilitySize
-        VStack(alignment: .leading, spacing: 0) {
+        let shape = RoundedRectangle(cornerRadius: frosted ? RXFrost.radius : RX.Radius.card, style: .continuous)
+        let flat = Theme.Wash.isFlat(increaseContrast: contrast == .increased, reduceTransparency: reduceTransparency)
+        HStack(spacing: RX.Space.m) {
             title
-                .rxFont(.title)
-                .fontWeight(.bold)
-                .foregroundStyle(.white)
+                .rxFont(.headline)
+                .foregroundStyle(RX.Palette.textPrimary.color)
                 .dbText(maxLines: 2)
-            subtitle
-                .rxFont(.callout)
-                .foregroundStyle(.white)
-                .rxOnPhotoSecondary()
-                .dbText(maxLines: large ? 4 : 2)
-                .padding(.top, RX.Space.xxs)
-            Spacer(minLength: RX.Space.m)
-            HStack(spacing: RX.Space.s) {
-                ForEach(perks, id: \.self) { symbol in
-                    RXVeilDisc(systemImage: symbol, diameter: RX.Metrics.glassButton)
-                }
-            }
-            .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            RXChevron()
         }
-        // Room on the trailing side for the art, when it is drawn: the tilted art covers about
-        // half its width inside the card, so the words stop before it.
-        .padding(.trailing, large || art == nil ? 0 : RX.Metrics.planCardArtWidth * (onSheet || frosted ? 0.62 : 0.5))
-        .padding(RX.Metrics.planCardPadding)
-        .frame(maxWidth: .infinity, minHeight: RX.Metrics.planCardHeight, alignment: .leading)
-        .background(alignment: .topTrailing) {
-            if let art, !large {
-                // Large and off the corner: the card's shape crops its top and trailing parts.
-                if onSheet || frosted {
-                    // Whole and tilted, like a card set down on the panel: only its corner leaves it.
-                    art
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: RX.Metrics.planCardArtWidth * 0.72)
-                        .rotationEffect(.degrees(-16))
-                        .offset(x: RX.Metrics.planCardArtWidth * 0.1, y: -RX.Metrics.planCardHeight * 0.06)
-                        .shadow(color: .black.opacity(0.45), radius: 14, y: 8)
-                        .accessibilityHidden(true)
-                } else {
-                    art
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: RX.Metrics.planCardArtWidth)
-                        .rotationEffect(.degrees(-8))
-                        .offset(x: RX.Metrics.planCardArtWidth * 0.24, y: -RX.Metrics.planCardHeight * 0.24)
-                        .accessibilityHidden(true)
-                }
-            }
-        }
-        .modifier(PlanCardPanel(
-            shape: shape, onSheet: onSheet, frosted: frosted, lightPage: pageScheme == .light,
-            flat: Theme.Wash.isFlat(increaseContrast: contrast == .increased, reduceTransparency: reduceTransparency)))
-        .environment(\.colorScheme, .dark)
-        .clipShape(shape)
+        .padding(RX.Space.l)
+        .frame(maxWidth: .infinity, minHeight: RX.Metrics.itemPitch, alignment: .leading)
+        .background(frosted ? RXFrost.cardFill(scheme, flat: flat) : RX.Palette.cardBackground.color, in: shape)
         .contentShape(shape)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// The plan card's panel: dark glass, or a plain dark fill under Reduce Transparency or Increase
-/// Contrast, so the white words keep their contrast.
-private struct PlanCardPanel<S: Shape>: ViewModifier {
-    let shape: S
-    let onSheet: Bool
-    let frosted: Bool
-    let lightPage: Bool
-    let flat: Bool
-
-    func body(content: Content) -> some View {
-        if frosted, !flat {
-            // On the blurred wallpaper: a lighter frosted panel than the list cards, lit from the
-            // top leading corner (dark words never sit on it: the card is drawn dark).
-            content.background {
-                ZStack {
-                    Color.white.opacity(0.13)
-                    LinearGradient(colors: [Color(red: 0.55, green: 0.65, blue: 0.85).opacity(0.16), .clear],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                }
-                // On a light page the panel stays dark enough for its white words.
-                .background(Color.black.opacity(lightPage ? 0.62 : 0.25))
-                .clipShape(shape)
-                .accessibilityHidden(true)
-            }
-        } else if onSheet {
-            // On the page sheet: graphite, lit softly from the top leading corner. Under Reduce
-            // Transparency or Increase Contrast the light goes and the fill gets darker.
-            content.background {
-                ZStack {
-                    Color(white: flat ? 0.1 : 0.17)
-                    if !flat {
-                        RadialGradient(
-                            colors: [.white.opacity(0.13), .clear], center: .topLeading,
-                            startRadius: 0, endRadius: RX.Metrics.planCardHeight * 2.2)
-                    }
-                }
-                .clipShape(shape)
-                .accessibilityHidden(true)
-            }
-        } else if flat {
-            // A hairline edge too: on a black page (dark mode) the flat panel has no visible edge.
-            content
-                .background(Color.black.opacity(RX.Veil.hero(flat: true)[2]), in: shape)
-                .overlay(shape.stroke(Color.white.opacity(0.22), lineWidth: 2)) // half of it survives the clip
-        } else {
-            content.rxGlass(in: shape, onPhoto: true, interactive: false)
-        }
-    }
-}
-
-/// A white glyph on a white veil disc: the perks of the plan card and the glyph of a perk tile, on
-/// photos or glass, where a second glass layer would be glass on glass.
-struct RXVeilDisc: View {
-    let systemImage: String
-    let diameter: CGFloat
-
-    var body: some View {
-        Image(systemName: systemImage)
-            .font(RX.Glyph.font((diameter * 0.45).rounded()))
-            .foregroundStyle(.white)
-            .frame(width: diameter, height: diameter)
-            .background(.white.opacity(0.18), in: Circle())
-            .accessibilityHidden(true)
-    }
-}
-
-/// A perk tile of "Get more from Plus": the art full bleed (the perk radius), a dark gradient over
-/// its lower half, a small white disc with the glyph, the title (Headline, semibold) and one line
-/// (Footnote), all white. It has a smallest height and grows with the text, so the glyph and title
-/// are never cut. Reduce Transparency or Increase Contrast darken the gradient.
+/// A perk of the plan: its picture over its name (Headline), on the card token. It has a smallest
+/// height and grows with the text.
 public struct PerkTile: View {
     let art: Image
     let title: Text
-    let subtitle: Text
-    let systemImage: String
     let minHeight: CGFloat
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     /// `minHeight`: the tile's smallest height (the Mac grid uses a shorter tile than the
-    /// iPhone carousel).
+    /// iPhone carousel). `subtitle` and `systemImage` have no effect: the page of the perk says it.
     public init(title: Text, subtitle: Text, systemImage: String, art: Image,
                 minHeight: CGFloat = Theme.RX.Metrics.perkTileHeight) {
         self.title = title
-        self.subtitle = subtitle
-        self.systemImage = systemImage
         self.art = art
         self.minHeight = minHeight
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: RX.Radius.perk, style: .continuous)
-        let veil = RX.Veil.perk(flat: Theme.Wash.isFlat(
-            increaseContrast: contrast == .increased, reduceTransparency: reduceTransparency))
-        let lines = dynamicTypeSize.isAccessibilitySize ? 4 : 2
-        VStack(alignment: .leading, spacing: RX.Space.xxs) {
-            Spacer(minLength: 0)
-            RXVeilDisc(systemImage: systemImage, diameter: RX.Metrics.perkGlyph)
-                .padding(.bottom, RX.Space.s)
+        let shape = RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear
+                .frame(height: minHeight - RX.Metrics.itemPitch)
+                .overlay {
+                    art
+                        .resizable()
+                        .scaledToFill()
+                }
+                .clipped()
+                .accessibilityHidden(true)
             title
                 .rxFont(.headline)
-                .fontWeight(.semibold)
-                .dbText(maxLines: lines)
-            subtitle
-                .rxFont(.footnote)
-                .rxOnPhotoSecondary()
-                .dbText(maxLines: lines)
+                .foregroundStyle(RX.Palette.textPrimary.color)
+                .dbText(maxLines: dynamicTypeSize.isAccessibilitySize ? 4 : 2)
+                .padding(RX.Space.m)
         }
-        .foregroundStyle(.white)
-        .padding(RX.Space.m)
-        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .bottomLeading)
-        .background {
-            ZStack {
-                RX.Wash.artPlaceholder
-                art
-                    .resizable()
-                    .scaledToFill()
-                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-                    .clipped()
-                    .accessibilityHidden(true)
-                LinearGradient(
-                    stops: [
-                        .init(color: .black.opacity(0), location: 0),
-                        .init(color: .black.opacity(veil.middle), location: 0.5),
-                        .init(color: .black.opacity(veil.bottom), location: 1),
-                    ],
-                    startPoint: .top, endPoint: .bottom)
-            }
-        }
+        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+        .background(RX.Palette.cardBackground.color)
         .clipShape(shape)
         .contentShape(shape)
         .accessibilityElement(children: .combine)
@@ -764,7 +600,7 @@ extension View {
         modifier(RXOnPhotoSecondary())
     }
 
-    /// The one shadow of raised RX controls (`Theme.RX.Shadow`).
+    /// The one shadow, under what floats or is being dragged (`Theme.RX.Shadow`).
     public func rxRaisedShadow() -> some View {
         shadow(color: .black.opacity(RX.Shadow.raisedOpacity), radius: RX.Shadow.raisedRadius, y: RX.Shadow.raisedY)
     }
@@ -812,13 +648,13 @@ public struct RXChip<Lead: View>: View {
                 .foregroundStyle(ink)
                 .dbText(maxLines: 1)
         }
-        .padding(.horizontal, RX.Space.m + RX.Space.xxs)
+        .padding(.horizontal, RX.Space.m)
         .frame(minHeight: RX.Metrics.minTapTarget)
         .modifier(RXChipSurface(selected: selected))
         // Increase Contrast: a ring, so an unselected chip never melts into the page.
         .overlay {
             if contrast == .increased, !selected {
-                Capsule().strokeBorder(RX.Palette.textSecondary.color, lineWidth: 1)
+                Capsule(style: .circular).strokeBorder(RX.Palette.textSecondary.color, lineWidth: 1)
             }
         }
         .contentShape(Capsule())
@@ -883,7 +719,7 @@ public struct RXCompositionStrip: View {
 
     public var body: some View {
         GeometryReader { geometry in
-            let gap: CGFloat = 2
+            let gap = RX.Space.xxs
             let total = CGFloat(max(1, segments.reduce(0) { $0 + $1.count }))
             let room = max(0, geometry.size.width - gap * CGFloat(max(0, segments.count - 1)))
             HStack(spacing: gap) {
@@ -1161,7 +997,7 @@ public struct RXFavoriteTile<Logo: View>: View {
     let title: Text
     let logo: Logo
     /// The tile widens with the text size, so a two-word name keeps whole words.
-    @ScaledMetric(relativeTo: .footnote) private var width = Theme.RX.Metrics.favoriteWidth
+    @ScaledMetric(relativeTo: .footnote) private var width = Theme.RX.Metrics.favoriteWidth + Theme.RX.Space.m
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(title: Text, @ViewBuilder logo: () -> Logo) {
@@ -1174,15 +1010,17 @@ public struct RXFavoriteTile<Logo: View>: View {
             logo
                 .frame(width: RX.Metrics.favoriteLogo, height: RX.Metrics.favoriteLogo)
             title
-                .rxFont(.footnote)
+                .font(.footnote)
                 .foregroundStyle(RX.Palette.textPrimary.color)
                 .multilineTextAlignment(.center)
-                .dbText(maxLines: dynamicTypeSize.isAccessibilitySize ? 3 : 2)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxHeight: .infinity, alignment: .top)
         }
         .frame(width: width)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
     }
 }
 
@@ -1198,7 +1036,7 @@ extension RXFavoriteTile: nonisolated PenpotMapped {
 // MARK: Verification code
 
 /// The verification code card (D-CODE-SIZE, D-CODE-LABEL): the label "Code de vérification",
-/// then the two groups of digits at 30 pt (tabular, rolling) centred, with the 36 pt timer ring
+/// then the two groups of digits at 30 pt (tabular) centred, with the 36 pt timer ring
 /// after them. The digits scale with Dynamic Type; at accessibility sizes the ring moves under
 /// the digits so nothing is clipped.
 public struct RXCodeCard: View {
@@ -1228,7 +1066,7 @@ public struct RXCodeCard: View {
         VStack(spacing: RX.Space.s) {
             label
                 .rxFont(.footnoteBold)
-                .foregroundStyle(RX.Palette.accentText.color)
+                .foregroundStyle(RX.Palette.textSecondary.color)
                 .dbText(maxLines: 2)
             let layout = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: RX.Space.s)) : AnyLayout(HStackLayout(spacing: RX.Space.m))
@@ -1236,14 +1074,12 @@ public struct RXCodeCard: View {
                 HStack(spacing: RX.Space.s) {
                     ForEach(Array(Self.groups(code).enumerated()), id: \.offset) { _, group in
                         Text(verbatim: group)
-                            .contentTransition(.numericText())
                     }
                 }
                 .font(RX.Glyph.codeFont(size: digits))
                 .foregroundStyle(RX.Palette.textPrimary.color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .dbAnimation(.snappy, value: code)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(label)
                 .accessibilityValue(Text(verbatim: code))
@@ -1262,9 +1098,8 @@ extension RXCodeCard: nonisolated PenpotMapped {
     ])
 }
 
-/// The countdown of a verification code: 36 pt, a faint track and the accent arc draining, the
-/// seconds in the middle (rolling digits); over the last five seconds, red with a heavier arc and
-/// heavier digits.
+/// The countdown of a verification code: 36 pt, a faint track and a neutral arc draining, the
+/// seconds in the middle; over the last five seconds, red with a heavier arc and heavier digits.
 public struct RXTimerRing: View {
     let remaining: Int
     let fraction: Double
@@ -1279,7 +1114,7 @@ public struct RXTimerRing: View {
 
     public var body: some View {
         let urgent = Self.isUrgent(remaining)
-        let color = urgent ? RX.Palette.negative.color : RX.Palette.accent.color
+        let color = urgent ? RX.Palette.negative.color : RX.Palette.textSecondary.color
         // Not colour alone: the last seconds also draw a heavier arc and heavier digits. The
         // change is a plain swap, never animated, so it is static under Reduce Motion too.
         let stroke = urgent ? RX.Metrics.codeRingUrgentStroke : RX.Metrics.codeRingStroke
@@ -1289,13 +1124,11 @@ public struct RXTimerRing: View {
                 .trim(from: 0, to: min(max(fraction, 0), 1))
                 .stroke(color, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            DBNumber(remaining)
+            Text(max(remaining, 0), format: .number)
                 .rxFont(.footnoteBold)
                 .fontWeight(urgent ? .black : nil)
                 .monospacedDigit()
-                // The red is a fill colour (3.9:1 on white): the urgent digit stays primary text and
-                // the red ring carries the urgency.
-                .foregroundStyle(urgent ? RX.Palette.textPrimary.color : RX.Palette.accentText.color)
+                .foregroundStyle(color)
         }
         // Half the heavier stroke: the arc stays inside the frame.
         .padding(RX.Metrics.codeRingUrgentStroke / 2)
@@ -1311,13 +1144,13 @@ public struct RXTimerRing: View {
         VStack(spacing: Theme.RX.Space.l) {
             HStack {
                 GlassButton(Text(verbatim: "Close"), systemImage: "xmark") {}
-                ColorDisc(systemImage: "creditcard.fill", color: Theme.RX.Hue.blue)
+                ColorDisc(systemImage: "creditcard.fill", color: Theme.RX.Palette.textSecondary.color)
             }
             RXCard {
-                RXCardHeader(Text(verbatim: "Recent"), actionTitle: Text(verbatim: "See all")) {}
+                RXCardHeader(Text(verbatim: "Recent"))
                 RXItemRow(title: Text(verbatim: "Forge Atlas"), subtitle: Text(verbatim: "camille.durand@exemple.fr"),
                           value: Text(verbatim: "2 min"), valueColor: Theme.RX.Palette.textSecondary.color) {
-                    ColorDisc(systemImage: "person.fill", color: Theme.RX.Hue.indigo)
+                    ColorDisc(systemImage: "person.fill", color: Theme.RX.Palette.textSecondary.color)
                 }
             }
             RXCard {
@@ -1325,9 +1158,7 @@ public struct RXTimerRing: View {
                 RXMenuRow(Text(verbatim: "Sign out"), systemImage: "rectangle.portrait.and.arrow.right",
                           tint: Theme.RX.Palette.negative.color, chevron: false)
             }
-            PlanCard(title: Text(verbatim: "Plus"), subtitle: Text(verbatim: "View plan benefits"), art: nil,
-                     perks: ["key.fill", "person.3.fill", "airplane", "chevron.right"])
-                .background(Color.indigo)
+            PlanCard(title: Text(verbatim: "Plus"))
         }
         .padding(Theme.RX.Space.l)
     }
@@ -1396,7 +1227,6 @@ extension RXStatTile: nonisolated PenpotMapped {
     nonisolated public static let penpot = PenpotComponent(path: "Stat", props: [
         "value": .text("Count"),
         "label": .text("Label"),
-        "systemImage": .swap("Disc"),
     ])
 }
 
@@ -1416,8 +1246,6 @@ extension QuickActionRow: nonisolated PenpotMapped {
 extension PlanCard: nonisolated PenpotMapped {
     nonisolated public static let penpot = PenpotComponent(path: "Card/Plan", props: [
         "title": .text("Plan"),
-        "subtitle": .text("Subtitle"),
-        "perks": .swap("Perk"),
     ])
 }
 

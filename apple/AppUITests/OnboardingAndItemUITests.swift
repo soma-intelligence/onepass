@@ -57,10 +57,7 @@ final class OnboardingAndItemUITests: XCTestCase {
         XCTAssertFalse(primary.isEnabled, "Continuer enabled with a mismatch")
         confirm.typeText(XCUIKeyboardKey.delete.rawValue + Self.password)
         XCTAssertTrue(primary.waitForEnabled(timeout: Self.uiTimeout), "Continuer still off with every rule met")
-        for rule in ["length", "strength", "match"] {
-            let row = app.descendants(matching: .any)["onboarding.rule.\(rule)"].firstMatch
-            XCTAssertEqual(row.value as? String, "fait", "rule \(rule) not met")
-        }
+        XCTAssertFalse(app.staticTexts["onboarding.hint"].exists, "a reason left under an enabled Continuer")
         tap(primary)
 
         // Secret Key and Emergency Kit: shown once the account exists (Argon2id).
@@ -73,10 +70,10 @@ final class OnboardingAndItemUITests: XCTestCase {
         let later = app.buttons["onboarding.skip"]
         if later.waitForExistence(timeout: 3) { tap(later) }
 
-        // Terminé: "Ouvrir Cleon".
+        // Terminé: "Ouvrir Cléon".
         let open = app.buttons["onboarding.primary"]
         XCTAssertTrue(open.waitForExistence(timeout: Self.uiTimeout))
-        XCTAssertEqual(open.label, "Ouvrir Cleon")
+        XCTAssertEqual(open.label, "Ouvrir Cléon")
         tap(open)
 
         // New Login.

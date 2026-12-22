@@ -11,6 +11,7 @@ import VaultKit
 /// - `-OnePassDebugNewItem login|card|...`: opens the editor of a new item of that type instead.
 /// - `-OnePassDebugEditorError YES` with `-OnePassDebugNewItem`: fills a title only, so a save
 ///   shows the validation error under the first required field.
+/// - `-OnePassDebugLongNote YES`: the editor of a new item gets a note of 50 000 characters.
 /// - `-OnePassDebugAutoSave YES`: the editor presses Enregistrer once it is shown.
 /// - `-OnePassDebugGenerator YES`: the first password field opens the generator.
 /// - `-OnePassDebugAttach <path>` with `-OnePassDebugItem`: attaches that file (as a PDF) to the

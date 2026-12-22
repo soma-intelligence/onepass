@@ -2,7 +2,7 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// The current one-time code ("123 • 456") and its countdown (a ring in the editor, a ring pill in
+/// The current one-time code ("123 456") and its countdown (a ring in the editor, a ring pill in
 /// the detail), refreshed every second. The secret itself is never shown here.
 struct TotpCodeView: View {
     let secret: String
@@ -13,14 +13,6 @@ struct TotpCodeView: View {
         classicBody
     }
 
-    /// "538262" gives ["538", "262"]; other lengths of 6 or more are split in halves, a shorter
-    /// code stays whole.
-    static func groups(_ code: String) -> [String] {
-        guard code.count >= 6 else { return [code] }
-        let half = code.index(code.startIndex, offsetBy: code.count / 2)
-        return [String(code[..<half]), String(code[half...])]
-    }
-
     private var classicBody: some View {
         // Every frame while shown, so the ring drains smoothly; once a second with Reduce Motion.
         TimelineView(.animation(minimumInterval: reduceMotion ? 1.0 : 1.0 / 30)) { context in
@@ -28,8 +20,8 @@ struct TotpCodeView: View {
                 HStack(spacing: Theme.Space.m) {
                     Text(verbatim: Self.grouped(code.code))
                         .font(compact ? .callout.monospacedDigit() : .title3.monospacedDigit())
-                        .contentTransition(.numericText())
-                        .animation(.snappy(duration: 0.35), value: code.code)
+                        .contentTransition(reduceMotion ? .identity : .numericText())
+                        .animation(reduceMotion ? nil : Motion.control(reduceMotion: false), value: code.code)
                         .accessibilityLabel(Text("term.oneTimeCode"))
                         .accessibilityValue(Text(verbatim: code.code))
                     if compact {
@@ -41,7 +33,7 @@ struct TotpCodeView: View {
             } else {
                 Text("item.invalidSecretPasteBase32")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
             }
         }
     }
@@ -57,19 +49,20 @@ struct TotpCodeView: View {
         try? totpNow(secretOrUri: secret, unixSeconds: UInt64(max(0, date.timeIntervalSince1970)))
     }
 
-    /// "123456" gives "123 • 456" (mockup); other lengths are split in two halves.
+    /// "123456" gives "123 456"; other lengths are split in two halves.
     static func grouped(_ code: String) -> String {
         guard code.count >= 6 else { return code }
         let half = code.index(code.startIndex, offsetBy: code.count / 2)
-        return String(code[..<half]) + " • " + String(code[half...])
+        return "\(code[..<half]) \(code[half...])"
     }
 }
 
-/// Detail row of a one-time code field, built like the password row: label, live code ("677 • 282"),
+/// Detail row of a one-time code field, built like the password row: label, live code ("677 282"),
 /// then the seconds left and a small ring at the trailing edge, then the actions (Copier le code).
 /// A tap on the row copies the current code. While the screen is captured (iOS, visionOS) the code
 /// is drawn as bullets; Copier still works.
 struct TotpFieldView: View {
+    @Environment(\.rxCards) private var rxCards
     let field: FfiField
     var captured = false
     let onCopy: (String) -> Void
@@ -93,9 +86,10 @@ struct TotpFieldView: View {
         // Every frame while shown, so the ring drains smoothly; once a second with Reduce Motion.
         TimelineView(.animation(minimumInterval: reduceMotion ? 1.0 : 1.0 / 30)) { context in
             let code = TotpCodeView.code(field.value.text, at: context.date)
+            let copyAction: (() -> Void)? = code == nil ? nil : { copyCurrent() }
             DetailRow(
                 label: label, copyIdentifier: "field.copy.\(field.id)",
-                copyLabel: Text("Copier le code"), onCopy: copyCurrent, showsMenu: false
+                copyLabel: Text("Copier le code"), copyShortcut: "⌘⇧C", onCopy: copyAction, showsMenu: false
             ) {
                 value(code)
             } accessory: {
@@ -107,6 +101,8 @@ struct TotpFieldView: View {
             } menu: {
                 EmptyView()
             }
+            // The invalid secret's message has no name of its own.
+            .namingValue(captured || code != nil)
         }
     }
 
@@ -114,20 +110,19 @@ struct TotpFieldView: View {
         if captured {
             Text(verbatim: FieldRow.mask)
                 .font(.body.monospacedDigit())
-                .accessibilityLabel(Text("term.oneTimeCode"))
+                .accessibilityLabel(Text(label))
                 .accessibilityValue(Text("item.hidden2"))
         } else if let code {
             Text(verbatim: TotpCodeView.grouped(code.code))
-                .font(.body.monospacedDigit())
-                .tracking(1)
-                .contentTransition(.numericText())
-                .animation(.snappy(duration: 0.35), value: code.code)
-                .accessibilityLabel(Text("term.oneTimeCode"))
+                .font(rxCards ? .title2.weight(.semibold).monospacedDigit() : .body.monospacedDigit())
+                .contentTransition(reduceMotion ? .identity : .numericText())
+                .animation(reduceMotion ? nil : Motion.control(reduceMotion: false), value: code.code)
+                .accessibilityLabel(Text(label))
                 .accessibilityValue(Text(verbatim: code.code))
         } else {
             Text("item.invalidSecretPasteBase32")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
         }
     }
 

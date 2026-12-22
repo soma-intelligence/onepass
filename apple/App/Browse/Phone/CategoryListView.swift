@@ -10,10 +10,10 @@ import VaultKit
 /// (a full swipe archives), then Supprimer (to Supprimés récemment, toast with Undo, 30 days to restore); an archived
 /// item offers Désarchiver.
 ///
-/// RX look (Penpot "RX · All Items v2"): a header with the rolling count, the composition strip
-/// (one segment per type) and the quick chips (sort, Favoris, one vault, one type), then sections by
-/// letter (sorted by title, with the native section index) or by month (sorted by modification), each
-/// in an RX card with the Home row. Swipes, context menu, search and "Nouvel élément" are the same.
+/// RX look (Penpot "RX · All Items v2"): the count and the quick chips (sort, Favoris, one vault, one
+/// type), then sections by letter (sorted by title, with the native section index) or by month (sorted
+/// by modification), each in an RX card with the Home row. Swipes, context menu, search and "Nouvel
+/// élément" are the same.
 struct CategoryListView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -62,7 +62,7 @@ struct CategoryListView: View {
                     if summary.trashedAt == nil {
                         // The first button is the one a full swipe runs: Archive, never the trash.
                         archiveButton(summary, ref: ref)
-                            .tint(.indigo)
+                            .tint(Theme.RX.Palette.accent.color)
                         trashButton(ref)
                             // The list's accent tint would paint it like Archive.
                             .tint(.red)
@@ -70,13 +70,15 @@ struct CategoryListView: View {
                 }
                 .swipeActions(edge: .leading) {
                     if summary.trashedAt == nil {
+                        ItemCopyButtons(summary: summary)
                         favoriteButton(summary)
-                            .tint(.orange)
+                            .tint(RXInk.disc)
                     }
                 }
                 // The same actions without a swipe (long press, pointer, VoiceOver actions).
                 .contextMenu {
                     if summary.trashedAt == nil {
+                        ItemCopyButtons(summary: summary)
                         favoriteButton(summary)
                         archiveButton(summary, ref: ref)
                         Divider()
@@ -107,6 +109,7 @@ struct CategoryListView: View {
             if filter != .trash, filter != .nearby {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Nouvel élément", systemImage: "plus") { addItem() }
+                        .tint(.primary)
                         .accessibilityIdentifier("categoryList.new")
                 }
             }
@@ -194,6 +197,7 @@ struct CategoryListView: View {
             if filter != .trash, filter != .nearby {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Nouvel élément", systemImage: "plus") { addItem() }
+                        .tint(.primary)
                         .accessibilityIdentifier("categoryList.new")
                 }
             }
@@ -201,24 +205,16 @@ struct CategoryListView: View {
         .accessibilityIdentifier("rx.list")
     }
 
-    /// The count (rolling digits), the composition strip (signature) and the chips.
+    /// The count and the chips. The count follows every key of the search: it never animates.
     private func rxHeader(base: [FfiItemSummary], shown: Int) -> some View {
-        let strip = chips.composition(base)
-        return VStack(alignment: .leading, spacing: RX.Space.m) {
+        VStack(alignment: .leading, spacing: RX.Space.m) {
             Text(ItemListColumn.countLabel(shown))
-                .rxFont(.title)
-                .foregroundStyle(RX.Palette.textPrimary.color)
-                // System digits: the rolling number passed through wrong counts on a big jump
-                // (33 to 5 read "3 éléments" for a moment, jank audit J10).
-                .contentTransition(.numericText(value: Double(shown)))
-                .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: shown)
+                .rxFont(.callout)
+                .monospacedDigit()
+                .foregroundStyle(RX.Palette.textSecondary.color)
                 .dbText(maxLines: 2)
                 .padding(.trailing, RX.Space.gutter)
                 .accessibilityIdentifier("rx.list.count")
-            if strip.count > 1 {
-                RXCompositionStrip(strip, focus: chips.type.map(NewItemMenu.key))
-                    .padding(.trailing, RX.Space.gutter)
-            }
             rxChips(base: base)
         }
         .padding(.top, RX.Space.xs)
@@ -240,7 +236,7 @@ struct CategoryListView: View {
                                 .accessibilityHidden(true)
                         }
                     }
-                    .rxPress(haptic: .selection)
+                    .rxPress()
                     .accessibilityLabel(Text("browse.sort"))
                     .accessibilityValue(sortByDate ? Text("item.modified") : Text("app.title"))
                     .accessibilityIdentifier("rx.list.sort")
@@ -250,11 +246,11 @@ struct CategoryListView: View {
                         RXChip(Text("Favoris"), selected: chips.favorites) {
                             Image(systemName: "star.fill")
                                 .font(RX.Glyph.font(RX.Glyph.chevron))
-                                .foregroundStyle(chips.favorites ? RX.Palette.onAccent.color : RXListChips.amber)
+                                .foregroundStyle(chips.favorites ? RX.Palette.onAccent.color : RX.Palette.textSecondary.color)
                                 .accessibilityHidden(true)
                         }
                     }
-                    .rxPress(haptic: .selection)
+                    .rxPress()
                     .accessibilityIdentifier("rx.list.chip.favorites")
                 }
                 if vaults.count > 1 {
@@ -265,7 +261,7 @@ struct CategoryListView: View {
                                     .accessibilityHidden(true)
                             }
                         }
-                        .rxPress(haptic: .selection)
+                        .rxPress()
                         .accessibilityIdentifier("rx.list.chip.vault.\(vault.id)")
                     }
                 }
@@ -277,7 +273,7 @@ struct CategoryListView: View {
                                 CategoryTile(category: category, size: 20)
                             }
                         }
-                        .rxPress(haptic: .selection)
+                        .rxPress()
                         .accessibilityIdentifier("rx.list.chip.type.\(NewItemMenu.key(type))")
                     }
                 }
@@ -304,19 +300,21 @@ struct CategoryListView: View {
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             if summary.trashedAt == nil {
                 archiveButton(summary, ref: ref)
-                    .tint(.indigo)
+                    .tint(Theme.RX.Palette.accent.color)
                 trashButton(ref)
                     .tint(.red)
             }
         }
         .swipeActions(edge: .leading) {
             if summary.trashedAt == nil {
+                ItemCopyButtons(summary: summary)
                 favoriteButton(summary)
-                    .tint(.orange)
+                    .tint(RXInk.disc)
             }
         }
         .contextMenu {
             if summary.trashedAt == nil {
+                ItemCopyButtons(summary: summary)
                 favoriteButton(summary)
                 archiveButton(summary, ref: ref)
                 Divider()
@@ -334,7 +332,6 @@ struct CategoryListView: View {
             let clear = $chips
             DBEmptyView(DBEmptyState(
                 String(localized: "rx.list.filtered.empty"), systemImage: "line.3.horizontal.decrease.circle",
-                message: String(localized: "rx.list.filtered.empty.message"),
                 actionTitle: String(localized: "rx.list.filters.clear")) { clear.wrappedValue = RXListChips() })
             .accessibilityIdentifier("rx.list.empty.filtered")
         } else if filter == .nearby, query.isEmpty {
@@ -343,7 +340,6 @@ struct CategoryListView: View {
             let search = $query
             DBEmptyView(DBEmptyState(
                 String(localized: "browse.noMatchingItems"), systemImage: "magnifyingglass",
-                message: String(localized: "browse.tryOtherWords"),
                 actionTitle: String(localized: "browse.clearSearch")) { search.wrappedValue = "" })
             .accessibilityIdentifier("list.empty.search")
         } else if reason.offersNewItem {
@@ -351,7 +347,6 @@ struct CategoryListView: View {
             DBEmptyView(DBEmptyState(
                 reason == .emptyLibrary ? String(localized: "browse.vaultEmpty") : String(localized: "browse.noItemsInCategory"),
                 systemImage: reason == .emptyLibrary ? "tray" : "square.grid.2x2",
-                message: reason == .emptyLibrary ? String(localized: "browse.createFirstItemLogin") : String(localized: "browse.itemsOfTypeWill"),
                 actionTitle: String(localized: "Nouvel élément")) { model.showNewItemPicker = true })
             .accessibilityIdentifier(reason == .emptyLibrary ? "list.empty.library" : "list.empty.category")
         } else {
@@ -450,11 +445,9 @@ struct RXListChips: Equatable {
     var vaultID: String?
     var type: FfiItemType?
 
-    static let amber = Color(red: 0xF5 / 255, green: 0xA6 / 255, blue: 0x23 / 255)
-
     var isActive: Bool { favorites || vaultID != nil || type != nil }
 
-    /// Everything but the type: the strip and the type chips count from here.
+    /// Everything but the type: the type chips count from here.
     private func applyingScope(_ items: [FfiItemSummary]) -> [FfiItemSummary] {
         items.filter { item in
             (!favorites || item.favorite) && (vaultID == nil || item.vaultId == vaultID)
@@ -475,14 +468,6 @@ struct RXListChips: Equatable {
             let (ca, cb) = (counts[a] ?? 0, counts[b] ?? 0)
             if ca != cb { return ca > cb }
             return (order.firstIndex(of: a) ?? 0) < (order.firstIndex(of: b) ?? 0)
-        }
-    }
-
-    /// One segment per type, in its tile colour, in the chips' order.
-    func composition(_ items: [FfiItemSummary]) -> [RXCompositionStrip.Segment] {
-        let counts = Dictionary(grouping: applyingScope(items), by: \.itemType).mapValues(\.count)
-        return types(items).map { type in
-            RXCompositionStrip.Segment(id: NewItemMenu.key(type), count: counts[type] ?? 0, color: ItemCategory.of(type).color)
         }
     }
 
@@ -555,12 +540,13 @@ struct RXListRow: View {
     private var taskID: ItemIconTaskID { ItemIconTaskID(summary, epoch: model.iconEpoch) }
     private var showsCustomIcon: Bool { model.iconLoader.chosenIcon(CustomIconKey(summary)) != nil }
 
-    /// A login with no username that signs in with a provider: "Se connecte avec GitHub".
-    private var secondLine: String {
+    /// What tells the item from another one, or "Se connecte avec GitHub" for a login with no
+    /// username. Nothing else: the icon already says the type.
+    private var secondLine: String? {
         if summary.subtitle.isEmpty, let provider = summary.signInProvider {
             return String(localized: "browse.signsInWith \(LoginProvider.displayName(provider))")
         }
-        return summary.listSubtitle.isEmpty ? ItemCategory.of(summary.itemType).singular : summary.listSubtitle
+        return summary.listSubtitle.isEmpty ? nil : summary.listSubtitle
     }
 
     /// A passport without a chosen icon: its booklet family, from the issuing country the summary
@@ -583,7 +569,7 @@ struct RXListRow: View {
     }
 
     var body: some View {
-        RXItemRow(title: Text(summary.title), subtitle: Text(secondLine), value: trailing,
+        RXItemRow(title: Text(summary.title), subtitle: secondLine.map { Text(verbatim: $0) }, value: trailing,
                   valueColor: Theme.RX.Palette.textSecondary.color) {
             if let family = passportFamily {
                 // A passport is a closed booklet in the list (spec 2026-11-21 section 7.2).

@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -65,13 +66,14 @@ extension FfiRole {
 /// "Non vérifié" next to a contact added by link (spec 5.3.2, question 1).
 struct UnverifiedBadge: View {
     var body: some View {
-        Text("sharing.contact.unverified")
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .foregroundStyle(.orange)
-            .background(.orange.opacity(0.14), in: Capsule())
-            .accessibilityIdentifier("sharing.contact.unverified")
+        HStack(spacing: Theme.Space.xs) {
+            Image(systemName: "exclamationmark.shield.fill")
+                .foregroundStyle(StateNote.Tone.warning.color)
+                .accessibilityHidden(true)
+            Text("sharing.contact.unverified")
+                .accessibilityIdentifier("sharing.contact.unverified")
+        }
+        .font(.footnote)
     }
 }
 
@@ -82,8 +84,7 @@ struct SharingErrorSection: View {
     var body: some View {
         if let message {
             Section {
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
+                StateNote(Text(message))
                     .accessibilityIdentifier("sharing.error")
             }
         }

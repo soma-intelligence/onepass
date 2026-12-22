@@ -32,6 +32,8 @@ final class SessionHarness {
         self.dir = dir
         suite = "onepass.tests.\(UUID().uuidString)"
         settings = VaultSettings(defaults: UserDefaults(suiteName: suite)!)
+        // The idle and background delays are tested at 15 minutes (the default is now never).
+        settings.autoLockDelay = .fifteenMinutes
         var environment = VaultEnvironment(
             databaseURL: dir.appendingPathComponent("vault.sqlite"),
             keychain: keychain,

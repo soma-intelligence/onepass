@@ -1,5 +1,6 @@
 #if os(iOS)
 import CompanionLink
+import DesignKit
 import SwiftUI
 
 /// Apple Watch: what the iPhone sends to the watch and how to take it back. iOS only (the Mac
@@ -15,8 +16,7 @@ struct WatchSettings: View {
                     content(phone)
                 } else {
                     Section {
-                        Label("settings.notAvailableOnDevice", systemImage: "applewatch.slash")
-                            .foregroundStyle(.secondary)
+                        Text("settings.notAvailableOnDevice").foregroundStyle(.secondary)
                     }
                 }
             }
@@ -30,23 +30,20 @@ struct WatchSettings: View {
         @Bindable var phone = phone
         if phone.status == .unsupported {
             Section {
-                statusRow(.unsupported)
-                    .accessibilityElement(children: .combine)
+                Text("settings.notAvailableOnDevice")
+                    .foregroundStyle(.secondary)
                     .accessibilityIdentifier("settings.watch.status")
             }
         } else {
             Section {
-                Toggle("settings.sendToAppleWatch", isOn: $phone.isEnabled)
+                NamedToggle("settings.sendToAppleWatch", isOn: $phone.isEnabled)
                     .accessibilityIdentifier("settings.watch.enabled")
                     .onChange(of: phone.isEnabled) { _, enabled in
                         if enabled { Task { await phone.vaultChanged() } }
                     }
-                if phone.isEnabled {
-                    statusRow(phone.status)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("settings.watch.status")
-                } else {
-                    Label("app.off", systemImage: "pause.circle").foregroundStyle(.secondary)
+                // Only what keeps the watch from getting anything.
+                if phone.isEnabled, let problem = problem(phone.status) {
+                    StateNote(Text(problem), tone: .warning)
                         .accessibilityIdentifier("settings.watch.status")
                 }
                 if let last = phone.lastSent {
@@ -54,8 +51,7 @@ struct WatchSettings: View {
                         .accessibilityIdentifier("settings.watch.lastSent")
                 }
                 if let issue = phone.lastError {
-                    Label(message(issue), systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                    StateNote(Text(message(issue)))
                         .accessibilityIdentifier("settings.watch.error")
                 }
             } footer: {
@@ -71,6 +67,7 @@ struct WatchSettings: View {
                 Button("settings.removeFromAppleWatch", role: .destructive) {
                     confirmWipe = true
                 }
+                .destructiveInk()
                 .confirmationDialog(
                     "Retirer les données de l'Apple Watch ?", isPresented: $confirmWipe,
                     titleVisibility: .visible
@@ -103,23 +100,16 @@ struct WatchSettings: View {
         return formatter.localizedString(for: date, relativeTo: .now)
     }
 
-    @ViewBuilder private func statusRow(_ status: CompanionStatus) -> some View {
+    private func problem(_ status: CompanionStatus) -> LocalizedStringKey? {
         switch status {
-        case .ready:
-            Label("settings.ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-        case .notPaired:
-            Label("settings.noPairedAppleWatch", systemImage: "applewatch.slash")
-                .foregroundStyle(.secondary)
-        case .appNotInstalled:
-            Label("settings.installOnepassOnApple", systemImage: "arrow.down.app")
-                .foregroundStyle(.orange)
-        case .unsupported:
-            Label("settings.notAvailableOnDevice", systemImage: "applewatch.slash")
-                .foregroundStyle(.secondary)
+        case .ready: nil
+        case .notPaired: "settings.noPairedAppleWatch"
+        case .appNotInstalled: "settings.installOnepassOnApple"
+        case .unsupported: "settings.notAvailableOnDevice"
         }
     }
 
-    private func message(_ issue: CompanionIssue) -> String {
+    private func message(_ issue: CompanionIssue) -> LocalizedStringKey {
         switch issue {
         case .sendFailed: "Le dernier envoi a échoué. Il sera retenté au prochain changement."
         case .wipeFailed: "L'effacement n'a pas pu être envoyé : la montre garde peut-être ses données."

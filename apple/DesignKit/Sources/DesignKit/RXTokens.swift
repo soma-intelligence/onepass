@@ -6,12 +6,11 @@ import UIKit
 import AppKit
 #endif
 
-/// The RX look (Revolut-style structure on the Cleon identity): grouped cards on a grey or black
-/// page, photo heroes under a rounded page sheet, round glass buttons, white glyphs on coloured
-/// discs, a floating pill tab bar. The colours, spacing, radii and typographies come from the
-/// Penpot file through `RXTokens+Generated.swift` (`dbridge export` then `dbridge gen`, see
+/// The RX look: grouped cards on a grey or black page, a photo hero under a rounded page sheet,
+/// round glass buttons. The colours, spacing, radii and typographies come from the Penpot file
+/// through `RXTokens+Generated.swift` (`dbridge export` then `dbridge gen`, see
 /// Soma_Tools/design-bridge), so a screen never picks its own number or colour. Values that Penpot
-/// does not hold yet (metrics, disc hues, the gutter, two radii) stay here, marked as code-owned.
+/// does not hold, and those docs/design-rules.md changed, stay here, marked as code-owned.
 ///
 /// The look ships behind `RXDesign` (off by default); the screens keep their current style while
 /// it is off.
@@ -59,42 +58,65 @@ extension Theme {
             }
         }
 
-        /// A colour token: its light and dark values. `color` follows the appearance of the view it
-        /// is drawn in.
+        /// A colour token: its light and dark values, and those of Increase Contrast. `color`
+        /// follows the appearance of the view it is drawn in.
         public struct Token: Equatable, Sendable {
             public let light: Tone
             public let dark: Tone
+            /// With Increase Contrast on. The plain values stand in when a token has none.
+            public let increasedLight: Tone
+            public let increasedDark: Tone
 
-            public init(light: Tone, dark: Tone) {
+            public init(light: Tone, dark: Tone, increasedLight: Tone? = nil, increasedDark: Tone? = nil) {
                 self.light = light
                 self.dark = dark
+                self.increasedLight = increasedLight ?? light
+                self.increasedDark = increasedDark ?? dark
             }
 
-            /// A generated Penpot colour token.
-            init(_ token: RXPenpot.ColorToken) {
+            /// A generated Penpot colour token. A `#RRGGBB` argument replaces one of its values:
+            /// code-owned, for the contrast of docs/design-rules.md 3.6.
+            init(
+                _ token: RXPenpot.ColorToken, light: String? = nil, dark: String? = nil,
+                increased: (light: String, dark: String)? = nil
+            ) {
                 func tone(_ c: RXPenpot.RGBA) -> Tone { Tone(red: c.red, green: c.green, blue: c.blue, alpha: c.alpha) }
-                self.init(light: tone(token.light), dark: tone(token.dark))
+                self.init(
+                    light: light.flatMap { Tone(css: $0) } ?? tone(token.light),
+                    dark: dark.flatMap { Tone(css: $0) } ?? tone(token.dark),
+                    increasedLight: increased.flatMap { Tone(css: $0.light) },
+                    increasedDark: increased.flatMap { Tone(css: $0.dark) })
             }
 
             /// The value for `scheme`.
-            public func tone(for scheme: ColorScheme) -> Tone {
-                scheme == .dark ? dark : light
+            public func tone(for scheme: ColorScheme, increasedContrast: Bool = false) -> Tone {
+                switch (scheme == .dark, increasedContrast) {
+                case (false, false): light
+                case (true, false): dark
+                case (false, true): increasedLight
+                case (true, true): increasedDark
+                }
             }
 
             /// The colour, resolved against the trait (iPhone, iPad, Vision) or the appearance (Mac)
             /// at draw time. The watch is always dark.
             public var color: Color {
                 #if os(iOS) || os(visionOS)
-                let light = self.light, dark = self.dark
                 return Color(uiColor: UIColor { traits in
-                    let t = traits.userInterfaceStyle == .dark ? dark : light
+                    let t = tone(
+                        for: traits.userInterfaceStyle == .dark ? .dark : .light,
+                        increasedContrast: traits.accessibilityContrast == .high)
                     return UIColor(red: t.red, green: t.green, blue: t.blue, alpha: t.alpha)
                 })
                 #elseif os(macOS)
-                let light = self.light, dark = self.dark
                 return Color(nsColor: NSColor(name: nil) { appearance in
-                    let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                    let t = isDark ? dark : light
+                    let match = appearance.bestMatch(from: [
+                        .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
+                    ])
+                    let t = tone(
+                        for: match == .darkAqua || match == .accessibilityHighContrastDarkAqua ? .dark : .light,
+                        increasedContrast: match == .accessibilityHighContrastAqua
+                            || match == .accessibilityHighContrastDarkAqua)
                     return NSColor(srgbRed: t.red, green: t.green, blue: t.blue, alpha: t.alpha)
                 })
                 #else
@@ -103,24 +125,54 @@ extension Theme {
             }
         }
 
-        /// The colour tokens of the Penpot sets OnePass/Light and OnePass/Dark.
+        /// The colour tokens of the Penpot sets OnePass/Light and OnePass/Dark, one per role.
+        /// Text roles (primary, secondary, `accentText`, positive, negative, warning) keep 4.5:1 on
+        /// the page, a card, a raised surface and a field, in the three appearances.
+        /// `textTertiary` keeps 3:1: symbols and placeholders, never a text to read.
+        /// `ContrastTests` measures them all.
         public enum Palette {
+            #if os(macOS)
+            /// The page of a Mac window: the window's gray in dark, where the Penpot value is the
+            /// black page of the iPhone. Code-owned.
+            public static let pageBackground = Token(RXPenpot.Colors.bgPage, dark: "#1C1C1E")
+            /// A card on that page, lighter than it in dark. The Penpot value is made for the black
+            /// page of the iPhone: here it was darker than the page and the card vanished. Code-owned.
+            public static let cardBackground = Token(RXPenpot.Colors.bgCard, dark: "#262629")
+            #else
             public static let pageBackground = Token(RXPenpot.Colors.bgPage)
             public static let cardBackground = Token(RXPenpot.Colors.bgCard)
+            #endif
             public static let raisedBackground = Token(RXPenpot.Colors.bgRaised)
             public static let glass = Token(RXPenpot.Colors.bgGlass)
             public static let field = Token(RXPenpot.Colors.bgField)
             public static let textPrimary = Token(RXPenpot.Colors.textPrimary)
-            public static let textSecondary = Token(RXPenpot.Colors.textSecondary)
-            public static let textTertiary = Token(RXPenpot.Colors.textTertiary)
-            public static let separator = Token(RXPenpot.Colors.separator)
-            public static let accent = Token(RXPenpot.Colors.accentBase)
-            public static let accentText = Token(RXPenpot.Colors.accentText)
+            public static let textSecondary = Token(
+                RXPenpot.Colors.textSecondary, light: "#66666E", increased: ("#46464C", "#D1D1D6"))
+            public static let textTertiary = Token(
+                RXPenpot.Colors.textTertiary, light: "#82828A", dark: "#7C7C82", increased: ("#5F5F66", "#A1A1A6"))
+            public static let separator = Token(RXPenpot.Colors.separator, increased: ("#77777D", "#808086"))
+            /// A fill under `onAccent`. A symbol, a ring or a mark takes `controlTint`, a text
+            /// `accentText`: in dark this one is too deep on a Mac card (2.7:1).
+            public static let accent = Token(RXPenpot.Colors.accentBase, increased: ("#3B39A8", "#5856D6"))
+            public static let accentText = Token(RXPenpot.Colors.accentText, increased: ("#3B39A8", "#C6C5F7"))
+            /// The tint of a window (`Theme.controlTint`). Code-owned.
+            public static let controlTint = Token(
+                RXPenpot.Colors.accentBase, dark: "#8988F2", increased: ("#3B39A8", "#A5A4F6"))
             public static let accentSoft = Token(RXPenpot.Colors.accentSoft)
             public static let onAccent = Token(RXPenpot.Colors.onAccent)
-            public static let positive = Token(RXPenpot.Colors.positive)
-            public static let negative = Token(RXPenpot.Colors.negative)
-            public static let warning = Token(RXPenpot.Colors.warning)
+            public static let positive = Token(
+                RXPenpot.Colors.positive, light: "#0C7748", increased: ("#075735", "#6BE8AE"))
+            #if os(macOS)
+            /// Lighter in dark than on the iPhone: the Mac card is lighter, and an alert's text sits
+            /// on its own tint there.
+            public static let negative = Token(
+                RXPenpot.Colors.negative, light: "#C62B32", dark: "#FF757B", increased: ("#9E1620", "#FF9A9E"))
+            #else
+            public static let negative = Token(
+                RXPenpot.Colors.negative, light: "#C62B32", increased: ("#9E1620", "#FF9A9E"))
+            #endif
+            public static let warning = Token(
+                RXPenpot.Colors.warning, light: "#A35200", increased: ("#733E00", "#FFC95C"))
             public static let tabBar = Token(RXPenpot.Colors.tabBar)
             public static let tabActive = Token(RXPenpot.Colors.tabActive)
 
@@ -135,7 +187,8 @@ extension Theme {
             ]
         }
 
-        /// The disc hues behind white glyphs (same in light and dark). Code-owned: not in Penpot yet.
+        /// Fixture hues (the logos of the snapshot tests). No view draws them: a view takes a role of
+        /// `Palette`.
         public enum Hue {
             public static let red = Tone(css: "#FF5B61")!.color
             public static let orange = Tone(css: "#FF7A45")!.color
@@ -150,49 +203,57 @@ extension Theme {
 
         // MARK: Spacing and radius
 
-        /// The spacing tokens (space.xs to space.2xl).
+        /// The spacing tokens (space.xs to space.2xl), plus the two steps of docs/design-rules.md 4.2
+        /// that Penpot does not hold. `Theme.Space` is the same scale.
         public enum Space {
             public static let xs = RXPenpot.Spacing.spaceXs
             public static let s = RXPenpot.Spacing.spaceSm
             public static let m = RXPenpot.Spacing.spaceMd
             public static let l = RXPenpot.Spacing.spaceLg
+            /// 20. Code-owned.
+            public static let lx: CGFloat = 20
             public static let xl = RXPenpot.Spacing.spaceXl
             public static let xxl = RXPenpot.Spacing.space2xl
-            /// Half of space.xs, between a title and its subtitle only. Code-owned: the Penpot rows
-            /// use a 2 pt gap that has no token yet.
+            /// 48. Code-owned.
+            public static let xxxl: CGFloat = 48
+            /// Half of space.xs, between the two lines of one text block only. Code-owned.
             public static let xxs = RXPenpot.Spacing.spaceXs / 2
             /// Side margin of a screen and gap between the cards of a page (space.lg).
             public static let gutter = RXPenpot.Spacing.spaceLg
         }
 
-        /// The radius tokens (radius.chip to radius.pill).
+        /// The radii of docs/design-rules.md 4.1: 28 for a frame or a panel (`sheet`), 20 for a card
+        /// (`card`), 12 for the selection of a row (`chip`), the capsule (`pill`). A shape inside
+        /// another takes `Theme.Radius.nested(outer:padding:)`.
         public enum Radius {
             public static let chip = RXPenpot.Radius.radiusChip
+            /// A tile inset by 12 in a panel: 28 - 12.
             public static let tile = RXPenpot.Radius.radiusTile
-            public static let card = RXPenpot.Radius.radiusCard
-            public static let sheet = RXPenpot.Radius.radiusSheet
+            /// Code-owned: 20 since the interface rules of 2026-12-21, 24 in Penpot.
+            public static let card: CGFloat = 20
+            /// Code-owned: 28 since the interface rules of 2026-12-21, 36 in Penpot.
+            public static let sheet: CGFloat = 28
             /// A capsule (radius.pill).
             public static let pill = RXPenpot.Radius.radiusPill
-            /// The page sheet that starts under a photo hero. Code-owned: not in Penpot yet.
-            public static let pageSheet: CGFloat = 28
-            /// A perk tile (Get more from Plus): the card radius, as shipped. Code-owned: not in
-            /// Penpot yet.
-            public static let perk: CGFloat = RXPenpot.Radius.radiusCard
-            /// A row of the Mac sidebar and its search field. Code-owned: not in Penpot yet.
-            public static let macRow: CGFloat = 10
+            /// The other names of `sheet`, `card` and `chip`, for the callers that use them.
+            public static let pageSheet = sheet
+            public static let perk = card
+            public static let macRow = chip
         }
 
         /// Measured sizes of the building blocks. Code-owned: not in Penpot yet.
         public enum Metrics {
             /// A round glass button.
             public static let glassButton: CGFloat = 44
-            /// The smallest hit area of a control (Apple HIG, UX-A11Y hit area).
+            /// The smallest hit area of a control: 44 for a finger, 28 for the pointer of the Mac.
+            #if os(macOS)
+            public static let minTapTarget: CGFloat = 28
+            #else
             public static let minTapTarget: CGFloat = 44
-            /// The disc of a quick action.
+            #endif
+            /// The round button of a quick action.
             public static let actionDisc: CGFloat = 48
-            /// The width of a quick action column (disc and label).
-            public static let actionWidth: CGFloat = 92
-            /// The lead (site tile, coloured disc) of an item row: 44, larger logos (device
+            /// The lead (site tile, glyph) of an item row: 44, larger logos (device
             /// feedback 2026-11-16).
             public static let itemLead: CGFloat = 44
             /// The glyph of a menu row.
@@ -200,20 +261,12 @@ extension Theme {
             /// Row pitches: an item row (two lines) and a menu row (one line).
             public static let itemPitch: CGFloat = 64
             public static let menuPitch: CGFloat = 56
-            /// The plan card and a perk tile: their smallest height (they grow with the text).
-            public static let planCardHeight: CGFloat = 156
+            /// A perk tile: its smallest height (it grows with the text).
             public static let perkTileHeight: CGFloat = 220
-            /// The inner padding of the plan card and the width of its art.
-            public static let planCardPadding: CGFloat = 20
-            public static let planCardArtWidth: CGFloat = 210
-            /// The small disc of a perk tile.
-            public static let perkGlyph: CGFloat = 32
             /// A perk tile in the paging carousel: wide enough for its title, narrow enough for
             /// the next tile to peek on an iPhone. It grows with the text size up to the maximum.
             public static let perkCarouselTileWidth: CGFloat = 240
             public static let perkCarouselTileMaxWidth: CGFloat = 320
-            /// The disc of a stat tile (Watchtower).
-            public static let statDisc: CGFloat = 36
             /// The smallest height of a count badge in a menu row.
             public static let badgeHeight: CGFloat = 22
             /// Account pictures: Réglages hero and QR page, Mac Settings banner, Mac sidebar.
@@ -254,7 +307,12 @@ extension Theme {
         /// SF Symbols drawn inside fixed geometry (a disc, a chevron, a ring): their size follows
         /// the shape, not Dynamic Type, so it lives here with the other measured sizes.
         public enum Glyph {
+            #if os(macOS)
+            /// The Mac's text is smaller, and its forms draw this size.
+            public static let chevron: CGFloat = 11
+            #else
             public static let chevron: CGFloat = 14
+            #endif
             public static let menu: CGFloat = 20
             public static let action: CGFloat = 20
             /// Mac sidebar: the brand mark, a row glyph, small controls (add, chevrons), a vault initial.
@@ -268,25 +326,18 @@ extension Theme {
                 .system(size: size, weight: weight)
             }
 
-            /// The digits of the verification code: the Mono code typography (Inter, tabular
+            /// The digits of the verification code: the Mono code typography (tabular
             /// digits) at `size`, the scaled `Metrics.codeDigits`.
             public static func codeFont(size: CGFloat) -> Font {
                 Typography.monoCode.font(size: size)
             }
         }
 
-        /// Colours that are not Penpot tokens yet (the alert washes of Watchtower). Code-owned until
-        /// the Penpot agent adds them; dbridge drift lists them. Both stops of each wash keep 4.5:1
-        /// under white Footnote text (alert 4.7 and 6.3, positive 4.7 and 6.3).
+        /// Two alert and two positive fills that keep 4.5:1 under white Footnote text. No view draws
+        /// them: `Theme.Wash` holds the fills in use.
         public enum Wash {
             public static let alertTones = [Tone(css: "#D33B39")!, Tone(css: "#B42A2D")!]
             public static let positiveTones = [Tone(css: "#1D8450")!, Tone(css: "#0F6E41")!]
-            public static let alert: [Color] = alertTones.map(\.color)
-            public static let positive: [Color] = positiveTones.map(\.color)
-            /// The initials disc of an account without a photo.
-            public static let avatar: [Color] = [Tone(css: "#8B89F0")!.color, Tone(css: "#4B48C9")!.color]
-            /// Under a perk tile's art while it loads.
-            public static let artPlaceholder = Tone(css: "#1C1C1C")!.color
         }
 
         /// The veils over photos and the white text on them. `flat` is Reduce Transparency or
@@ -295,23 +346,21 @@ extension Theme {
         public enum Veil {
             /// The dark scrim of a hero photo: top, middle, bottom.
             /// The middle stop sits where the greeting, the status and the score chip are: it keeps
-            /// white Callout text near 4.5:1 over misty photos (audit E2, was 0.05).
-            public static func hero(flat: Bool) -> [Double] { flat ? [0.55, 0.5, 0.75] : [0.3, 0.3, 0.45] }
+            /// white Callout text near 4.5:1 over misty photos (audit E2, was 0.05), and the title 3:1
+            /// over the snow of the dark wallpaper (2.7:1 at 0.3).
+            public static func hero(flat: Bool) -> [Double] { flat ? [0.55, 0.5, 0.75] : [0.48, 0.48, 0.48] }
             /// The white veil of a light hero photo: top, middle, bottom.
             public static func lightHero(flat: Bool) -> [Double] { flat ? [0.6, 0.55, 0.75] : [0.2, 0.3, 0.4] }
-            /// The dark gradient over a perk tile's art: at its middle and at its bottom.
-            public static func perk(flat: Bool) -> (middle: Double, bottom: Double) { flat ? (0.45, 0.8) : (0, 0.62) }
-            /// The even scrim of the Mac Settings banner.
-            public static func banner(flat: Bool) -> Double { flat ? 0.5 : 0.2 }
             /// Secondary white text on a photo or a glass panel.
             public static func secondaryText(flat: Bool) -> Double { flat ? 1 : 0.72 }
         }
 
-        /// The one shadow of raised RX controls (a quick action disc on a plain page).
+        /// The one shadow: under what floats or is being dragged, never at rest (docs/design-rules.md
+        /// 3.3). Drawn by `rxRaisedShadow()`.
         public enum Shadow {
-            public static let raisedOpacity: Double = 0.06
-            public static let raisedRadius: CGFloat = 5
-            public static let raisedY: CGFloat = 2
+            public static let raisedOpacity: Double = 0.18
+            public static let raisedRadius: CGFloat = 14
+            public static let raisedY: CGFloat = 4
         }
 
         // MARK: Typography
@@ -377,18 +426,18 @@ extension Theme {
             }
 
             /// The font at `size` (the scaled size of the typography, so Dynamic Type is already in
-            /// it): Inter as in the Penpot file, with tabular digits for the code. The system face
-            /// stands in if Inter could not be registered.
+            /// it): the system face, whose letter spacing the system sets, with tabular digits for
+            /// the code. Code-owned: Inter in Penpot, the system face since the interface rules of
+            /// 2026-12-21 (docs/design-rules.md 4.4).
             public func font(size: CGFloat) -> Font {
-                let font: Font = Theme.RX.Inter.isAvailable
-                    ? .custom(Theme.RX.Inter.family, fixedSize: size).weight(weight)
-                    : .system(size: size, weight: weight)
+                let font = Font.system(size: size, weight: weight)
                 return self == .monoCode ? font.monospacedDigit() : font
             }
         }
 
         /// Inter 4 (variable, opsz and wght axes, Latin subset), bundled with its SIL Open Font
-        /// Licence (Resources/Fonts/Inter-OFL.txt). Registered for this process on first use.
+        /// Licence (Resources/Fonts/Inter-OFL.txt). No view draws it since `Typography.font(size:)`
+        /// takes the system face: it can leave with its line in NOTICE.
         public enum Inter {
             public static let family = "Inter"
 
@@ -410,8 +459,8 @@ extension Theme {
     }
 }
 
-/// Applies a Penpot typography: the size scales with Dynamic Type from its text style, with the
-/// letter spacing and line height of the token.
+/// Applies an RX typography: the size scales with Dynamic Type from its text style, with the line
+/// height of the token.
 private struct RXTextStyle: ViewModifier {
     let typography: Theme.RX.Typography
     @ScaledMetric private var size: CGFloat
@@ -425,7 +474,6 @@ private struct RXTextStyle: ViewModifier {
         let spec = typography.spec
         content
             .font(typography.font(size: size))
-            .tracking(spec.tracking * size / spec.size)
             .lineSpacing(Theme.RX.Typography.lineSpacing(size: size, lineHeight: spec.lineHeight))
     }
 }

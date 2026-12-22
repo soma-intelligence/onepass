@@ -2,9 +2,9 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// "Enregistrer dans Cleon" (new Login: title and vault), or "Mettre à jour <titre>" when a Login
-/// of the same site and username holds another password (the old one goes to its history). The
-/// password itself is never displayed.
+/// "Nouveau login" (title, site, username, vault), or "Nouveau mot de passe" when a Login of the
+/// same site and username holds another password: the Login, the site, and what happens to the old
+/// password. The password itself is never displayed.
 struct SavePasswordView: View {
     let model: AutoFillModel
     let session: VaultSession
@@ -16,6 +16,7 @@ struct SavePasswordView: View {
     /// "Enregistrer comme nouvel élément" chosen on the update sheet.
     @State private var asNewItem = false
     @State private var busy = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: AutoFillModel, session: VaultSession, request: SavePasswordRequest, existing: FfiAutofillCandidate?) {
         self.model = model
@@ -30,77 +31,65 @@ struct SavePasswordView: View {
     private var updating: FfiAutofillCandidate? { asNewItem ? nil : existing }
 
     var body: some View {
-        AutoFillScaffold(title: Text("views.onepass"), model: model) {
+        AutoFillScaffold(title: updating == nil ? Text("views.newLogin") : Text("views.newPassword"), model: model) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    AutoFillHeader(
-                        type: .login, iconTitle: updating?.title ?? title, url: serviceURL,
-                        custom: updating.flatMap { session.customIconKey(itemID: $0.itemId, vaultID: $0.vaultId) },
-                        title: heading,
-                        subtitle: request.typedService.shownName)
-                        .padding(.bottom, 14)
                     if let updating {
-                        AutoFillLabel("views.itemUpdated")
-                        AutoFillCardRows {
+                        AutoFillCardRows(inset: 16) {
                             AutoFillRow(
                                 type: .login, title: updating.title, detail: updating.user, url: updating.url,
                                 custom: session.customIconKey(itemID: updating.itemId, vaultID: updating.vaultId)
                             ) {
                                 EmptyView()
                             }
+                            siteRow
+                            passwordRow
                         }
                         Text("views.newPasswordReplacesOld")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.bottom, 10)
+                            .foregroundStyle(.secondaryInk)
+                            .padding(.horizontal, 16)
                     } else {
-                        AutoFillLabel("views.newItemHeader")
-                        AutoFillCardRows {
+                        AutoFillCardRows(inset: 16) {
                             AutoFillFieldRow(label: Text("views.title2")) {
                                 TextField("views.title", text: $title, prompt: Text(verbatim: AutoFillModel.defaultTitle(for: request)))
                                     .textFieldStyle(.plain)
                                     .accessibilityIdentifier("autofill.title")
                             }
+                            siteRow
+                            AutoFillFieldRow(label: Text("views.username")) {
+                                Text(verbatim: request.user.isEmpty ? String(localized: "views.none") : request.user)
+                                    .foregroundStyle(request.user.isEmpty ? Color.secondaryInk : Color.primary)
+                            }
+                            passwordRow
                             VaultPicker(vaults: session.vaults, selection: $vaultID)
-                        }
-                        .padding(.bottom, 10)
-                    }
-                    AutoFillLabel("views.login")
-                    AutoFillCardRows {
-                        AutoFillFieldRow(label: request.serviceIsApp ? Text("views.app") : Text("views.site")) {
-                            Text(verbatim: request.serviceIsApp ? request.typedService.shownName : request.service)
-                                .lineLimit(1).truncationMode(.middle)
-                        }
-                        AutoFillFieldRow(label: Text("views.username")) {
-                            Text(verbatim: request.user.isEmpty ? String(localized: "views.none") : request.user)
-                                .foregroundStyle(request.user.isEmpty ? .secondary : .primary)
-                        }
-                        AutoFillFieldRow(label: Text("views.password")) {
-                            Text(verbatim: FieldRow.mask).accessibilityLabel(Text("views.hidden"))
                         }
                     }
                     SessionErrorText(session: session)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 16)
                     AutoFillPrimaryButton {
                         save()
                     } label: {
                         if busy {
                             ProgressView()
                         } else {
-                            Text(updating == nil ? "views.save" : "views.update")
+                            Text(updating == nil ? "views.saveInOnepass" : "views.update")
                         }
                     }
                     .disabled(busy || !canSave)
-                    .padding(.top, 14)
+                    .padding(.top, 16)
                     .accessibilityIdentifier("autofill.save")
                     if existing != nil {
-                        Button(asNewItem ? "views.updateExistingItem" : "views.saveAsNewItem") {
-                            withAnimation(.snappy) { asNewItem.toggle() }
+                        Button {
+                            withAnimation(AutoFillMotion.layout(reduceMotion: reduceMotion)) { asNewItem.toggle() }
+                        } label: {
+                            Text(asNewItem ? "views.updateExistingItem" : "views.saveAsNewItem")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.actionInk)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
-                        .font(.subheadline.weight(.medium))
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 6)
+                        .buttonStyle(.plain)
                         .disabled(busy)
                         .accessibilityIdentifier("autofill.save.toggle")
                     }
@@ -112,14 +101,18 @@ struct SavePasswordView: View {
         }
     }
 
-    /// The site's address for its icon (an app identifier has none).
-    private var serviceURL: String? {
-        guard !request.serviceIsApp else { return nil }
-        return request.service.contains("://") ? request.service : "https://\(request.service)"
+    /// The site or app that asks, as the system gave it.
+    private var siteRow: some View {
+        AutoFillFieldRow(label: request.serviceIsApp ? Text("views.app") : Text("views.site")) {
+            Text(verbatim: request.serviceIsApp ? request.typedService.shownName : request.service)
+                .lineLimit(2).truncationMode(.middle)
+        }
     }
 
-    private var heading: Text {
-        if let updating { Text("views.update \(updating.title)") } else { Text("views.saveInOnepass") }
+    private var passwordRow: some View {
+        AutoFillFieldRow(label: Text("views.password")) {
+            Text(verbatim: FieldRow.mask).accessibilityLabel(Text("views.hidden"))
+        }
     }
 
     private var canSave: Bool {

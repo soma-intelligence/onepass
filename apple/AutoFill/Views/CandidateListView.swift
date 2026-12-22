@@ -5,7 +5,7 @@ import VaultKit
 /// "Pour ce site" (strict matches, with the passkeys the request accepts) first, then "Autres
 /// éléments" (every other Login), folded until an explicit gesture or a search (spec 5 and 8: a
 /// choice outside the matches always takes a gesture). Rows as in the app: site icon or category
-/// artwork, title, username, and a passkey or code glyph.
+/// artwork, title, username, and "Passkey" on the rows that sign in with one.
 ///
 /// Without any service (an app without associated domain, G8) there is nothing to match: the list
 /// opens on the search, focused, with the Logins used last first. "Nouveau login" creates, saves and
@@ -23,7 +23,7 @@ struct CandidateListView: View {
     let others: [FfiAutofillCandidate]
     /// A one-time code list: a row fills the current code instead of the password.
     let oneTimeCode: Bool
-    /// The site or app asking, for the heading ("pour exemple.fr").
+    /// The site or app asking, for the heading ("Pour exemple.fr").
     var site: String?
     var accounts: AutoFillAccounts?
     var switchAccount: (@MainActor (String) -> Void)?
@@ -42,9 +42,7 @@ struct CandidateListView: View {
         let candidate: FfiAutofillCandidate
         let app: AutoFillService
     }
-    #if os(iOS)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    #endif
 
     var body: some View {
         AutoFillScaffold(title: oneTimeCode ? Text("views.verificationCodes") : Text("views.chooseAccount"), model: model) {
@@ -55,7 +53,7 @@ struct CandidateListView: View {
                             accountMenu(accounts)
                         }
                         SessionErrorText(session: session)
-                            .padding(.horizontal, 6)
+                            .padding(.horizontal, 16)
                         if model.listWithoutService {
                             newLoginCard
                         } else {
@@ -64,15 +62,15 @@ struct CandidateListView: View {
                         }
                         if !others.isEmpty {
                             othersSection
-                                .padding(.top, model.listWithoutService ? 0 : 14)
+                                .padding(.top, 16)
                         }
                         if !shownMatches.isEmpty && !model.listWithoutService && model.canCreateLogin {
                             newLoginCard
-                                .padding(.top, 14)
+                                .padding(.top, 16)
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 6)
+                    .padding(.top, 8)
                     .padding(.bottom, 24)
                 }
                 .scrollDismissesKeyboard(.immediately)
@@ -157,19 +155,24 @@ struct CandidateListView: View {
                 .accessibilityIdentifier("autofill.account.\(account.slot)")
             }
         } label: {
-            HStack(spacing: 6) {
-                Image(systemName: current?.symbol ?? "person.fill")
+            HStack(spacing: 4) {
                 Text("views.accountMenu \(current.map(AutoFillAccounts.name) ?? "")")
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption.weight(.semibold))
+                    .accessibilityHidden(true)
             }
             .font(.subheadline.weight(.medium))
+            .foregroundStyle(.actionInk)
+            #if os(iOS)
+            .frame(minHeight: 44)
+            #else
+            .frame(minHeight: 28)
+            #endif
+            .contentShape(Rectangle())
         }
         .menuStyle(.button)
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .padding(.horizontal, 2)
-        .padding(.bottom, 4)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
         .accessibilityIdentifier("autofill.accounts")
     }
 
@@ -180,30 +183,26 @@ struct CandidateListView: View {
             Button {
                 creating = true
             } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 36, height: 36)
-                        .background(Theme.accent.opacity(0.12), in: .rect(cornerRadius: 9, style: .continuous))
-                    if let site {
-                        Text("views.newLoginFor \(site)")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(Theme.accent)
-                    } else {
-                        Text("views.newLogin")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(Theme.accent)
-                    }
-                    Spacer(minLength: 0)
+                actionRow {
+                    Text("views.newLogin")
+                    Spacer(minLength: 8)
+                    Image(systemName: "plus").accessibilityHidden(true)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
             }
             .buttonStyle(AutoFillRowStyle())
             .autofillCard()
             .accessibilityIdentifier("autofill.newLogin")
         }
+    }
+
+    /// A row that is one action, in the accent.
+    private func actionRow<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 0) { content() }
+            .font(.body.weight(.medium))
+            .foregroundStyle(.actionInk)
+            .padding(.horizontal, 16)
+            .frame(minHeight: AutoFillMetrics.row)
+            .contentShape(Rectangle())
     }
 
     // MARK: - Sections
@@ -215,20 +214,7 @@ struct CandidateListView: View {
             AutoFillLabel("views.forThisSite")
         }
         if shownMatches.isEmpty {
-            HStack(spacing: 12) {
-                Image(systemName: "globe")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 36, height: 36)
-                    .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 9, style: .continuous))
-                Text(query.isEmpty ? "views.noItemsForSite" : "views.noResultsForSite")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .autofillCard()
+            AutoFillEmptyText(query.isEmpty ? "views.noItems" : "views.noResults")
         } else {
             AutoFillCardRows {
                 ForEach(shownMatches, id: \.key) { candidate in
@@ -239,57 +225,30 @@ struct CandidateListView: View {
     }
 
     @ViewBuilder private var othersSection: some View {
-        if model.listWithoutService {
-            AutoFillLabel("views.recentItems")
-        } else {
-            AutoFillLabel("views.otherItems")
-        }
         if othersVisible {
+            AutoFillLabel(model.listWithoutService ? "views.recentItems" : "views.otherItems")
             if shownOthers.isEmpty {
-                Text("views.noResults")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .autofillCard()
+                AutoFillEmptyText("views.noResults")
             } else {
                 AutoFillCardRows {
                     ForEach(shownOthers, id: \.key) { candidate in
                         rows(for: candidate)
                     }
                 }
-                #if os(iOS)
-                // The button card gives way to the rows, which settle in from under the label.
-                .transition(Motion.reveal(reduceMotion: reduceMotion))
-                #endif
             }
         } else {
             Button {
-                #if os(iOS)
-                withAnimation(Motion.fold(reduceMotion: reduceMotion)) { showOthers = true }
-                #else
-                withAnimation(.snappy) { showOthers = true }
-                #endif
+                withAnimation(AutoFillMotion.layout(reduceMotion: reduceMotion)) { showOthers = true }
             } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 36, height: 36)
-                        .background(Theme.accent.opacity(0.12), in: .rect(cornerRadius: 9, style: .continuous))
-                    Text("views.showMoreItems \(others.count)")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(Theme.accent)
-                    Spacer(minLength: 0)
+                actionRow {
+                    Text("views.otherItems")
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.down").accessibilityHidden(true)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
             }
             .buttonStyle(AutoFillRowStyle())
             .autofillCard()
-            #if os(iOS)
-            .transition(.opacity)
-            #endif
+            .accessibilityLabel(Text("views.showMoreItems \(others.count)"))
             .accessibilityIdentifier("autofill.others")
         }
     }
@@ -306,9 +265,11 @@ struct CandidateListView: View {
             Button {
                 pick(candidate)
             } label: {
-                row(candidate, detail: candidate.user, badge: oneTimeCode ? .code : nil)
+                row(candidate, detail: candidate.user, passkey: false)
                     .background(selectedKey == candidate.key ? Theme.accent.opacity(0.14) : .clear)
             }
+            // The title of the list says it to the eye, each row says it to VoiceOver.
+            .accessibilityValue(oneTimeCode ? Text("views.verificationCode") : Text(verbatim: ""))
             .buttonStyle(AutoFillRowStyle())
             .id(candidate.key)
             .accessibilityIdentifier(autofillIdentifier("candidate", candidate.title))
@@ -317,7 +278,7 @@ struct CandidateListView: View {
             Button {
                 act { await model.choosePasskey(ref, in: candidate) }
             } label: {
-                row(candidate, detail: ref.userName.isEmpty ? candidate.user : ref.userName, badge: .passkey)
+                row(candidate, detail: ref.userName.isEmpty ? candidate.user : ref.userName, passkey: true)
             }
             .buttonStyle(AutoFillRowStyle())
             .accessibilityIdentifier(
@@ -327,36 +288,15 @@ struct CandidateListView: View {
         }
     }
 
-    private enum Badge { case code, passkey }
-
-    private func row(_ candidate: FfiAutofillCandidate, detail: String, badge: Badge?) -> some View {
+    private func row(_ candidate: FfiAutofillCandidate, detail: String, passkey: Bool) -> some View {
         AutoFillRow(
             type: .login, title: candidate.title, detail: detail.isEmpty ? (candidate.url ?? "") : detail,
             url: candidate.url, custom: session.customIconKey(itemID: candidate.itemId, vaultID: candidate.vaultId)
         ) {
-            switch badge {
-            case .code:
-                Label("views.code", systemImage: "number")
-                    .labelStyle(.iconOnly)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(Theme.readableAccent)
-                    .frame(width: 28, height: 28)
-                    .background(Theme.accent.opacity(0.12), in: Circle())
-                    .accessibilityLabel(Text("views.verificationCode"))
-            case .passkey:
-                HStack(spacing: 4) {
-                    Image(systemName: "person.badge.key.fill")
-                    Text("term.passkey")
-                }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Theme.readableAccent)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Theme.accent.opacity(0.12), in: Capsule())
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("term.passkey"))
-            case nil:
-                EmptyView()
+            if passkey {
+                Text("term.passkey")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryInk)
             }
         }
     }

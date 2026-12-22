@@ -8,8 +8,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 import VaultKit
 
-/// Général: automatic lock delay, site icons, the import of other password managers' exports, and
-/// the backup and export of the vault (encrypted backup, restore, plaintext CSV).
+/// Général: automatic lock delay, site icons, the import of other password managers' exports, the
+/// backup and export of the vault (encrypted backup, restore, plaintext CSV), then how the app looks.
 struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
     #if os(macOS)
@@ -41,18 +41,8 @@ struct GeneralSettings: View {
             // iPhone and iPad: Profil is the account row on top of Réglages; the RX Réglages of
             // the Mac window have their own Profil row.
             if !inRXPage {
-                ProfileSection()
+                ProfileSection(titled: true)
             }
-            // The RX Accueil's hero: only the RX Réglages of the window dress it.
-            if inRXPage {
-                MacWallpaperSection()
-            }
-            #endif
-            #if os(iOS)
-            AppearanceSection()
-            RXDesignSection()
-            AppIconSection()
-            WallpaperSection()
             #endif
             Section {
                 // The label beside the menu, so the RX cards of the Mac put the menu on the
@@ -66,51 +56,69 @@ struct GeneralSettings: View {
                             Text(delay.label).tag(delay)
                         }
                     }
-                    .labelsHidden()
-                    .fixedSize()
+                    .settingsMenu()
                     .disabled(shared)
                     .accessibilityIdentifier("settings.autoLock")
                 }
-                Toggle("settings.websiteIcons", isOn: Binding(
+                #if os(macOS)
+                LabeledContent("settings.general.screenLock") {
+                    Picker("settings.general.screenLock", selection: Binding(
+                        // An account that locks as the app leaves the screen never waits.
+                        get: { settings.screenLockGrace == nil ? .immediately : settings.screenLockDelay },
+                        set: { delay in model.updateSettings { $0.screenLockDelay = delay } }
+                    )) {
+                        ForEach(ScreenLockDelay.allCases, id: \.self) { delay in
+                            Text(delay.label).tag(delay)
+                        }
+                    }
+                    .settingsMenu()
+                    .disabled(settings.autoLockDelay.locksInBackground)
+                    .accessibilityIdentifier("settings.screenLock")
+                }
+                #endif
+                NamedToggle("settings.websiteIcons", isOn: Binding(
                     get: { settings.siteIconsEnabled },
                     set: { value in model.updateSettings { $0.siteIconsEnabled = value } }
                 ))
                 .accessibilityIdentifier("settings.siteIcons")
             } footer: {
-                if shared {
-                    SettingsFootnote("settings.general.autoLock.sharedFooter")
-                } else {
-                    SettingsFootnote("settings.general.siteIcons.footer")
-                }
+                if shared { SettingsFootnote("settings.general.autoLock.sharedFooter") }
             }
-            WifiAutoSection()
             Section {
-                Button("Importer…", systemImage: "square.and.arrow.down") {
+                Button("Importer…") {
                     importing = true
                 }
                 .accessibilityIdentifier("settings.import")
-            } footer: {
-                SettingsFootnote("settings.general.import.footer")
-            }
-            Section {
-                Button("settings.general.backup.export", systemImage: "square.and.arrow.down.on.square") {
+                Button("settings.general.backup.export") {
                     backupSheet = .export
                 }
                 .accessibilityIdentifier("settings.backup.export")
-                Button("settings.general.backup.restore", systemImage: "clock.arrow.circlepath") {
+                Button("settings.general.backup.restore") {
                     backupSheet = .restore
                 }
                 .accessibilityIdentifier("settings.backup.restore")
-                Button("settings.general.backup.plaintext", systemImage: "exclamationmark.triangle") {
+                Button("settings.general.backup.plaintext", role: .destructive) {
                     backupSheet = .plaintext
                 }
-                .foregroundStyle(.red)
+                .destructiveInk()
                 .accessibilityIdentifier("settings.backup.plaintext")
             } header: {
                 SettingsHeader("settings.general.backup.header")
             } footer: {
                 SettingsFootnote("settings.general.backup.footer")
             }
+            WifiAutoSection()
+            #if os(iOS)
+            AppearanceSection()
+            RXDesignSection()
+            AppIconSection()
+            WallpaperSection()
+            #elseif os(macOS)
+            // The RX Accueil's hero: only the RX Réglages of the window dress it.
+            if inRXPage {
+                MacWallpaperSection()
+            }
+            #endif
             }
             .rxSettingsRows()
         }
@@ -137,7 +145,7 @@ private struct WifiAutoSection: View {
     var body: some View {
         @Bindable var wifi = model.wifi
         Section {
-            Toggle("settings.general.wifiAuto", isOn: $wifi.enabled)
+            NamedToggle("settings.general.wifiAuto", isOn: $wifi.enabled)
                 .accessibilityIdentifier("settings.wifiAuto")
         } footer: {
             #if os(macOS)
@@ -199,7 +207,7 @@ private struct RXDesignSection: View {
 
     var body: some View {
         Section {
-            Toggle("rx.settings.toggle", isOn: $isOn)
+            NamedToggle("rx.settings.toggle", isOn: $isOn)
                 .accessibilityIdentifier("settings.rxDesign")
         } footer: {
             SettingsFootnote("rx.settings.footer")
@@ -219,14 +227,14 @@ private struct AppearanceChoice: View {
                 .frame(width: 58, height: 96)
                 .overlay {
                     RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                        .strokeBorder(selected ? Theme.accent : Color.primary.opacity(0.12), lineWidth: selected ? 2 : 1)
+                        .strokeBorder(selected ? Theme.accent : Theme.RX.Palette.separator.color, lineWidth: selected ? 2 : 1)
                 }
             Text(title)
                 .font(.subheadline)
                 .foregroundStyle(.primary)
             Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                 .font(.title3)
-                .foregroundStyle(selected ? Theme.accent : Color.secondary.opacity(0.6))
+                .foregroundStyle(selected ? Theme.controlTint : Theme.RX.Palette.textTertiary.color)
                 .contentTransition(.symbolEffect(.replace))
         }
         .contentShape(.rect)
@@ -272,6 +280,9 @@ private struct AppearanceChoice: View {
 /// The app in miniature: the page, a title bar, two cards and a row of tiles. Its sizes are a
 /// drawing at about a sixth of the screen, not the spacing scale.
 private struct MiniScreen: View {
+    private static let card = RoundedRectangle(cornerRadius: Theme.Radius.card / 5, style: .continuous)
+    private static let glyph = RoundedRectangle(cornerRadius: Theme.Radius.chip / 5, style: .continuous)
+
     var body: some View {
         ZStack(alignment: .top) {
             Theme.page
@@ -279,16 +290,14 @@ private struct MiniScreen: View {
                 Capsule().fill(Color.primary.opacity(0.55)).frame(width: 24, height: 4)
                     .padding(.bottom, 2)
                 HStack(spacing: 4) {
-                    RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Theme.card).frame(height: 18)
-                        .overlay(alignment: .topLeading) {
-                            RoundedRectangle(cornerRadius: 2).fill(Theme.accent).frame(width: 6, height: 6).padding(3)
-                        }
-                    RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Theme.card).frame(height: 18)
-                        .overlay(alignment: .topLeading) {
-                            RoundedRectangle(cornerRadius: 2).fill(.orange).frame(width: 6, height: 6).padding(3)
-                        }
+                    ForEach(0..<2, id: \.self) { _ in
+                        Self.card.fill(Theme.card).frame(height: 18)
+                            .overlay(alignment: .topLeading) {
+                                Self.glyph.fill(Theme.accent).frame(width: 6, height: 6).padding(3)
+                            }
+                    }
                 }
-                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Theme.card).frame(height: 30)
+                Self.card.fill(Theme.card).frame(height: 30)
                     .overlay(alignment: .leading) {
                         VStack(alignment: .leading, spacing: 3) {
                             Capsule().fill(Color.primary.opacity(0.35)).frame(width: 22, height: 3)
@@ -306,6 +315,8 @@ private struct MiniScreen: View {
 
 /// Profil: the account's name and photo, shown in the sidebar, the account panel and the settings.
 struct ProfileSection: View {
+    /// Among the sections of Général (Mac `Settings` window): the page Profil has its own title.
+    var titled = false
     @Environment(AppModel.self) private var model
     @State private var choosingFile = false
     @State private var failed = false
@@ -353,7 +364,7 @@ struct ProfileSection: View {
                                 in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                            .strokeBorder(nameFocused ? Theme.accent : Color.primary.opacity(0.08), lineWidth: nameFocused ? 1.5 : 1)
+                            .strokeBorder(nameFocused ? Theme.accent : .clear, lineWidth: 1.5)
                     }
                     .frame(maxWidth: 280, alignment: .leading)
                     .accessibilityIdentifier("settings.profile.name")
@@ -380,12 +391,13 @@ struct ProfileSection: View {
             }
             .padding(.vertical, Theme.Space.xs)
         } header: {
-            // The RX Réglages of the Mac title the page Profil already.
-            if !rx { SettingsHeader("Profil") }
+            if titled { SettingsHeader("Profil") }
         } footer: {
-            SettingsFootnote(failed
-                ? "Cette image n'a pas pu être lue. Essaie un JPEG, un PNG ou un HEIC."
-                : "Synchronisé sur tes appareils, sans ses métadonnées.")
+            if failed {
+                StateNote(Text("Cette image n'a pas pu être lue. Essaie un JPEG, un PNG ou un HEIC."))
+            } else {
+                SettingsFootnote("Synchronisé sur tes appareils, sans ses métadonnées.")
+            }
         }
         .task {
             try? await Task.sleep(for: .milliseconds(50))
@@ -506,6 +518,8 @@ private struct RXSettingsSkin: ViewModifier {
                 .scrollContentBackground(.hidden)
                 // No colour of its own: `settingsPage` draws the frosted backdrop behind.
                 .tint(RX.Palette.accentText.color)
+                // A switch is a mark, not a text: in dark the text accent is too pale for its knob.
+                .toggleStyle(SwitchToggleStyle(tint: Theme.controlTint))
                 .environment(\.rxSettings, true)
         } else {
             content

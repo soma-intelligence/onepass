@@ -43,6 +43,9 @@ struct ParsedTextField<V: Equatable>: View {
     let parse: (String) -> V?
     let format: (V) -> String
     let commit: (V?) -> Void
+    /// The row's own name for a field alone in its row; `title` for one of several (a coordinate).
+    var namedByRow = false
+    @Environment(\.editorFieldName) private var rowName
     @State private var text = ""
     @FocusState private var focused: Bool
 
@@ -66,6 +69,7 @@ struct ParsedTextField<V: Equatable>: View {
         TextField(title, text: $text, prompt: Text(prompt))
             .fieldInput(kind)
             .editorChained($focused)
+            .accessibilityLabel(Text(verbatim: namedByRow ? rowName ?? title : title))
             .onAppear { text = value.map(format) ?? "" }
             .onChange(of: text) { _, new in
                 let trimmed = new.trimmingCharacters(in: .whitespaces)
@@ -93,7 +97,7 @@ struct NumberEditor: View {
         ParsedTextField(
             title: field.displayLabel, prompt: "", kind: .number, value: number,
             parse: NumberInput.integer, format: { String($0) },
-            commit: { value = $0.map { .number(value: $0) } ?? .empty })
+            commit: { value = $0.map { .number(value: $0) } ?? .empty }, namedByRow: true)
             .accessibilityIdentifier("editor.field.\(field.id)")
     }
 }
@@ -127,7 +131,7 @@ struct MoneyEditor: View {
                 commit: { amount in
                     let code = parts?.currency ?? pendingCurrency
                     value = amount.map { .money(minorUnits: Money.minorUnits($0), currency: code) } ?? .empty
-                })
+                }, namedByRow: true)
                 .accessibilityIdentifier("editor.field.\(field.id)")
             TextField("item.currency", text: currency)
                 .frame(maxWidth: 64)

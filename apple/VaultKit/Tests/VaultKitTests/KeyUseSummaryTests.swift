@@ -38,20 +38,20 @@ struct KeyUseSummaryTests {
         ]
         let header = KeyUseSummary.header(uses, now: Self.now, locale: Self.fr)
         // The formatter puts a no-break space between the number and its unit.
-        #expect(header == "Utilisée il y a 2\u{A0}h · 376 fois depuis mars 2026")
+        #expect(header == "Utilisée il y a 2\u{A0}h, 376 fois depuis mars 2026")
     }
 
     @Test func header_since_this_year_names_the_month_only() {
         let uses = [Self.use(firstAgoSeconds: 10 * Self.day, agoSeconds: 2 * 3600, count: 1)]
         let header = KeyUseSummary.header(uses, now: Self.now, locale: Self.fr)
-        #expect(header == "Utilisée il y a 2\u{A0}h · 1 fois depuis janvier")
+        #expect(header == "Utilisée il y a 2\u{A0}h, 1 fois depuis janvier")
     }
 
     @Test func header_counts_uses_older_than_a_month() {
         let uses = [Self.use(agoSeconds: 50 * Self.day, count: 3)]
         let header = KeyUseSummary.header(uses, now: Self.now, locale: Self.fr)
         #expect(header?.hasPrefix("Utilisée ") == true)
-        #expect(header?.hasSuffix(" · 3 fois depuis novembre 2026") == true)
+        #expect(header?.hasSuffix(", 3 fois depuis novembre 2026") == true)
     }
 
     @Test func header_empty_is_nil() {
@@ -62,12 +62,12 @@ struct KeyUseSummaryTests {
         let use = Self.use(
             .mcp, .revealed, client: "Claude Code", field: "Mot de passe", device: "MacBook Air",
             agoSeconds: 60, count: 3)
-        #expect(KeyUseSummary.row(use) == "Claude Code · MCP · révélé Mot de passe · MacBook Air · ×3")
+        #expect(KeyUseSummary.row(use) == "Claude Code, MCP, révélé Mot de passe, MacBook Air, ×3")
     }
 
     @Test func row_omits_empty_parts() {
         let use = Self.use(.sshAgent, .signed, agoSeconds: 60, count: 50)
-        #expect(KeyUseSummary.row(use) == "SSH · signé · ×50")
+        #expect(KeyUseSummary.row(use) == "SSH, signé, ×50")
     }
 
     @Test func channel_names() {

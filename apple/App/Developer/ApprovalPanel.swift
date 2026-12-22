@@ -113,16 +113,16 @@ struct ApprovalOutcomeView: View {
             Text(outcome.text).font(.headline)
         } icon: {
             Image(systemName: outcome.approved ? "checkmark.circle.fill" : "xmark.circle.fill")
-                .foregroundStyle(outcome.approved ? Color.green : Color.orange)
+                .foregroundStyle(outcome.approved ? Theme.RX.Palette.positive.color : Theme.RX.Palette.warning.color)
                 .font(.title2)
         }
-        .padding(24)
+        .padding(Theme.Space.xl)
         .frame(width: 460, alignment: .leading)
         .accessibilityIdentifier("approval.outcome")
     }
 }
 
-/// One question: approve a request, or pair a client.
+/// One question: approve a request, or pair a client. Who asks, what for, then the answers.
 struct ApprovalView: View {
     let prompt: DeveloperPrompt
     /// "Envoyé à <iPhone>" or "iPhone indisponible : approuve ici", nil when the iPhone is not asked.
@@ -130,41 +130,29 @@ struct ApprovalView: View {
     let answer: (FfiDecision) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
             switch prompt.kind {
             case .approval(let request): approval(request)
             case .pairing(let client): pairing(client)
             }
         }
-        .padding(24)
+        .padding(Theme.Space.xl)
         .frame(width: 460, alignment: .leading)
+        // A container: the buttons keep their own identifiers.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("approval.panel")
     }
 
     @ViewBuilder private func approval(_ r: FfiApprovalRequest) -> some View {
-        HStack(spacing: 12) {
-            PageTile(
-                symbol: r.surface == "ssh" ? "key.fill" : "point.3.connected.trianglepath.dotted",
-                color: r.surface == "ssh" ? Color(red: 0x47 / 255, green: 0x55 / 255, blue: 0x69 / 255) : .purple,
-                size: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(r.surface == "ssh" ? "Demande de l'agent SSH" : "Demande d'un agent IA").font(.headline)
-                HStack(spacing: 4) {
-                    Text(r.client).font(.subheadline)
-                    Image(systemName: r.clientVerified ? "checkmark.seal.fill" : "questionmark.circle")
-                        .foregroundStyle(r.clientVerified ? .green : .orange)
-                        .help(Text(r.clientVerified ? "Identité vérifiée par sa signature" : "Identité non vérifiée"))
-                }
-                .foregroundStyle(.secondary)
-            }
-        }
+        Text(r.surface == "ssh" ? "Demande de l'agent SSH" : "Demande d'un agent IA")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        AgentIdentity(name: r.client, verified: r.clientVerified)
         Text(Self.actionTitle(r.action)).font(.title3.weight(.semibold))
         if r.action == "external_action" {
             // The text is the agent's (or its hook's): read it before approving.
-            Label("agents.externalWarning", systemImage: "exclamationmark.shield")
+            StateNote(Text("agents.externalWarning"), tone: .warning)
                 .font(.callout)
-                .foregroundStyle(.orange)
-                .fixedSize(horizontal: false, vertical: true)
         }
         // A web fill: the site the values go to, in large type (spec 4).
         let isFill = r.action == "fill_login" || r.action == "fill_card"
@@ -177,27 +165,22 @@ struct ApprovalView: View {
                 .accessibilityIdentifier("approval.site")
         }
         if !r.targets.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 ForEach(Array(r.targets.enumerated()), id: \.offset) { _, t in
-                    Label([t.vault, t.item, t.field].compactMap { $0 }.joined(separator: " › "), systemImage: "key")
+                    Text(verbatim: [t.vault, t.item, t.field].compactMap { $0 }.joined(separator: " › "))
                         .font(.callout)
                 }
             }
         }
         let details = isFill ? r.details.filter { $0.label != "site" } : r.details
         if !details.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(details.enumerated()), id: \.offset) { _, d in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(Self.detailLabel(d.label, appTarget: AgentRequestText.isAppTarget(r.details))).font(.caption).foregroundStyle(.secondary)
-                        Text(Self.detailValue(d.value, label: d.label)).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-                            .lineLimit(4)
-                    }
-                }
+            let lines = AgentDetails(details: details, appTarget: AgentRequestText.isAppTarget(r.details))
+            // A long command scrolls inside the panel, so the answers stay on screen.
+            ViewThatFits(in: .vertical) {
+                lines
+                ScrollView { lines }
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
+            .frame(maxHeight: Self.detailsHeight)
         }
         if r.action == "fill_card" {
             Text("developer.cardAskedEveryTime")
@@ -205,7 +188,7 @@ struct ApprovalView: View {
                 .foregroundStyle(.secondary)
         }
         if let phoneNotice {
-            Label(phoneNotice, systemImage: "iphone")
+            Text(verbatim: phoneNotice)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("approval.phone")
@@ -231,14 +214,11 @@ struct ApprovalView: View {
     }
 
     @ViewBuilder private func pairing(_ c: FfiMcpClient) -> some View {
-        HStack(spacing: 12) {
-            PageTile(symbol: "link", color: .purple, size: 36)
-            Text("developer.pairAiAgent").font(.headline)
-        }
-        Text("developer.wantsToUseOnepass \(c.label)").font(.title3.weight(.semibold))
-        VStack(alignment: .leading, spacing: 4) {
+        Text("developer.pairAiAgent").font(.title3.weight(.semibold))
+        Text("developer.wantsToUseOnepass \(c.label)")
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
             Text("developer.verifiedIdentity").font(.caption).foregroundStyle(.secondary)
-            Text(c.id).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+            Text(c.id).font(.callout.monospaced()).textSelection(.enabled)
         }
         Text("developer.oncePairedItSees")
             .font(.callout)
@@ -254,14 +234,7 @@ struct ApprovalView: View {
         }
     }
 
-    /// French names of the detail lines the servers send (fixed English keys).
-    static func detailLabel(_ label: String, appTarget: Bool = false) -> String {
-        AgentRequestText.detailLabel(label, appTarget: appTarget)
-    }
-
-    static func detailValue(_ value: String, label: String = "") -> String {
-        AgentRequestText.detailValue(value, label: label)
-    }
+    private static let detailsHeight: CGFloat = 260
 
     static func actionTitle(_ action: String) -> String { AgentRequestText.actionTitle(action) }
 }

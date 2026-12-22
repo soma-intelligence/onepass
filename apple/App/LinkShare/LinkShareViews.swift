@@ -1,3 +1,4 @@
+import DesignKit
 import OnePassCore
 import SwiftUI
 import UserNotifications
@@ -55,9 +56,8 @@ struct LinkShareSheet: View {
                         Text(verbatim: link)
                             .font(.footnote.monospaced())
                             .textSelection(.enabled)
-                        ShareLink(item: link) { Label("linkShare.send", systemImage: "square.and.arrow.up") }
-                    } footer: {
                         Text("linkShare.created.footer")
+                        ShareLink(item: link) { Label("linkShare.send", systemImage: "square.and.arrow.up") }
                     }
                 } else {
                     Section {
@@ -80,13 +80,10 @@ struct LinkShareSheet: View {
                         Picker("linkShare.opens", selection: $maxOpens) {
                             ForEach([1, 3, 5, 10], id: \.self) { Text(verbatim: "\($0)").tag($0) }
                         }
-                    } footer: {
                         Text("linkShare.warning")
                     }
                 }
-                if let errorMessage {
-                    Section { Text(verbatim: errorMessage).foregroundStyle(.red) }
-                }
+                SharingErrorSection(message: errorMessage)
                 if let center = model.linkShareCenter, !center.registry.shares.isEmpty {
                     Section {
                         NavigationLink {
@@ -140,16 +137,16 @@ struct ActiveLinksView: View {
     var body: some View {
         List {
             if center.registry.shares.isEmpty {
-                Text("linkShare.active.empty").foregroundStyle(.secondary)
+                Text("linkShare.active.empty").foregroundStyle(.secondaryInk)
             }
             ForEach(center.registry.shares) { share in
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text(verbatim: share.title)
                     Text("linkShare.active.row \(share.opens) \(share.maxOpens) \(share.expiresAt.formatted(date: .abbreviated, time: .shortened))")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryInk)
                     if !share.isLive(at: .now) {
-                        Text(stateText(share.state)).font(.footnote).foregroundStyle(.secondary)
+                        Text(stateText(share.state)).font(.footnote).foregroundStyle(.secondaryInk)
                     }
                 }
                 .swipeActions {
@@ -164,7 +161,7 @@ struct ActiveLinksView: View {
                 }
             }
             if let errorMessage {
-                Text(verbatim: errorMessage).foregroundStyle(.red)
+                StateNote(Text(verbatim: errorMessage))
             }
         }
         .navigationTitle(Text("linkShare.active.title"))

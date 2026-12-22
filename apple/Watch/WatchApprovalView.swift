@@ -9,11 +9,7 @@ struct WatchApprovalView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 10) {
-                Image(systemName: prompt.kind == .pair ? "applewatch.radiowaves.left.and.right" : "lock.open")
-                    .font(.title2)
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
+            VStack(spacing: 12) {
                 Text(title)
                     .font(.headline)
                     .multilineTextAlignment(.center)

@@ -136,8 +136,8 @@ public enum EmergencyKit {
         guard let consumer = CGDataConsumer(data: data) else { throw EmergencyKitError.renderFailed }
         var mediaBox = CGRect(x: 0, y: 0, width: pageWidth, height: pageHeight)
         let info: [CFString: Any] = [
-            kCGPDFContextTitle: "Emergency Kit Cleon",
-            kCGPDFContextCreator: "Cleon",
+            kCGPDFContextTitle: "Emergency Kit Cléon",
+            kCGPDFContextCreator: "Cléon",
         ]
         guard let context = CGContext(consumer: consumer, mediaBox: &mediaBox, info as CFDictionary) else {
             throw EmergencyKitError.renderFailed

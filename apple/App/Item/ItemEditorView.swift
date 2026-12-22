@@ -4,11 +4,12 @@ import VaultKit
 
 /// The one editor of the 26 types (spec 6.4), in cards (spec 2026-11-13): the header (icon menu,
 /// title), the main card, the other template sections, then the movable cards (websites and free
-/// sections, ☰ handles), "+ ajouter plus", notes, places, tags and options. A validation error shows
+/// sections, ☰ handles), "+ Ajouter plus", notes, places, tags and options. A validation error shows
 /// under its field and the form scrolls to it. "Annuler" asks before dropping changes.
 struct ItemEditorView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var editor: ItemEditorModel
     @State private var confirmDiscard = false
     /// The generator asked by a password field (presented here, not from the field's row).
@@ -22,7 +23,10 @@ struct ItemEditorView: View {
     @State private var focusRequest: EditorFocusRequest?
     @State private var chainScroll: String?
     @Environment(\.rxCards) private var rxCards
-    /// "+ ajouter un lieu": the place search sheet.
+    #if os(macOS)
+    @Environment(\.macGlass) private var macGlass
+    #endif
+    /// "Ajouter un lieu": the place search sheet.
     @State private var searchingPlace = false
     private let onDone: (FfiItem?) -> Void
 
@@ -53,7 +57,7 @@ struct ItemEditorView: View {
                     if let error = editor.generalError {
                         EditorCard {
                             Label(error, systemImage: "exclamationmark.triangle.fill")
-                                .foregroundStyle(rxCards ? Theme.RX.Palette.negative.color : Color.red)
+                                .foregroundStyle(Theme.RX.Palette.negative.color)
                                 .editorRowPadding()
                         }
                     }
@@ -64,19 +68,21 @@ struct ItemEditorView: View {
                         }
                     }
                     movableCards
-                    AddMoreCard(editor: editor)
+                    AddMoreCard(editor: editor) { searchingPlace = true }
                     notesCard
-                    locationsCard
+                    if !item.locations.isEmpty { locationsCard }
                     VStack(alignment: .leading, spacing: Theme.Space.s) {
-                        EditorLabel(String(localized: "item.tags")).padding(.leading, Theme.Space.l)
                         TagEditor(draft: $editor.draft).padding(.horizontal, Theme.Space.l)
                     }
                     optionsCard
                 }
+                // The rows' own controls stay neutral: the accent is for Enregistrer and the switches.
+                .tint(Theme.RX.Palette.textPrimary.color)
                 #if os(macOS)
                 // The detail's readable column, so editing keeps every card in place.
                 .frame(maxWidth: ItemDetailView.macReadableWidth)
-                .padding(.horizontal, Theme.Space.xl)
+                .padding(.horizontal, macGlass ? Theme.Space.l : Theme.Space.xl)
+                .padding(.trailing, macGlass ? MacGlass.inset : 0)
                 #else
                 .padding(.horizontal, Theme.Space.xl)
                 .frame(maxWidth: 760)
@@ -100,6 +106,11 @@ struct ItemEditorView: View {
             .defaultScrollAnchor(.top)
             .groupedScreen()
             .environment(\.requestGenerator) { request in generatorRequest = request }
+            .sheet(isPresented: $searchingPlace) {
+                LocationSearchSheet { place in
+                    withAnimation(FoldMotion.animation(reduceMotion: reduceMotion)) { editor.draft.item.locations.append(place) }
+                }
+            }
             .sheet(item: $generatorRequest) { request in
                 GeneratorSheet(onUse: { _ in }, onUseWithBits: { text, bits in request.apply(text, bits) })
             }
@@ -112,12 +123,12 @@ struct ItemEditorView: View {
             }
             .onChange(of: chainScroll) { _, anchor in
                 guard let anchor else { return }
-                withAnimation { proxy.scrollTo(anchor, anchor: .center) }
+                withAnimation(Motion.layout(reduceMotion: reduceMotion)) { proxy.scrollTo(anchor, anchor: .center) }
                 chainScroll = nil
             }
             .onChange(of: editor.scrollRequest) {
                 guard let anchor = editor.errorAnchor else { return }
-                withAnimation { proxy.scrollTo(anchor, anchor: .center) }
+                withAnimation(Motion.layout(reduceMotion: reduceMotion)) { proxy.scrollTo(anchor, anchor: .center) }
                 if anchor == ItemEditorModel.titleAnchor { titleFocused = true }
             }
         }
@@ -153,25 +164,41 @@ struct ItemEditorView: View {
             }
             .sharedBackgroundVisibility(.hidden)
             #else
-            ToolbarItem(placement: .cancellationAction) { cancelButton }
-            ToolbarItem(placement: .confirmationAction) { saveButton }
+            ToolbarItem(placement: .cancellationAction) { cancelButton.tint(.primary) }
+            // The one accent of the page.
+            ToolbarItem(placement: .confirmationAction) {
+                saveButton.sheetConfirmStyle()
+            }
             #endif
             #if os(iOS)
             // Number and phone pads have no Return: the bar above the keyboard moves on or closes it.
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("editor.keyboard.next") { advance(from: chainFocus ?? EditorKeyboardChain.titleID) }
+                    .tint(.primary)
                     .disabled(nextFocus(after: chainFocus ?? EditorKeyboardChain.titleID) == nil)
                     .accessibilityIdentifier("editor.keyboard.next")
                 Button("common.ok") { dismissKeyboard() }
                     .fontWeight(.semibold)
+                    .tint(.primary)
                     .accessibilityIdentifier("editor.keyboard.done")
             }
             #endif
         }
-        .confirmationDialog("Abandonner les modifications ?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-            Button("Abandonner", role: .destructive) { onDone(nil) }
+        // The same question as every other way out of the editor (`DiscardConfirmation`).
+        .confirmationDialog("editor.unsaved.title", isPresented: $confirmDiscard, titleVisibility: .visible) {
+            Button("editor.unsaved.save", action: save)
+                // On iOS the default action writes black on the accent: Return is the Mac's.
+                #if os(macOS)
+                .keyboardShortcut(.defaultAction)
+                #endif
+                .accessibilityIdentifier("discard.save")
+            Button("editor.unsaved.discard", role: .destructive) { onDone(nil) }
+                .accessibilityIdentifier("discard.confirm")
             Button("app.keepEditing", role: .cancel) {}
+                .accessibilityIdentifier("discard.keepEditing")
+        } message: {
+            Text("browse.changesToItemArent")
         }
         .confirmationDialog(
             "Supprimer la passkey ?",
@@ -203,6 +230,11 @@ struct ItemEditorView: View {
         .onChange(of: editor.draft) { model.session.noteActivity() }
         .task {
             #if DEBUG
+            // Captures (`-OnePassDebugLongNote YES`): a 50 000 character note.
+            if UserDefaults.standard.bool(forKey: "OnePassDebugLongNote") {
+                let line = "The quick brown fox jumps over the lazy dog, again and again.\n"
+                editor.draft.item.notes = String(repeating: line, count: 50_000 / line.count)
+            }
             if UserDefaults.standard.bool(forKey: "OnePassDebugAutoSave") {
                 try? await Task.sleep(for: .milliseconds(600))
                 save()
@@ -323,8 +355,8 @@ struct ItemEditorView: View {
         var id: EditorSlot { slot }
     }
 
-    /// The item's places (`FfiItem.locations`, read by "À proximité"): a map card per place with a
-    /// remove button, then "+ ajouter un lieu" which opens the place search.
+    /// The item's places (`FfiItem.locations`, read by "À proximité"): a map per place with a remove
+    /// button, then the row that adds another. The first one comes from "Ajouter plus".
     private var locationsCard: some View {
         EditorCard {
             ForEach(Array(item.locations.enumerated()), id: \.offset) { index, location in
@@ -341,50 +373,37 @@ struct ItemEditorView: View {
                 .accessibilityIdentifier("editor.location.\(index)")
                 CardDivider()
             }
-            AddRowButton(title: item.locations.isEmpty ? String(localized: "item.addPlace2") : String(localized: "item.addAnotherPlace")) {
-                searchingPlace = true
-            }
-            .accessibilityIdentifier("editor.location")
-        }
-        .sheet(isPresented: $searchingPlace) {
-            LocationSearchSheet { place in
-                withAnimation(FoldMotion.animation(reduceMotion: reduceMotion)) { editor.draft.item.locations.append(place) }
-            }
+            AddRowButton(title: String(localized: "item.addPlace")) { searchingPlace = true }
+                .accessibilityIdentifier("editor.location")
         }
     }
 
     private var notesCard: some View {
         EditorCard {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                EditorLabel(String(localized: "item.notes"))
-                // No inner box: the note reads as part of its card.
-                TextEditor(text: $editor.draft.item.notes)
-                    .scrollContentBackground(.hidden)
-                    .scrollIndicators(.never)
-                    .font(.body)
-                    .frame(minHeight: 48)
-                    .overlay(alignment: .topLeading) {
-                        if item.notes.isEmpty {
-                            Text("item.addNotesAboutItem")
-                                .foregroundStyle(.tertiary)
-                                .padding(.leading, Theme.Space.xs)
-                                .allowsHitTesting(false)
-                        }
-                    }
-                    .accessibilityIdentifier("editor.notes")
+                EditorLabel(String(localized: "item.notes")).accessibilityHidden(true)
+                NotesEditor(notes: $editor.draft.item.notes) {
+                    chainFocus = EditorKeyboardChain.notesID
+                    chainScroll = EditorKeyboardChain.notesID
+                }
             }
             .editorRowPadding()
         }
+        .id(EditorKeyboardChain.notesID)
     }
 
     /// Where the item lives and how it behaves: vault, favorite, Watch, confirmation.
     private var optionsCard: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             EditorCard {
-                HStack {
-                    Text("term.vault")
-                    Spacer()
+                // Side by side at the accessibility sizes, "Coffre" broke mid-word.
+                let row = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xs)) : AnyLayout(HStackLayout())
+                row {
+                    Text("term.vault").accessibilityHidden(true)
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                     VaultPicker(vaultID: $editor.targetVaultID).labelsHidden().fixedSize()
+                        .accessibilityLabel(Text("term.vault"))
                 }
                 .editorRowPadding()
                 CardDivider()
@@ -414,9 +433,8 @@ struct ItemEditorView: View {
                 ? "item.travel.footer.hidden"
                 : "item.travel.footer")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 .padding(.horizontal, Theme.Space.l)
-
         }
     }
 
@@ -485,16 +503,78 @@ struct FieldEditor: View {
     }
 }
 
+/// The note's text area: as tall as its text, up to a height that still fits above the keyboard, then
+/// it scrolls inside. Drawn whole, a 50 000 character note froze the page, and the end of a long
+/// one ran under the keyboard.
+private struct NotesEditor: View {
+    @Binding var notes: String
+    /// The caret arrived, or the text area grew under it: keep it on screen.
+    let onReveal: () -> Void
+    @FocusState private var focused: Bool
+    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 48
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var maxHeight: CGFloat { sizeClass == .regular ? 320 : 240 }
+    #else
+    private var maxHeight: CGFloat { 320 }
+    #endif
+
+    var body: some View {
+        // An invisible copy of the text gives the height; past the limit its opening is enough.
+        Text(verbatim: notes.prefix(2_000) + "\u{200B}")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Self.insets)
+            .hidden()
+        .frame(minHeight: minHeight, maxHeight: maxHeight, alignment: .top)
+        .clipped()
+        .overlay {
+            // No inner box: the note reads as part of its card.
+            TextEditor(text: $notes)
+                .scrollContentBackground(.hidden)
+                .scrollIndicators(.never)
+                .focused($focused)
+                .accessibilityLabel(Text("item.notes"))
+                .accessibilityIdentifier("editor.notes")
+        }
+        .font(.body)
+        // The text lines up with the card's label.
+        .padding(.horizontal, -Self.insets.leading)
+        #if os(iOS)
+        .onChange(of: focused) { _, now in
+            guard now else { return }
+            Task {
+                // Once the keyboard is up: before, there was nothing to scroll away from.
+                try? await Task.sleep(for: .milliseconds(400))
+                if focused { onReveal() }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
+            if focused { onReveal() }
+        }
+        #endif
+    }
+
+    /// The text view's own margins, so the copy wraps where the text does.
+    #if os(macOS)
+    private static let insets = EdgeInsets(top: 0, leading: 5, bottom: 0, trailing: 5)
+    #else
+    private static let insets = EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)
+    #endif
+}
+
 /// A switch row of the options card: the title on the left, the switch on the right.
 private struct OptionToggle: View {
     let title: LocalizedStringKey
     @Binding var isOn: Bool
 
     var body: some View {
+        // The name sits on the switch itself (`NamedToggle` says why).
         Toggle(isOn: $isOn) {
-            Text(title).frame(maxWidth: .infinity, alignment: .leading)
+            Text(title).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
         }
+        .accessibilityLabel(Text(title))
         .toggleStyle(.switch)
+        .tint(Theme.accent)
         .editorRowPadding()
     }
 }
@@ -502,6 +582,7 @@ private struct OptionToggle: View {
 /// Ids of the editor's keyboard chain that are not field rows.
 enum EditorKeyboardChain {
     static let titleID = "title"
+    static let notesID = "notes"
 }
 
 #if os(iOS)

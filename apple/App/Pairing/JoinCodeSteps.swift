@@ -15,11 +15,6 @@ struct TypeCodeStep: View {
             label: "Code d'appairage", prompt: "K7QM-4XPR", text: $model.joinCode, monospaced: true,
             secretKey: true, identifier: "pairing.joinCode")
             .onSubmit { Task { await model.primary() } }
-        Label(
-            "Les deux appareils doivent être proches, sur le même Wi-Fi.",
-            systemImage: "wifi")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
         Color.clear.frame(height: 0)
             .onAppear {
                 #if DEBUG
@@ -44,13 +39,8 @@ struct ScanCodeStep: View {
         StepTitle(
             title: "Scanne le QR code",
             subtitle: "pairing.scan.whereToFindCode")
-        Label {
-            Text("pairing.neverScanQrCode")
-                .font(.subheadline.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: "exclamationmark.shield.fill").foregroundStyle(.orange)
-        }
+        StateNote(Text("pairing.neverScanQrCode"), tone: .warning)
+            .font(.headline)
         // Both codes of the unlocked device: the invite of Réglages > Appareils and the code of
         // Fichier > Configurer un appareil… Anything else says so under the camera.
         SecretKeyScanner(
@@ -63,21 +53,19 @@ struct ScanCodeStep: View {
         )
             .frame(maxWidth: .infinity)
             .frame(height: 320)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.RX.Radius.card, style: .continuous))
             .accessibilityIdentifier("pairing.scanner")
         if model.scanRejected {
-            Label("pairing.scan.notOnePassCode", systemImage: "exclamationmark.triangle.fill")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.orange)
-                .fixedSize(horizontal: false, vertical: true)
+            StateNote(Text("pairing.scan.notOnePassCode"))
                 .accessibilityIdentifier("pairing.scan.rejected")
         }
-        Button("pairing.typeCodeInstead") { model.pairMethod = .type }
-            .buttonStyle(.plain)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.accent)
-            .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("pairing.scan.typeInstead")
+        Button {
+            model.pairMethod = .type
+        } label: {
+            Text("pairing.typeCodeInstead").frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .neutralGlass()
+        .accessibilityIdentifier("pairing.scan.typeInstead")
     }
 }
 

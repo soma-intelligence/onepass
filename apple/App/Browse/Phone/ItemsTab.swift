@@ -3,13 +3,13 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// Éléments (spec 6.2, mockup `PhoneItems`): the large title, the account name under it, "Tous
-/// les éléments", then foldable blocks with large headers: Coffres (letter disc and count, "Nouveau
-/// coffre"), Catégories (types present only, illustrated artwork) and Tags (colored dots), then À
-/// proximité, Archive and Supprimés récemment ("N · 30 jours"). Each row opens its filtered list.
-/// The options button of the navigation bar picks the blocks shown.
+/// Éléments (spec 6.2, mockup `PhoneItems`): "Tous les éléments" and the passkeys, then foldable
+/// blocks with large headers: Coffres (and "Nouveau coffre"), Catégories (types present only,
+/// illustrated artwork) and Tags (colored dots), then À proximité, Archive and Supprimés récemment.
+/// Each row opens its filtered list. The options button of the navigation bar picks the blocks shown.
 struct ItemsTab: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var creatingVault = false
     @AppStorage("onepass.items.vaultsOpen", store: AppModel.browseDefaults) private var vaultsOpen = true
     @AppStorage("onepass.items.categoriesOpen", store: AppModel.browseDefaults) private var categoriesOpen = true
@@ -27,7 +27,7 @@ struct ItemsTab: View {
         List {
             Section {
                 row(.all, id: "items.all") {
-                    SymbolTile(symbol: "square.grid.2x2.fill", color: Theme.accent, size: 30)
+                    SymbolTile(symbol: "square.grid.2x2.fill", color: RXInk.disc, size: 30)
                 } label: {
                     Text("Tous les éléments")
                 } count: {
@@ -35,21 +35,12 @@ struct ItemsTab: View {
                 }
                 // Always listed, even empty: its empty state says how a passkey arrives.
                 row(.passkeys, id: "items.passkeys") {
-                    SymbolTile(symbol: "person.badge.key.fill", color: .purple, size: 30)
+                    SymbolTile(symbol: "person.badge.key.fill", color: RXInk.disc, size: 30)
                 } label: {
                     Text("Passkeys")
                 } count: {
                     Text(counts.passkeys, format: .number)
                 }
-            } header: {
-                Text(accountName)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(nil)
-                    .lineLimit(1)
-                    // No negative inset: the name starts on the same edge as Coffres and
-                    // Catégories below it (it sat 4 pt to their left).
-                    .accessibilityAddTraits(.isHeader)
             }
             SyncRefusalSection()
             AccountChangedSection()
@@ -72,10 +63,9 @@ struct ItemsTab: View {
                             Image(systemName: "plus")
                                 .font(.system(size: 15, weight: .semibold))
                                 .frame(width: 30, height: 30)
-                                .background(Theme.accent.opacity(0.12), in: Circle())
                             Text("Nouveau coffre")
                         }
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(.accentInk)
                     }
                     .accessibilityIdentifier("items.vaults.new")
                 }
@@ -105,7 +95,7 @@ struct ItemsTab: View {
                         ForEach(tags, id: \.self) { tag in
                             row(.tag(tag), id: "items.tags.\(tag)") {
                                 Circle()
-                                    .fill(TagColor.of(tag).gradient)
+                                    .fill(TagColor.of(tag))
                                     .frame(width: 12, height: 12)
                                     .frame(width: 30, height: 30)
                                     .accessibilityHidden(true)
@@ -126,34 +116,28 @@ struct ItemsTab: View {
                         NearbyTile(size: 30)
                     } label: {
                         Text("À proximité")
-                    } count: {
-                        Text("browse.n2Km")
                     }
-                }
-                Section {
                     row(.archive, id: "items.archive") {
-                        SymbolTile(symbol: "archivebox.fill", color: Color(white: 0.55), size: 30)
-                            .accessibilityHidden(true)
+                        SymbolTile(symbol: "archivebox.fill", color: RXInk.disc, size: 30)
                     } label: {
                         Text("Archive")
                     } count: {
                         Text(counts.archive, format: .number)
                     }
-                }
-                Section {
                     row(.trash, id: "items.trash") {
-                        SymbolTile(symbol: "trash.fill", color: .red, size: 30)
-                            .accessibilityHidden(true)
+                        SymbolTile(symbol: "trash.fill", color: RXInk.disc, size: 30)
                     } label: {
                         Text("Supprimés récemment")
                     } count: {
-                        Text("browse.n30Days \(counts.trash)")
+                        Text(counts.trash, format: .number)
                     }
+                } footer: {
+                    Text("items.trash.footer")
                 }
             }
         }
         .listStyle(.insetGrouped)
-        .listSectionSpacing(18)
+        .listSectionSpacing(Theme.Space.l)
         .scrollContentBackground(.hidden)
         .background(PhoneBackground())
         .navigationTitle("Éléments")
@@ -173,25 +157,23 @@ struct ItemsTab: View {
         }
     }
 
-    private var accountName: String {
-        model.settings.displayName.isEmpty ? String(localized: "app.myAccount") : model.settings.displayName
-    }
-
     private func row(
         _ filter: ItemFilter, id: String, @ViewBuilder icon: () -> some View, @ViewBuilder label: () -> Text,
-        @ViewBuilder count: () -> Text
+        count: () -> Text? = { nil }
     ) -> some View {
         NavigationLink(value: PhoneRoute.list(filter)) {
             HStack(spacing: Theme.Space.m) {
                 icon()
                 label()
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 Spacer(minLength: Theme.Space.s)
-                // Secondary, the system's value color: tertiary fell near 2:1 on the light card.
-                count()
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                if let count = count() {
+                    // Secondary, the system's value color: tertiary fell near 2:1 on the light card.
+                    count
+                        .font(.subheadline)
+                        .foregroundStyle(.secondaryInk)
+                        .monospacedDigit()
+                }
             }
         }
         .accessibilityElement(children: .combine)
@@ -199,7 +181,7 @@ struct ItemsTab: View {
     }
 }
 
-/// Section title of the Éléments tab: a large title and an accent chevron that folds the block.
+/// Section title of the Éléments tab: a large title and a chevron that folds the block.
 struct FoldHeader: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: LocalizedStringKey
@@ -213,11 +195,12 @@ struct FoldHeader: View {
             HStack {
                 Text(title)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    // The token: a list header turns `.primary` into the system grey (3.3:1 in light).
+                    .foregroundStyle(Theme.RX.Palette.textPrimary.color)
                 Spacer()
                 Image(systemName: "chevron.down")
                     .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Theme.readableAccent)
+                    .foregroundStyle(.secondaryInk)
                     .rotationEffect(.degrees(isOpen ? 0 : -90))
             }
             .tapTarget()

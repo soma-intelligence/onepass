@@ -21,11 +21,12 @@ struct VisibleVaultsView: View {
                         get: { !hidden },
                         set: { setVisible(vault, $0) }
                     )) {
-                        HStack(spacing: 12) {
+                        HStack(spacing: Theme.Space.m) {
                             VaultIconTile(icon: vault.meta.icon, colorName: vault.meta.color, size: 28)
-                            Text(vault.meta.name)
+                            Text(vault.meta.name).accessibilityHidden(true)
                         }
                     }
+                    .accessibilityLabel(Text(verbatim: vault.meta.name))
                     .disabled(isLastVisible)
                     .accessibilityIdentifier("settings.visibleVaults.\(vault.id)")
                 }

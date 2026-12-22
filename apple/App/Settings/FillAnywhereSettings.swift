@@ -1,6 +1,7 @@
 #if os(macOS) && !ONEPASS_APP_STORE
 import AppKit
 import Carbon.HIToolbox
+import DesignKit
 import GlanceKit
 import ServiceManagement
 import SwiftUI
@@ -27,6 +28,14 @@ enum FillAnywhereLink {
 /// The OnePass Fill login item (spec 2026-11-23-mac-fill-anywhere): where it is, its id, and
 /// whether this run may register it.
 enum FillAnywhereHelper {
+    /// The app's name for a bundle id, else the id itself (an app no longer installed).
+    static func appName(_ bundleID: String) -> String {
+        if bundleID == Bundle.main.bundleIdentifier { return "Cléon" }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return bundleID }
+        let name = FileManager.default.displayName(atPath: url.path(percentEncoded: false))
+        return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+    }
+
     static let log = Logger(subsystem: "me.somalabs.onepass", category: "fill-anywhere")
 
     /// `Contents/Library/LoginItems/OnePass Fill.app` inside this app.
@@ -79,6 +88,8 @@ final class FillAnywhereSettingsModel {
     private(set) var typingDelayMs = FillDefaults.typingDelayMs
     /// Claude, then the apps the user allowed to drive agent fills (`agentAllowedApps`).
     private(set) var agentApps = AllowedAppList()
+    /// The apps that are no browser and showed a web page, with the answer given in the picker.
+    private(set) var webApps = WebAppAnswers()
     private(set) var busy = false
     var errorMessage: String?
 
@@ -126,6 +137,7 @@ final class FillAnywhereSettingsModel {
         agentApps = AllowedAppList.decoding(
             defaults.data(forKey: Key.agentAllowedApps)
                 ?? defaults.string(forKey: Key.agentAllowedApps).map { Data($0.utf8) })
+        webApps = WebAppAnswers.decoding(defaults.data(forKey: Key.webApps))
         if let ms = defaults.object(forKey: Key.typingDelayMs) as? Int {
             typingDelayMs = min(max(ms, FillDefaults.typingDelayRange.lowerBound), FillDefaults.typingDelayRange.upperBound)
         } else {
@@ -167,6 +179,17 @@ final class FillAnywhereSettingsModel {
         var next = agentApps
         guard next.remove(bundleID: bundleID) else { return }
         write(next.encoded(), Key.agentAllowedApps)
+        reload()
+    }
+
+    // MARK: Apps that show web pages
+
+    /// Takes an answer back, yes or no: OnePass Fill asks again the next time.
+    func forgetWebApp(_ bundleID: String) {
+        // Read again: the picker may have written an answer since the page last did.
+        var next = WebAppAnswers.decoding(defaults.data(forKey: Key.webApps))
+        next.forget(bundleID: bundleID)
+        write(next.encoded(), Key.webApps)
         reload()
     }
 
@@ -280,7 +303,7 @@ final class FillAnywhereSettingsModel {
 
 /// Remplissage automatique > Remplir partout: turns OnePass Fill on or off, shows the
 /// Accessibility grant it needs, and holds its settings (pill, shortcut and its keys, excluded
-/// apps, typing delay). Only in builds that carry the helper (`FillAnywhereHelper.isPresent`).
+/// apps, apps that show web pages, typing delay). Only in builds that carry the helper (`FillAnywhereHelper.isPresent`).
 struct FillAnywhereSettings: View {
     /// Made once the page shows: `AutoFillSettings` builds this view on every evaluation of its
     /// row, and the model reads the login item and the defaults when made.
@@ -316,15 +339,14 @@ private struct FillAnywhereForm: View {
         Form {
             Group {
                 mainSection
-                accessibilitySection
+                if !state.trusted { accessibilitySection }
                 Section {
-                    Toggle("fillAnywhere.pill", isOn: Binding(get: { state.pill }, set: { state.setPill($0) }))
+                    NamedToggle("fillAnywhere.pill", isOn: Binding(get: { state.pill }, set: { state.setPill($0) }))
                         .accessibilityIdentifier("fillAnywhere.pill")
-                } footer: {
-                    SettingsFootnote("fillAnywhere.pill.footer")
                 }
                 shortcutSection
                 excludedSection
+                if !webApps.isEmpty { webAppsSection }
                 AgentAppsSection(state: state)
                 Section {
                     Stepper(
@@ -347,30 +369,25 @@ private struct FillAnywhereForm: View {
 
     private var mainSection: some View {
         Section {
-            Toggle(isOn: Binding(
+            NamedToggle("fillAnywhere.toggle", isOn: Binding(
                 get: { state.isOn },
                 set: { on in
                     // Autofill is free on every plan (spec 3): no gate here.
                     Task { await state.setOn(on, bridge: model.browserBridge) }
                 }
-            )) {
-                Text("fillAnywhere.toggle")
-            }
+            ))
             .disabled(state.busy)
             .accessibilityIdentifier("fillAnywhere.enabled")
             if state.status == .requiresApproval {
-                LabeledContent("fillAnywhere.status") {
-                    Text("fillAnywhere.status.approval").foregroundStyle(.orange)
-                }
-                .accessibilityIdentifier("fillAnywhere.status")
+                StateNote(Text("fillAnywhere.status.approval"), tone: .warning)
+                    .accessibilityIdentifier("fillAnywhere.status")
                 Button("fillAnywhere.approve", systemImage: "gear") {
                     SMAppService.openSystemSettingsLoginItems()
                 }
                 .accessibilityIdentifier("fillAnywhere.approve")
             }
             if let message = state.errorMessage {
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
+                StateNote(Text(message))
                     .accessibilityIdentifier("fillAnywhere.error")
             }
         } footer: {
@@ -378,26 +395,20 @@ private struct FillAnywhereForm: View {
         }
     }
 
+    /// The grant that is missing: once given, the page has nothing to say about it.
     private var accessibilitySection: some View {
         Section {
             LabeledContent("fillAnywhere.accessibility") {
-                if state.trusted {
-                    Label("fillAnywhere.accessibility.granted", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                } else {
-                    Text("fillAnywhere.accessibility.missing")
-                }
+                Text("fillAnywhere.accessibility.missing")
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("fillAnywhere.accessibility")
-            if !state.trusted {
-                Button("fillAnywhere.accessibility.open", systemImage: "hand.raised") {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                        NSWorkspace.shared.open(url)
-                    }
+            Button("fillAnywhere.accessibility.open", systemImage: "hand.raised") {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                    NSWorkspace.shared.open(url)
                 }
-                .accessibilityIdentifier("fillAnywhere.accessibility.open")
             }
+            .accessibilityIdentifier("fillAnywhere.accessibility.open")
         } footer: {
             SettingsFootnote("fillAnywhere.accessibility.footer")
         }
@@ -405,7 +416,7 @@ private struct FillAnywhereForm: View {
 
     private var shortcutSection: some View {
         Section {
-            Toggle("fillAnywhere.hotkey", isOn: Binding(get: { state.hotkey }, set: { state.setHotkey($0) }))
+            NamedToggle("fillAnywhere.hotkey", isOn: Binding(get: { state.hotkey }, set: { state.setHotkey($0) }))
                 .accessibilityIdentifier("fillAnywhere.hotkey")
             if state.hotkey {
                 LabeledContent("fillAnywhere.hotkey.keys") {
@@ -420,8 +431,6 @@ private struct FillAnywhereForm: View {
                     }
                 }
             }
-        } footer: {
-            SettingsFootnote("fillAnywhere.hotkey.footer")
         }
     }
 
@@ -433,28 +442,48 @@ private struct FillAnywhereForm: View {
                         Text("fillAnywhere.excluded.always").foregroundStyle(.secondary)
                     } else {
                         Button("fillAnywhere.excluded.remove", role: .destructive) { state.removeExcluded(bundleID) }
-                            .accessibilityLabel(Text("fillAnywhere.excluded.remove.label \(Self.appName(bundleID))"))
+                            .accessibilityLabel(Text("fillAnywhere.excluded.remove.label \(FillAnywhereHelper.appName(bundleID))"))
                             .accessibilityIdentifier("fillAnywhere.excluded.remove")
                     }
                 } label: {
-                    Text(verbatim: Self.appName(bundleID)).lineLimit(1)
+                    Text(verbatim: FillAnywhereHelper.appName(bundleID)).lineLimit(1)
                 }
             }
             Button("fillAnywhere.excluded.add", systemImage: "plus") { chooseApp() }
                 .accessibilityIdentifier("fillAnywhere.excluded.add")
         } header: {
             Text("fillAnywhere.excluded.header")
-        } footer: {
-            SettingsFootnote("fillAnywhere.excluded.footer")
         }
     }
 
-    /// The app's name for a bundle id, else the id itself (an app no longer installed).
-    static func appName(_ bundleID: String) -> String {
-        if bundleID == Bundle.main.bundleIdentifier { return "OnePass" }
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return bundleID }
-        let name = FileManager.default.displayName(atPath: url.path(percentEncoded: false))
-        return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+    /// The apps answered about, the approved ones first.
+    private var webApps: [(id: String, refused: Bool)] {
+        state.webApps.approved.all.map { ($0.bundleID, false) } + state.webApps.refused.all.map { ($0.bundleID, true) }
+    }
+
+    /// The apps whose web pages are offered their logins, or not: one line per answer given in the
+    /// picker. An app joins this list there only, in front of its page.
+    private var webAppsSection: some View {
+        Section {
+            ForEach(webApps, id: \.id) { app in
+                LabeledContent {
+                    HStack(spacing: 8) {
+                        if app.refused {
+                            Text("fillAnywhere.webApps.refused").foregroundStyle(.secondary)
+                        }
+                        Button("fillAnywhere.excluded.remove", role: .destructive) { state.forgetWebApp(app.id) }
+                            .accessibilityLabel(Text("fillAnywhere.excluded.remove.label \(FillAnywhereHelper.appName(app.id))"))
+                            .accessibilityIdentifier("fillAnywhere.webApps.remove")
+                    }
+                } label: {
+                    Text(verbatim: FillAnywhereHelper.appName(app.id)).lineLimit(1)
+                }
+            }
+        } header: {
+            Text("fillAnywhere.webApps.header")
+        } footer: {
+            SettingsFootnote("fillAnywhere.webApps.footer")
+        }
     }
 
     /// An app picked in /Applications joins the list by its bundle id.
@@ -491,7 +520,6 @@ private struct HotkeyRecorder: View {
                     Text("fillAnywhere.hotkey.recording")
                 } else {
                     Text(verbatim: Self.display(keyCode: keyCode, modifiers: modifiers))
-                        .monospaced()
                 }
             }
             .accessibilityValue(Text(verbatim: Self.display(keyCode: keyCode, modifiers: modifiers)))
@@ -499,7 +527,7 @@ private struct HotkeyRecorder: View {
             if invalid {
                 Text("fillAnywhere.hotkey.invalid")
                     .font(.footnote)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.RX.Palette.negative.color)
                     .accessibilityIdentifier("fillAnywhere.hotkey.invalid")
             }
         }
@@ -508,6 +536,7 @@ private struct HotkeyRecorder: View {
 
     private func start() {
         recording = true
+        HotkeyRecording.isActive = true
         invalid = false
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             MainActor.assumeIsolated { handle(event) }
@@ -517,6 +546,7 @@ private struct HotkeyRecorder: View {
 
     private func stop() {
         recording = false
+        HotkeyRecording.isActive = false
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
     }

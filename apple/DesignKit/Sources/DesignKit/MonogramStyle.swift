@@ -49,6 +49,14 @@ public enum MonogramStyle {
         return Int(hash % 12)
     }
 
+    /// The palette entry of a tile the app colors by itself: `colorIndex`, moved off indigo (the
+    /// accent and the category artwork), purple and slate violet, which stay in the palette for the
+    /// person to choose.
+    static func tileIndex(seed: String) -> Int {
+        let index = colorIndex(seed: seed)
+        return [0: 10, 1: 2, 11: 8][index] ?? index
+    }
+
     /// The first letter or digit of the trimmed title, uppercased; else the first letter or digit
     /// of the domain; nil when neither has one.
     public static func letter(title: String, domain: String?) -> String? {

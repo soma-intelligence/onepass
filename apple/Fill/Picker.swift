@@ -5,14 +5,16 @@ import OnePassCore
 /// What the picker shows.
 enum PickerState {
     case loading
-    /// The logins to pick from; `note` says why the list is what it is (no match, URL unreadable).
-    case list([FfiFillCandidate], note: String?)
+    /// The logins to pick from. `note` says why the list is what it is (no match, URL unreadable).
+    /// `host` is the web page an app that is no browser shows: the picker asks whether to offer its
+    /// logins there (`onAnswer`).
+    case list([FfiFillCandidate], note: String?, host: String? = nil)
     /// A message, with the one button that helps.
     case message(String, action: PickerAction?)
 }
 
 enum PickerAction {
-    /// "Ouvrir OnePass": the app is not running or its bridge is down.
+    /// "Ouvrir Cléon": the app is not running or its bridge is down.
     case openApp
     /// The vault is locked: bring the app forward to unlock.
     case unlock
@@ -23,6 +25,7 @@ enum PickerAction {
 /// The account list (spec, Picker), opened by the pill or the shortcut: a search field, the
 /// candidates, and "Remember for this app" for an app target. A non-activating panel that takes
 /// the keyboard without taking the front from the app being filled, kept out of screen capture.
+/// The arrows move in the list, Return picks, Tab goes to the buttons, Escape closes.
 @MainActor
 final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate, NSWindowDelegate {
     /// The login picked and whether to remember it for the app.
@@ -30,6 +33,8 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
     /// The search text, after a short pause in typing.
     var onSearch: ((String) -> Void)?
     var onAction: ((PickerAction) -> Void)?
+    /// The answer about the web page of the app: offer its logins there, or not.
+    var onAnswer: ((Bool) -> Void)?
     /// Closed without a pick (Escape, a click elsewhere).
     var onClose: (() -> Void)?
 
@@ -39,14 +44,26 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
     private let scroll = NSScrollView()
     private let note = NSTextField(wrappingLabelWithString: "")
     private let message = NSTextField(wrappingLabelWithString: "")
-    private let actionButton = NSButton(title: "", target: nil, action: nil)
+    private let actionButton = PickerButton(title: "", target: nil, action: nil)
+    private let question = NSTextField(wrappingLabelWithString: "")
+    private let refuse = PickerButton(title: String(localized: "fill.picker.webApp.refuse"), target: nil, action: nil)
+    private let allow = PickerButton(title: String(localized: "fill.picker.webApp.allow"), target: nil, action: nil)
+    /// What stands between the search field and the list: the question, then the note.
+    private let header = NSStackView()
+    private let answers = NSStackView()
+    /// Between the header and the list, gone with the header.
+    private lazy var listGap = scroll.topAnchor.constraint(equalTo: header.bottomAnchor)
     private let spinner = NSProgressIndicator()
-    private let remember = NSButton(checkboxWithTitle: String(localized: "fill.picker.remember"), target: nil, action: nil)
+    private let remember = PickerButton(
+        checkboxWithTitle: String(localized: "fill.picker.remember"), target: nil, action: nil)
     private var rows: [FfiFillCandidate] = []
     private var action: PickerAction?
     private var searchTask: Task<Void, Never>?
+    private var spinnerTask: Task<Void, Never>?
     private var closing = false
-    private static let size = CGSize(width: 360, height: 320)
+    private static let size = CGSize(width: 360, height: 360)
+    private static let inset: CGFloat = 12
+    private static let gap: CGFloat = 8
 
     override init() {
         panel = PickerPanel(
@@ -63,18 +80,17 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         panel.delegate = self
         panel.onCancel = { [weak self] in self?.dismiss() }
+        panel.setAccessibilityLabel(String(localized: "fill.pill.choose"))
         build()
     }
 
     var isOpen: Bool { panel.isVisible }
 
     /// Opens near the field (`AXFrame`, top-left coordinates), or centred on the screen with the
-    /// mouse. `rememberShown`: an app target that is no browser (a page or a browser has no
-    /// remember, and a hidden one is off). `query` starts a search.
-    func open(near axFrame: CGRect?, rememberShown: Bool, query: String?) {
+    /// mouse. `query` starts a search.
+    func open(near axFrame: CGRect?, query: String?) {
         closing = false
-        remember.isHidden = !rememberShown
-        remember.state = rememberShown ? .on : .off
+        setRemember(shown: false, on: false)
         search.stringValue = query ?? ""
         show(.loading)
         panel.setFrame(CGRect(origin: origin(near: axFrame), size: Self.size), display: true)
@@ -83,27 +99,49 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
         panel.makeFirstResponder(search)
     }
 
+    /// The "Remember" box: for an app target that is no browser. A hidden one is off.
+    func setRemember(shown: Bool, on: Bool) {
+        remember.isHidden = !shown
+        remember.state = shown && on ? .on : .off
+    }
+
     func show(_ state: PickerState) {
+        spinnerTask?.cancel()
         spinner.stopAnimation(nil)
         spinner.isHidden = true
+        action = nil
+        var asks = false
         switch state {
         case .loading:
             rows = []
             setList(visible: false)
             message.isHidden = true
             actionButton.isHidden = true
-            spinner.isHidden = false
-            spinner.startAnimation(nil)
-        case .list(let candidates, let text):
+            // A list that comes at once shows no spinner before it.
+            spinnerTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(400))
+                guard let self, !Task.isCancelled else { return }
+                self.spinner.isHidden = false
+                self.spinner.startAnimation(nil)
+            }
+        case .list(let candidates, let text, let host):
             rows = candidates
             setList(visible: true)
+            // With nothing to list, the note is the message.
             message.isHidden = !candidates.isEmpty
-            message.stringValue = String(localized: "fill.picker.noLogin")
+            message.stringValue = text ?? String(localized: "fill.picker.noLogin")
             note.stringValue = text ?? ""
-            note.isHidden = text == nil
+            note.isHidden = text == nil || candidates.isEmpty
+            if let host {
+                asks = true
+                question.stringValue = String(localized: "fill.picker.webApp.question \(host)")
+            }
             actionButton.isHidden = true
             table.reloadData()
-            if !rows.isEmpty { table.selectRowIndexes([0], byExtendingSelection: false) }
+            if !rows.isEmpty {
+                table.selectRowIndexes([0], byExtendingSelection: false)
+                table.scrollRowToVisible(0)
+            }
         case .message(let text, let next):
             rows = []
             setList(visible: false)
@@ -112,6 +150,14 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
             action = next
             actionButton.isHidden = next == nil
             actionButton.title = next.map(Self.title(of:)) ?? ""
+        }
+        if asks, question.isHidden { announce(question.stringValue) }
+        question.isHidden = !asks
+        answers.isHidden = !asks
+        listGap.constant = asks || !note.isHidden ? Self.gap : 0
+        // A button that went away gives the keys back to the search field.
+        if panel.isVisible, (panel.firstResponder as? NSView)?.isHiddenOrHasHiddenAncestor == true {
+            panel.makeFirstResponder(search)
         }
     }
 
@@ -125,6 +171,7 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
     func close() {
         closing = true
         searchTask?.cancel()
+        spinnerTask?.cancel()
         panel.orderOut(nil)
         rows = []
         table.reloadData()
@@ -147,25 +194,23 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
     // MARK: Layout
 
     private func build() {
-        let content = NSVisualEffectView()
-        content.material = .popover
-        content.state = .active
-        content.blendingMode = .behindWindow
-        content.wantsLayer = true
-        content.layer?.cornerRadius = 12
-        content.layer?.masksToBounds = true
+        let content = FillStyle.surface(radius: FillStyle.cardRadius)
 
         search.placeholderString = String(localized: "common.search")
         search.delegate = self
+        search.controlSize = .large
         search.setAccessibilityIdentifier("fill.picker.search")
         search.sendsSearchStringImmediately = true
 
         let column = NSTableColumn(identifier: .init("login"))
         table.addTableColumn(column)
         table.headerView = nil
-        table.rowHeight = 40
-        table.style = .inset
+        table.rowHeight = 44
+        table.intercellSpacing = .zero
+        table.style = .plain
         table.backgroundColor = .clear
+        // The search field keeps the keys: the arrows and Return act on the list from there.
+        table.refusesFirstResponder = true
         table.dataSource = self
         table.setAccessibilityIdentifier("fill.picker.list")
         table.delegate = self
@@ -175,16 +220,39 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
         table.setAccessibilityLabel(String(localized: "fill.picker.listLabel"))
         scroll.documentView = table
         scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
         scroll.drawsBackground = false
 
-        note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        question.font = .preferredFont(forTextStyle: .body)
+        for (button, answer) in [(refuse, #selector(refused)), (allow, #selector(allowed))] {
+            button.target = self
+            button.action = answer
+            button.bezelStyle = .push
+            button.controlSize = .large
+        }
+        refuse.setAccessibilityIdentifier("fill.picker.webApp.refuse")
+        allow.setAccessibilityIdentifier("fill.picker.webApp.allow")
+        answers.setViews([refuse, allow], in: .trailing)
+        answers.spacing = Self.gap
+        note.font = .preferredFont(forTextStyle: .subheadline)
         note.textColor = .secondaryLabelColor
-        note.isHidden = true
+        header.orientation = .vertical
+        header.alignment = .width
+        note.setContentHuggingPriority(.init(1), for: .horizontal)
+        question.setContentHuggingPriority(.init(1), for: .horizontal)
+        header.spacing = Self.gap
+        for view in [question, answers, note] {
+            view.isHidden = true
+            header.addArrangedSubview(view)
+        }
+
         message.alignment = .center
         message.isHidden = true
         actionButton.target = self
         actionButton.action = #selector(actionChosen)
         actionButton.bezelStyle = .push
+        actionButton.controlSize = .large
+        actionButton.bezelColor = FillStyle.accent
         actionButton.keyEquivalent = "\r"
         actionButton.isHidden = true
         spinner.style = .spinning
@@ -192,22 +260,26 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
         spinner.isHidden = true
         remember.isHidden = true
 
-        let views: [NSView] = [search, note, scroll, message, actionButton, spinner, remember]
+        let views: [NSView] = [search, header, scroll, message, actionButton, spinner, remember]
         for view in views {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
+        // An empty stack has no height of its own.
+        let closedHeader = header.heightAnchor.constraint(equalToConstant: 0)
+        closedHeader.priority = .init(1)
         NSLayoutConstraint.activate([
-            search.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
-            search.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
-            search.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
-            note.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 6),
-            note.leadingAnchor.constraint(equalTo: search.leadingAnchor),
-            note.trailingAnchor.constraint(equalTo: search.trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: note.bottomAnchor, constant: 6),
-            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 4),
-            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -4),
-            scroll.bottomAnchor.constraint(equalTo: remember.topAnchor, constant: -8),
+            search.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.inset),
+            search.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Self.inset),
+            search.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Self.inset),
+            header.topAnchor.constraint(equalTo: search.bottomAnchor, constant: Self.gap),
+            header.leadingAnchor.constraint(equalTo: search.leadingAnchor, constant: 4),
+            header.trailingAnchor.constraint(equalTo: search.trailingAnchor, constant: -4),
+            closedHeader,
+            listGap,
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: remember.topAnchor, constant: -Self.gap),
             message.centerYAnchor.constraint(equalTo: scroll.centerYAnchor, constant: -16),
             message.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
             message.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
@@ -215,17 +287,19 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
             actionButton.centerXAnchor.constraint(equalTo: content.centerXAnchor),
             spinner.centerXAnchor.constraint(equalTo: scroll.centerXAnchor),
             spinner.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
-            remember.leadingAnchor.constraint(equalTo: search.leadingAnchor),
-            remember.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12),
+            remember.leadingAnchor.constraint(equalTo: search.leadingAnchor, constant: 4),
+            remember.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.inset),
         ])
         panel.contentView = content
+        panel.initialFirstResponder = search
+        // The order of Tab.
+        let stops: [NSView] = [search, refuse, allow, actionButton, remember]
+        for (view, next) in zip(stops, stops.dropFirst() + [search]) { view.nextKeyView = next }
     }
 
     private func setList(visible: Bool) {
         scroll.isHidden = !visible
-        if !visible {
-            note.isHidden = true
-        }
+        if !visible { note.isHidden = true }
     }
 
     private func origin(near axFrame: CGRect?) -> CGPoint {
@@ -236,8 +310,8 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
             let visible = screen?.visibleFrame ?? field
             // Below the field, right edges aligned; above it when there is no room below.
             var x = field.maxX - Self.size.width
-            var y = field.minY - Self.size.height - 6
-            if y < visible.minY { y = field.maxY + 6 }
+            var y = field.minY - Self.size.height - Self.gap
+            if y < visible.minY { y = field.maxY + Self.gap }
             x = min(max(x, visible.minX), visible.maxX - Self.size.width)
             y = min(max(y, visible.minY), visible.maxY - Self.size.height)
             return CGPoint(x: x, y: y)
@@ -267,6 +341,9 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
         onAction?(action)
     }
 
+    @objc private func refused() { onAnswer?(false) }
+    @objc private func allowed() { onAnswer?(true) }
+
     func controlTextDidChange(_ notification: Notification) {
         let text = search.stringValue
         searchTask?.cancel()
@@ -286,6 +363,8 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
             moveSelection(by: -1)
             return true
         case #selector(NSResponder.insertNewline(_:)):
+            // The question about the app takes no Return from here: a key pressed by habit in the
+            // search field approves nothing.
             if !rows.isEmpty, table.selectedRow >= 0 {
                 pick(row: table.selectedRow)
             } else if let action {
@@ -303,8 +382,17 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
     private func moveSelection(by delta: Int) {
         guard !rows.isEmpty else { return }
         let row = min(max(table.selectedRow + delta, 0), rows.count - 1)
+        guard row != table.selectedRow else { return }
         table.selectRowIndexes([row], byExtendingSelection: false)
         table.scrollRowToVisible(row)
+        // VoiceOver stays on the search field: it hears where the arrows went.
+        announce(LoginRow.spoken(rows[row]))
+    }
+
+    private func announce(_ text: String) {
+        NSAccessibility.post(
+            element: panel, notification: .announcementRequested,
+            userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -318,10 +406,12 @@ final class Picker: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTa
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let id = NSUserInterfaceItemIdentifier("loginRow")
         let cell = (tableView.makeView(withIdentifier: id, owner: nil) as? LoginRow) ?? LoginRow(identifier: id)
-        let candidate = rows[row]
-        let detail = [candidate.account ?? candidate.subtitle, candidate.vaultName].filter { !$0.isEmpty }
-        cell.configure(title: candidate.title, detail: ListFormatter.localizedString(byJoining: detail))
+        cell.configure(rows[row])
         return cell
+    }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        LoginRowView()
     }
 }
 
@@ -332,37 +422,101 @@ private final class PickerPanel: NSPanel {
     override func cancelOperation(_ sender: Any?) { onCancel?() }
 }
 
-/// One login: its title and, below, its identifier and vault.
+/// A button Tab reaches whatever the system's keyboard navigation setting says, pressed by Space or
+/// Return.
+private final class PickerButton: NSButton {
+    override var acceptsFirstResponder: Bool { isEnabled }
+    override var canBecomeKeyView: Bool { isEnabled && !isHiddenOrHasHiddenAncestor }
+
+    override func keyDown(with event: NSEvent) {
+        if event.charactersIgnoringModifiers == "\r" || event.charactersIgnoringModifiers == "\u{3}" {
+            performClick(nil)
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+}
+
+/// The selection of the list: the accent, light, on a shape concentric with the panel.
+private final class LoginRowView: NSTableRowView {
+    override var isEmphasized: Bool {
+        get { false }
+        set {}
+    }
+
+    override func drawSelection(in dirtyRect: NSRect) {
+        FillStyle.accentSoft.setFill()
+        NSBezierPath(
+            roundedRect: bounds.insetBy(dx: FillStyle.cardRadius - FillStyle.rowRadius, dy: 0),
+            xRadius: FillStyle.rowRadius, yRadius: FillStyle.rowRadius
+        ).fill()
+    }
+}
+
+/// One login: its tile, its title over its username, and its vault at the end.
 private final class LoginRow: NSTableCellView {
+    private let tile = NSImageView()
     private let title = NSTextField(labelWithString: "")
-    private let detail = NSTextField(labelWithString: "")
+    private let account = NSTextField(labelWithString: "")
+    private let vault = NSTextField(labelWithString: "")
+    private static let side: CGFloat = 28
 
     init(identifier: NSUserInterfaceItemIdentifier) {
         super.init(frame: .zero)
         self.identifier = identifier
-        title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .medium)
-        detail.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        detail.textColor = .secondaryLabelColor
-        for label in [title, detail] {
-            label.lineBreakMode = .byTruncatingTail
-            label.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(label)
+        title.font = .preferredFont(forTextStyle: .body)
+        for label in [account, vault] {
+            label.font = .preferredFont(forTextStyle: .subheadline)
+            label.textColor = .secondaryLabelColor
+        }
+        account.lineBreakMode = .byTruncatingMiddle
+        title.lineBreakMode = .byTruncatingTail
+        vault.lineBreakMode = .byTruncatingTail
+        vault.alignment = .right
+        // The title gives way before the vault, which tells two like logins apart.
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        account.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        vault.setContentHuggingPriority(.required, for: .horizontal)
+        let texts = NSStackView(views: [title, account])
+        texts.orientation = .vertical
+        texts.alignment = .leading
+        texts.spacing = 0
+        tile.setAccessibilityElement(false)
+        for view in [tile, texts, vault] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
         }
         NSLayoutConstraint.activate([
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-            title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
-            title.topAnchor.constraint(equalTo: topAnchor, constant: 3),
-            detail.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            detail.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
-            detail.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 1),
+            tile.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            tile.centerYAnchor.constraint(equalTo: centerYAnchor),
+            tile.widthAnchor.constraint(equalToConstant: Self.side),
+            tile.heightAnchor.constraint(equalToConstant: Self.side),
+            texts.leadingAnchor.constraint(equalTo: tile.trailingAnchor, constant: 8),
+            texts.centerYAnchor.constraint(equalTo: centerYAnchor),
+            texts.trailingAnchor.constraint(lessThanOrEqualTo: vault.leadingAnchor, constant: -12),
+            vault.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            vault.centerYAnchor.constraint(equalTo: centerYAnchor),
+            vault.widthAnchor.constraint(lessThanOrEqualToConstant: 104),
         ])
     }
 
     required init?(coder: NSCoder) { nil }
 
-    func configure(title text: String, detail subtext: String) {
-        title.stringValue = text
-        detail.stringValue = subtext
-        setAccessibilityLabel(subtext.isEmpty ? text : ListFormatter.localizedString(byJoining: [text, subtext]))
+    func configure(_ login: FfiFillCandidate) {
+        tile.image = FillStyle.tile(login, side: Self.side)
+        title.stringValue = login.title
+        let username = login.account ?? login.subtitle
+        account.stringValue = username
+        account.isHidden = username.isEmpty
+        vault.stringValue = login.vaultName
+        setAccessibilityLabel(Self.spoken(login))
+        // A long name is cut on screen: the whole of it under the mouse.
+        toolTip = Self.spoken(login)
+    }
+
+    /// The title first, then what tells two like logins apart.
+    static func spoken(_ login: FfiFillCandidate) -> String {
+        ListFormatter.localizedString(
+            byJoining: [login.title, login.account ?? login.subtitle, login.vaultName].filter { !$0.isEmpty })
     }
 }

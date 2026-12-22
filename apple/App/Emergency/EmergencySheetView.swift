@@ -1,3 +1,4 @@
+import DesignKit
 import OnePassCore
 import SwiftUI
 import VaultKit
@@ -8,7 +9,7 @@ import VaultKit
 struct EmergencySheetView: View {
     @Environment(AppModel.self) private var model
     @State private var entries: [FfiCompanionEntry]?
-    @State private var failed = false
+    @State private var failure: String?
 
     var body: some View {
         Group {
@@ -18,7 +19,7 @@ struct EmergencySheetView: View {
                         Section {
                             if entry.fields.isEmpty {
                                 Text("emergency.noField")
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(.secondaryInk)
                             }
                             ForEach(Array(entry.fields.enumerated()), id: \.offset) { _, field in
                                 EmergencyFieldRow(field: field)
@@ -31,7 +32,13 @@ struct EmergencySheetView: View {
                 #if os(iOS)
                 .listStyle(.insetGrouped)
                 #endif
-            } else if entries != nil || failed {
+            } else if let failure {
+                ContentUnavailableView {
+                    Label("emergency.failed.title", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(verbatim: failure)
+                }
+            } else if entries != nil {
                 ContentUnavailableView {
                     Label("emergency.empty.title", systemImage: "cross.case")
                 } description: {
@@ -49,9 +56,11 @@ struct EmergencySheetView: View {
     private func load() async {
         do {
             entries = try await model.session.emergencySheet()
+            failure = nil
         } catch {
-            failed = true
-            entries = []
+            guard !Task.isCancelled else { return }
+            entries = nil
+            failure = VaultError(error).localizedMessage
         }
     }
 }
@@ -69,11 +78,11 @@ private struct EmergencyFieldRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(verbatim: field.label)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryInk)
                 if concealed && !revealed {
                     Text(verbatim: String(repeating: "•", count: 8))
                         .accessibilityLabel(Text("emergency.hidden"))
@@ -83,18 +92,34 @@ private struct EmergencyFieldRow: View {
                         .monospaced(concealed)
                 }
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: Theme.Space.s)
             if concealed {
-                Button(revealed ? "emergency.hide" : "emergency.reveal",
-                       systemImage: revealed ? "eye.slash" : "eye") { revealed.toggle() }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
+                RowIconButton(
+                    title: revealed ? "emergency.hide" : "emergency.reveal",
+                    symbol: revealed ? "eye.slash" : "eye") { revealed.toggle() }
             }
-            Button("emergency.copy", systemImage: "doc.on.doc") {
+            RowIconButton(title: "emergency.copy", symbol: "doc.on.doc") {
                 model.session.copy(field.value, concealed: concealed)
             }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
         }
+    }
+}
+
+/// An icon alone at the end of a row, with a full touch target.
+private struct RowIconButton: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let action: () -> Void
+
+    private static let side: CGFloat = Platform.isMac ? 28 : 44
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .frame(minWidth: Self.side, minHeight: Self.side)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
     }
 }

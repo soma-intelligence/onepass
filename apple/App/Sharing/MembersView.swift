@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -9,6 +10,7 @@ struct MembersView: View {
 
     @State private var adding = false
     @State private var removing: FfiMember?
+    @State private var leaving = false
     @State private var errorMessage: String?
     @State private var notConfirmed: [String] = []
 
@@ -29,7 +31,7 @@ struct MembersView: View {
                         Button {
                             adding = true
                         } label: {
-                            HStack(spacing: 8) {
+                            HStack(spacing: Theme.Space.s) {
                                 Label("sharing.vault.addMember", systemImage: "person.badge.plus")
                                 ProBadge(.sharing)
                             }
@@ -45,10 +47,20 @@ struct MembersView: View {
                         Button("sharing.vault.stop") { act { _ = try await model.session.stopSharing(vaultID) } }
                     }
                     if !vault.owner {
-                        Button("sharing.vault.leave", role: .destructive) {
-                            act { try await model.session.leaveSharedVault(vaultID) }
-                        }
-                        .accessibilityIdentifier("sharing.vault.leave")
+                        // Leaving erases the vault here and only a manager can let the person back in.
+                        Button("sharing.vault.leave", role: .destructive) { leaving = true }
+                            .accessibilityIdentifier("sharing.vault.leave")
+                            .confirmationDialog(
+                                "sharing.vault.leave.title \(vault.name)", isPresented: $leaving, titleVisibility: .visible
+                            ) {
+                                Button("sharing.vault.leave", role: .destructive) {
+                                    act { try await model.session.leaveSharedVault(vaultID) }
+                                }
+                                .accessibilityIdentifier("sharing.vault.leaveConfirm")
+                                Button("common.cancel", role: .cancel) {}
+                            } message: {
+                                Text("sharing.vault.leave.message")
+                            }
                     }
                 }
                 SharingErrorSection(message: errorMessage)
@@ -65,16 +77,15 @@ struct MembersView: View {
 
     @ViewBuilder private func row(_ member: FfiMember) -> some View {
         let me = vault?.members.first?.accountId == member.accountId && member.nameLocal.isEmpty
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: Theme.Space.s) {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(member.nameLocal.isEmpty ? String(localized: "sharing.member.you") : member.nameLocal)
-                HStack(spacing: 6) {
-                    Text(member.role.title)
-                    if member.owner { Text("sharing.member.owner") }
+                Text(member.owner ? "sharing.member.owner" : member.role.title)
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryInk)
+                if member.keysChanged {
+                    StateNote(Text("sharing.member.keysChanged"), tone: .warning).font(.footnote)
                 }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                if member.keysChanged { Text("sharing.member.keysChanged").font(.footnote).foregroundStyle(.orange) }
             }
             Spacer(minLength: 0)
             if member.level == .link, !member.nameLocal.isEmpty { UnverifiedBadge() }
@@ -93,6 +104,8 @@ struct MembersView: View {
                         .accessibilityIdentifier("sharing.member.remove")
                 } label: {
                     Image(systemName: "ellipsis.circle")
+                        .frame(minWidth: Platform.isMac ? 28 : 44, minHeight: Platform.isMac ? 28 : 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("sharing.member.menu.\(member.nameLocal)")
             }
@@ -103,7 +116,7 @@ struct MembersView: View {
     /// Spec 13.8 and the quota of the zone (review focus 4): the zone round's refusals.
     @ViewBuilder private func refusals(_ vault: FfiSharedVault) -> some View {
         if vault.identityPending {
-            Section { Label("sharing.vault.identityPending", systemImage: "hourglass").foregroundStyle(.secondary) }
+            Section { StateNote(Text("sharing.vault.identityPending"), tone: .warning) }
         }
     }
 

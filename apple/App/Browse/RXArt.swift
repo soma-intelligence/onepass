@@ -4,60 +4,71 @@ import SwiftUI
 /// The hero art of each RX screen: one asset name per screen, so swapping a picture is one line.
 enum RXHero {
     static let home = "rx-hero-home"
-    static let watchtower = "rx-hero-watch"
-    static let settings = "rx-hero-settings"
     static let item = "rx-hero-item"
 }
 
-/// A soft backdrop at the top of an RX page (Watchtower, an item, the profile): the screen's art
-/// fading into the page colour, lighter in the light appearance so dark text keeps its contrast.
-/// It moves with the page (`scroll` is how far the page has scrolled) and stretches down when the
-/// page is pulled past its top, so the content never slides over a still picture.
-struct RXBackdrop: View {
-    let name: String
-    var height: CGFloat = 360
-    var lightOpacity: Double = 0.45
-    var darkOpacity: Double = 0.8
-    var scroll: CGFloat = 0
-    @Environment(\.colorScheme) private var colorScheme
+#if os(iOS) || os(macOS)
+/// Fade the landscape into the page before it can compete with the rows.
+struct AlpineBackdrop: View {
+    let wallpaper: RXWallpaper.Resolved
+    let height: CGFloat
+    var surface = Theme.RX.Palette.pageBackground.color
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Theme.RX.Palette.pageBackground.color
-            Image(name)
-                .resizable()
-                .scaledToFill()
-                .frame(height: height + max(0, -scroll))
-                .frame(maxWidth: .infinity)
+        if !reduceTransparency, contrast != .increased {
+            let matching = wallpaper.isLight == (scheme == .light)
+            let ridgeOffset: CGFloat = wallpaper.flows ? 0 : 0.16
+            Color.clear
+                .frame(height: height)
+                .overlay {
+                    wallpaper.image
+                        .resizable()
+                        .scaledToFill()
+                        .saturation(wallpaper.flows ? 0.72 : 0.22)
+                        // A portrait photo center-cropped to a wide pane loses the sky.
+                        // Bring back the upper ridge without exposing an image edge.
+                        .visualEffect { [height] image, proxy in
+                            image.offset(y: max(0, proxy.size.height - height) * ridgeOffset)
+                        }
+                }
                 .clipped()
-                .mask(LinearGradient(colors: [.black, .black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom))
-                .opacity(colorScheme == .dark ? darkOpacity : lightOpacity)
-                .offset(y: -max(0, scroll))
+                .overlay {
+                    LinearGradient(stops: [
+                        .init(color: surface, location: 0),
+                        .init(color: surface.opacity(matching ? 0.64 : 0.87), location: 0.20),
+                        .init(color: surface.opacity(matching ? 0.50 : 0.75), location: 0.50),
+                        .init(color: surface, location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
     }
 }
+#endif
 
-/// Puts an `RXBackdrop` behind a scroll view and keeps it moving with the scroll. The offset
-/// lives here, so a scroll only redraws the backdrop, never the page.
-struct RXScrollingBackdrop: ViewModifier {
-    let name: String
-    var height: CGFloat = 360
-    var lightOpacity: Double = 0.45
-    var darkOpacity: Double = 0.8
-    let active: Bool
-    @State private var scroll: CGFloat = 0
+/// The one-accent look: indigo marks the main action and the active state, everything else is ink.
+enum RXInk {
+    /// The disc behind a white glyph (a stat tile, a finding, initials): graphite, the same tone in
+    /// light and dark so the glyph always reads (5.3:1).
+    static let disc = Theme.RX.Palette.textSecondary.light.color
+}
 
-    func body(content: Content) -> some View {
-        content
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, new in
-                if active { scroll = new }
-            }
-            .background(alignment: .top) {
-                if active {
-                    RXBackdrop(name: name, height: height, lightOpacity: lightOpacity, darkOpacity: darkOpacity, scroll: scroll)
-                }
-            }
+extension ShapeStyle where Self == Color {
+    /// Text under a title: 4.7:1 on the grouped page, where the system's `.secondary` is 3.1:1.
+    static var secondaryInk: Color { Theme.RX.Palette.textSecondary.color }
+    /// The accent for text and glyphs: the fill's indigo is 2.9:1 on a dark card, this one 7:1.
+    static var accentInk: Color { Theme.RX.Palette.accentText.color }
+}
+
+extension View {
+    /// The plain grouped background of every RX page but the Home, whose wallpaper is the person's.
+    func rxPlainPage(_ active: Bool = true) -> some View {
+        background {
+            if active { Theme.RX.Palette.pageBackground.color.ignoresSafeArea() }
+        }
     }
 }

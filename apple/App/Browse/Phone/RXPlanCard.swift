@@ -4,108 +4,164 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// "Ton plan" on Accueil: the plan built during the onboarding (v2), three steps at a time with a
-/// small ring of what is done. Ticking a step strikes it out and rolls the ring; the card leaves
-/// once every step is done.
+/// "Étapes" on Accueil: the plan built during the onboarding (v2), three steps at a time. A tap on a
+/// step opens where it is done; it is checked once it is really done, or by hand with the circle
+/// before it. The card leaves once every step is done.
 struct RXPlanCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.pushPhoneRoute) private var push
     @State private var plan: OnboardingPlan? = OnboardingPlanStore.plan()
+    @State private var answers: OnboardingAnswers? = OnboardingPlanStore.answers()
     @State private var tick = 0
+    @State private var expanded = false
+    /// Items in the vault when the import sheet opened from here.
+    @State private var countBeforeImport: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private typealias RX = Theme.RX
 
     var body: some View {
-        if let plan, plan.done.count < plan.steps.count {
+        if let plan, !plan.nextSteps.isEmpty {
             RXCard {
-                HStack(alignment: .center) {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
                     RXCardHeader(Text("onboarding.v2.plan.card"))
-                    Spacer(minLength: 0)
-                    ring(plan)
+                    Text("onboarding.v2.plan.progress \(plan.done.count) \(plan.steps.count)")
+                        .rxFont(.callout)
+                        .monospacedDigit()
+                        .foregroundStyle(RX.Palette.textSecondary.color)
                         .padding(.trailing, RX.Space.l)
                 }
-                ForEach(Array(plan.steps.prefix(3))) { step in
+                ForEach(expanded ? plan.steps : plan.nextSteps) { step in
                     row(step, done: plan.done.contains(step.id))
+                }
+                if expanded || plan.steps.count > plan.nextSteps.count {
+                    Button {
+                        withAnimation(Motion.layout(reduceMotion: reduceMotion)) { expanded.toggle() }
+                    } label: {
+                        Text(expanded ? "rx.plan.showLess" : "rx.home.seeAll")
+                            .rxFont(.calloutMedium)
+                            .foregroundStyle(RX.Palette.accentText.color)
+                            .padding(.horizontal, RX.Space.l)
+                            .frame(maxWidth: .infinity, minHeight: RX.Metrics.minTapTarget, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .rxPress()
+                    .accessibilityIdentifier("rx.home.plan.expand")
                 }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("rx.home.plan")
             .sensoryFeedback(.success, trigger: tick)
-            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            .transition(.opacity)
+            .onChange(of: finished(in: plan), initial: true) { _, finished in
+                for id in finished { mark(id, done: true) }
+            }
+            .onChange(of: model.showImport) { _, shown in
+                if !shown { importClosed() }
+            }
         }
     }
 
-    private func ring(_ plan: OnboardingPlan) -> some View {
-        let total = plan.steps.count
-        let done = plan.done.count
-        return ZStack {
-            Circle().stroke(Color.primary.opacity(0.08), lineWidth: 4)
-            Circle()
-                .trim(from: 0, to: total > 0 ? CGFloat(done) / CGFloat(total) : 0)
-                .stroke(RX.Palette.positive.color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .animation(.spring(duration: 0.45, bounce: 0.3), value: done)
-            Text(verbatim: "\(done)/\(total)")
-                .font(.system(size: 11, weight: .bold))
-                .monospacedDigit()
-                .contentTransition(.numericText(value: Double(done)))
+    // MARK: What is really done
+
+    private var itemCount: Int { model.session.summaries.filter { $0.trashedAt == nil }.count }
+
+    /// The steps the app can check by itself: AutoFill is on, a first login is there, Watchtower
+    /// finds nothing left of that kind.
+    private func finished(in plan: OnboardingPlan) -> Set<String> {
+        var kinds: [OnboardingPlan.Kind] = []
+        if model.autofillEnabled == true { kinds.append(.autofill) }
+        if answers?.startsByHand == true, itemCount > 0 { kinds.append(.importItems) }
+        // Only a complete report says that nothing is left.
+        switch RXScoreStatus.of(model.watchtower) {
+        case .score, .alert, .improve:
+            if let report = model.watchtower.report, report.itemsAnalyzed > 0 {
+                let left = OnboardingFindings(report: report)
+                if left.leaks == 0 { kinds.append(.leaks) }
+                if left.reused == 0 { kinds.append(.reused) }
+                if left.weak == 0 { kinds.append(.weak) }
+                if left.twoFactor == 0 { kinds.append(.twoFactor) }
+            }
+        default: break
         }
-        .frame(width: 34, height: 34)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("onboarding.v2.plan.progress \(done) \(total)"))
+        return Set(kinds.map(\.rawValue)).intersection(plan.steps.map(\.id))
     }
+
+    private func importClosed() {
+        guard let before = countBeforeImport else { return }
+        countBeforeImport = nil
+        if itemCount > before { mark(OnboardingPlan.Kind.importItems.rawValue, done: true) }
+    }
+
+    /// Where the step is done.
+    private func open(_ step: OnboardingPlan.Step) {
+        switch step.kind {
+        case .importItems where answers?.startsByHand == true: model.showNewItemPicker = true
+        case .importItems:
+            countBeforeImport = itemCount
+            model.showImport = true
+        case .autofill: Task { await model.requestAutoFillActivation() }
+        case .leaks, .reused, .weak, .twoFactor: push(.watchtowerPage)
+        case .mac: model.showDeviceSetup = true
+        case .watch: openSettings(.devices)
+        case .family: openSettings(.family)
+        case .couple: openSettings(.vaults)
+        case .team: openSettings(.organisation)
+        case .travel: openSettings(.travel)
+        }
+    }
+
+    private func openSettings(_ page: SettingsPage) {
+        model.settingsPageRequest = page
+        model.showSettings = true
+    }
+
+    // MARK: Pieces
 
     private func row(_ step: OnboardingPlan.Step, done: Bool) -> some View {
-        Button {
-            toggle(step)
-        } label: {
-            HStack(spacing: RX.Space.m) {
-                PersonalTile(symbol: PlanStepText.symbol(step.kind), color: PlanStepText.color(step.kind), size: 30)
-                PlanStepText.label(step)
-                    .rxFont(.body)
-                    .foregroundStyle(done ? RX.Palette.textTertiary.color : RX.Palette.textPrimary.color)
-                    .strikethrough(done)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                PersonalDone(on: done)
+        let text = PlanStepText(step: step, answers: answers)
+        return HStack(spacing: 0) {
+            Button {
+                mark(step.id, done: !done)
+            } label: {
+                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(done ? RX.Palette.accentText.color : RX.Palette.textSecondary.color)
+                    .frame(minWidth: RX.Metrics.minTapTarget, minHeight: RX.Metrics.minTapTarget)
+                    .contentShape(Rectangle())
             }
-            .padding(.horizontal, RX.Space.l)
-            .frame(minHeight: RX.Metrics.minTapTarget + 6)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .padding(.horizontal, RX.Space.xs)
+            .accessibilityLabel(Text("rx.plan.markDone \(text.string)"))
+            .accessibilityAddTraits(done ? .isSelected : [])
+            .accessibilityIdentifier("rx.home.plan.\(step.id).done")
+            Button { open(step) } label: {
+                text.label
+                    .rxFont(.body)
+                    .foregroundStyle(done ? RX.Palette.textSecondary.color : RX.Palette.textPrimary.color)
+                    .strikethrough(done)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: RX.Metrics.minTapTarget, alignment: .leading)
+                    .padding(.vertical, RX.Space.xs)
+                    .padding(.trailing, RX.Space.l)
+                    .contentShape(Rectangle())
+            }
+            .rxPress()
+            .accessibilityIdentifier("rx.home.plan.\(step.id)")
         }
-        .buttonStyle(.plain)
-        .rxPress()
-        .accessibilityAddTraits(done ? .isSelected : [])
-        .accessibilityIdentifier("rx.home.plan.\(step.id)")
     }
 
-    private func toggle(_ step: OnboardingPlan.Step) {
-        guard var current = plan else { return }
-        if current.done.contains(step.id) {
-            current.done.remove(step.id)
-        } else {
-            current.done.insert(step.id)
+    private func mark(_ id: String, done: Bool) {
+        guard var current = plan, current.done.contains(id) != done else { return }
+        if done {
+            current.done.insert(id)
             tick &+= 1
+        } else {
+            current.done.remove(id)
         }
         OnboardingPlanStore.update(current)
         PlanGlance.publish(current)
-        withAnimation(.spring(duration: 0.45, bounce: 0.3)) { plan = current }
-    }
-}
-
-/// The plan card's check: an outline, then green with a check that springs in.
-private struct PersonalDone: View {
-    let on: Bool
-
-    var body: some View {
-        ZStack {
-            Circle().strokeBorder(Color.secondary.opacity(on ? 0 : 0.45), lineWidth: 2)
-            Circle().fill(Theme.RX.Palette.positive.color).opacity(on ? 1 : 0)
-            Image(systemName: "checkmark")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(.white)
-                .scaleEffect(on ? 1 : 0.01)
-        }
-        .frame(width: 24, height: 24)
-        .animation(.spring(duration: 0.45, bounce: 0.3), value: on)
-        .accessibilityHidden(true)
+        withAnimation(Motion.layout(reduceMotion: reduceMotion)) { plan = current }
     }
 }
 #endif

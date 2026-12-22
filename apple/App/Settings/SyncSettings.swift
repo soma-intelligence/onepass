@@ -89,7 +89,7 @@ struct SyncSettings: View {
                         guard model.unlock(.cleonServerSync) else { return }
                         migrating = true
                     } label: {
-                        HStack(spacing: 8) {
+                        HStack(spacing: Theme.Space.s) {
                             Text("settings.sync.migrate.button")
                             ProBadge(.cleonServerSync)
                         }
@@ -102,14 +102,10 @@ struct SyncSettings: View {
                     NavigationLink {
                         IgnoredDeletionsView()
                     } label: {
-                        Label {
-                            if model.ignoredDeletionCount == 1 {
-                                Text("settings.n1DeletionFromIcloud")
-                            } else {
-                                Text("settings.deletionsFromIcloudRefused \(model.ignoredDeletionCount)")
-                            }
-                        } icon: {
-                            Image(systemName: "hand.raised.fill")
+                        if model.ignoredDeletionCount == 1 {
+                            Text("settings.n1DeletionFromIcloud")
+                        } else {
+                            Text("settings.deletionsFromIcloudRefused \(model.ignoredDeletionCount)")
                         }
                     }
                     .accessibilityIdentifier("settings.ignoredDeletions")
@@ -134,33 +130,30 @@ struct SyncSettings: View {
     @ViewBuilder private var statusRow: some View {
         switch line {
         case .disabled:
-            Label("settings.syncOffLocalBuild", systemImage: "icloud.slash")
-                .foregroundStyle(.secondary)
+            Text("settings.syncOffLocalBuild").foregroundStyle(.secondary)
         case .offline:
-            Label("settings.offline", systemImage: "wifi.slash").foregroundStyle(.orange)
+            StateNote(Text("settings.offline"), tone: .warning)
         case .refused(let kind):
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Label("Données refusées", systemImage: "xmark.shield.fill").foregroundStyle(.red)
+                StateNote(Text("Données refusées"))
                 Text(VaultError.integrityLabel(kind)).font(.footnote).foregroundStyle(.secondary)
             }
         case .error(let message):
-            Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            StateNote(Text(message))
         case .accountChanged:
-            Label("app.icloudAccountChanged", systemImage: "person.crop.circle.badge.exclamationmark")
-                .foregroundStyle(.orange)
+            StateNote(Text("app.icloudAccountChanged"), tone: .warning)
         case .syncing:
-            Label("settings.syncing", systemImage: "arrow.triangle.2.circlepath")
+            Text("settings.syncing")
         case .waiting(let text):
-            Label(text, systemImage: "icloud.and.arrow.up")
-                .foregroundStyle(.secondary)
+            Text(text).foregroundStyle(.secondary)
         case .idle(let last):
             if let last {
                 // Re-evaluated every 30 seconds so "il y a 1 minute" moves on.
                 TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Label(Self.agoText(since: last, now: context.date), systemImage: "checkmark.icloud")
+                    Text(Self.agoText(since: last, now: context.date))
                 }
             } else {
-                Label("settings.waitingForFirstSync", systemImage: "icloud")
+                Text("settings.waitingForFirstSync")
             }
         }
     }

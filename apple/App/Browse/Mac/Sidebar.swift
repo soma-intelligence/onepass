@@ -119,20 +119,16 @@ struct Sidebar: View {
                     Color.black.opacity(0.001)
                         .ignoresSafeArea()
                         .onTapGesture { accountMenuOpen = false }
-                    AccountMenuPanel(
-                        newVault: { accountMenuOpen = false; creatingVault = true },
-                        close: { accountMenuOpen = false }
-                    )
+                    AccountMenuPanel(close: { accountMenuOpen = false })
                     .padding(.top, accountRowBottom - 2)
                     .padding(.horizontal, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .transition(.asymmetric(
-                        insertion: .scale(scale: 0.96, anchor: .top).combined(with: .opacity),
-                        removal: .opacity))
+                    // No scale: it leaves the panel's scroll view a few points down.
+                    .transition(.opacity)
                 }
             }
         }
-        .animation(.spring(duration: 0.28, bounce: 0.15), value: accountMenuOpen)
+        .animation(.spring(duration: Motion.controlDuration, bounce: 0), value: accountMenuOpen)
         #if DEBUG
         // Screenshots: `-OnePassDemoAccountPanel YES` opens the panel once the window is there, as
         // on the iPhone.
@@ -158,25 +154,25 @@ struct Sidebar: View {
                 #if os(macOS)
                 // The RX look's Accueil (Penpot "Mac · Home"), first while the switch is on.
                 if rxDesign || model.page == .home {
-                    pageRow("rx.mac.home", symbol: "house.fill", color: Theme.accent, page: .home, id: "sidebar.home")
+                    pageRow("rx.mac.home", symbol: "house.fill", page: .home, id: "sidebar.home")
                 }
                 #endif
-                row("Tous les éléments", symbol: "square.grid.2x2.fill", color: Theme.accent, count: counts.all,
+                row("Tous les éléments", symbol: "square.grid.2x2.fill", count: counts.all,
                     filter: .all, id: "library.all")
-                row("Favoris", symbol: "star.fill", color: Self.favoritesColor, count: counts.favorites,
+                row("Favoris", symbol: "star.fill", count: counts.favorites,
                     filter: .favorites, id: "library.favorites")
-                row("Passkeys", symbol: "person.badge.key.fill", color: Self.passkeysColor, count: counts.passkeys,
+                row("Passkeys", symbol: "person.badge.key.fill", count: counts.passkeys,
                     filter: .passkeys, id: "library.passkeys")
-                pageRow("Watchtower", symbol: "shield.lefthalf.filled", color: Self.watchtowerColor, page: .watchtower,
+                pageRow("Watchtower", symbol: "shield.lefthalf.filled", page: .watchtower,
                     id: "sidebar.watchtower")
                 // Under Watchtower while there is something to review (the open page keeps its row).
                 if !duplicates.groups.isEmpty || model.page == .duplicates {
-                    pageRow("duplicates.title", symbol: "square.on.square", color: .orange, page: .duplicates,
+                    pageRow("duplicates.title", symbol: "square.on.square", page: .duplicates,
                         id: "sidebar.duplicates", badge: duplicates.groups.count)
                 }
-                pageRow("crypto.title", symbol: "bitcoinsign.circle", color: CoinIcon.color("bitcoin"), page: .crypto,
+                pageRow("crypto.title", symbol: "bitcoinsign.circle", page: .crypto,
                     id: "sidebar.crypto")
-                pageRow("Développeur", symbol: "chevron.left.forwardslash.chevron.right", color: Self.developerColor,
+                pageRow("Développeur", symbol: "chevron.left.forwardslash.chevron.right",
                     page: .developer, id: "sidebar.developer")
                 // No count: it depends on where the user is, asked only once the row is opened.
                 Label {
@@ -195,9 +191,9 @@ struct Sidebar: View {
             #endif
             tagsSection(counts)
             Section {
-                row("Archive", symbol: "archivebox.fill", color: Self.binColor, count: counts.archive,
+                row("Archive", symbol: "archivebox.fill", count: counts.archive,
                     filter: .archive, id: "library.archive")
-                row("Supprimés récemment", symbol: "trash.fill", color: Self.binColor, count: counts.trash,
+                row("Supprimés récemment", symbol: "trash.fill", count: counts.trash,
                     filter: .trash, id: "library.trash")
             }
         }
@@ -215,77 +211,14 @@ struct Sidebar: View {
                 Divider()
                 #endif
                 if model.travel.showsCard {
-                    TravelSuggestionCard(compact: true)
-                        .padding(Theme.Space.m)
-                        .background(.thickMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.08))
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                    TravelSuggestionCard(compact: true).modifier(SidebarFooterCard())
                 }
                 if model.showsAutoFillTip {
-                    #if os(macOS)
-                    // A thick material, not clear glass: rows scrolling under the card must not read
-                    // through it.
-                    AutoFillTipCard(compact: true)
-                        .padding(.horizontal, Theme.Space.m)
-                        .padding(.vertical, Theme.Space.s)
-                        .background(.thickMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.08))
-                        }
-                        .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, Theme.Space.xs)
-                    #else
-                    AutoFillTipCard()
-                        .padding(Theme.Space.m)
-                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
-                        .padding(.horizontal, 10)
-                        .padding(.top, 10)
-                    #endif
+                    AutoFillTipCard(compact: Platform.isMac).modifier(SidebarFooterCard())
                 }
-                #if os(macOS)
-                ProOfferCard {
-                    $0.padding(Theme.Space.m)
-                        .background(.thickMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.08))
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, Theme.Space.xs)
-                }
-                #else
-                ProOfferCard {
-                    $0.padding(Theme.Space.m)
-                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
-                        .padding(.horizontal, 10)
-                        .padding(.top, 10)
-                }
-                #endif
+                ProOfferCard { $0.modifier(SidebarFooterCard()) }
                 if model.showsSafariSetupCard {
-                    #if os(macOS)
-                    SafariSetupCard()
-                        .padding(Theme.Space.m)
-                        .background(.thickMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.08))
-                        }
-                        .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, Theme.Space.xs)
-                    #else
-                    SafariSetupCard()
-                        .padding(Theme.Space.m)
-                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
-                        .padding(.horizontal, 10)
-                        .padding(.top, 10)
-                    #endif
+                    SafariSetupCard().modifier(SidebarFooterCard())
                 }
                 if case .accountChanged = model.syncStatus {
                     AccountChangedCard(compact: true).padding(10)
@@ -318,16 +251,10 @@ struct Sidebar: View {
             }
         }
         #if os(iOS) || os(visionOS)
-        .navigationTitle("Cleon")
+        // swiftlint:disable:next db_unlocalized_string - app name, the same in every language
+        .navigationTitle(Text(verbatim: "Cléon"))
         #endif
     }
-
-    static let watchtowerColor = Color(red: 0xE1 / 255, green: 0x4D / 255, blue: 0x3C / 255)
-    /// Graphite, like Terminal: the accent stays for "Tous les éléments".
-    static let developerColor = Color(red: 0x63 / 255, green: 0x63 / 255, blue: 0x66 / 255)
-    static let passkeysColor = Color.purple
-    static let favoritesColor = Color(red: 0xF5 / 255, green: 0xA6 / 255, blue: 0x23 / 255)
-    static let binColor = Color(red: 0x8E / 255, green: 0x8E / 255, blue: 0x93 / 255)
 
     // MARK: - Sections
 
@@ -442,12 +369,12 @@ struct Sidebar: View {
     }
 
     private func row(
-        _ title: LocalizedStringKey, symbol: String, color: Color, count: Int, filter: ItemFilter, id: String
+        _ title: LocalizedStringKey, symbol: String, count: Int, filter: ItemFilter, id: String
     ) -> some View {
         Label {
             Text(title)
         } icon: {
-            SymbolTile(symbol: symbol, color: color, size: SymbolTile.sidebarSize)
+            SymbolTile(symbol: symbol, size: SymbolTile.sidebarSize)
         }
             .badge(count)
             .tag(Destination.filter(filter))
@@ -455,12 +382,12 @@ struct Sidebar: View {
     }
 
     private func pageRow(
-        _ title: LocalizedStringKey, symbol: String, color: Color, page: BrowsePage, id: String, badge: Int = 0
+        _ title: LocalizedStringKey, symbol: String, page: BrowsePage, id: String, badge: Int = 0
     ) -> some View {
         Label {
             Text(title)
         } icon: {
-            SymbolTile(symbol: symbol, color: color, size: SymbolTile.sidebarSize)
+            SymbolTile(symbol: symbol, size: SymbolTile.sidebarSize)
         }
         .visionHoverEffect()
         // The badge goes before the tag, as on the counted rows: put after it, the row lost its
@@ -486,13 +413,6 @@ struct AccountHeader: View {
 
     private var name: String {
         model.settings.displayName.isEmpty ? String(localized: "app.myAccount") : model.settings.displayName
-    }
-
-    private var modeLabel: String {
-        switch model.settings.deviceMode {
-        case .personal: String(localized: "Appareil personnel")
-        case .shared: String(localized: "Appareil partagé")
-        }
     }
 
     var body: some View {
@@ -527,7 +447,7 @@ struct AccountHeader: View {
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .rotationEffect(.degrees(open ? 180 : 0))
-                .animation(.spring(duration: 0.3, bounce: 0.2), value: open)
+                .animation(.spring(duration: Motion.controlDuration, bounce: 0), value: open)
         }
         .padding(5)
         .padding(.trailing, 7)
@@ -566,7 +486,7 @@ struct AccountHeader: View {
                 .keyboardShortcut(",", modifiers: .command)
                 .accessibilityIdentifier("account.settings")
             } header: {
-                Text(verbatim: "\(name) · \(modeLabel)")
+                Text(verbatim: name)
             }
             Section {
                 Button("Verrouiller", systemImage: "lock.fill", role: .destructive) { model.perform(.lock) }
@@ -611,30 +531,23 @@ struct AccountHeader: View {
 }
 
 #if os(macOS)
-/// The account panel (Mac): the iPhone's account panel (who is signed in and on which kind of
-/// device, Ajouter un compte, Réglages, Nouveau coffre, Importer, Configurer un appareil, then
-/// Verrouiller apart in red), with the menu bar shortcuts on the right. Glass card under the
-/// account row, Escape closes it.
+/// The account panel (Mac): the iPhone's account panel (who is signed in, Ajouter un compte,
+/// Réglages, Configurer un appareil, then Verrouiller apart), with the menu bar shortcuts on the
+/// right. Glass card under the account row, Escape closes it.
 struct AccountMenuPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openSettings) private var openSettings
-    let newVault: () -> Void
     let close: () -> Void
 
     var body: some View {
         AccountPanel { action in
             switch action {
-            case .newVault:
-                newVault()
             case .settings:
                 close()
                 if !model.openSettingsInWindow() { openSettings() }
             case .profile:
                 close()
                 model.perform(.page(.profile))
-            case .importItems:
-                close()
-                model.showImport = true
             case .setUpDevice:
                 close()
                 model.showDeviceSetup = true
@@ -677,7 +590,7 @@ struct AccountAvatar: View {
                     .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(tint.gradient)
+                    .background(tint)
             }
         }
         .frame(width: size, height: size)
@@ -696,7 +609,7 @@ struct TagMark: View {
     var body: some View {
         UnevenRoundedRectangle(topLeadingRadius: size * 0.18, bottomLeadingRadius: size * 0.5,
                 bottomTrailingRadius: size * 0.5, topTrailingRadius: size * 0.5, style: .continuous)
-            .fill(color.gradient)
+            .fill(color)
             .frame(width: size, height: size)
             .mask {
                 Rectangle()
@@ -717,17 +630,18 @@ struct SectionFoldHeader: View {
     let title: LocalizedStringKey
     @Binding var expanded: Bool
     let id: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
-            withAnimation(.spring(duration: 0.3, bounce: 0)) { expanded.toggle() }
+            withAnimation(Motion.layout(reduceMotion: reduceMotion)) { expanded.toggle() }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .bold))
                     .rotationEffect(.degrees(expanded ? 90 : 0))
                     .frame(width: 12)
-                Text(title).textCase(.uppercase)
+                Text(title)
             }
             .contentShape(.rect)
         }
@@ -737,33 +651,27 @@ struct SectionFoldHeader: View {
     }
 }
 
-/// The house tile, as in System Settings: a squircle in a soft gradient of its color with a white
-/// filled symbol and a hairline highlight. Every sidebar row wears one, so the column reads as one set.
+/// The symbol of a row, bare and monochrome, in a square slot so that titles line up with the rows
+/// that show category artwork. `color` is not drawn (docs/design-rules.md, 5.1).
 struct SymbolTile: View {
     let symbol: String
-    let color: Color
+    var color: Color = .secondary
     var size: CGFloat = 18
 
     /// Sidebar rows (Mac and iPad).
     static let sidebarSize: CGFloat = 20
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-        shape
-            .fill(color.gradient)
-            .overlay { shape.strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.66, weight: .medium))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(.secondary)
             .frame(width: size, height: size)
-            .overlay {
-                Image(systemName: symbol)
-                    .font(.system(size: size * 0.52, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.12), radius: 0.5, y: 0.5)
-            }
             .accessibilityHidden(true)
     }
 }
 
-/// Small category tile of the sidebar (color of the type, white symbol).
+/// The artwork of a type, the same as its items' icon.
 struct CategoryTile: View {
     let category: ItemCategory
     var size: CGFloat = 18
@@ -878,6 +786,18 @@ struct SettingsButton: View {
     }
 }
 
+/// A card above the sidebar's bottom edge. Opaque: rows scrolling under it must not read through.
+private struct SidebarFooterCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(Theme.Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: .rect(cornerRadius: Theme.RX.Radius.chip, style: .continuous))
+            .padding(.horizontal, Theme.Space.s)
+            .padding(.bottom, Theme.Space.s)
+    }
+}
+
 /// Opaque backing of the sidebar footer: the bar material on iPhone and iPad; on Mac, where the
 /// bar material stays translucent in a sidebar, the window background color.
 private struct SidebarFooterBackground: View {
@@ -907,8 +827,6 @@ struct SettingsRow: View {
 }
 
 #if os(macOS)
-/// Reads how much of the window the title bar and the toolbar cover (`contentLayoutRect`). Also used
-/// by the guest session's sidebar (`PublicSessionView`).
 private struct SidebarLightWash: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {

@@ -2,10 +2,10 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// Shown once Cleon is turned on as a provider: "Cleon est prêt", and a reminder to open the
-/// app first when this device has no usable account yet. With an account, "Afficher mes comptes
-/// au-dessus du clavier" unlocks once and publishes the identities (G10), so QuickType works at once.
-/// "OK" ends the configuration request.
+/// Shown once Cléon is turned on as a provider: "Cléon est prêt", or what to do in the app first when
+/// this device has no usable account yet. With an account, "Afficher mes comptes au-dessus du clavier"
+/// unlocks once and publishes the identities (G10), so QuickType works at once. "OK" ends the
+/// configuration request.
 struct ConfigurationView: View {
     let model: AutoFillModel
     let session: VaultSession
@@ -21,30 +21,22 @@ struct ConfigurationView: View {
         AutoFillScaffold(title: Text(verbatim: ""), model: model) {
             ScrollView {
                 VStack(spacing: 16) {
-                    AppGlyph(size: 72)
-                    Text("views.onepassReady")
-                        .font(.title2.weight(.semibold))
+                    Text(needsApp ? "views.openOnepassToSet2" : "views.onepassReady")
+                        .font(needsApp ? .body : .title2.weight(.semibold))
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("autofill.configuration.title")
-                    Text("views.passwordsPasskeysAndVerification")
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
-                    if needsApp {
-                        Text("views.openOnepassToSet2")
-                            .font(.callout.weight(.medium))
+                    if !needsApp, model.suggestionsPublished {
+                        Text("views.suggestionsReady")
+                            .foregroundStyle(.secondaryInk)
                             .multilineTextAlignment(.center)
-                    } else if model.suggestionsPublished {
-                        Label("views.suggestionsReady", systemImage: "checkmark.circle.fill")
-                            .font(.callout.weight(.medium))
-                            .foregroundStyle(Theme.readableAccent)
                             .accessibilityIdentifier("autofill.configuration.published")
-                    } else if session.environment.settings.quickTypeSuggestions {
+                    } else if !needsApp, session.environment.settings.quickTypeSuggestions {
                         // G10: the suggestions above the keyboard need the identities published once.
                         Button {
                             Task { await model.publishSuggestionsFromConfiguration() }
                         } label: {
                             Text("views.showAccountsAboveKeyboard")
-                                .font(.callout.weight(.semibold))
+                                .font(.body.weight(.semibold))
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
@@ -62,7 +54,7 @@ struct ConfigurationView: View {
                     .accessibilityIdentifier("autofill.done")
                 }
                 .frame(maxWidth: 334)
-                .padding(.horizontal, 28)
+                .padding(.horizontal, 24)
                 .padding(.vertical, 32)
                 .frame(maxWidth: .infinity)
             }

@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Cleon</string>
+	<string>Cléon</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -47,24 +47,24 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>NFCReaderUsageDescription</key>
-	<string>Cleon lit la puce de tes documents et cartes pour les ranger dans ton coffre. Rien ne quitte ton téléphone sans chiffrement.</string>
+	<string>Cléon lit la puce de tes documents et cartes pour les ranger dans ton coffre. Rien ne quitte ton téléphone sans chiffrement.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_onepass-pair._tcp</string>
 		<string>_onepass-contact._tcp</string>
 	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Cleon lit tes 30 prochains jours de calendrier pour repérer un vol ou un séjour et te proposer de créer un voyage. Rien n'est écrit dans ton calendrier et la lecture reste sur cet appareil.</string>
+	<string>Cléon lit tes 30 prochains jours de calendrier pour repérer un vol ou un séjour et te proposer de créer un voyage. Rien n'est écrit dans ton calendrier et la lecture reste sur cet appareil.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Cleon utilise la caméra pour lire le QR code de ton Emergency Kit, celui d'un nouvel appareil ou celui d'un code de vérification.</string>
+	<string>Cléon utilise la caméra pour lire le QR code de ton Emergency Kit, celui d'un nouvel appareil ou celui d'un code de vérification.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Cleon utilise Face ID pour déverrouiller ton coffre sans retaper ton mot de passe maître.</string>
+	<string>Cléon utilise Face ID pour déverrouiller ton coffre sans retaper ton mot de passe maître.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Cleon utilise le réseau local pour ajouter un appareil à ton compte, sans passer par un serveur.</string>
+	<string>Cléon utilise le réseau local pour ajouter un appareil à ton compte, sans passer par un serveur.</string>
 	<key>NSLocationUsageDescription</key>
-	<string>Cleon utilise ta position pour placer un lieu sur un élément, pour lister les éléments à proximité et pour lire le nom du réseau Wi-Fi de ce Mac (Wi-Fi automatique). Elle reste sur cet appareil.</string>
+	<string>Cléon utilise ta position pour placer un lieu sur un élément, pour lister les éléments à proximité et pour lire le nom du réseau Wi-Fi de ce Mac (Wi-Fi automatique). Elle reste sur cet appareil.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Cleon utilise ta position pour placer un lieu sur un élément et pour lister les éléments à proximité. Elle reste sur cet appareil.</string>
+	<string>Cléon utilise ta position pour placer un lieu sur un élément et pour lister les éléments à proximité. Elle reste sur cet appareil.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSUserActivityTypes</key>

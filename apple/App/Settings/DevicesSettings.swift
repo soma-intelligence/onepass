@@ -40,6 +40,11 @@ struct DevicesSettings: View {
         session.devices.filter { $0.revokedAt != nil }.sorted { ($0.revokedAt ?? 0) > ($1.revokedAt ?? 0) }
     }
 
+    /// A device that has not confirmed the keys of the last change yet.
+    private var waitsForKeys: Bool {
+        active.contains { session.rotationAcks[$0.id]?.acknowledged == false }
+    }
+
     private func isThisDevice(_ device: FfiDevice) -> Bool {
         device.isThisDevice || device.id == session.thisDeviceID
     }
@@ -53,14 +58,8 @@ struct DevicesSettings: View {
                         deviceMenu(device)
                     }
                 }
-            } header: {
-                // What "À jour" and "En attente" mean, behind the info button while they show.
-                SettingsHeader(
-                    "settings.onAccount",
-                    info: session.rotationAcks.isEmpty ? nil : Text("settings.devices.ack.footer"),
-                    id: "settings.devices.ack.info")
             } footer: {
-                SettingsFootnote("settings.devices.list.footer")
+                if waitsForKeys { SettingsFootnote("settings.devices.ack.pending.footer") }
             }
             #if os(macOS)
             if let bridge = model.browserBridge {
@@ -91,14 +90,6 @@ struct DevicesSettings: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("settings.devices.useIPhone")
                 #endif
-            } footer: {
-                #if os(iOS)
-                SettingsFootnote("settings.devices.add.footer")
-                #elseif os(macOS)
-                Text("settings.macShowsCodeTo")
-                #else
-                Text("settings.devices.add.footer.mac")
-                #endif
             }
             if !revoked.isEmpty {
                 Section {
@@ -111,8 +102,7 @@ struct DevicesSettings: View {
             }
             if let errorMessage {
                 Section {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                    StateNote(Text(errorMessage))
                         .accessibilityIdentifier("settings.devices.error")
                 }
             }
@@ -220,7 +210,7 @@ struct DevicesSettings: View {
         } label: {
             Image(systemName: "ellipsis.circle")
                 .foregroundStyle(.secondary)
-                .frame(width: 32, height: 32)
+                .frame(width: Theme.RX.Metrics.minTapTarget, height: Theme.RX.Metrics.minTapTarget)
                 .contentShape(.rect)
         }
         .menuStyle(.button)
@@ -243,6 +233,7 @@ struct DevicesSettings: View {
                 errorMessage = nil
                 confirmStolen = device
             }
+            .destructiveInk()
             .buttonStyle(.borderless)
             .font(.footnote)
             .accessibilityIdentifier("settings.devices.markStolen.\(device.id)")
@@ -298,9 +289,9 @@ struct DevicesSettings: View {
     }
 }
 
-/// A device of the list: its kind, name, mode and date; "Cet appareil" for this one; a revoked one
-/// greyed with its revocation date. After a key rotation, "À jour" or "En attente" from the device's
-/// signed acknowledgment (spec 6.8, O6; display only).
+/// A device of the list: its symbol, its name and one line (when it was added, "Cet appareil" for this
+/// one, its mode when it is not personal); a removed one in grey with the date it left. After a key change,
+/// "En attente" until the device's signed acknowledgment comes (spec 6.8, O6; display only).
 private struct DeviceRow<Actions: View>: View {
     let device: FfiDevice
     let isThisDevice: Bool
@@ -312,74 +303,41 @@ private struct DeviceRow<Actions: View>: View {
     /// Always with the year (owner feedback 2026-11-16), in the device's language.
     private static var day: Date.FormatStyle { .dateTime.day().month(.abbreviated).year() }
 
-    private var detail: String {
-        let kind = DeviceKindText.kind(device.kind)
-        let mode = DeviceKindText.mode(device.mode)
-        if let revokedAt {
-            return String(localized: "settings.removedOn \(kind) \(revokedAt.formatted(Self.day))")
-        }
-        return String(localized: "settings.addedOn \(kind) \(mode) \(addedAt.formatted(Self.day))")
-    }
-
-    @ViewBuilder private var thisDeviceBadge: some View {
-        if isThisDevice {
-            Text("settings.device")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Theme.readableAccent)
-                .fixedSize()
-                .padding(.horizontal, Theme.Space.s)
-                .padding(.vertical, Theme.Space.xxs)
-                .background(Theme.accent.opacity(0.15), in: Capsule())
-        }
+    private var detail: LocalizedStringKey {
+        if let revokedAt { return "settings.devices.removedOn \(revokedAt.formatted(Self.day))" }
+        let added = addedAt.formatted(Self.day)
+        if isThisDevice { return "settings.devices.thisAddedOn \(added)" }
+        if device.mode == .personal { return "settings.devices.addedOn \(added)" }
+        return "settings.devices.modeAddedOn \(DeviceKindText.mode(device.mode)) \(added)"
     }
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             Image(systemName: DeviceKindText.symbol(device.kind))
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .washBackground(
-                    revokedAt == nil ? AnyShapeStyle(Theme.Wash.accent) : AnyShapeStyle(Color.gray),
-                    flat: revokedAt == nil ? Theme.accent : Color.gray,
-                    in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
-                .accessibilityHidden(true)
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .frame(width: 28)
+                .accessibilityLabel(Text(verbatim: DeviceKindText.kind(device.kind)))
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                // The name wraps and the "Cet appareil" badge sits under it: on a 375 pt iPhone the
-                // two no longer share a line that cut the name.
                 Text(device.name)
+                    .foregroundStyle(revokedAt == nil ? .primary : .secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                thisDeviceBadge
                 Text(detail)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if revokedAt == nil, let ack {
-                    AckLabel(acknowledged: ack.acknowledged)
+                if revokedAt == nil, let ack, !ack.acknowledged {
+                    Text("settings.devices.ack.pending")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.RX.Palette.warning.color)
                         .accessibilityIdentifier("settings.devices.ack.\(device.id)")
                 }
             }
             Spacer(minLength: 0)
-            if revokedAt == nil { actions() }
+            actions()
         }
-        .opacity(revokedAt == nil ? 1 : 0.55)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("settings.devices.row.\(device.id)")
-    }
-}
-
-/// "À jour" (the device confirmed the current keys) or "En attente" (spec 6.8, 9).
-private struct AckLabel: View {
-    let acknowledged: Bool
-
-    var body: some View {
-        Label {
-            Text(acknowledged ? "settings.devices.ack.upToDate" : "settings.devices.ack.pending")
-        } icon: {
-            Image(systemName: acknowledged ? "checkmark.circle.fill" : "clock")
-        }
-        .font(.caption)
-        .foregroundStyle(acknowledged ? Color.green : Color.secondary)
     }
 }
 
@@ -402,8 +360,7 @@ private struct BrowserExtensionsSection: View {
                 Text("settings.notAvailableInBuild")
                     .foregroundStyle(.secondary)
             } else if bridge.paired.isEmpty {
-                Label("settings.openOnepassExtensionIn",
-                    systemImage: "puzzlepiece.extension")
+                Text("settings.openOnepassExtensionIn")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("settings.devices.browsers.empty")
             } else {
@@ -416,9 +373,9 @@ private struct BrowserExtensionsSection: View {
                     Button("settings.devices.browsers.allowAgain") { bridge.allowAgain(extensionId) }
                         .accessibilityIdentifier("settings.devices.browsers.allowAgain")
                 } label: {
-                    // "fill" is OnePass Fill, the Mac login item (forgotten here, or turned on
-                    // again in Remplir partout, which lets it pair again).
-                    Text(extensionId == "safari" ? "Safari" : extensionId == "fill" ? "OnePass Fill" : extensionId)
+                    // "fill" is the Mac login item (forgotten here, or turned on again in Remplir
+                    // partout, which lets it pair again).
+                    Text(verbatim: extensionId == "safari" ? "Safari" : extensionId == "fill" ? "Cléon Fill" : extensionId)
                         .lineLimit(1)
                     Text("settings.devices.browsers.forgotten")
                 }
@@ -441,32 +398,18 @@ private struct BrowserExtensionsSection: View {
         }
     }
 
-    /// "Associée automatiquement · utilisée il y a 2 heures", or the extension's name in front.
+    /// "Utilisée il y a 2 heures", with the name an extension gave itself when it was paired by hand.
     private func usedText(_ paired: BrowserBridge.Paired) -> Text {
         let used = paired.lastUsed.formatted(.relative(presentation: .named))
         return paired.automatic
-            ? Text("settings.devices.browsers.autoPairedUsed \(used)")
-            : Text("\(paired.extensionName) · utilisée \(used)")
+            ? Text("settings.devices.browsers.used \(used)")
+            : Text("settings.devices.browsers.namedUsed \(paired.extensionName) \(used)")
     }
 
     private func row(_ paired: BrowserBridge.Paired) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: Self.symbol(paired.browser))
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(Self.color(paired.browser), in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(paired.browser).lineLimit(1)
-                    Text("settings.extension")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(.fill.tertiary, in: Capsule())
-                }
+        HStack(spacing: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(paired.browser).lineLimit(1)
                 usedText(paired)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -477,6 +420,7 @@ private struct BrowserExtensionsSection: View {
                 Button("settings.forgetExtension", systemImage: "minus.circle", role: .destructive) { forgetting = paired }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title3)
+                    .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
             }
             .menuStyle(.button)
             .buttonStyle(.borderless)
@@ -487,18 +431,6 @@ private struct BrowserExtensionsSection: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings.devices.browsers.row")
-    }
-
-    private static func symbol(_ browser: String) -> String {
-        browser.localizedCaseInsensitiveContains("safari") ? "safari.fill" : "globe"
-    }
-
-    private static func color(_ browser: String) -> Color {
-        let name = browser.lowercased()
-        if name.contains("safari") { return Color(red: 0.0, green: 0.48, blue: 1.0) }
-        if name.contains("firefox") { return Color(red: 0.93, green: 0.42, blue: 0.13) }
-        if name.contains("chrome") { return Color(red: 0.26, green: 0.52, blue: 0.96) }
-        return Color(red: 0.36, green: 0.40, blue: 0.45)
     }
 }
 #endif

@@ -27,25 +27,27 @@ public struct IntegrityBanner: View {
         }
     }
 
-    private static let fill = Color.red.opacity(0.12)
+    private static let tint = Theme.RX.Palette.negative.color
+    private static let fill = tint.opacity(0.12)
 
     public var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: Theme.Space.s) {
             Image(systemName: "exclamationmark.shield.fill")
-                .foregroundStyle(.red)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+                .foregroundStyle(Self.tint)
+                // Said first, then the title and the message: a label on the whole banner hid them.
+                .accessibilityLabel(Text("integrityBanner.integrityAlert", bundle: DesignKitStrings.bundle))
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text("integrityBanner.dataRefused", bundle: DesignKitStrings.bundle).font(.headline)
-                Text(Self.message(for: kind)).font(.subheadline).foregroundStyle(.secondary)
+                Text(Self.message(for: kind)).font(.subheadline)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
             }
             Spacer(minLength: 0)
         }
-        .padding(12)
+        .padding(Theme.Space.inCard)
         .washBackground(
             Theme.Wash.alert(Self.fill), flat: Self.fill,
-            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("integrityBanner.integrityAlert", bundle: DesignKitStrings.bundle))
     }
 }
 

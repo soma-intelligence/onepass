@@ -3,7 +3,7 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// The scan flow, full screen (`AppModel.scanRequest`): "Que veux-tu ajouter ?" for a new
+/// The scan flow, full screen (`AppModel.scanRequest`): the documents it can read for a new
 /// document, or straight to the passport's camera for "Scanner la puce".
 struct ScanCover: View {
     @Environment(AppModel.self) private var app
@@ -21,7 +21,7 @@ struct ScanCover: View {
     }
 }
 
-/// "Que veux-tu ajouter ?" (spec 6.1): the documents Cleon can scan. A passport through its
+/// "Scanner" (spec 6.1): the documents Cleon can scan. A passport through its
 /// chip, a credit card from a screenshot of the bank app or the clipboard.
 struct ScanEntrySheet: View {
     @Environment(AppModel.self) private var app
@@ -36,18 +36,10 @@ struct ScanEntrySheet: View {
                 } label: {
                     HStack(spacing: Theme.Space.m) {
                         PassportCoverThumbnail(family: .passportGeneric, size: 44)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(ItemCategory.of(.passport).singular)
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(.primary)
-                            Text("scan.entry.passportHint")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text(ItemCategory.of(.passport).singular)
+                            .foregroundStyle(.primary)
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
+                        RXChevron()
                     }
                     .contentShape(.rect)
                 }
@@ -56,25 +48,13 @@ struct ScanEntrySheet: View {
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     HStack(spacing: Theme.Space.m) {
                         ItemIcon(type: .creditCard, title: "", siteIcon: nil, size: 44, useCategory: true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(ItemCategory.of(.creditCard).singular)
-                                .font(.body.weight(.semibold))
-                            Text("cardCapture.hint")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text(ItemCategory.of(.creditCard).singular)
                     }
                     CardCaptureButtons { card, virtual in openCard(card, virtual: virtual) }
                 }
                 .padding(.vertical, Theme.Space.xs)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("scan.entry.card")
-            } header: {
-                Text("browse.whatDoWantTo")
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(.primary)
-                    .textCase(nil)
-                    .padding(.bottom, Theme.Space.s)
             }
         }
         .navigationTitle(Text("scan.title.entry"))

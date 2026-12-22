@@ -7,43 +7,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon"
+            "value" : "Cléon"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon"
+            "value" : "Cléon"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon"
+            "value" : "Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon"
+            "value" : "Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon"
+            "value" : "Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon"
+            "value" : "Cléon"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon"
+            "value" : "Cléon"
           }
         }
       }
@@ -54,43 +54,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Öffnet Cleon."
+            "value" : "Öffnet Cléon."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens Cleon."
+            "value" : "Opens Cléon."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Cleon."
+            "value" : "Abre Cléon."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre Cleon."
+            "value" : "Ouvre Cléon."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apre Cleon."
+            "value" : "Apre Cléon."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon를 열어요."
+            "value" : "Cléon를 열어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打开 Cleon。"
+            "value" : "打开 Cléon。"
           }
         }
       }

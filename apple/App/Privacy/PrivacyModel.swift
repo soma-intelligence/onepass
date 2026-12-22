@@ -178,10 +178,9 @@ final class PrivacyModel {
         let sent = Self.dayText(Date(timeIntervalSince1970: TimeInterval(sentAt)))
         guard let list = try? privacyDeadlines(law: request.law, sent: sent) else { return nil }
         let today = Self.dayText(Date())
-        let reply = list.first { $0.kind == "reply_due" }
-        if let next = list.first(where: { $0.due >= today }) {
-            return (next.due, reply.map { $0.due < today } ?? false)
-        }
+        // A late reply stays the date to show, even when a later limit is still ahead.
+        if let reply = list.first(where: { $0.kind == "reply_due" }), reply.due < today { return (reply.due, true) }
+        if let next = list.first(where: { $0.due >= today }) { return (next.due, false) }
         return (list.last?.due ?? sent, true)
     }
 

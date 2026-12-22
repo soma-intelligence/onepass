@@ -81,160 +81,59 @@ struct HostDeviceSheet: View {
             hosting(code)
         case .comparing(let sas, let peer, let requestedMode):
             if requestedMode == .public {
-                outcome(
-                    symbol: "iphone", tint: .secondary, title: "Utilise ton iPhone ou ton iPad",
-                    message: String(
-                        localized: "pairing.guestSessionLentFrom"
-                    ), identifier: "host.public")
+                PairingOutcome(
+                    title: "Utilise ton iPhone ou ton iPad",
+                    message: String(localized: "pairing.guestSessionLentFrom"),
+                    symbol: "iphone", identifier: "host.public")
                 .onAppear { flow.cancel() }
             } else {
-                compare(flow, sas: sas, peer: peer, mode: requestedMode)
+                PairingCompareForm(
+                    prefix: "host", sas: sas, peer: peer, mode: requestedMode, error: flow.approvalError,
+                    password: $password, approving: approving,
+                    approve: { Task { await approve(flow, mode: requestedMode) } },
+                    reject: { flow.cancel() })
             }
         case .waitingForPeer:
-            status("En attente du nouvel appareil...", detail: "Confirme que les codes sont identiques sur le nouvel appareil.")
+            PairingStatus(
+                label: "En attente du nouvel appareil...",
+                action: "Confirme que les codes sont identiques sur le nouvel appareil.")
         case .granting:
-            status("Envoi...", detail: nil)
+            PairingStatus(label: "Envoi...")
         case .publicRunning:
             // Never reached: a public request is refused above.
             EmptyView()
         case .done:
-            outcome(
-                symbol: "checkmark.circle.fill", tint: .green, title: "Appareil ajouté",
-                message: String(localized: "pairing.itNowAsksFor"), identifier: "host.outcome")
+            PairingOutcome(
+                title: "Appareil ajouté", message: String(localized: "pairing.itNowAsksFor"),
+                symbol: "checkmark.circle.fill", tint: Theme.RX.Palette.positive.color, identifier: "host.outcome")
         case .failed(let failure):
-            outcome(
-                symbol: "exclamationmark.triangle.fill", tint: .red, title: "L'appairage n'a pas abouti",
-                message: failure.message, identifier: "host.outcome")
+            PairingOutcome(
+                title: "L'appairage n'a pas abouti", message: failure.message,
+                symbol: "exclamationmark.triangle.fill", tint: Theme.RX.Palette.negative.color,
+                identifier: "host.outcome")
         }
     }
 
     // MARK: - The code on screen
 
     private func hosting(_ code: FfiHostCode) -> some View {
-        VStack(spacing: 18) {
-            VStack(spacing: 6) {
-                Text("pairing.onNewDevice").font(.title3.bold())
-                Text("pairing.chooseIAlreadyHave")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        VStack(spacing: Theme.Space.xl) {
+            Text("pairing.chooseIAlreadyHave")
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             PairingQRView(text: code.qrText, expiresAt: Date(timeIntervalSince1970: TimeInterval(code.expiresAt)))
-            VStack(spacing: 6) {
-                Text("pairing.orTypeCode")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Text(verbatim: code.shortText)
-                    .font(.system(size: 38, weight: .semibold, design: .monospaced))
-                    .tracking(3)
-                    .textSelection(.disabled)
-                    .privacySensitive()
-                    .accessibilityLabel(Text("Code d'appairage"))
-                    .accessibilityValue(Text(verbatim: code.shortText.filter { $0 != "-" }.map(String.init).joined(separator: " ")))
-                    .accessibilityIdentifier("host.code")
-            }
-            Label("Les deux appareils doivent être proches, sur le même Wi-Fi.", systemImage: "wifi")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            Text(verbatim: code.shortText)
+                .font(.system(size: 38, weight: .semibold, design: .monospaced))
+                .textSelection(.disabled)
+                .privacySensitive()
+                .accessibilityLabel(Text("Code d'appairage"))
+                .accessibilityValue(Text(verbatim: code.shortText.filter { $0 != "-" }.map(String.init).joined(separator: " ")))
+                .accessibilityIdentifier("host.code")
         }
-        .padding(24)
+        .padding(Theme.Space.xl)
     }
 
-    // MARK: - Code comparison
-
-    private func compare(_ flow: PairingApproverFlow, sas: String, peer: FfiPeerDevice, mode: FfiDeviceMode) -> some View {
-        Form {
-            Section {
-                HStack(spacing: 14) {
-                    Image(systemName: DeviceKindText.symbol(peer.kind))
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 48, height: 48)
-                        .washBackground(Theme.Wash.accent, flat: Theme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(peer.name).font(.headline)
-                        Text("pairing.asksForAccess \(DeviceKindText.kind(peer.kind)) \(DeviceKindText.mode(mode))")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("host.peer")
-            } footer: {
-                Text(modeFooter(mode))
-            }
-            Section {
-                PairingCodeView(code: sas)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-            } header: {
-                Text("Code de vérification")
-            } footer: {
-                Text("pairing.sameCodeMustAppear")
-            }
-            if flow.approvalError != nil {
-                Section {
-                    SecureField("Mot de passe maître", text: $password)
-                        .privacySensitive()
-                        .onSubmit {
-                            guard !approving, !password.isEmpty else { return }
-                            Task { await approve(flow, mode: mode) }
-                        }
-                        .accessibilityIdentifier("host.password")
-                } footer: {
-                    if let error = flow.approvalError, error != .passwordRequired {
-                        Text(error.localizedMessage).foregroundStyle(.red)
-                    } else {
-                        Text("pairing.confirmWithMasterPassword")
-                    }
-                }
-            }
-            // The two answers as real buttons, as on the new device: one prominent, one plain, full
-            // width, out of the form's grouped rows.
-            Section {
-                VStack(spacing: 10) {
-                    Button {
-                        Task { await approve(flow, mode: mode) }
-                    } label: {
-                        ZStack {
-                            Text("pairing.codesMatch").font(.headline).opacity(approving ? 0 : 1)
-                            if approving { ProgressView().controlSize(.small).tint(.white) }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: Platform.isMac ? 28 : 40)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(Platform.isMac ? .large : .regular)
-                    .disabled(approving || (flow.approvalError != nil && password.isEmpty))
-                    .accessibilityIdentifier("host.codesMatch")
-                    Button(role: .destructive) {
-                        flow.cancel()
-                    } label: {
-                        Text("pairing.theyreDifferent")
-                            .frame(maxWidth: .infinity)
-                            .frame(height: Platform.isMac ? 28 : 40)
-                    }
-                    .buttonStyle(.glass)
-                    .controlSize(Platform.isMac ? .large : .regular)
-                    .disabled(approving)
-                    .accessibilityIdentifier("host.codesDiffer")
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            }
-        }
-        .formStyle(.grouped)
-    }
-
-    private func modeFooter(_ mode: FfiDeviceMode) -> LocalizedStringKey {
-        switch mode {
-        case .personal: "Il recevra tout ton compte et ta Secret Key, puis te demandera ton mot de passe maître."
-        case .shared: "Il recevra tout ton compte, sans Face ID, avec les coffres visibles au choix."
-        case .public: "Il recevra seulement les éléments que tu choisis, en lecture seule, pour un temps limité."
-        }
-    }
+    // MARK: - Approval
 
     /// Presence (Touch ID, else the master password) then the grant.
     private func approve(_ flow: PairingApproverFlow, mode: FfiDeviceMode) async {
@@ -250,38 +149,6 @@ struct HostDeviceSheet: View {
         } else {
             await flow.approve(mode: mode)
         }
-    }
-
-    // MARK: - Pieces
-
-    private func status(_ title: LocalizedStringKey, detail: LocalizedStringKey?) -> some View {
-        VStack(spacing: 14) {
-            ProgressView().controlSize(.large)
-            Text(title).font(.headline)
-            if let detail {
-                Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
-        }
-        .padding(32)
-    }
-
-    private func outcome(
-        symbol: String, tint: Color, title: LocalizedStringKey, message: String, identifier: String
-    ) -> some View {
-        VStack(spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 52)).foregroundStyle(tint).accessibilityHidden(true)
-            Text(title).font(.title2.bold())
-            Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .accessibilityIdentifier(identifier)
-            Button {
-                close()
-            } label: {
-                Text("OK").font(.headline).frame(minWidth: 140).frame(height: 28)
-            }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
-        }
-        .padding(32)
     }
 }
 #endif

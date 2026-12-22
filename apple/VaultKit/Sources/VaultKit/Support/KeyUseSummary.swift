@@ -5,7 +5,7 @@ import Foundation
 /// from the log as stored (the client's own words, untrusted): they are joined as plain text, and the
 /// app shows the result with `Text(verbatim:)`, never as Markdown.
 public enum KeyUseSummary {
-    /// "Utilisée il y a 2 h · 365 fois depuis mars": the newest use relative to `now`, then the sum
+    /// "Utilisée il y a 2 h, 365 fois depuis mars": the newest use relative to `now`, then the sum
     /// of the counts of every entry since the month of the earliest first use. An entry coalesces
     /// every use of one client on one device for up to a year, so its count runs from its
     /// `firstAt`: the log cannot tell a count for this month, only one since that month. The year
@@ -32,7 +32,7 @@ public enum KeyUseSummary {
             localized: "keyUse.countSince \(times) \(monthName(start, now: now, locale: locale))",
             bundle: VaultKitStrings.bundle)
         return [String(localized: "keyUse.lastUsed \(relative)", bundle: VaultKitStrings.bundle), since]
-            .joined(separator: " · ")
+            .joined(separator: ", ")
     }
 
     /// "mars", or "mars 2026" when `date` is not in the year of `now`.
@@ -47,13 +47,13 @@ public enum KeyUseSummary {
         return formatter.string(from: date)
     }
 
-    /// "Claude Code · MCP · révélé Mot de passe · MacBook Air · ×3": client, channel, action and
+    /// "Claude Code, MCP, révélé Mot de passe, MacBook Air, ×3": client, channel, action and
     /// field, device, count. An empty part is left out, so no separator is ever doubled.
     public static func row(_ use: FfiKeyUse) -> String {
         let action = [actionName(use.action), use.field].filter { !$0.isEmpty }.joined(separator: " ")
         return [use.client, channelName(use.channel), action, use.deviceName, "×\(use.count)"]
             .filter { !$0.isEmpty }
-            .joined(separator: " · ")
+            .joined(separator: ", ")
     }
 
     /// Product names, the same in every language (except the Mac fill label).

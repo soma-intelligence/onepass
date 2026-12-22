@@ -41,7 +41,7 @@ struct ProfileFactsTests {
             .idle(lastSync: now.addingTimeInterval(-180)), now: now, locale: Locale(identifier: "en_US"))
         #expect(line.hasPrefix(SyncStatus.idle(lastSync: nil).label))
         #expect(line.contains("3 min"))
-        #expect(line.contains(" \u{00B7} "))
+        #expect(line.contains(", "))
     }
 
     @Test func syncLineWithoutDateIsLabelOnly() {
@@ -53,11 +53,16 @@ struct ProfileFactsTests {
     @Test func unlockLineJoinsBiometryAndDelay() {
         #expect(
             ProfileFacts.unlockLine(biometry: "Face ID", delay: .fiveMinutes)
-                == "Face ID \u{00B7} \(AutoLockDelay.fiveMinutes.label)")
+                == "Face ID, \(AutoLockDelay.fiveMinutes.label)")
     }
 
     @Test func unlockLineWithoutBiometryIsDelayOnly() {
         #expect(ProfileFacts.unlockLine(biometry: nil, delay: .immediately) == AutoLockDelay.immediately.label)
+    }
+
+    @Test func unlockLineNeverSaysNever() {
+        #expect(ProfileFacts.unlockLine(biometry: "Touch ID", delay: .never) == "Touch ID")
+        #expect(ProfileFacts.unlockLine(biometry: nil, delay: .never) == nil)
     }
 
     @Test func topIssuesKeepsTwoLargestNonZeroInGivenOrderOnTies() {

@@ -75,8 +75,7 @@ struct AgentAppsSection: View {
             Button("fillAnywhere.agentApps.add", systemImage: "plus") { chooseApp() }
                 .accessibilityIdentifier("fillAnywhere.agentApps.add")
             if let message {
-                Label(message, systemImage: messageIsError ? "exclamationmark.triangle.fill" : "info.circle")
-                    .foregroundStyle(messageIsError ? Color.red : Color.secondary)
+                StateNote(Text(message), tone: messageIsError ? .error : .warning)
                     .accessibilityIdentifier("fillAnywhere.agentApps.message")
             }
         } header: {

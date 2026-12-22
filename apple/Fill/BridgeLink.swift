@@ -98,15 +98,45 @@ final class BridgeLink {
         await answer(on: reads) { try $0.unlock() }
     }
 
-    /// The logins for `target`: the page's, or the app's (its remembered entries first).
-    func candidates(for target: FillTarget) async throws -> [FfiFillCandidate] {
+    /// The logins for `target`: the page's, or the app's (its remembered entries first). `front` and
+    /// `shown`, the address the page names, only order them. All in one turn of the lane: the app
+    /// knows the profile before the question, and the address is hashed with the session's salt.
+    func candidates(
+        for target: FillTarget, front: FrontContext = FrontContext(), shown: String? = nil
+    ) async throws -> [FfiFillCandidate] {
         try await call(on: reads) { client in
+            Self.tell(front, to: client)
+            // No hash (an app too old to give a salt, an address it refuses): the order alone suffers.
+            let hash = shown.flatMap { try? client.usernameHash(username: $0) }
             switch target {
             case .url(let url):
-                return try client.listForUrl(url: url.absoluteString)
+                return try client.listForUrl(url: url.absoluteString, typedUsernameHash: hash)
             case .app(let bundleID, let windowTitle):
-                return try client.listForApp(bundleId: bundleID, windowTitle: windowTitle)
+                return try client.listForApp(bundleId: bundleID, windowTitle: windowTitle, typedUsernameHash: hash)
             }
+        }
+    }
+
+    /// Tells the app which browser and profile the next request comes from. The client says it again
+    /// only when it changed or the session is new. A failure is left to the request that follows.
+    nonisolated private static func tell(_ front: FrontContext, to client: DesktopFillClient) {
+        try? client.clientInfo(
+            browser: ffiBrowser(front.browser), profileId: front.profileID, profileName: nil, preferredVault: nil)
+    }
+
+    nonisolated static func ffiBrowser(_ family: BrowserFamily?) -> FfiFillClientKind {
+        switch family {
+        case nil: .desktopApp
+        case .safari: .safari
+        case .chrome: .chrome
+        case .edge: .edge
+        case .brave: .brave
+        case .firefox: .firefox
+        case .arc: .arc
+        case .opera: .opera
+        case .vivaldi: .vivaldi
+        case .chromium: .chromium
+        case .other: .otherBrowser
         }
     }
 
@@ -117,9 +147,11 @@ final class BridgeLink {
 
     /// The one value of `field` for the picked login. `appName` names the app in the remembered
     /// entry and the key usage log (`appName(pid:)` gives it from the field's process); the bundle
-    /// id or the page's host stands in when nil. `remember` applies to an app target only.
+    /// id or the page's host stands in when nil. `remember` applies to an app target only. The app
+    /// files the pick under `front`, told on this lane too: the profile belongs to a session.
     func value(
-        target: FillTarget, itemID: String, field: FieldKind, remember: Bool, appName: String? = nil
+        target: FillTarget, itemID: String, field: FieldKind, remember: Bool, appName: String? = nil,
+        front: FrontContext = FrontContext()
     ) async throws -> SecretBuffer {
         let ffiTarget = Self.ffiTarget(target, appName: appName)
         guard let ffiField = Self.ffiField(field) else {
@@ -127,6 +159,7 @@ final class BridgeLink {
             throw LinkError.unsupportedField
         }
         return try await call(on: fills) { client in
+            Self.tell(front, to: client)
             // The FFI object holds the value in `Zeroizing`; it dies at the end of this closure,
             // right after the copy into the buffer.
             let secret = try client.fill(target: ffiTarget, itemId: itemID, field: ffiField, remember: remember)
@@ -193,7 +226,11 @@ final class BridgeLink {
             return result
         } catch {
             lastError = error
-            Self.log.error("bridge call failed: \(String(describing: error), privacy: .public)")
+            // A closed app and a locked vault are ordinary states, asked about at every field.
+            let ordinary = [.AppClosed, .Locked].contains(error as? OnePassError)
+            Self.log.log(
+                level: ordinary ? .debug : .error,
+                "bridge call failed: \(String(describing: error), privacy: .public)")
             throw error
         }
     }

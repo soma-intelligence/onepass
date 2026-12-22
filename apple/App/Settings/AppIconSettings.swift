@@ -98,21 +98,22 @@ private struct AppIconTile: View {
     let choice: AppIconChoice
     let selected: Bool
 
+    private static let ringGap: CGFloat = 3
+
     var body: some View {
         VStack(spacing: Theme.Space.s) {
             Image(choice.previewName)
                 .resizable()
                 .aspectRatio(1, contentMode: .fit)
-                // The icon's own shape (about 22% of its side) and the ring 3 pt outside it: geometry, not
-                // the radius scale.
-                .clipShape(.rect(cornerRadius: 14, style: .continuous))
+                .clipShape(.rect(cornerRadius: Theme.Radius.control, style: .continuous))
+                // A hairline, so a pale icon never melts into the card.
                 .overlay {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                        .strokeBorder(Theme.RX.Palette.separator.color, lineWidth: 1)
                 }
-                .padding(3)
+                .padding(Self.ringGap)
                 .overlay {
-                    RoundedRectangle(cornerRadius: 17, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.Radius.control + Self.ringGap, style: .continuous)
                         .strokeBorder(selected ? Theme.accent : .clear, lineWidth: 2.5)
                 }
             Text(choice.title)

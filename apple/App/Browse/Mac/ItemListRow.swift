@@ -3,10 +3,11 @@ import SwiftUI
 import VaultKit
 
 /// One row of an item list (Mac and iPad list column, iPhone lists): icon (site icon when loaded,
-/// otherwise the category tile), title, subtitle, the vault name when the list mixes vaults, and a
-/// star on the icon's corner for favorites. Platform neutral: the host list handles selection or navigation.
+/// otherwise the category tile), title, a second line when it says something more, and a star on the
+/// icon's corner for favorites. Platform neutral: the host list handles selection or navigation.
 struct ItemListRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let summary: FfiItemSummary
     private let vaultName: String?
     /// The automatic icon the task found (never the chosen one, read from memory at each frame).
@@ -17,15 +18,18 @@ struct ItemListRow: View {
         self.vaultName = vaultName
     }
 
-    /// A login with no username that signs in with a provider: "Se connecte avec GitHub".
-    private var signInLine: String? {
-        guard summary.subtitle.isEmpty, let provider = summary.signInProvider else { return nil }
-        return String(localized: "browse.signsInWith \(LoginProvider.displayName(provider))")
-    }
+    private var secondLine: String? { summary.secondLine }
 
-    private var secondLine: String {
-        let line = signInLine ?? summary.listSubtitle
-        return line.isEmpty ? ItemCategory.of(summary.itemType).singular : line
+    /// Type, title, second line, each once (the icon's own label names the title again), then what
+    /// the row only draws: the star, Travel Mode, and the vault when the list mixes several.
+    private var spoken: Text {
+        var parts = [ItemCategory.of(summary.itemType).singular, summary.title]
+        if let secondLine { parts.append(secondLine) }
+        if summary.favorite { parts.append(String(localized: "Favori")) }
+        if summary.travelHidden { parts.append(String(localized: "item.travel.hidden")) }
+        if summary.travelGuard { parts.append(String(localized: "item.travel.guard")) }
+        if let vaultName { parts.append(vaultName) }
+        return Text(verbatim: parts.joined(separator: ", "))
     }
 
     private var taskID: ItemIconTaskID { ItemIconTaskID(summary, epoch: model.iconEpoch) }
@@ -53,31 +57,45 @@ struct ItemListRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(summary.title)
                     .font(.body.weight(.semibold))
-                    .lineLimit(1)
-                Text(secondLine)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                if let secondLine {
+                    Text(secondLine)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondaryInk)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                }
             }
             Spacer(minLength: 4)
             // Travel Mode per item (spec 2026-11-02): what leaves or locks harder while travelling.
             if summary.travelHidden || summary.travelGuard {
                 Image(systemName: summary.travelHidden ? "airplane" : "lock.shield")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryInk)
                     .help(summary.travelHidden ? "item.travel.hidden" : "item.travel.guard")
-                    .accessibilityLabel(summary.travelHidden ? Text("item.travel.hidden") : Text("item.travel.guard"))
             }
         }
         .padding(.vertical, 3)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+        .accessibilityAddTraits(.isButton)
         .accessibilityValue(showsCustomIcon ? Text("list.row.customIcon") : Text(verbatim: ""))
         .accessibilityIdentifier("list.row.\(summary.title)")
         .task(id: taskID) {
             let id = taskID
             resolved = ResolvedIcon(id: id, data: await model.iconLoader.icon(for: id.url, title: id.title, custom: id.custom))
         }
+    }
+}
+
+extension FfiItemSummary {
+    /// The line under the title in a list: what tells the item from another one, or "Se connecte avec
+    /// GitHub" for a login with no username. Nil when only the type is left to say: the icon says it.
+    var secondLine: String? {
+        if subtitle.isEmpty, let signInProvider {
+            return String(localized: "browse.signsInWith \(LoginProvider.displayName(signInProvider))")
+        }
+        return listSubtitle.isEmpty ? nil : listSubtitle
     }
 }
 
@@ -185,7 +203,16 @@ extension View {
 
 private struct FavoriteBadge: ViewModifier {
     let isOn: Bool
-    let iconSize: CGFloat
+    /// The icon's size at the default text size: `ItemIcon` grows with Dynamic Type, the star with it.
+    let baseSize: CGFloat
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+
+    init(isOn: Bool, iconSize: CGFloat) {
+        self.isOn = isOn
+        baseSize = iconSize
+    }
+
+    private var iconSize: CGFloat { baseSize * min(scale, 1.6) }
 
     static let amber = Color(red: 0xF5 / 255, green: 0xA6 / 255, blue: 0x23 / 255)
 

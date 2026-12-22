@@ -17,7 +17,7 @@ What it does:
 - keeps the structure of the source (plural and device variations, substitutions, App Shortcuts
   phrase sets) and checks every value: same format specifiers (`%@`, `%lld`, positional `%1$@`),
   same `${applicationName}` and `{name}` placeholders, same Markdown marks, brands kept
-  (OnePass, Watchtower, Secret Key, Emergency Kit, Travel Mode), no em dash. A value that fails is
+  (Cléon, Watchtower, Secret Key, Emergency Kit, Travel Mode), no em dash. A value that fails is
   asked again once, then left out and listed;
 - writes machine output in the `needs_review` state, so Xcode and `i18n.py check -v` show what a
   person has not read yet. A reviewer sets it to `translated` (Xcode: Mark as Reviewed).
@@ -54,7 +54,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "i18n"))
 import i18n  # noqa: E402
 
-BRANDS = ["OnePass", "Watchtower", "Secret Key", "Emergency Kit", "Travel Mode"]
+BRANDS = ["Cléon", "OnePass", "Watchtower", "Secret Key", "Emergency Kit", "Travel Mode"]
 BUILD_DIRS = ("/.build/", "/build/", "/DerivedData")
 
 NAMES = {
@@ -230,7 +230,7 @@ def system_prompt(lang: str, glossary: dict, source: str) -> str:
         if g.get(lang):
             rows.append(f"- {g.get(source, '')} / {g.get('en', '')} => {g[lang]}" + (f"  ({g['note']})" if g.get("note") else ""))
     return (
-        f"You translate the user interface of OnePass, a password manager for iPhone, iPad, Mac, Apple Watch "
+        f"You translate the user interface of Cléon, a password manager for iPhone, iPad, Mac, Apple Watch "
         f"and Vision Pro, into {NAMES.get(lang, lang)} ({lang}). The source language is {NAMES.get(source, source)}; "
         f"an English version is given as a reference when there is one.\n\n"
         f"Rules:\n"

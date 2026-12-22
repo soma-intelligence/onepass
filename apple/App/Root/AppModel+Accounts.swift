@@ -154,6 +154,7 @@ extension AppModel {
     /// Shows another account. The one left keeps its own lock delay (ruling P13).
     func switchAccount(to slot: String) {
         guard slot != accounts.activeSlot else { return }
+        forgetPlace()
         resetNavigation()
         dropPendingOtpLink()
         selection = .all
@@ -170,11 +171,19 @@ extension AppModel {
         sessionStateChanged(session.state)
     }
 
-    /// Every account of the device.
-    func lockAll() {
-        resetNavigation()
+    /// Every account of the device. Only a lock of the system keeps the place of the one shown.
+    func lockAll(_ reason: LockReason) {
+        settlePlace(reason)
         dropPendingOtpLink()
+        #if os(macOS)
+        screenLockGrace.cancel()
+        let served = primarySession.state == .unlocked
+        #endif
         accounts.lockAll()
+        #if os(macOS)
+        // Not left to the root view: the window may be closed.
+        if served { developer.sessionLocked() }
+        #endif
     }
 
     // MARK: - Adding
@@ -283,6 +292,7 @@ extension AppModel {
 
     /// Takes an added account off this device (M8), after the user confirmed.
     func removeAccount(_ slot: String) {
+        if navigationMemory?.slot == slot { forgetPlace() }
         do {
             if accounts.activeSlot == slot { switchAccount(to: AccountDirectoryStore.primarySlot) }
             stopAccountTasks(slot)

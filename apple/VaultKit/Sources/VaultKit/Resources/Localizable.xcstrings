@@ -148,43 +148,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Der erste Account auf diesem Gerät kann nicht entfernt werden. Setze Cleon zurück, um ihn zu löschen."
+            "value" : "Der erste Account auf diesem Gerät kann nicht entfernt werden. Setze Cléon zurück, um ihn zu löschen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The device's first account can't be removed. To erase it, reset Cleon."
+            "value" : "The device's first account can't be removed. To erase it, reset Cléon."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La primera cuenta del dispositivo no se puede quitar. Para borrarla, restablece Cleon."
+            "value" : "La primera cuenta del dispositivo no se puede quitar. Para borrarla, restablece Cléon."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le premier compte de l'appareil ne se retire pas. Pour l'effacer, réinitialise Cleon."
+            "value" : "Le premier compte de l'appareil ne se retire pas. Pour l'effacer, réinitialise Cléon."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il primo account del dispositivo non si può rimuovere. Per cancellarlo, reimposta Cleon."
+            "value" : "Il primo account del dispositivo non si può rimuovere. Per cancellarlo, reimposta Cléon."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "기기의 첫 번째 계정은 제거할 수 없어요. 지우려면 Cleon를 재설정해 주세요."
+            "value" : "기기의 첫 번째 계정은 제거할 수 없어요. 지우려면 Cléon를 재설정해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "无法移除这台设备上的第一个账户。要抹掉此账户，请重置 Cleon。"
+            "value" : "无法移除这台设备上的第一个账户。要抹掉此账户，请重置 Cléon。"
           }
         }
       }
@@ -201,7 +201,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This organisation's server address isn't valid."
+            "value" : "This organization's server address isn't valid."
           }
         },
         "es" : {
@@ -429,43 +429,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Emergency Kit"
+            "value" : "Cléon Emergency Kit"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Emergency Kit"
+            "value" : "Cléon Emergency Kit"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Emergency Kit de Cleon"
+            "value" : "Emergency Kit de Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Emergency Kit Cleon"
+            "value" : "Emergency Kit Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Emergency Kit di Cleon"
+            "value" : "Emergency Kit di Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Emergency Kit"
+            "value" : "Cléon Emergency Kit"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon Emergency Kit"
+            "value" : "Cléon Emergency Kit"
           }
         }
       }
@@ -1182,43 +1182,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ mit Cleon koppeln"
+            "value" : "%@ mit Cléon koppeln"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pair %@ with Cleon"
+            "value" : "Pair %@ with Cléon"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Asociar %@ a Cleon"
+            "value" : "Asociar %@ a Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Associer %@ à Cleon"
+            "value" : "Associer %@ à Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Associa %@ a Cleon"
+            "value" : "Associa %@ a Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@를 Cleon와 페어링"
+            "value" : "%@를 Cléon와 페어링"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "将 %@ 与 Cleon 配对"
+            "value" : "将 %@ 与 Cléon 配对"
           }
         }
       }
@@ -1511,43 +1511,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ mit Cleon koppeln"
+            "value" : "%@ mit Cléon koppeln"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pair %@ with Cleon"
+            "value" : "Pair %@ with Cléon"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enlazar %@ con Cleon"
+            "value" : "Enlazar %@ con Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appairer %@ avec Cleon"
+            "value" : "Appairer %@ avec Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abbina %@ a Cleon"
+            "value" : "Abbina %@ a Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@와 Cleon 페어링"
+            "value" : "%@와 Cléon 페어링"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "将 %@ 与 Cleon 配对"
+            "value" : "将 %@ 与 Cléon 配对"
           }
         }
       }
@@ -2499,43 +2499,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Scanne diesen QR-Code mit Cleon auf deinem iPhone oder iPad, um ein Gerät hinzuzufügen. Gib auf einem Mac den Secret Key von Hand ein."
+            "value" : "Scanne diesen QR-Code mit Cléon auf deinem iPhone oder iPad, um ein Gerät hinzuzufügen. Gib auf einem Mac den Secret Key von Hand ein."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan this QR code with Cleon on your iPhone or iPad to add a device. On a Mac, type the Secret Key by hand."
+            "value" : "Scan this QR code with Cléon on your iPhone or iPad to add a device. On a Mac, type the Secret Key by hand."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escanea este código QR con Cleon en tu iPhone o iPad para añadir un dispositivo. En un Mac, escribe la Secret Key a mano."
+            "value" : "Escanea este código QR con Cléon en tu iPhone o iPad para añadir un dispositivo. En un Mac, escribe la Secret Key a mano."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scanne ce QR code avec Cleon sur ton iPhone ou ton iPad pour ajouter un appareil. Sur un Mac, tape la Secret Key à la main."
+            "value" : "Scanne ce QR code avec Cléon sur ton iPhone ou ton iPad pour ajouter un appareil. Sur un Mac, tape la Secret Key à la main."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scansiona questo codice QR con Cleon su iPhone o iPad per aggiungere un dispositivo. Su un Mac, digita la Secret Key a mano."
+            "value" : "Scansiona questo codice QR con Cléon su iPhone o iPad per aggiungere un dispositivo. Su un Mac, digita la Secret Key a mano."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "기기를 추가하려면 iPhone 또는 iPad의 Cleon로 이 QR 코드를 스캔하세요. Mac에서는 Secret Key를 직접 입력하세요."
+            "value" : "기기를 추가하려면 iPhone 또는 iPad의 Cléon로 이 QR 코드를 스캔하세요. Mac에서는 Secret Key를 직접 입력하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在你的 iPhone 或 iPad 上使用 Cleon 扫描此二维码以添加设备。在 Mac 上，请手动输入 Secret Key。"
+            "value" : "在你的 iPhone 或 iPad 上使用 Cléon 扫描此二维码以添加设备。在 Mac 上，请手动输入 Secret Key。"
           }
         }
       }
@@ -2593,43 +2593,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Um ein neues Gerät hinzuzufügen, öffne Cleon und wähle „Ich habe mein Emergency Kit“. Gib dann den Secret Key ein oder scanne ihn und gib dein Master-Passwort ein."
+            "value" : "Um ein neues Gerät hinzuzufügen, öffne Cléon und wähle „Ich habe mein Emergency Kit“. Gib dann den Secret Key ein oder scanne ihn und gib dein Master-Passwort ein."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To add a new device, open Cleon, choose “I have my Emergency Kit”, then type or scan the Secret Key and enter your master password."
+            "value" : "To add a new device, open Cléon, choose “I have my Emergency Kit”, then type or scan the Secret Key and enter your master password."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para añadir un dispositivo nuevo, abre Cleon, elige «Tengo mi Emergency Kit», escribe o escanea la Secret Key e introduce tu contraseña maestra."
+            "value" : "Para añadir un dispositivo nuevo, abre Cléon, elige «Tengo mi Emergency Kit», escribe o escanea la Secret Key e introduce tu contraseña maestra."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour ajouter un nouvel appareil, ouvre Cleon, choisis « J'ai mon Emergency Kit », puis saisis ou scanne la Secret Key et entre ton mot de passe maître."
+            "value" : "Pour ajouter un nouvel appareil, ouvre Cléon, choisis « J'ai mon Emergency Kit », puis saisis ou scanne la Secret Key et entre ton mot de passe maître."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Per aggiungere un nuovo dispositivo, apri Cleon, scegli «Ho il mio Emergency Kit», poi digita o scansiona la Secret Key e inserisci la password principale."
+            "value" : "Per aggiungere un nuovo dispositivo, apri Cléon, scegli «Ho il mio Emergency Kit», poi digita o scansiona la Secret Key e inserisci la password principale."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "새 기기를 추가하려면 Cleon를 열고 ‘Emergency Kit가 있어요’를 선택하세요. 그런 다음 Secret Key를 입력하거나 스캔하고 마스터 암호를 입력하세요."
+            "value" : "새 기기를 추가하려면 Cléon를 열고 ‘Emergency Kit가 있어요’를 선택하세요. 그런 다음 Secret Key를 입력하거나 스캔하고 마스터 암호를 입력하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "要添加新设备，请打开 Cleon，选择“我有 Emergency Kit”，然后输入或扫描 Secret Key，再输入你的主密码。"
+            "value" : "要添加新设备，请打开 Cléon，选择“我有 Emergency Kit”，然后输入或扫描 Secret Key，再输入你的主密码。"
           }
         }
       }
@@ -2969,43 +2969,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Diese Version von Cleon kann nicht auf den Schlüsselbund des Geräts zugreifen. Installiere Cleon erneut aus derselben Quelle (App Store, TestFlight oder Xcode)."
+            "value" : "Diese Version von Cléon kann nicht auf den Schlüsselbund des Geräts zugreifen. Installiere Cléon erneut aus derselben Quelle (App Store, TestFlight oder Xcode)."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This copy of Cleon can't use the device keychain. Reinstall Cleon from the same source (App Store, TestFlight or Xcode)."
+            "value" : "This copy of Cléon can't use the device keychain. Reinstall Cléon from the same source (App Store, TestFlight or Xcode)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta copia de Cleon no puede usar el llavero del dispositivo. Reinstala Cleon desde la misma fuente (App Store, TestFlight o Xcode)."
+            "value" : "Esta copia de Cléon no puede usar el llavero del dispositivo. Reinstala Cléon desde la misma fuente (App Store, TestFlight o Xcode)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette version de Cleon n'a pas accès au trousseau de l'appareil. Réinstalle Cleon depuis la même source (App Store, TestFlight ou Xcode)."
+            "value" : "Cette version de Cléon n'a pas accès au trousseau de l'appareil. Réinstalle Cléon depuis la même source (App Store, TestFlight ou Xcode)."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questa copia di Cleon non può usare il portachiavi del dispositivo. Reinstalla Cleon dalla stessa fonte (App Store, TestFlight o Xcode)."
+            "value" : "Questa copia di Cléon non può usare il portachiavi del dispositivo. Reinstalla Cléon dalla stessa fonte (App Store, TestFlight o Xcode)."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 버전의 Cleon는 기기 키체인에 접근할 수 없어요. 같은 출처(App Store, TestFlight 또는 Xcode)에서 Cleon를 다시 설치해 주세요."
+            "value" : "이 버전의 Cléon는 기기 키체인에 접근할 수 없어요. 같은 출처(App Store, TestFlight 또는 Xcode)에서 Cléon를 다시 설치해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此版本的 Cleon 无法访问设备钥匙串。请从同一来源（App Store、TestFlight 或 Xcode）重新安装 Cleon。"
+            "value" : "此版本的 Cléon 无法访问设备钥匙串。请从同一来源（App Store、TestFlight 或 Xcode）重新安装 Cléon。"
           }
         }
       }
@@ -3016,43 +3016,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Diese Version von Cleon ist nicht für iCloud eingerichtet. Installiere Cleon erneut aus derselben Quelle (App Store, TestFlight oder Xcode)."
+            "value" : "Diese Version von Cléon ist nicht für iCloud eingerichtet. Installiere Cléon erneut aus derselben Quelle (App Store, TestFlight oder Xcode)."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This copy of Cleon isn't set up for iCloud. Reinstall Cleon from the same source (App Store, TestFlight or Xcode)."
+            "value" : "This copy of Cléon isn't set up for iCloud. Reinstall Cléon from the same source (App Store, TestFlight or Xcode)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta copia de Cleon no está configurada para iCloud. Reinstala Cleon desde la misma fuente (App Store, TestFlight o Xcode)."
+            "value" : "Esta copia de Cléon no está configurada para iCloud. Reinstala Cléon desde la misma fuente (App Store, TestFlight o Xcode)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette version de Cleon n'est pas configurée pour iCloud. Réinstalle Cleon depuis la même source (App Store, TestFlight ou Xcode)."
+            "value" : "Cette version de Cléon n'est pas configurée pour iCloud. Réinstalle Cléon depuis la même source (App Store, TestFlight ou Xcode)."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questa copia di Cleon non è configurata per iCloud. Reinstalla Cleon dalla stessa fonte (App Store, TestFlight o Xcode)."
+            "value" : "Questa copia di Cléon non è configurata per iCloud. Reinstalla Cléon dalla stessa fonte (App Store, TestFlight o Xcode)."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 버전의 Cleon는 iCloud를 사용하도록 설정되지 않았어요. 같은 출처(App Store, TestFlight 또는 Xcode)에서 Cleon를 다시 설치해 주세요."
+            "value" : "이 버전의 Cléon는 iCloud를 사용하도록 설정되지 않았어요. 같은 출처(App Store, TestFlight 또는 Xcode)에서 Cléon를 다시 설치해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此版本的 Cleon 未配置 iCloud。请从同一来源（App Store、TestFlight 或 Xcode）重新安装 Cleon。"
+            "value" : "此版本的 Cléon 未配置 iCloud。请从同一来源（App Store、TestFlight 或 Xcode）重新安装 Cléon。"
           }
         }
       }
@@ -3627,43 +3627,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "iCloud verweigert Cleon den Zugriff. Prüfe in den Einstellungen, ob iCloud für Cleon aktiviert ist, und versuche es erneut."
+            "value" : "iCloud verweigert Cléon den Zugriff. Prüfe in den Einstellungen, ob iCloud für Cléon aktiviert ist, und versuche es erneut."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud denies Cleon access. Check in Settings that iCloud is on for Cleon, then try again."
+            "value" : "iCloud denies Cléon access. Check in Settings that iCloud is on for Cléon, then try again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud deniega el acceso a Cleon. Comprueba en Ajustes que iCloud está activado para Cleon e inténtalo de nuevo."
+            "value" : "iCloud deniega el acceso a Cléon. Comprueba en Ajustes que iCloud está activado para Cléon e inténtalo de nuevo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud refuse l'accès à Cleon. Vérifie dans Réglages qu'iCloud est activé pour Cleon, puis réessaie."
+            "value" : "iCloud refuse l'accès à Cléon. Vérifie dans Réglages qu'iCloud est activé pour Cléon, puis réessaie."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud nega l'accesso a Cleon. Controlla in Impostazioni che iCloud sia attivo per Cleon, poi riprova."
+            "value" : "iCloud nega l'accesso a Cléon. Controlla in Impostazioni che iCloud sia attivo per Cléon, poi riprova."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "iCloud가 Cleon의 접근을 거부했어요. 설정에서 Cleon의 iCloud 사용이 켜져 있는지 확인한 후 다시 시도해 주세요."
+            "value" : "iCloud가 Cléon의 접근을 거부했어요. 설정에서 Cléon의 iCloud 사용이 켜져 있는지 확인한 후 다시 시도해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "iCloud 拒绝 Cleon 访问。请在“设置”中确认已为 Cleon 启用 iCloud，然后重试。"
+            "value" : "iCloud 拒绝 Cléon 访问。请在“设置”中确认已为 Cléon 启用 iCloud，然后重试。"
           }
         }
       }
@@ -3674,43 +3674,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "iCloud antwortet gerade nicht. Cleon versucht es automatisch erneut."
+            "value" : "iCloud antwortet gerade nicht. Cléon versucht es automatisch erneut."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud isn't responding right now. Cleon will try again on its own."
+            "value" : "iCloud isn't responding right now. Cléon will try again on its own."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud no responde en este momento. Cleon lo volverá a intentar solo."
+            "value" : "iCloud no responde en este momento. Cléon lo volverá a intentar solo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud ne répond pas pour le moment. Cleon réessaiera tout seul."
+            "value" : "iCloud ne répond pas pour le moment. Cléon réessaiera tout seul."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud non risponde al momento. Cleon riproverà da solo."
+            "value" : "iCloud non risponde al momento. Cléon riproverà da solo."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "현재 iCloud가 응답하지 않아요. Cleon가 자동으로 다시 시도해요."
+            "value" : "현재 iCloud가 응답하지 않아요. Cléon가 자동으로 다시 시도해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "iCloud 暂时无响应。Cleon 将自动重试。"
+            "value" : "iCloud 暂时无响应。Cléon 将自动重试。"
           }
         }
       }
@@ -4144,43 +4144,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ein Cleon-Eintrag fehlt im Schlüsselbund des Geräts. Gib dein Master-Passwort ein. Wenn du Cleon neu installiert hast, stelle deinen Account mit deinem Emergency Kit wieder her."
+            "value" : "Ein Cléon-Eintrag fehlt im Schlüsselbund des Geräts. Gib dein Master-Passwort ein. Wenn du Cléon neu installiert hast, stelle deinen Account mit deinem Emergency Kit wieder her."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A Cleon entry is missing from the device keychain. Enter your master password. If you reinstalled Cleon, restore your account with your Emergency Kit."
+            "value" : "A Cléon entry is missing from the device keychain. Enter your master password. If you reinstalled Cléon, restore your account with your Emergency Kit."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Falta un dato de Cleon en el llavero del dispositivo. Introduce tu contraseña maestra. Si has reinstalado Cleon, restaura tu cuenta con tu Emergency Kit."
+            "value" : "Falta un dato de Cléon en el llavero del dispositivo. Introduce tu contraseña maestra. Si has reinstalado Cléon, restaura tu cuenta con tu Emergency Kit."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une donnée de Cleon manque dans le trousseau de l'appareil. Saisis ton mot de passe maître. Si tu as réinstallé Cleon, restaure ton compte avec ton Emergency Kit."
+            "value" : "Une donnée de Cléon manque dans le trousseau de l'appareil. Saisis ton mot de passe maître. Si tu as réinstallé Cléon, restaure ton compte avec ton Emergency Kit."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Manca un dato di Cleon nel portachiavi del dispositivo. Inserisci la password principale. Se hai reinstallato Cleon, ripristina il tuo account con il tuo Emergency Kit."
+            "value" : "Manca un dato di Cléon nel portachiavi del dispositivo. Inserisci la password principale. Se hai reinstallato Cléon, ripristina il tuo account con il tuo Emergency Kit."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "기기 키체인에 Cleon 데이터가 없어요. 마스터 암호를 입력해 주세요. Cleon를 다시 설치했다면 Emergency Kit으로 계정을 복원해 주세요."
+            "value" : "기기 키체인에 Cléon 데이터가 없어요. 마스터 암호를 입력해 주세요. Cléon를 다시 설치했다면 Emergency Kit으로 계정을 복원해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "设备钥匙串中缺少 Cleon 的某个条目。请输入你的主密码。如果你重新安装过 Cleon，请使用你的 Emergency Kit 恢复账户。"
+            "value" : "设备钥匙串中缺少 Cléon 的某个条目。请输入你的主密码。如果你重新安装过 Cléon，请使用你的 Emergency Kit 恢复账户。"
           }
         }
       }
@@ -4191,43 +4191,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon darf nicht auf diesen Speicherort zugreifen. Wähle einen anderen oder erlaube Cleon den Zugriff in den Einstellungen."
+            "value" : "Cléon darf nicht auf diesen Speicherort zugreifen. Wähle einen anderen oder erlaube Cléon den Zugriff in den Einstellungen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon isn't allowed to access this location. Pick another one, or give Cleon access in Settings."
+            "value" : "Cléon isn't allowed to access this location. Pick another one, or give Cléon access in Settings."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon no tiene permiso para acceder a esta ubicación. Elige otra o da acceso a Cleon en Ajustes."
+            "value" : "Cléon no tiene permiso para acceder a esta ubicación. Elige otra o da acceso a Cléon en Ajustes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon n'a pas le droit d'accéder à cet emplacement. Choisis-en un autre, ou donne l'accès à Cleon dans Réglages."
+            "value" : "Cléon n'a pas le droit d'accéder à cet emplacement. Choisis-en un autre, ou donne l'accès à Cléon dans Réglages."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon non ha il permesso di accedere a questa posizione. Scegline un'altra, o dai l'accesso a Cleon in Impostazioni."
+            "value" : "Cléon non ha il permesso di accedere a questa posizione. Scegline un'altra, o dai l'accesso a Cléon in Impostazioni."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon에 이 위치에 접근할 권한이 없어요. 다른 위치를 선택하거나 설정에서 Cleon에 접근 권한을 허용해 주세요."
+            "value" : "Cléon에 이 위치에 접근할 권한이 없어요. 다른 위치를 선택하거나 설정에서 Cléon에 접근 권한을 허용해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon 无权访问此位置。请选择其他位置，或在“设置”中授予 Cleon 访问权限。"
+            "value" : "Cléon 无权访问此位置。请选择其他位置，或在“设置”中授予 Cléon 访问权限。"
           }
         }
       }
@@ -4238,43 +4238,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon darf diesen Schlüsselbundeintrag nicht lesen. Installiere Cleon erneut aus derselben Quelle (App Store, TestFlight oder Xcode)."
+            "value" : "Cléon darf diesen Schlüsselbundeintrag nicht lesen. Installiere Cléon erneut aus derselben Quelle (App Store, TestFlight oder Xcode)."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon isn't allowed to read this keychain entry. Reinstall Cleon from the same source (App Store, TestFlight or Xcode)."
+            "value" : "Cléon isn't allowed to read this keychain entry. Reinstall Cléon from the same source (App Store, TestFlight or Xcode)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon no tiene permiso para leer este dato del llavero. Reinstala Cleon desde la misma fuente (App Store, TestFlight o Xcode)."
+            "value" : "Cléon no tiene permiso para leer este dato del llavero. Reinstala Cléon desde la misma fuente (App Store, TestFlight o Xcode)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon n'a pas le droit de lire cette donnée du trousseau. Réinstalle Cleon depuis la même source (App Store, TestFlight ou Xcode)."
+            "value" : "Cléon n'a pas le droit de lire cette donnée du trousseau. Réinstalle Cléon depuis la même source (App Store, TestFlight ou Xcode)."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon non ha il permesso di leggere questo dato del portachiavi. Reinstalla Cleon dalla stessa fonte (App Store, TestFlight o Xcode)."
+            "value" : "Cléon non ha il permesso di leggere questo dato del portachiavi. Reinstalla Cléon dalla stessa fonte (App Store, TestFlight o Xcode)."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon에 이 키체인 데이터를 읽을 권한이 없어요. 같은 출처(App Store, TestFlight 또는 Xcode)에서 Cleon를 다시 설치해 주세요."
+            "value" : "Cléon에 이 키체인 데이터를 읽을 권한이 없어요. 같은 출처(App Store, TestFlight 또는 Xcode)에서 Cléon를 다시 설치해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon 无权读取此钥匙串条目。请从同一来源（App Store、TestFlight 或 Xcode）重新安装 Cleon。"
+            "value" : "Cléon 无权读取此钥匙串条目。请从同一来源（App Store、TestFlight 或 Xcode）重新安装 Cléon。"
           }
         }
       }
@@ -4285,43 +4285,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Das System hat eine Anfrage von Cleon abgelehnt. Aktualisiere Cleon. Wenn der Fehler wieder auftritt, wende dich an den Support."
+            "value" : "Das System hat eine Anfrage von Cléon abgelehnt. Aktualisiere Cléon. Wenn der Fehler wieder auftritt, wende dich an den Support."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon made a request the system refused. Update Cleon. If it happens again, contact support."
+            "value" : "Cléon made a request the system refused. Update Cléon. If it happens again, contact support."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon ha hecho una solicitud que el sistema rechaza. Actualiza Cleon. Si vuelve a ocurrir, contacta con el soporte."
+            "value" : "Cléon ha hecho una solicitud que el sistema rechaza. Actualiza Cléon. Si vuelve a ocurrir, contacta con el soporte."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon a fait une demande que le système refuse. Mets à jour Cleon. Si l'erreur revient, contacte le support."
+            "value" : "Cléon a fait une demande que le système refuse. Mets à jour Cléon. Si l'erreur revient, contacte le support."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon ha fatto una richiesta che il sistema rifiuta. Aggiorna Cleon. Se succede di nuovo, contatta l'assistenza."
+            "value" : "Cléon ha fatto una richiesta che il sistema rifiuta. Aggiorna Cléon. Se succede di nuovo, contatta l'assistenza."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "시스템이 Cleon의 요청을 거부했어요. Cleon를 업데이트해 주세요. 오류가 반복되면 고객 지원에 문의해 주세요."
+            "value" : "시스템이 Cléon의 요청을 거부했어요. Cléon를 업데이트해 주세요. 오류가 반복되면 고객 지원에 문의해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "系统拒绝了 Cleon 的请求。请更新 Cleon。如果错误再次出现，请联系支持。"
+            "value" : "系统拒绝了 Cléon 的请求。请更新 Cléon。如果错误再次出现，请联系支持。"
           }
         }
       }
@@ -4426,43 +4426,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Diese Version von Cleon ist zu alt für iCloud. Aktualisiere Cleon."
+            "value" : "Diese Version von Cléon ist zu alt für iCloud. Aktualisiere Cléon."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This version of Cleon is too old for iCloud. Update Cleon."
+            "value" : "This version of Cléon is too old for iCloud. Update Cléon."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta versión de Cleon es demasiado antigua para iCloud. Actualiza Cleon."
+            "value" : "Esta versión de Cléon es demasiado antigua para iCloud. Actualiza Cléon."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette version de Cleon est trop ancienne pour iCloud. Mets à jour Cleon."
+            "value" : "Cette version de Cléon est trop ancienne pour iCloud. Mets à jour Cléon."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questa versione di Cleon è troppo vecchia per iCloud. Aggiorna Cleon."
+            "value" : "Questa versione di Cléon è troppo vecchia per iCloud. Aggiorna Cléon."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 Cleon 버전은 너무 오래되어 iCloud를 사용할 수 없어요. Cleon를 업데이트해 주세요."
+            "value" : "이 Cléon 버전은 너무 오래되어 iCloud를 사용할 수 없어요. Cléon를 업데이트해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此版本的 Cleon 太旧，无法使用 iCloud。请更新 Cleon。"
+            "value" : "此版本的 Cléon 太旧，无法使用 iCloud。请更新 Cléon。"
           }
         }
       }
@@ -4522,43 +4522,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Der Schutz des Emergency Kit wurde auf einem anderen Gerät geändert. Sperre Cleon, entsperre es mit deinem Master-Passwort und versuche es dann erneut."
+            "value" : "Der Schutz des Emergency Kit wurde auf einem anderen Gerät geändert. Sperre Cléon, entsperre es mit deinem Master-Passwort und versuche es dann erneut."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Emergency Kit protection changed on another device. Lock Cleon, unlock it with your master password, then try again."
+            "value" : "Emergency Kit protection changed on another device. Lock Cléon, unlock it with your master password, then try again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La protección del Emergency Kit ha cambiado en otro dispositivo. Bloquea Cleon, desbloquéalo con tu contraseña maestra y vuelve a intentarlo."
+            "value" : "La protección del Emergency Kit ha cambiado en otro dispositivo. Bloquea Cléon, desbloquéalo con tu contraseña maestra y vuelve a intentarlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La protection du kit d'urgence a changé sur un autre appareil. Verrouille Cleon, déverrouille-le avec ton mot de passe maître, puis réessaie."
+            "value" : "La protection du kit d'urgence a changé sur un autre appareil. Verrouille Cléon, déverrouille-le avec ton mot de passe maître, puis réessaie."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La protezione dell'Emergency Kit è cambiata su un altro dispositivo. Blocca Cleon, sbloccalo con la tua password principale, poi riprova."
+            "value" : "La protezione dell'Emergency Kit è cambiata su un altro dispositivo. Blocca Cléon, sbloccalo con la tua password principale, poi riprova."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "다른 기기에서 Emergency Kit 보호가 변경되었습니다. Cleon를 잠근 다음 마스터 암호로 잠금 해제하고 다시 시도하세요."
+            "value" : "다른 기기에서 Emergency Kit 보호가 변경되었습니다. Cléon를 잠근 다음 마스터 암호로 잠금 해제하고 다시 시도하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Emergency Kit 保护已在另一台设备上更改。请锁定 Cleon，使用主密码解锁，然后重试。"
+            "value" : "Emergency Kit 保护已在另一台设备上更改。请锁定 Cléon，使用主密码解锁，然后重试。"
           }
         }
       }
@@ -5647,7 +5647,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device's management profile for the organisation isn't valid. Nothing was changed."
+            "value" : "This device's management profile for the organization isn't valid. Nothing was changed."
           }
         },
         "es" : {
@@ -5835,7 +5835,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This server shows a different organisation than the one you pinned. Nothing was changed."
+            "value" : "This server shows a different organization than the one you pinned. Nothing was changed."
           }
         },
         "es" : {
@@ -6025,7 +6025,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This SSO proof isn't valid for this organisation."
+            "value" : "This SSO proof isn't valid for this organization."
           }
         },
         "es" : {
@@ -6072,7 +6072,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The server sent organisation data that doesn't check out. Nothing was changed."
+            "value" : "The server sent organization data that doesn't check out. Nothing was changed."
           }
         },
         "es" : {
@@ -6119,7 +6119,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign your request to join the organisation"
+            "value" : "Sign your request to join the organization"
           }
         },
         "es" : {
@@ -6166,7 +6166,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign this change to your organisation"
+            "value" : "Sign this change to your organization"
           }
         },
         "es" : {
@@ -6213,7 +6213,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This invitation doesn't match the organisation's domain. Don't join, and tell your administrator."
+            "value" : "This invitation doesn't match the organization's domain. Don't join, and tell your administrator."
           }
         },
         "es" : {
@@ -6254,43 +6254,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Das Verwaltungsprofil deines Geräts enthält eine ungültige Cleon-Einstellung. Wende dich an deinen Administrator."
+            "value" : "Das Verwaltungsprofil deines Geräts enthält eine ungültige Cléon-Einstellung. Wende dich an deinen Administrator."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your device's management profile has an invalid Cleon setting. Contact your administrator."
+            "value" : "Your device's management profile has an invalid Cléon setting. Contact your administrator."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El perfil de gestión de tu dispositivo tiene un ajuste de Cleon no válido. Contacta con tu administrador."
+            "value" : "El perfil de gestión de tu dispositivo tiene un ajuste de Cléon no válido. Contacta con tu administrador."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le profil de gestion de ton appareil contient un réglage Cleon non valide. Contacte ton administrateur."
+            "value" : "Le profil de gestion de ton appareil contient un réglage Cléon non valide. Contacte ton administrateur."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il profilo di gestione del tuo dispositivo ha un'impostazione Cleon non valida. Contatta il tuo amministratore."
+            "value" : "Il profilo di gestione del tuo dispositivo ha un'impostazione Cléon non valida. Contatta il tuo amministratore."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "기기의 관리 프로파일에 유효하지 않은 Cleon 설정이 있어요. 관리자에게 문의해 주세요."
+            "value" : "기기의 관리 프로파일에 유효하지 않은 Cléon 설정이 있어요. 관리자에게 문의해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "你设备的管理描述文件包含无效的 Cleon 设置。请联系你的管理员。"
+            "value" : "你设备的管理描述文件包含无效的 Cléon 设置。请联系你的管理员。"
           }
         }
       }
@@ -6307,7 +6307,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This invitation is for a different organisation than the one managing this device."
+            "value" : "This invitation is for a different organization than the one managing this device."
           }
         },
         "es" : {
@@ -7150,43 +7150,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Heute ist eine Antwort fällig. Öffne Cleon, um den Stand zu sehen."
+            "value" : "Heute ist eine Antwort fällig. Öffne Cléon, um den Stand zu sehen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An answer is due today. Open Cleon to see where it stands."
+            "value" : "An answer is due today. Open Cléon to see where it stands."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hoy vence una respuesta. Abre Cleon para ver cómo va."
+            "value" : "Hoy vence una respuesta. Abre Cléon para ver cómo va."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une réponse est due aujourd'hui. Ouvre Cleon pour voir où elle en est."
+            "value" : "Une réponse est due aujourd'hui. Ouvre Cléon pour voir où elle en est."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Oggi scade una risposta. Apri Cleon per vedere a che punto è."
+            "value" : "Oggi scade una risposta. Apri Cléon per vedere a che punto è."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "오늘 답변 기한입니다. Cleon에서 진행 상황을 확인하세요."
+            "value" : "오늘 답변 기한입니다. Cléon에서 진행 상황을 확인하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "今天有一项答复到期。打开 Cleon 查看进度。"
+            "value" : "今天有一项答复到期。打开 Cléon 查看进度。"
           }
         }
       }
@@ -7197,43 +7197,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Die gesetzliche Frist ist abgelaufen. Cleon hilft dir beim Nachfassen oder bei einer Beschwerde."
+            "value" : "Die gesetzliche Frist ist abgelaufen. Cléon hilft dir beim Nachfassen oder bei einer Beschwerde."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The legal deadline has passed. Cleon can help you follow up or go to the authority."
+            "value" : "The legal deadline has passed. Cléon can help you follow up or go to the authority."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El plazo legal ha pasado. Cleon puede ayudarte a reclamar o acudir a la autoridad."
+            "value" : "El plazo legal ha pasado. Cléon puede ayudarte a reclamar o acudir a la autoridad."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le délai légal est passé. Cleon peut t'aider à relancer ou à saisir l'autorité."
+            "value" : "Le délai légal est passé. Cléon peut t'aider à relancer ou à saisir l'autorité."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il termine legale è scaduto. Cleon può aiutarti a sollecitare o rivolgerti all'autorità."
+            "value" : "Il termine legale è scaduto. Cléon può aiutarti a sollecitare o rivolgerti all'autorità."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "법정 기한이 지났습니다. Cleon이 후속 조치나 감독 기관 신고를 도와드립니다."
+            "value" : "법정 기한이 지났습니다. Cléon이 후속 조치나 감독 기관 신고를 도와드립니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "法定期限已过。Cleon 可以帮你跟进或向监管机构投诉。"
+            "value" : "法定期限已过。Cléon 可以帮你跟进或向监管机构投诉。"
           }
         }
       }
@@ -8610,43 +8610,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Dieses Konto hat bereits einen Cleon-Passkey für diese Website."
+            "value" : "Dieses Konto hat bereits einen Cléon-Passkey für diese Website."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This account already has a Cleon passkey for this site."
+            "value" : "This account already has a Cléon passkey for this site."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta cuenta ya tiene una llave de acceso de Cleon para este sitio."
+            "value" : "Esta cuenta ya tiene una llave de acceso de Cléon para este sitio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce compte a déjà une passkey Cleon pour ce site."
+            "value" : "Ce compte a déjà une passkey Cléon pour ce site."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo account ha già una passkey Cleon per questo sito."
+            "value" : "Questo account ha già una passkey Cléon per questo sito."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 계정에는 이 사이트의 Cleon 패스키가 이미 있어요."
+            "value" : "이 계정에는 이 사이트의 Cléon 패스키가 이미 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此账户已有用于此网站的 Cleon 通行密钥。"
+            "value" : "此账户已有用于此网站的 Cléon 通行密钥。"
           }
         }
       }
@@ -8986,43 +8986,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Dieses Backup stammt aus einer neueren Version von Cleon. Aktualisiere die App und versuche es erneut."
+            "value" : "Dieses Backup stammt aus einer neueren Version von Cléon. Aktualisiere die App und versuche es erneut."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This backup comes from a newer version of Cleon. Update the app, then try again."
+            "value" : "This backup comes from a newer version of Cléon. Update the app, then try again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta copia de seguridad viene de una versión más reciente de Cleon. Actualiza la app e inténtalo de nuevo."
+            "value" : "Esta copia de seguridad viene de una versión más reciente de Cléon. Actualiza la app e inténtalo de nuevo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette sauvegarde vient d'une version plus récente de Cleon. Mets l'app à jour, puis réessaie."
+            "value" : "Cette sauvegarde vient d'une version plus récente de Cléon. Mets l'app à jour, puis réessaie."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo backup proviene da una versione più recente di Cleon. Aggiorna l'app, poi riprova."
+            "value" : "Questo backup proviene da una versione più recente di Cléon. Aggiorna l'app, poi riprova."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 백업은 더 최신 버전의 Cleon에서 생성되었어요. 앱을 업데이트한 후 다시 시도하세요."
+            "value" : "이 백업은 더 최신 버전의 Cléon에서 생성되었어요. 앱을 업데이트한 후 다시 시도하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此备份来自较新版本的 Cleon。请更新 App 后重试。"
+            "value" : "此备份来自较新版本的 Cléon。请更新 App 后重试。"
           }
         }
       }
@@ -9269,43 +9269,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Dein Cleon-Konto löschen"
+            "value" : "Dein Cléon-Konto löschen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete your Cleon account"
+            "value" : "Delete your Cléon account"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar tu cuenta de Cleon"
+            "value" : "Eliminar tu cuenta de Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer ton compte Cleon"
+            "value" : "Supprimer ton compte Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elimina il tuo account Cleon"
+            "value" : "Elimina il tuo account Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon 계정 삭제"
+            "value" : "Cléon 계정 삭제"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "删除你的 Cleon 账户"
+            "value" : "删除你的 Cléon 账户"
           }
         }
       }
@@ -9363,43 +9363,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Dieses Gerät wurde aus deinem Cleon-Konto entfernt."
+            "value" : "Dieses Gerät wurde aus deinem Cléon-Konto entfernt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device was removed from your Cleon account."
+            "value" : "This device was removed from your Cléon account."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este dispositivo se ha quitado de tu cuenta de Cleon."
+            "value" : "Este dispositivo se ha quitado de tu cuenta de Cléon."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cet appareil a été retiré de ton compte Cleon."
+            "value" : "Cet appareil a été retiré de ton compte Cléon."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo dispositivo è stato rimosso dal tuo account Cleon."
+            "value" : "Questo dispositivo è stato rimosso dal tuo account Cléon."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 기기가 Cleon 계정에서 제거되었어요."
+            "value" : "이 기기가 Cléon 계정에서 제거되었어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此设备已从你的 Cleon 账户中移除。"
+            "value" : "此设备已从你的 Cléon 账户中移除。"
           }
         }
       }
@@ -9504,43 +9504,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Dies ist ein verschlüsseltes Cleon-Archiv. Es kann hier nicht importiert werden."
+            "value" : "Dies ist ein verschlüsseltes Cléon-Archiv. Es kann hier nicht importiert werden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This is an encrypted Cleon archive. It can't be imported here."
+            "value" : "This is an encrypted Cléon archive. It can't be imported here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es un archivo cifrado de Cleon: no se puede importar aquí."
+            "value" : "Es un archivo cifrado de Cléon: no se puede importar aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "C'est une archive Cleon chiffrée : elle ne s'importe pas ici."
+            "value" : "C'est une archive Cléon chiffrée : elle ne s'importe pas ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "È un archivio Cleon cifrato: non si può importare qui."
+            "value" : "È un archivio Cléon cifrato: non si può importare qui."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "암호화된 Cleon 아카이브예요. 여기서는 가져올 수 없어요."
+            "value" : "암호화된 Cléon 아카이브예요. 여기서는 가져올 수 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "这是加密的 Cleon 归档文件，无法在此处导入。"
+            "value" : "这是加密的 Cléon 归档文件，无法在此处导入。"
           }
         }
       }
@@ -9645,43 +9645,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Diese Datei ist kein Cleon-Backup."
+            "value" : "Diese Datei ist kein Cléon-Backup."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This file is not a Cleon backup."
+            "value" : "This file is not a Cléon backup."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este archivo no es una copia de seguridad de Cleon."
+            "value" : "Este archivo no es una copia de seguridad de Cléon."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce fichier n'est pas une sauvegarde Cleon."
+            "value" : "Ce fichier n'est pas une sauvegarde Cléon."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo file non è un backup Cleon."
+            "value" : "Questo file non è un backup Cléon."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 파일은 Cleon 백업이 아니에요."
+            "value" : "이 파일은 Cléon 백업이 아니에요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此文件不是 Cleon 备份。"
+            "value" : "此文件不是 Cléon 备份。"
           }
         }
       }
@@ -11196,43 +11196,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon konnte diese Daten nicht verschlüsseln oder entschlüsseln. Versuche es erneut. Wenn der Fehler erneut auftritt, beende Cleon und öffne die App wieder."
+            "value" : "Cléon konnte diese Daten nicht verschlüsseln oder entschlüsseln. Versuche es erneut. Wenn der Fehler erneut auftritt, beende Cléon und öffne die App wieder."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon couldn't encrypt or decrypt this data. Try again. If it happens again, quit and reopen Cleon."
+            "value" : "Cléon couldn't encrypt or decrypt this data. Try again. If it happens again, quit and reopen Cléon."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon no ha podido cifrar ni descifrar este dato. Vuelve a intentarlo. Si vuelve a ocurrir, sal de Cleon y vuelve a abrirlo."
+            "value" : "Cléon no ha podido cifrar ni descifrar este dato. Vuelve a intentarlo. Si vuelve a ocurrir, sal de Cléon y vuelve a abrirlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon n'a pas pu chiffrer ou déchiffrer cette donnée. Réessaie. Si l'erreur revient, quitte et rouvre Cleon."
+            "value" : "Cléon n'a pas pu chiffrer ou déchiffrer cette donnée. Réessaie. Si l'erreur revient, quitte et rouvre Cléon."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon non è riuscito a cifrare o decifrare questo dato. Riprova. Se succede di nuovo, esci da Cleon e riaprilo."
+            "value" : "Cléon non è riuscito a cifrare o decifrare questo dato. Riprova. Se succede di nuovo, esci da Cléon e riaprilo."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon에서 이 데이터를 암호화하거나 복호화할 수 없어요. 다시 시도해 주세요. 오류가 반복되면 Cleon를 종료한 다음 다시 열어 주세요."
+            "value" : "Cléon에서 이 데이터를 암호화하거나 복호화할 수 없어요. 다시 시도해 주세요. 오류가 반복되면 Cléon를 종료한 다음 다시 열어 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon 无法加密或解密此数据。请重试。如果错误再次出现，请退出并重新打开 Cleon。"
+            "value" : "Cléon 无法加密或解密此数据。请重试。如果错误再次出现，请退出并重新打开 Cléon。"
           }
         }
       }
@@ -11290,43 +11290,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Der lokale Speicher von Cleon kann nicht gelesen werden. Beende Cleon und öffne die App wieder. Wenn der Fehler erneut auftritt, stelle dein Konto mit deinem Emergency Kit wieder her."
+            "value" : "Der lokale Speicher von Cléon kann nicht gelesen werden. Beende Cléon und öffne die App wieder. Wenn der Fehler erneut auftritt, stelle dein Konto mit deinem Emergency Kit wieder her."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon's local storage can't be read. Quit and reopen Cleon. If it happens again, restore your account with your Emergency Kit."
+            "value" : "Cléon's local storage can't be read. Quit and reopen Cléon. If it happens again, restore your account with your Emergency Kit."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se puede leer el almacenamiento local de Cleon. Sal de Cleon y vuelve a abrirlo. Si vuelve a ocurrir, restaura tu cuenta con tu Emergency Kit."
+            "value" : "No se puede leer el almacenamiento local de Cléon. Sal de Cléon y vuelve a abrirlo. Si vuelve a ocurrir, restaura tu cuenta con tu Emergency Kit."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le stockage local de Cleon est illisible. Quitte et rouvre Cleon. Si l'erreur revient, restaure ton compte avec ton Emergency Kit."
+            "value" : "Le stockage local de Cléon est illisible. Quitte et rouvre Cléon. Si l'erreur revient, restaure ton compte avec ton Emergency Kit."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L'archivio locale di Cleon è illeggibile. Esci da Cleon e riaprilo. Se succede di nuovo, ripristina il tuo account con il tuo Emergency Kit."
+            "value" : "L'archivio locale di Cléon è illeggibile. Esci da Cléon e riaprilo. Se succede di nuovo, ripristina il tuo account con il tuo Emergency Kit."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon의 로컬 저장 공간을 읽을 수 없어요. Cleon를 종료한 다음 다시 열어 주세요. 오류가 반복되면 Emergency Kit으로 계정을 복원해 주세요."
+            "value" : "Cléon의 로컬 저장 공간을 읽을 수 없어요. Cléon를 종료한 다음 다시 열어 주세요. 오류가 반복되면 Emergency Kit으로 계정을 복원해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "无法读取 Cleon 的本地存储。请退出并重新打开 Cleon。如果错误再次出现，请使用你的 Emergency Kit 恢复账户。"
+            "value" : "无法读取 Cléon 的本地存储。请退出并重新打开 Cléon。如果错误再次出现，请使用你的 Emergency Kit 恢复账户。"
           }
         }
       }
@@ -12184,43 +12184,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ein unerwarteter Fehler ist aufgetreten. Versuche es erneut. Wenn der Fehler erneut auftritt, beende Cleon und öffne die App wieder."
+            "value" : "Ein unerwarteter Fehler ist aufgetreten. Versuche es erneut. Wenn der Fehler erneut auftritt, beende Cléon und öffne die App wieder."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Something unexpected went wrong. Try again. If it happens again, quit and reopen Cleon."
+            "value" : "Something unexpected went wrong. Try again. If it happens again, quit and reopen Cléon."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se ha producido un error inesperado. Vuelve a intentarlo. Si vuelve a ocurrir, sal de Cleon y vuelve a abrirlo."
+            "value" : "Se ha producido un error inesperado. Vuelve a intentarlo. Si vuelve a ocurrir, sal de Cléon y vuelve a abrirlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une erreur inattendue est survenue. Réessaie. Si l'erreur revient, quitte et rouvre Cleon."
+            "value" : "Une erreur inattendue est survenue. Réessaie. Si l'erreur revient, quitte et rouvre Cléon."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si è verificato un errore imprevisto. Riprova. Se succede di nuovo, esci da Cleon e riaprilo."
+            "value" : "Si è verificato un errore imprevisto. Riprova. Se succede di nuovo, esci da Cléon e riaprilo."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "예기치 않은 오류가 발생했어요. 다시 시도해 주세요. 오류가 반복되면 Cleon를 종료한 다음 다시 열어 주세요."
+            "value" : "예기치 않은 오류가 발생했어요. 다시 시도해 주세요. 오류가 반복되면 Cléon를 종료한 다음 다시 열어 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "发生了意外错误。请重试。如果错误再次出现，请退出并重新打开 Cleon。"
+            "value" : "发生了意外错误。请重试。如果错误再次出现，请退出并重新打开 Cléon。"
           }
         }
       }
@@ -12701,43 +12701,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon entsperren"
+            "value" : "Cléon entsperren"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlock Cleon"
+            "value" : "Unlock Cléon"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desbloquear Cleon"
+            "value" : "Desbloquear Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déverrouiller Cleon"
+            "value" : "Déverrouiller Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sblocca Cleon"
+            "value" : "Sblocca Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon 잠금 해제"
+            "value" : "Cléon 잠금 해제"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "解锁 Cleon"
+            "value" : "解锁 Cléon"
           }
         }
       }
@@ -12748,43 +12748,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon entsperren, um dich bei %@ anzumelden"
+            "value" : "Cléon entsperren, um dich bei %@ anzumelden"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlock Cleon to sign in to %@"
+            "value" : "Unlock Cléon to sign in to %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desbloquear Cleon para iniciar sesión en %@"
+            "value" : "Desbloquear Cléon para iniciar sesión en %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déverrouiller Cleon pour te connecter à %@"
+            "value" : "Déverrouiller Cléon pour te connecter à %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sblocca Cleon per accedere a %@"
+            "value" : "Sblocca Cléon per accedere a %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@에 로그인하려면 Cleon의 잠금을 해제해 주세요."
+            "value" : "%@에 로그인하려면 Cléon의 잠금을 해제해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "解锁 Cleon 以登录 %@"
+            "value" : "解锁 Cléon 以登录 %@"
           }
         }
       }
@@ -13927,43 +13927,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Dieser iCloud-Account enthält bereits einen anderen Cleon-Tresor. Wechsle zum ursprünglichen iCloud-Account zurück, um zu synchronisieren."
+            "value" : "Dieser iCloud-Account enthält bereits einen anderen Cléon-Tresor. Wechsle zum ursprünglichen iCloud-Account zurück, um zu synchronisieren."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This iCloud account already holds another Cleon vault. Switch back to the original iCloud account to sync."
+            "value" : "This iCloud account already holds another Cléon vault. Switch back to the original iCloud account to sync."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta cuenta de iCloud ya contiene otra bóveda de Cleon. Vuelve a la cuenta de iCloud original para sincronizar."
+            "value" : "Esta cuenta de iCloud ya contiene otra bóveda de Cléon. Vuelve a la cuenta de iCloud original para sincronizar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce compte iCloud contient déjà un autre coffre Cleon. Reviens au compte iCloud d'origine pour synchroniser."
+            "value" : "Ce compte iCloud contient déjà un autre coffre Cléon. Reviens au compte iCloud d'origine pour synchroniser."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo account iCloud contiene già un'altra cassaforte Cleon. Torna all'account iCloud originale per sincronizzare."
+            "value" : "Questo account iCloud contiene già un'altra cassaforte Cléon. Torna all'account iCloud originale per sincronizzare."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 iCloud 계정에 이미 다른 Cleon 보관함이 있어요. 동기화하려면 원래 iCloud 계정으로 전환해 주세요."
+            "value" : "이 iCloud 계정에 이미 다른 Cléon 보관함이 있어요. 동기화하려면 원래 iCloud 계정으로 전환해 주세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此 iCloud 账户中已有另一个 Cleon 保险库。请切换回原来的 iCloud 账户以进行同步。"
+            "value" : "此 iCloud 账户中已有另一个 Cléon 保险库。请切换回原来的 iCloud 账户以进行同步。"
           }
         }
       }
@@ -14021,43 +14021,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ein iCloud-Datensatz kann weiterhin nicht gelesen werden. Die Synchronisierung ist blockiert. Cleon versucht es erneut."
+            "value" : "Ein iCloud-Datensatz kann weiterhin nicht gelesen werden. Die Synchronisierung ist blockiert. Cléon versucht es erneut."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An iCloud record still can't be read, so sync is blocked. Cleon will try again."
+            "value" : "An iCloud record still can't be read, so sync is blocked. Cléon will try again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un registro de iCloud sigue sin poder leerse, así que la sincronización está bloqueada. Cleon lo volverá a intentar."
+            "value" : "Un registro de iCloud sigue sin poder leerse, así que la sincronización está bloqueada. Cléon lo volverá a intentar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un enregistrement iCloud reste illisible : la synchronisation est bloquée. Cleon réessaiera."
+            "value" : "Un enregistrement iCloud reste illisible : la synchronisation est bloquée. Cléon réessaiera."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un record iCloud resta illeggibile, quindi la sincronizzazione è bloccata. Cleon riproverà."
+            "value" : "Un record iCloud resta illeggibile, quindi la sincronizzazione è bloccata. Cléon riproverà."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "iCloud 기록을 아직 읽을 수 없어 동기화가 중단되었어요. Cleon가 다시 시도할 거예요."
+            "value" : "iCloud 기록을 아직 읽을 수 없어 동기화가 중단되었어요. Cléon가 다시 시도할 거예요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "仍无法读取一条 iCloud 记录，同步已受阻。Cleon 将重试。"
+            "value" : "仍无法读取一条 iCloud 记录，同步已受阻。Cléon 将重试。"
           }
         }
       }
@@ -14397,43 +14397,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon-Server"
+            "value" : "Cléon-Server"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon Server"
+            "value" : "Cléon Server"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Servidor de Cleon"
+            "value" : "Servidor de Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Serveur Cleon"
+            "value" : "Serveur Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Server Cleon"
+            "value" : "Server Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon 서버"
+            "value" : "Cléon 서버"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon 服务器"
+            "value" : "Cléon 服务器"
           }
         }
       }
@@ -14538,43 +14538,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Für diese Version von Cleon ist kein Server festgelegt. Dein Tresor bleibt auf diesem Gerät."
+            "value" : "Für diese Version von Cléon ist kein Server festgelegt. Dein Tresor bleibt auf diesem Gerät."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This version of Cleon has no server set. Your vault stays on this device."
+            "value" : "This version of Cléon has no server set. Your vault stays on this device."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta versión de Cleon no tiene servidor. Tu bóveda se queda en este dispositivo."
+            "value" : "Esta versión de Cléon no tiene servidor. Tu bóveda se queda en este dispositivo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette version de Cleon ne connaît pas de serveur. Ton coffre reste sur cet appareil."
+            "value" : "Cette version de Cléon ne connaît pas de serveur. Ton coffre reste sur cet appareil."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questa versione di Cleon non ha un server. La tua cassaforte resta su questo dispositivo."
+            "value" : "Questa versione di Cléon non ha un server. La tua cassaforte resta su questo dispositivo."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 버전의 Cleon에는 서버가 설정되어 있지 않아요. 보관함은 이 기기에 유지돼요."
+            "value" : "이 버전의 Cléon에는 서버가 설정되어 있지 않아요. 보관함은 이 기기에 유지돼요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此版本的 Cleon 未设置服务器。你的保险库将保留在此设备上。"
+            "value" : "此版本的 Cléon 未设置服务器。你的保险库将保留在此设备上。"
           }
         }
       }
@@ -14857,48 +14857,49 @@
       }
     },
     "sync.syncOff" : {
+      "comment" : "Value of the Synchronisation row (Profil), sync turned off: it never repeats the word",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Synchronisierung deaktiviert"
+            "value" : "Aus"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sync off"
+            "value" : "Off"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sincronización desactivada"
+            "value" : "Desactivada"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Synchronisation désactivée"
+            "value" : "Désactivée"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sincronizzazione disattivata"
+            "value" : "Disattivata"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "동기화 꺼짐"
+            "value" : "꺼짐"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "同步已关闭"
+            "value" : "已关闭"
           }
         }
       }
@@ -15191,43 +15192,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Auf diesem Gerät gibt es bereits ein Cleon-Konto."
+            "value" : "Auf diesem Gerät gibt es bereits ein Cléon-Konto."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A Cleon account already exists on this device."
+            "value" : "A Cléon account already exists on this device."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ya existe una cuenta de Cleon en este dispositivo."
+            "value" : "Ya existe una cuenta de Cléon en este dispositivo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un compte Cleon existe déjà sur cet appareil."
+            "value" : "Un compte Cléon existe déjà sur cet appareil."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esiste già un account Cleon su questo dispositivo."
+            "value" : "Esiste già un account Cléon su questo dispositivo."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 기기에 Cleon 계정이 이미 있어요."
+            "value" : "이 기기에 Cléon 계정이 이미 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此设备上已有 Cleon 账户。"
+            "value" : "此设备上已有 Cléon 账户。"
           }
         }
       }
@@ -15979,6 +15980,54 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "为 %@ 续租"
+          }
+        }
+      }
+    },
+    "vaultSettings.after5Minutes" : {
+      "comment" : "Option of 'When the screen locks' (Mac settings): the vault locks five minutes after the screen",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nach 5 Minuten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After 5 minutes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después de 5 minutos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après 5 minutes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo 5 minuti"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "5분 후"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "5 分钟后"
           }
         }
       }

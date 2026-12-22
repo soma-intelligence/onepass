@@ -18,12 +18,15 @@ public struct FieldSnapshot: Codable, Sendable, Equatable {
     public var bundleID: String
     public var windowTitle: String?
     public var url: URL?
+    /// Whether the field sits in a web area, whose address is then `url`. False for a browser's own
+    /// address bar, where `url` is the window's document.
+    public var inWebArea: Bool
 
     public init(
         role: String? = nil, subrole: String? = nil, title: String? = nil,
         placeholder: String? = nil, label: String? = nil, domIdentifier: String? = nil,
         domClasses: [String] = [], domInputType: String? = nil, frame: CGRect = .zero, pid: Int32 = 0,
-        bundleID: String, windowTitle: String? = nil, url: URL? = nil
+        bundleID: String, windowTitle: String? = nil, url: URL? = nil, inWebArea: Bool = false
     ) {
         self.role = role
         self.subrole = subrole
@@ -38,11 +41,12 @@ public struct FieldSnapshot: Codable, Sendable, Equatable {
         self.bundleID = bundleID
         self.windowTitle = windowTitle
         self.url = url
+        self.inWebArea = inWebArea
     }
 
     private enum CodingKeys: String, CodingKey {
         case role, subrole, title, placeholder, label, domIdentifier, domClasses, domInputType
-        case frame, pid, bundleID, windowTitle, url
+        case frame, pid, bundleID, windowTitle, url, inWebArea
     }
 
     public init(from decoder: Decoder) throws {
@@ -60,5 +64,6 @@ public struct FieldSnapshot: Codable, Sendable, Equatable {
         bundleID = try c.decode(String.self, forKey: .bundleID)
         windowTitle = try c.decodeIfPresent(String.self, forKey: .windowTitle)
         url = try c.decodeIfPresent(URL.self, forKey: .url)
+        inWebArea = try c.decodeIfPresent(Bool.self, forKey: .inWebArea) ?? false
     }
 }

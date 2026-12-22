@@ -5,67 +5,66 @@ import VaultKit
 
 #if os(iOS)
 
-/// Accueil in the RX look (Penpot "iPhone · Home"): a photo hero (the security score, three quick
-/// actions) that the page sheet scrolls over. The sheet holds the mock's cards in its order
-/// (Récents, Favoris, Coffres) followed by the classic cards (`extras`). The navigation bar shows,
-/// transparent over the art: the account menu and the large title "Accueil" are set by `HomeTab`,
-/// the art runs up behind them.
-struct RXHomePage<Extras: View>: View {
+/// Accueil: the search, the favorites and the items used last, then what needs the person. The
+/// title and the search scroll with the wallpaper.
+struct RXHomePage<Notices: View, Extras: View>: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openPhoneTab) private var openTab
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.phoneTabScrollToTop) private var scrollToTop
     let itemCount: Int
     let recents: [FfiItemSummary]
     let favorites: [FfiItemSummary]
+    /// What stopped working or waits for an answer, first on the sheet.
+    let notices: Notices
     let extras: Extras
 
     private typealias RX = Theme.RX
 
-    init(itemCount: Int, recents: [FfiItemSummary], favorites: [FfiItemSummary], @ViewBuilder extras: () -> Extras) {
+    init(
+        itemCount: Int, recents: [FfiItemSummary], favorites: [FfiItemSummary],
+        @ViewBuilder notices: () -> Notices, @ViewBuilder extras: () -> Extras
+    ) {
         self.itemCount = itemCount
         self.recents = recents
         self.favorites = favorites
+        self.notices = notices()
         self.extras = extras()
     }
 
     var body: some View {
-        RXHeroPage(photo: wallpaper.image, lightPhoto: lightHero, livePhoto: liveWallpaper,
+        let wallpaper = RXWallpaper.resolve(wallpaperID, colorScheme: colorScheme)
+        RXHeroPage(photo: wallpaper.image, lightPhoto: wallpaper.isLight, livePhoto: liveWallpaper,
             flowPhoto: wallpaper.flows,
-            initialOffset: Self.demoScroll) {
-            // One block under the large title (layout 2, owner pick 2026-12-02): air above the
-            // greeting, then the status, the score and the actions at one rhythm.
-            // One token per gap between the blocks (audit F1): 32 above the actions, the page's
-            // 24 under them. Above the greeting 48, the room the search field left under the
-            // large title (owner decision 2026-12-03), so the block sits balanced in the photo.
-            VStack(spacing: RX.Space.xxl) {
-                RXHomeScore(itemCount: itemCount)
-                quickActions
+            initialOffset: Self.demoScroll, scrollToTop: scrollToTop) {
+            VStack(spacing: RX.Space.l) {
+                RXHomeTitleRow()
+                GlassEffectContainer(spacing: RX.Space.xs) { controls }
             }
-            .padding(.top, RX.Space.xxl + RX.Space.l)
-            .environment(\.colorScheme, lightHero ? .light : .dark)
+            .padding(.top, RX.Space.xl)
+            .environment(\.colorScheme, wallpaper.isLight ? .light : .dark)
         } sheet: {
             VStack(spacing: RX.Space.l) {
-                RXPlanCard()
+                notices
                 if itemCount == 0 {
-                    // An empty vault keeps the same page (audit M7): the first item comes first.
                     firstItemCard
                 } else {
-                    recentCard
-                    favoritesCard
+                    if !favorites.isEmpty || recents.isEmpty { favoritesCard }
+                    if !recents.isEmpty { recentCard }
+                    // Under the items: it arrives after the check, and must not move them.
+                    RXHomeScore()
                 }
-                emergencyCard
-                vaultsCard
                 extras
             }
         }
+        // Here, not on the alert: an empty view never runs its task.
+        .task(id: model.session.summariesRevision) { model.watchtower.refreshIfNeeded(model.session) }
     }
 
     @Environment(\.colorScheme) private var colorScheme
-    /// Light appearance: the airy art (Clarity) with dark words and white disc actions; dark
-    /// appearance: the indigo art with white words and glass actions.
-    private var lightHero: Bool { wallpaper.isLight }
     /// The art behind the hero: the default (light or dark with the appearance), a theme of
     /// Réglages > Général > Fond d'écran, or an imported photo.
     @AppStorage(RXWallpaper.storageKey, store: AppModel.browseDefaults) private var wallpaperID = RXWallpaper.automatic
-    private var wallpaper: RXWallpaper.Resolved { RXWallpaper.resolve(wallpaperID, colorScheme: colorScheme) }
     @AppStorage(RXWallpaper.liveKey, store: AppModel.browseDefaults) private var liveWallpaper = true
 
     /// Captures: `-OnePassDemoScroll <points>` starts Accueil scrolled. Debug builds only.
@@ -78,65 +77,53 @@ struct RXHomePage<Extras: View>: View {
         #endif
     }
 
-    /// New item, Generate, Share (the security score). No "More" menu: everything it held is a
-    /// direct row of the account menu (Réglages, Importer, Scanner un code, Configurer un appareil,
-    /// Verrouiller), and the duplicates have their own banner on the sheet.
-    private var quickActions: some View {
-        let score = model.watchtower.report.map { Int($0.score) }
-        return QuickActionRow {
-            // "Ajouter" under the disc (one short word, so the three labels sit on one line in
-            // every language); VoiceOver still says "Nouvel élément".
-            Button { model.showNewItemPicker = true } label: {
-                QuickActionLabel(Text("rx.home.action.add"), systemImage: "plus", onPhoto: !lightHero)
+    private var controls: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: RX.Space.m))
+            : AnyLayout(HStackLayout(spacing: RX.Space.s))
+        return layout {
+            Button { openTab(.search) } label: {
+                Label("common.search", systemImage: "magnifyingglass")
+                    .rxFont(.calloutMedium)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, RX.Space.l)
+                    .frame(minHeight: RX.Metrics.minTapTarget)
+                    .contentShape(Capsule())
+                    .rxGlass(in: Capsule())
             }
-            .accessibilityLabel(Text("Nouvel élément"))
-            .accessibilityIdentifier("rx.home.newItem")
-            Button { model.showGenerator = true } label: {
-                QuickActionLabel(Text("Générer"), systemImage: "key.horizontal", onPhoto: !lightHero)
+            .buttonStyle(.plain)
+            // The tab bar has a button of the same name.
+            .accessibilityLabel(Text("browse.searchItems"))
+            .accessibilityIdentifier("rx.home.search")
+            HStack(spacing: RX.Space.s) {
+                Button { model.showGenerator = true } label: {
+                    Text("Générer")
+                        .rxFont(.calloutMedium)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, RX.Space.l)
+                        .frame(minHeight: RX.Metrics.minTapTarget)
+                        .contentShape(Capsule())
+                        .rxGlass(in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("rx.home.generate")
+                Button { model.showNewItemPicker = true } label: { RXGlassGlyph(systemImage: "plus") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Nouvel élément"))
+                    .accessibilityIdentifier("rx.home.newItem")
             }
-            .accessibilityIdentifier("rx.home.generate")
-            ShareLink(item: String(localized: "browse.myOnepassSecurityScore \(score ?? 0)")) {
-                QuickActionLabel(Text("common.share"), systemImage: "square.and.arrow.up", onPhoto: !lightHero)
-            }
-            .disabled(score == nil)
-            .accessibilityIdentifier("rx.home.share")
+            .layoutPriority(1)
         }
-        // No haptic on a navigation tap (audit M3): Apple keeps them for results.
-        .rxPress()
-        .background { if lightHero { lightActionsVeil } }
+        .foregroundStyle(RX.Palette.textPrimary.color)
     }
 
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    /// Light appearance: the dark labels sit low on the light art, where the sphere's purple
-    /// reflection runs darkest (under Générer above all) and the page veil is at its thinnest. A
-    /// soft white pool under the row, light pooling under the white discs, lifts that band so the
-    /// labels keep their contrast; stronger under Reduce Transparency or Increase Contrast.
-    private var lightActionsVeil: some View {
-        let flat = Theme.Wash.isFlat(increaseContrast: contrast == .increased, reduceTransparency: reduceTransparency)
-        let white = Color.white.opacity(flat ? RX.Veil.lightHero(flat: true)[2] : Self.actionsVeil)
-        // A gradient, not a blurred shape: a blur (or `accessibilityHidden` on it) leaves an empty
-        // element in the accessibility tree, which the audit reports as one with no description.
-        return EllipticalGradient(
-            stops: [
-                .init(color: white, location: 0),
-                .init(color: white, location: 0.55),
-                .init(color: .white.opacity(0), location: 1),
-            ])
-            .padding(.horizontal, -RX.Space.l)
-            .padding(.vertical, -RX.Space.l)
-            .allowsHitTesting(false)
-    }
-
-    /// The white pool under the light quick actions (between the hero veil's middle and bottom).
-    private static var actionsVeil: Double { 0.55 }
-
-    /// An empty vault: what goes in it and the one button that starts it (the classic words).
+    /// An empty vault: the one button that starts it.
     private var firstItemCard: some View {
         RXCard {
             RXCardHeader(Text("browse.vaultEmpty2"))
-            RXCardMessage(Text("browse.passwordsCardsIdentitiesNotes"))
             Button { model.showNewItemPicker = true } label: {
                 Text("browse.createFirstItem")
                     .rxFont(.calloutMedium)
@@ -148,67 +135,31 @@ struct RXHomePage<Extras: View>: View {
             }
             .rxPress()
             .padding(.horizontal, RX.Space.l)
-            .padding(.bottom, RX.Space.m)
+            .padding(.vertical, RX.Space.s)
             .accessibilityIdentifier("home.firstItem")
         }
         .accessibilityElement(children: .contain)
     }
 
-    /// Récents: the last items used, or how the card fills (classic parity: the same words).
     private var recentCard: some View {
         RXCard {
-            HStack(alignment: .firstTextBaseline) {
-                RXCardHeader(Text("Récents"))
-                if !recents.isEmpty {
-                    // The same section in full (audit M1), not every item in another order.
-                    NavigationLink(value: PhoneRoute.recents) {
-                        Text("rx.home.seeAll")
-                            .rxFont(.calloutMedium)
-                            .foregroundStyle(RX.Palette.accentText.color)
-                            .dbText(maxLines: 1)
-                            .frame(minHeight: RX.Metrics.minTapTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .rxPress()
-                    .routeZoomSource(.recents)
-                    .padding(.trailing, RX.Space.l)
-                    .accessibilityIdentifier("rx.home.seeAll")
-                }
-            }
-            if recents.isEmpty {
-                RXCardMessage(Text("browse.itemsUsedAppearHere"))
-            } else {
-                ForEach(recents.prefix(3), id: \.id) { summary in
-                    PhoneItemLink(ref: ItemRef(vaultID: summary.vaultId, itemID: summary.id)) {
-                        RXSummaryRow(summary: summary)
-                    }
-                    .rxPress()
-                }
-            }
+            RXHomeHeader(title: "Récents", route: .recents, id: "rx.home.seeAll")
+            RXHomeRows(items: Array(recents.prefix(HomeTab.cardRows)))
         }
         // The card keeps its identifier without lending it to the buttons inside.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.recents")
     }
 
-    /// Favoris as a carousel (D-CAROUSELS): tiles snap one by one, the next one peeks.
+    /// Show complete tiles at rest. The shelf still scrolls and snaps by favorite.
     private var favoritesCard: some View {
         RXCard {
-            RXCardHeader(Text("Favoris"))
             if favorites.isEmpty {
+                RXCardHeader(Text("Favoris"))
                 RXCardMessage(Text("browse.tapItemsStarTo"))
             } else {
-                RXCarousel(nil, items: favorites.map(RXFavorite.init), spacing: RX.Space.s, inset: RX.Space.l) { favorite in
-                    PhoneItemLink(ref: favorite.ref) {
-                        RXFavoriteTile(title: Text(favorite.summary.title)) {
-                            RXSummaryIcon(summary: favorite.summary, size: RX.Metrics.favoriteLogo)
-                        }
-                    }
-                    .rxPress()
-                    .accessibilityIdentifier("rx.home.favorite.\(favorite.summary.title)")
-                }
-                .padding(.top, RX.Space.s)
-                .padding(.bottom, RX.Space.m)
+                RXHomeHeader(title: "Favoris", route: .list(.favorites), id: "rx.home.favorites.all")
+                favoriteShelf
             }
         }
         // The card keeps its identifier without lending it to the buttons inside.
@@ -216,18 +167,133 @@ struct RXHomePage<Extras: View>: View {
         .accessibilityIdentifier("home.favorites")
     }
 
-    /// "Urgence" (OP-40): shown once an item is on the emergency sheet.
-    @ViewBuilder private var emergencyCard: some View {
-        let count = model.session.summaries.filter { $0.emergency && $0.trashedAt == nil && !$0.archived }.count
-        if count > 0 {
+    @ViewBuilder private var favoriteShelf: some View {
+        if typeSize > .large {
+            // At larger sizes, give names a full line and keep the same shortcuts
+            // visible rather than pushing them out of the horizontal viewport.
+            ForEach(favorites.prefix(4), id: \.id) { summary in
+                favoriteLink(RXFavorite(summary: summary)) {
+                    HStack(spacing: RX.Space.m) {
+                        RXSummaryIcon(summary: summary, size: RX.Metrics.itemLogo)
+                            .accessibilityHidden(true)
+                        Text(summary.title)
+                            .font(.body)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, RX.Space.l)
+                    .padding(.vertical, RX.Space.s)
+                }
+            }
+        } else {
+            RXCarousel(nil, items: favorites.map(RXFavorite.init), spacing: 0) { favorite in
+                favoriteLink(favorite) {
+                    VStack(spacing: RX.Space.s) {
+                        RXSummaryIcon(summary: favorite.summary, size: 48)
+                            .frame(width: 52, height: 52)
+                            .accessibilityHidden(true)
+                        Text(favorite.summary.title)
+                            .font(.footnote)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, RX.Space.xs)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                    .containerRelativeFrame(.horizontal) { width, _ in
+                        let count = min(5, max(1, Int(width / RX.Metrics.favoriteWidth)))
+                        return width / CGFloat(count)
+                    }
+                }
+            }
+            .padding(.horizontal, RX.Space.s)
+            .padding(.top, RX.Space.xs)
+            .padding(.bottom, RX.Space.m)
+        }
+    }
+
+    private func favoriteLink(_ favorite: RXFavorite, @ViewBuilder label: () -> some View) -> some View {
+        PhoneItemLink(ref: favorite.ref) {
+            label()
+                .foregroundStyle(RX.Palette.textPrimary.color)
+                .contentShape(.rect)
+                .accessibilityElement(children: .combine)
+        }
+        .rxPress()
+        .itemCopyMenu(favorite.summary)
+        .accessibilityIdentifier("rx.home.favorite.\(favorite.summary.title)")
+    }
+}
+
+/// The title of a Home card, which opens the whole section.
+private struct RXHomeHeader: View {
+    let title: LocalizedStringKey
+    let route: PhoneRoute
+    let id: String
+
+    private typealias RX = Theme.RX
+
+    var body: some View {
+        NavigationLink(value: route) {
+            HStack(spacing: RX.Space.xs) {
+                Text(title)
+                    .rxFont(.headline)
+                    .foregroundStyle(RX.Palette.textPrimary.color)
+                    .dbText(maxLines: 2)
+                RXChevron()
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, RX.Space.l)
+            .frame(minHeight: RX.Metrics.minTapTarget)
+            .contentShape(.rect)
+        }
+        .rxPress()
+        .routeZoomSource(route)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHint(Text("rx.home.seeAll"))
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// Item rows of a Home card.
+private struct RXHomeRows: View {
+    let items: [FfiItemSummary]
+
+    var body: some View {
+        ForEach(items, id: \.id) { summary in
+            PhoneItemLink(ref: ItemRef(vaultID: summary.vaultId, itemID: summary.id)) {
+                RXSummaryRow(summary: summary)
+            }
+            .rxPress()
+            .itemCopyMenu(summary)
+        }
+    }
+}
+
+/// Fréquemment utilisés: what neither the favorites nor the recents above already show.
+struct RXHomeFrequentCard: View {
+    let items: [FfiItemSummary]
+
+    var body: some View {
+        RXCard {
+            RXCardHeader(Text("home.frequentlyUsed"))
+            RXHomeRows(items: items)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.frequent")
+    }
+}
+
+/// "Urgence" (OP-40): shown once an item is on the emergency sheet.
+struct RXHomeEmergencyCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.session.summaries.contains(where: { $0.emergency && $0.trashedAt == nil && !$0.archived }) {
             RXCard {
                 NavigationLink(value: PhoneRoute.emergency) {
-                    RXItemRow(title: Text("emergency.title"), subtitle: Text("browse.items \(count)"), chevron: true) {
-                        Image(systemName: "cross.case.fill")
-                            .font(.title3)
-                            .foregroundStyle(.red)
-                            .frame(width: RX.Metrics.itemLead, height: RX.Metrics.itemLead)
-                    }
+                    RXMenuRow(Text("emergency.title"), systemImage: "cross.case.fill")
                 }
                 .rxPress()
             }
@@ -235,31 +301,9 @@ struct RXHomePage<Extras: View>: View {
             .accessibilityIdentifier("rx.home.emergency")
         }
     }
-
-    private var vaultsCard: some View {
-        let summaries = model.session.summaries
-        return RXCard {
-            RXCardHeader(Text("Coffres"))
-            ForEach(model.session.vaults, id: \.id) { vault in
-                let count = summaries.filter { ItemFilter.vault(vault.id).matches($0) }.count
-                NavigationLink(value: PhoneRoute.list(.vault(vault.id))) {
-                    RXItemRow(
-                        title: Text(vault.meta.name), subtitle: Text("browse.items \(count)"), chevron: true
-                    ) {
-                        VaultIconTile(icon: vault.meta.icon, colorName: vault.meta.color, size: RX.Metrics.itemLead)
-                    }
-                }
-                .rxPress()
-                .routeZoomSource(.list(.vault(vault.id)))
-            }
-        }
-        // The card keeps its identifier without lending it to the buttons inside.
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("rx.home.vaults")
-    }
 }
 
-/// Accueil > Récents > Tout voir: the same rows as the card, every item used, last first.
+/// Accueil > Récents: every item used, last first, with when.
 struct RXRecentsPage: View {
     @Environment(AppModel.self) private var model
 
@@ -272,9 +316,10 @@ struct RXRecentsPage: View {
             RXCard {
                 ForEach(recents, id: \.id) { summary in
                     PhoneItemLink(ref: ItemRef(vaultID: summary.vaultId, itemID: summary.id)) {
-                        RXSummaryRow(summary: summary)
+                        RXSummaryRow(summary: summary, showsDate: true)
                     }
                     .rxPress()
+                    .itemCopyMenu(summary)
                 }
             }
             .padding(.horizontal, Theme.RX.Space.gutter)
@@ -297,21 +342,21 @@ private struct RXFavorite: Identifiable {
 
 #endif
 
-/// An item of the RX Home (iPhone and Mac): its icon (loaded like the list rows), the title, the
-/// subtitle, and when it was last used.
+/// An item of the iPhone Home: its icon (loaded like the list rows), the title, what tells it from
+/// another one, and on the Récents page when it was last used.
 struct RXSummaryRow: View {
     let summary: FfiItemSummary
+    var showsDate = false
 
     var body: some View {
         RXItemRow(
             title: Text(summary.title),
-            subtitle: Text(summary.listSubtitle.isEmpty ? ItemCategory.of(summary.itemType).singular : summary.listSubtitle),
-            value: summary.lastUsedAt.map(Self.usedLabel),
+            subtitle: summary.listSubtitle.isEmpty ? nil : Text(summary.listSubtitle),
+            value: showsDate ? summary.lastUsedAt.map(Self.usedLabel) : nil,
             valueColor: Theme.RX.Palette.textSecondary.color,
             // A date reads small and secondary, as in Apple's lists (audit M10).
             valueTypography: .footnote
         ) {
-            // The row's lead (44 pt), as the vault tiles of the card below: one text edge.
             RXSummaryIcon(summary: summary, size: Theme.RX.Metrics.itemLogo)
         }
     }
@@ -346,27 +391,51 @@ struct RXSummaryIcon: View {
     }
 }
 
-/// What the Home score shows (iPhone and Mac), from the Watchtower model: the score of the last
-/// report, a failed first run (with a retry), the last score after a failed refresh (with a retry),
-/// or a run on its way.
+/// What the last Watchtower run says (the Mac Home, the plan card): the score of the last report, a
+/// failed first run (with a retry), the last score after a failed refresh (with a retry), or a run on
+/// its way.
 enum RXScoreStatus: Equatable {
     case checking
     case failed
     case score(Int)
+    case alert(Int, WatchtowerAlerts.Alert)
+    case incomplete(Int)
+    case improve(Int)
     /// The last refresh failed: the figure is the previous report's, the headline says it is old.
     case stale(Int)
 
     @MainActor static func of(_ watchtower: WatchtowerModel) -> RXScoreStatus {
         let failed = if case .failed = watchtower.phase { true } else { false }
-        if let report = watchtower.report { return failed ? .stale(Int(report.score)) : .score(Int(report.score)) }
-        return failed ? .failed : .checking
+        guard let report = watchtower.report else { return failed ? .failed : .checking }
+        let value = Int(report.score)
+        if failed { return .stale(value) }
+        if let alert = WatchtowerAlerts.priority(in: report) { return .alert(value, alert) }
+        if WatchtowerCard.alertGap(report: report, checkBreaches: watchtower.checkBreaches,
+            breachCatalog: watchtower.breachCatalogUsed, isRunning: watchtower.isRunning) != nil {
+            return .incomplete(value)
+        }
+        if report.checks.contains(where: { !$0.itemIds.isEmpty }) { return .improve(value) }
+        return .score(value)
     }
 
     var score: Int? {
         switch self {
-        case .score(let score), .stale(let score): score
+        case .score(let score), .stale(let score), .alert(let score, _), .incomplete(let score), .improve(let score): score
         case .checking, .failed: nil
         }
+    }
+
+    var symbol: String {
+        switch self {
+        case .alert: "exclamationmark.shield.fill"
+        case .score(80...): "checkmark.shield.fill"
+        default: "shield"
+        }
+    }
+
+    /// Monochrome: the filled shield and the words carry the alert.
+    @MainActor var tint: Color {
+        if case .alert = self { .primary } else { .secondary }
     }
 
     /// The last run failed: the Home offers to run it again.
@@ -378,132 +447,54 @@ enum RXScoreStatus: Equatable {
         case .checking: "rx.home.status.checking"
         case .failed: "rx.home.status.failed"
         case .stale: "rx.home.status.stale"
-        case .score(80...): "rx.home.status.good"
-        case .score(60..<80): "rx.home.status.almost"
-        case .score: "rx.home.status.attention"
+        case .alert(_, let alert): RXWatchtowerText.alertKey(alert.check, count: alert.count)
+        case .incomplete: "rx.watchtower.notChecked"
+        case .improve: "rx.home.status.improve"
+        case .score: "rx.watchtower.allClear"
         }
     }
 }
 
 #if os(iOS)
-/// The security score over the photo: the label with the item count, the figure over 100, the
-/// status pill. Tapping it opens Watchtower, zooming out of the block.
+/// An exposed or expiring item, from the last Watchtower report: one row that opens the page.
+/// Nothing when no alert is up.
 struct RXHomeScore: View {
     @Environment(AppModel.self) private var model
     @Environment(\.pushPhoneRoute) private var push
-    @Environment(\.colorScheme) private var colorScheme
-    let itemCount: Int
 
     private typealias RX = Theme.RX
 
-    /// "Bonjour Camille" (the first word of the display name), or "Bonjour" without one.
-    private var greeting: Text {
-        let first = model.settings.displayName.split(separator: " ").first.map(String.init) ?? ""
-        return first.isEmpty ? Text("rx.home.hello") : Text("rx.home.hi \(first)")
-    }
-
-    /// The words-first headline (Clarity): the Display typography (Penpot), the largest words of
-    /// the page (layout 2). It scales with Large Title under Dynamic Type up to 72 pt, as Weather
-    /// caps its temperature (audit E3): the greeting, the chip and the actions keep growing, the
-    /// headline stops before it pushes every card off the screen. It shrinks to fit two lines;
-    /// the tracking keeps the token's ratio.
-    private static let headlineBase: CGFloat = Theme.RX.Typography.display.spec.size
-    private static let headlineMax: CGFloat = 72
-    @ScaledMetric(relativeTo: .largeTitle) private var scaledHeadline: CGFloat = RXHomeScore.headlineBase
-    private var headlineSize: CGFloat { min(scaledHeadline, Self.headlineMax) }
-
-    private var headlineTracking: CGFloat {
-        let token = RX.Typography.display.spec
-        return token.tracking * headlineSize / token.size
-    }
-
     var body: some View {
-        let status = RXScoreStatus.of(model.watchtower)
-        // One button: the whole score block opens Watchtower (no tap gesture, UX-PRESS-02).
-        // Pushed on Accueil's stack rather than a tab switch, so the page zooms out of this
-        // block and back into it, as items zoom out of their rows (owner request 2026-11-25).
-        VStack(spacing: RX.Space.s) {
+        if let report = model.watchtower.report, let alert = WatchtowerAlerts.priority(in: report) {
+            // The words of the Watchtower page, where the row leads, when the alert is about one item.
+            let named = WatchtowerCard.namedAlert(in: report, of: model.session.summaries)
+            // Pushed on Accueil's stack rather than a tab switch, so the page zooms out of this
+            // row and back into it, as items zoom out of their rows (owner request 2026-11-25).
             Button { push(.watchtowerPage) } label: {
-                VStack(spacing: RX.Space.s) {
-                    greeting
-                        .rxFont(.calloutMedium)
-                        .foregroundStyle(.primary)
-                        .dbText(maxLines: 2)
-                    // While the first report runs, the headline keeps its place as a placeholder
-                    // (audit M6): no 56 pt "Vérification…", no jump when the score lands.
-                    Text(status == .checking ? RXScoreStatus.score(100).headline : status.headline)
-                        .font(RX.Typography.display.font(size: headlineSize))
-                        .tracking(headlineTracking)
-                        .foregroundStyle(.primary)
-                        .multilineTextAlignment(.center)
-                        .dbText(maxLines: 2, minimumScale: 0.7)
-                        .redacted(reason: status == .checking ? .placeholder : [])
-                        .contentTransition(.opacity)
+                HStack(spacing: RX.Space.m) {
+                    Image(systemName: "exclamationmark.shield.fill")
+                        .font(.title3)
+                        .foregroundStyle(RX.Palette.textPrimary.color)
+                        .accessibilityHidden(true)
+                    (named ?? Text(RXWatchtowerText.alertKey(alert.check, count: alert.count)))
+                        .rxFont(.bodyMedium)
+                        .foregroundStyle(RX.Palette.textPrimary.color)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    RXChevron()
                 }
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
+                .padding(RX.Space.l)
+                .contentShape(.rect)
+                .accessibilityElement(children: .combine)
             }
             .rxPress()
+            .background(RX.Palette.cardBackground.color, in: .rect(cornerRadius: RX.Radius.card, style: .continuous))
             .routeZoomSource(.watchtowerPage)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityLabel(status))
+            .transition(.opacity.animation(Motion.fade))
             .accessibilityHint(Text("rx.home.score.hint"))
-            .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("rx.home.score")
-            // The chip's slot: the score, or after a failed run the retry in its place, so the
-            // hero keeps its height (audit M6). Hidden while the first report runs.
-            ZStack {
-                scoreChip(status.score ?? 100)
-                    .opacity(status.score == nil || status.canRetry ? 0 : 1)
-                    .accessibilityHidden(true)
-                if status.canRetry {
-                    Button {
-                        model.watchtower.refresh(model.session)
-                    } label: {
-                        Label(DBStrings.tryAgain, systemImage: "arrow.clockwise")
-                            .rxFont(.footnoteBold)
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, RX.Space.l)
-                            .frame(minHeight: RX.Metrics.minTapTarget)
-                            .rxGlass(in: Capsule(), onPhoto: colorScheme == .dark, interactive: true)
-                    }
-                    .rxPress()
-                    .accessibilityIdentifier("rx.home.score.retry")
-                }
-            }
-            .padding(.top, RX.Space.xs)
         }
-        .animation(.smooth(duration: 0.35), value: status)
-        // A retry that brings the score back: one success tap (audit M3), not one per press.
-        .sensoryFeedback(trigger: status) { old, new in
-            old.canRetry && !new.canRetry && new.score != nil ? .success : nil
-        }
-        // The score comes from the Watchtower report: computed here too when the tab was not opened.
-        .task(id: model.session.summariesRevision) { model.watchtower.refreshIfNeeded(model.session) }
-    }
-
-    /// VoiceOver: "Tout va bien, score de sécurité 94 sur 100" (audit F5), the greeting left out.
-    private func accessibilityLabel(_ status: RXScoreStatus) -> Text {
-        guard let score = status.score else { return Text(status.headline) }
-        return Text(status.headline) + Text(verbatim: ", ") + Text("rx.home.score.a11y \(score)")
-    }
-
-    /// The score as a chip: the shield, then the figure in rolling digits. A soft veil, not glass:
-    /// it is a status, not a control (audit F3, glass only on controls).
-    private func scoreChip(_ score: Int) -> some View {
-        HStack(spacing: RX.Space.s) {
-            Image(systemName: "checkmark.shield.fill")
-                .foregroundStyle(ScoreGauge.color(score))
-                .accessibilityHidden(true)
-            Text("rx.home.score")
-                .rxFont(.footnoteBold)
-            RXNumber(score, typography: .footnoteBold)
-        }
-        .foregroundStyle(.primary)
-        .padding(.horizontal, RX.Space.m)
-        .padding(.vertical, RX.Space.s)
-        .background(colorScheme == .dark ? Color.white.opacity(0.16) : Color.black.opacity(0.06), in: Capsule())
-        .overlay { Capsule().strokeBorder(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.06), lineWidth: 0.5) }
     }
 }
 #endif

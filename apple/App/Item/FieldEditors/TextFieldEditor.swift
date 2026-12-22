@@ -2,17 +2,19 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// Label above the control, in the accent color as in edit mode; the validation message goes below.
+/// Label above the control; the validation message goes below.
 struct EditorRow<Content: View>: View {
     /// The field label from the core template (French data, not a UI string).
     let label: String
     var message: String?
     @ViewBuilder var content: Content
     @Environment(\.rxCards) private var rxCards
+    @Environment(\.editorFieldName) private var fieldName
 
     var body: some View {
         VStack(alignment: .leading, spacing: rxCards ? Theme.RX.Space.xxs : Theme.Space.xxs) {
-            EditorLabel(label)
+            // The control carries the name itself: read once.
+            EditorLabel(label).accessibilityHidden(fieldName != nil)
             // The label is shown once, above: the control's own label is hidden and its text
             // starts on the left.
             content
@@ -27,35 +29,69 @@ struct EditorRow<Content: View>: View {
     }
 }
 
-/// A validation message under a field: red, the RX negative token with the switch on.
+/// A validation message under a field.
 struct EditorErrorLabel: View {
     let message: String
-    @Environment(\.rxCards) private var rxCards
 
     var body: some View {
         Label(message, systemImage: "exclamationmark.circle.fill")
             .font(.footnote)
-            .foregroundStyle(rxCards ? Theme.RX.Palette.negative.color : Color.red)
+            .foregroundStyle(Theme.RX.Palette.negative.color)
     }
 }
 
-/// A field or block label of the editor: small, in the accent color.
+/// The name above a value. Quiet: the accent is kept for the main action.
 struct EditorLabel: View {
     let text: String
 
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        // Lightened accent: 4.5:1 or better on the dark glass, still reads as "editable".
-        Text(text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.readableAccent)
+        Text(text).font(.subheadline.weight(.medium)).foregroundStyle(Theme.RX.Palette.textSecondary.color)
     }
+}
+
+/// The title above a card of the item page.
+struct CardTitle: View {
+    let title: Text
+
+    init(_ title: LocalizedStringKey) { self.title = Text(title) }
+    init(verbatim title: String) { self.title = Text(verbatim: title) }
+
+    var body: some View {
+        title
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+            .padding(.leading, Theme.Space.l)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension EnvironmentValues {
+    /// What a field row's control is called ("Username, required"), set by `EditorFieldRow`: the
+    /// label above the control is another view, which neither the Mac nor VoiceOver ties to it.
+    @Entry var editorFieldName: String? = nil
+}
+
+private struct EditorFieldName: ViewModifier {
+    let fallback: String
+    @Environment(\.editorFieldName) private var name
+
+    func body(content: Content) -> some View {
+        content.accessibilityLabel(Text(verbatim: name ?? fallback))
+    }
+}
+
+extension View {
+    /// Names the control of a field row; `fallback` outside the item editor.
+    func editorFieldName(_ fallback: String) -> some View { modifier(EditorFieldName(fallback: fallback)) }
 }
 
 /// A rounded block of rows (the editor's cards): rows are separated by `CardDivider`.
 struct EditorCard<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.colorScheme) private var scheme
-    /// The RX look: the card token at radius 24, no hairline, no shadow.
+    /// The RX look: the card token and radius, no hairline, no shadow.
     @Environment(\.rxCards) private var rxCards
     #if os(macOS)
     @Environment(\.macGlass) private var macGlass
@@ -88,26 +124,13 @@ struct EditorCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
             #if os(iOS)
-            // iPhone and iPad: the grouped cell color over the grouped background (`groupedScreen`),
-            // so a card reads the same in the lists, the detail and the editor.
-            .background(Color(uiColor: .secondarySystemGroupedBackground),
-                in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.06))
-            }
-            // Light: the same soft shadow as the home cards. Dark: none.
-            .lightCardShadow(radius: Theme.Radius.card, fill: Color(uiColor: .secondarySystemGroupedBackground))
+            // The grouped cell color over the grouped background (`groupedScreen`), so a card reads
+            // the same in the lists, the detail and the editor.
+            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
             #else
-            // Dark: see-through over the window, a hairline to hold the edge. Light: white cards
-            // lifted off a soft gray page (`groupedScreen`) by a hairline and a faint shadow.
-            .background(scheme == .dark ? AnyShapeStyle(.fill.quaternary) : AnyShapeStyle(Color.white),
+            // Dark: see-through over the window. Light: white over a soft gray page (`groupedScreen`).
+            .background(scheme == .dark ? AnyShapeStyle(.fill.quaternary) : AnyShapeStyle(Theme.RX.Palette.cardBackground.color),
                 in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                    .strokeBorder(scheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.07))
-            }
-            .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.04), radius: 3, y: 1)
             #endif
     }
 }
@@ -132,13 +155,13 @@ private struct MacGroupedScreen: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        content.background(scheme == .dark ? Color.clear : Color(white: 0.965))
+        content.background(scheme == .dark ? Color.clear : Theme.RX.Palette.pageBackground.color)
     }
 }
 #endif
 
 struct CardDivider: View {
-    var body: some View { Divider().padding(.leading, Theme.Space.l) }
+    var body: some View { Divider().padding(.horizontal, Theme.Space.l) }
 }
 
 /// "+ ajouter ..." inside a card.
@@ -147,30 +170,66 @@ struct AddRowButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Label(title, systemImage: "plus")
-                .font(.body.weight(.medium))
-                .foregroundStyle(Theme.accent)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .editorRowPadding()
+        Button(action: action) { AddRowLabel(title: Text(verbatim: title)) }
+            .buttonStyle(.plain)
     }
 }
 
-/// The red "−" at the end of a removable row.
+/// The same row, opening a menu.
+struct AddRowMenu<Entries: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let entries: Entries
+
+    var body: some View {
+        Menu { entries } label: { AddRowLabel(title: Text(title)) }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
+    }
+}
+
+private struct AddRowLabel: View {
+    let title: Text
+
+    var body: some View {
+        Label { title } icon: { Image(systemName: "plus") }
+            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+            .cardRowTarget()
+    }
+}
+
+/// The "−" at the end of a removable row.
 struct RemoveRowButton: View {
     let action: () -> Void
-    @Environment(\.rxCards) private var rxCards
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "minus.circle").font(.title3)
-                .foregroundStyle(rxCards ? Theme.RX.Palette.negative.color : Color.red)
+                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 .editorTapTarget()
         }
         .buttonStyle(.borderless)
+    }
+}
+
+/// The "…" at the end of a card row, for what is rarely needed.
+struct RowMoreMenu<Entries: View>: View {
+    let label: Text
+    @ViewBuilder let entries: Entries
+
+    var body: some View {
+        Menu { entries } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                .editorTapTarget()
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .menuIndicator(.hidden)
+        // The Mac draws a menu's label with the tint, not its own style.
+        .tint(Theme.RX.Palette.textSecondary.color)
+        .fixedSize()
+        .accessibilityLabel(label)
     }
 }
 
@@ -178,6 +237,12 @@ extension View {
     /// Inner padding of a card row.
     func editorRowPadding() -> some View {
         padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.m)
+    }
+
+    /// The label of a card row that is one button. The padding is inside it: outside, only the
+    /// height of the text answered the finger.
+    func cardRowTarget() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading).editorRowPadding().contentShape(.rect)
     }
 }
 
@@ -207,14 +272,15 @@ struct TextFieldEditor: View {
                 .fieldInput(field.kind)
                 .onSubmit { if let first = suggestions.first { text.wrappedValue = first } }
                 .editorChained($focused)
+                .editorFieldName(field.displayLabel)
                 .accessibilityIdentifier("editor.field.\(field.id)")
             if suggestsAccounts, focused, !suggestions.isEmpty {
                 suggestionChips
-                    .transition(.opacity.combined(with: .offset(y: -4)))
+                    .transition(.opacity)
             }
         }
-        .animation(.easeOut(duration: 0.15), value: focused)
-        .animation(.easeOut(duration: 0.15), value: suggestions)
+        .animation(Motion.fade, value: focused)
+        .animation(Motion.fade, value: suggestions)
     }
 
     /// Up to three saved addresses that start with what is typed (all of them when empty), most
@@ -236,13 +302,13 @@ struct TextFieldEditor: View {
                         text.wrappedValue = suggestion
                         focused = false
                     } label: {
-                        Label(suggestion, systemImage: suggestion.contains("@") ? "envelope" : "person")
+                        Text(verbatim: suggestion)
                             .font(.callout)
                             .lineLimit(1)
                             .padding(.horizontal, Theme.Space.m)
                             .padding(.vertical, Theme.Space.xs)
-                            .background(Theme.accent.opacity(0.14), in: Capsule())
-                            .foregroundStyle(Theme.readableAccent)
+                            .background(.fill.tertiary, in: Capsule())
+                            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
                             // 44 pt hit area around the small capsule.
                             .frame(minHeight: Theme.RX.Metrics.minTapTarget)
                             .contentShape(.rect)
@@ -257,13 +323,8 @@ struct TextFieldEditor: View {
     }
 
     private var placeholder: String {
-        switch field.kind {
-        // What to type, never an example value: a prompt that looks like data reads as a filled field.
-        case .url: "https://"
-        case .email: String(localized: "item.emailAddress")
-        case .phone: String(localized: "item.phoneNumber")
-        default: field.id == "username" ? String(localized: "item.usernameOrEmail") : ""
-        }
+        // The required format only: the label above already says what to type.
+        field.kind == .url ? "https://" : ""
     }
 }
 

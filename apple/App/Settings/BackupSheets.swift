@@ -50,8 +50,7 @@ struct RestoreSheet: View {
                 }
                 if let errorMessage {
                     Section {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.red)
+                        StateNote(Text(errorMessage))
                             .accessibilityIdentifier("restore.error")
                     }
                 }
@@ -94,10 +93,11 @@ struct RestoreSheet: View {
 
     @ViewBuilder private var chooseSection: some View {
         Section {
-            Text("settings.chooseOnepassFileEncrypted")
-                .fixedSize(horizontal: false, vertical: true)
             Button("settings.chooseBackup", systemImage: "doc.badge.arrow.up") { picking = true }
                 .accessibilityIdentifier("restore.choose")
+        } footer: {
+            Text("settings.chooseOnepassFileEncrypted")
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -111,8 +111,8 @@ struct RestoreSheet: View {
             LabeledContent("settings.created") {
                 Text(Date(timeIntervalSince1970: TimeInterval(info.createdAt)), format: .dateTime.day().month().year().hour().minute())
             }
-            Label(Self.signatureLine(info, verified: preview?.signatureVerified ?? false), systemImage: Self.signatureSymbol(info, verified: preview?.signatureVerified ?? false))
-                .foregroundStyle(preview?.signatureVerified == true ? .green : .secondary)
+            Text(Self.signatureLine(info, verified: preview?.signatureVerified ?? false))
+                .foregroundStyle(.secondary)
                 .accessibilityIdentifier("restore.signature")
         }
     }
@@ -134,20 +134,20 @@ struct RestoreSheet: View {
     @ViewBuilder private func previewSection(_ p: FfiRestoreSummary) -> some View {
         Section {
             if p.items == 0 {
-                Label("settings.everythingInBackupAlready", systemImage: "checkmark.circle")
+                Text("settings.everythingInBackupAlready")
             } else {
-                Label(ImportSheet.countsLine(p.byType), systemImage: "tray.and.arrow.down")
+                Text(ImportSheet.countsLine(p.byType))
                     .accessibilityIdentifier("restore.counts")
             }
             if p.vaultsCreated > 0 {
-                Label(p.vaultsCreated == 1
+                Text(p.vaultsCreated == 1
                     ? String(localized: "settings.n1VaultWillCreated")
-                    : String(localized: "settings.vaultsWillCreated \(p.vaultsCreated)"), systemImage: "lock.rectangle.stack")
+                    : String(localized: "settings.vaultsWillCreated \(p.vaultsCreated)"))
             }
             if p.skipped > 0 {
-                Label(p.skipped == 1
+                Text(p.skipped == 1
                     ? String(localized: "settings.n1ItemAlreadyHere")
-                    : String(localized: "settings.itemsAlreadyHereLeft \(p.skipped)"), systemImage: "arrow.uturn.right")
+                    : String(localized: "settings.itemsAlreadyHereLeft \(p.skipped)"))
                     .foregroundStyle(.secondary)
             }
         } header: {
@@ -159,10 +159,10 @@ struct RestoreSheet: View {
 
     @ViewBuilder private func doneSection(_ d: FfiRestoreSummary) -> some View {
         Section {
-            Label(d.items == 1
+            Text(d.items == 1
                 ? String(localized: "settings.n1ItemRestored")
-                : String(localized: "settings.itemsRestored \(d.items)"), systemImage: "checkmark.seal.fill")
-                .foregroundStyle(.green)
+                : String(localized: "settings.itemsRestored \(d.items)"))
+                .font(.headline)
                 .accessibilityIdentifier("restore.done")
             if !d.byType.isEmpty { Text(ImportSheet.countsLine(d.byType)).foregroundStyle(.secondary) }
             if d.skipped > 0 {
@@ -171,8 +171,7 @@ struct RestoreSheet: View {
                     : String(localized: "settings.itemsWereAlreadyHere \(d.skipped)")).foregroundStyle(.secondary)
             }
             if d.epoch == nil {
-                Label("settings.itemsRestoredButRestore", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                StateNote(Text("settings.itemsRestoredButRestore"), tone: .warning)
             }
         }
     }
@@ -182,10 +181,6 @@ struct RestoreSheet: View {
         if info.forThisAccount { return String(localized: "settings.signedByAccountSignature") }
         if info.signed { return String(localized: "settings.signedByAnotherAccount") }
         return String(localized: "settings.notSignedOnlyPassphrase")
-    }
-
-    static func signatureSymbol(_ info: FfiArchiveInfo, verified: Bool) -> String {
-        verified ? "checkmark.seal.fill" : info.forThisAccount ? "seal" : "key"
     }
 
     // MARK: - Actions
@@ -310,9 +305,7 @@ struct PlaintextExportSheet: View {
                     ready
                 }
                 if let errorMessage {
-                    Section {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                    }
+                    Section { StateNote(Text(errorMessage)) }
                 }
             }
             .formStyle(.grouped)
@@ -358,12 +351,7 @@ struct PlaintextExportSheet: View {
 
     @ViewBuilder private var warningSection: some View {
         Section {
-            Label {
-                Text("settings.fileNotEncryptedAnyone")
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
-            }
+            StateNote(Text("settings.fileNotEncryptedAnyone"))
             Text("settings.forSafetyCopyUse")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -372,12 +360,12 @@ struct PlaintextExportSheet: View {
 
     @ViewBuilder private var entry: some View {
         Section {
-            Toggle("settings.iUnderstandFileNot", isOn: $understood)
+            NamedToggle("settings.iUnderstandFileNot", isOn: $understood)
                 .accessibilityIdentifier("plaintext.understood")
         }
         Section("Coffres") {
             ForEach(model.session.vaults, id: \.id) { vault in
-                Toggle(vault.meta.name, isOn: Binding(
+                NamedToggle("\(vault.meta.name)", isOn: Binding(
                     get: { !excludedVaults.contains(vault.id) },
                     set: { on in
                         if on { excludedVaults.remove(vault.id) } else { excludedVaults.insert(vault.id) }
@@ -396,9 +384,9 @@ struct PlaintextExportSheet: View {
 
     @ViewBuilder private var ready: some View {
         Section {
-            Label(saved ? LocalizedStringKey("settings.fileSaved") : "Export prêt.", systemImage: "checkmark.circle")
-                .foregroundStyle(saved ? .green : .primary)
-            Text(verbatim: fileName).font(.footnote.monospaced()).foregroundStyle(.secondary)
+            LabeledContent(saved ? LocalizedStringKey("settings.fileSaved") : "Export prêt.") {
+                Text(verbatim: fileName).lineLimit(1).truncationMode(.middle)
+            }
             Button("settings.saveFile", action: saveFile)
                 .accessibilityIdentifier("plaintext.save")
         } footer: {

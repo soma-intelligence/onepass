@@ -44,13 +44,13 @@ struct PublicSessionPicker: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(item.title).foregroundStyle(.primary).lineLimit(1)
                                 if !item.listSubtitle.isEmpty {
-                                    Text(item.listSubtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(item.listSubtitle).font(.footnote).foregroundStyle(.secondaryInk).lineLimit(1)
                                 }
                             }
                             Spacer(minLength: 0)
                             Image(systemName: on ? "checkmark.circle.fill" : "circle")
                                 .font(.title3)
-                                .foregroundStyle(on ? Theme.accent : .secondary)
+                                .foregroundStyle(on ? Theme.controlTint : .secondaryInk)
                         }
                         .contentShape(.rect)
                     }
@@ -70,7 +70,7 @@ struct PublicSessionPicker: View {
                         .accessibilityIdentifier("approve.password")
                 } footer: {
                     if let error = flow.approvalError, error != .passwordRequired {
-                        Text(error.localizedMessage).foregroundStyle(.red)
+                        StateNote(Text(error.localizedMessage))
                     } else {
                         Text("pairing.confirmWithMasterPassword")
                     }

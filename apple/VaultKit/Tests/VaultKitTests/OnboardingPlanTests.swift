@@ -14,6 +14,29 @@ struct OnboardingPlanTests {
             strength: [0, 0, 0, 0, 0], pwned: .checked, missingPrefixes: [], sitesChecked: true)
     }
 
+    @Test func homeShowsRemainingStepsAfterThreeCompletions() {
+        var answers = OnboardingAnswers()
+        answers.toggle(.mac)
+        answers.toggle(.family)
+        let findings = OnboardingFindings(analyzed: 10, score: 60, leaks: 1, reused: 2, weak: 1, twoFactor: 1)
+        var plan = OnboardingPlan.build(answers: answers, findings: findings)
+        #expect(plan.steps.count == 5)
+        plan.done = Set(plan.steps.prefix(3).map(\.id))
+        #expect(plan.nextSteps.map(\.id) == plan.steps.suffix(2).map(\.id))
+        plan.done = Set(plan.steps.map(\.id))
+        #expect(plan.nextSteps.isEmpty)
+        plan.done.remove(plan.steps[1].id)
+        #expect(plan.nextSteps.map(\.id) == [plan.steps[1].id])
+    }
+
+    @Test func highScoreDoesNotOverrideExposureOrExpiry() {
+        let exposed = report(score: 94, analyzed: 34, ["provider_exposed": ["a"], "expired": ["b"]])
+        #expect(WatchtowerAlerts.priority(in: exposed) == .init(check: "provider_exposed", count: 1))
+        let expiry = report(score: 98, analyzed: 34, ["expired": ["b"], "expiring": ["b", "c"]])
+        #expect(WatchtowerAlerts.priority(in: expiry) == .init(check: "expiring", count: 2))
+        #expect(WatchtowerAlerts.priority(in: report(score: 94, analyzed: 34, ["weak": ["a"]])) == nil)
+    }
+
     @Test func soloIsExclusiveAndTheIPhoneStays() {
         var a = OnboardingAnswers()
         a.toggle(.couple)

@@ -3,7 +3,7 @@ import SwiftUI
 
 // The RX look on the DesignBridge primitives: one theme filled from the generated Penpot tokens,
 // one root modifier (toast host, theme, UI test launch overrides) and the RX names of the shared
-// behaviours (press, rolling numbers, states), so every RX screen behaves like every other
+// behaviours (press, states), so every RX screen behaves like every other
 // DesignBridge app.
 
 extension Theme.RX {
@@ -29,12 +29,12 @@ extension Theme.RX {
 
     /// Callout medium, scaled with Dynamic Type from its text style.
     static var toastFont: Font {
-        let spec = Typography.calloutMedium.spec
-        if Inter.isAvailable {
-            return .custom(Inter.family, size: spec.size, relativeTo: Typography.calloutMedium.textStyle)
-                .weight(Typography.calloutMedium.weight)
-        }
-        return .callout.weight(Typography.calloutMedium.weight)
+        #if os(macOS)
+        // The Mac text styles are smaller and do not scale.
+        Typography.calloutMedium.font(size: Typography.calloutMedium.spec.size)
+        #else
+        .callout.weight(Typography.calloutMedium.weight)
+        #endif
     }
 }
 
@@ -51,46 +51,5 @@ extension View {
     /// The RX press: DesignBridge's 0.97 scale on the snappy spring (dims under Reduce Motion).
     public func rxPress() -> some View {
         buttonStyle(.dbPress)
-    }
-
-    /// The RX press with a DesignBridge haptic as the finger lands (`selection` by default): the
-    /// RX-only controls (quick actions, tiles, plan card, menu rows, hero glass buttons), which
-    /// had no feedback of their own. The system haptics setting still applies.
-    public func rxPress(haptic: DBHapticEvent) -> some View {
-        buttonStyle(RXHapticPressStyle(event: haptic))
-    }
-}
-
-/// `DBPressButtonStyle` plus one haptic when a press begins.
-struct RXHapticPressStyle: ButtonStyle {
-    let event: DBHapticEvent
-
-    func makeBody(configuration: Configuration) -> some View {
-        DBPressButtonStyle().makeBody(configuration: configuration)
-            .dbHaptic(trigger: configuration.isPressed) { _, pressed in pressed ? event : nil }
-    }
-}
-
-/// A number of the RX look: rolling digits (`DBNumber`) in an RX typography.
-public struct RXNumber: View {
-    let value: Double
-    let format: DBNumberFormat
-    let typography: Theme.RX.Typography
-
-    public init(_ value: Int, typography: Theme.RX.Typography) {
-        self.value = Double(value)
-        self.format = .integer
-        self.typography = typography
-    }
-
-    public init(_ value: Double, format: DBNumberFormat, typography: Theme.RX.Typography) {
-        self.value = value
-        self.format = format
-        self.typography = typography
-    }
-
-    public var body: some View {
-        DBNumber(value, format: format)
-            .rxFont(typography)
     }
 }

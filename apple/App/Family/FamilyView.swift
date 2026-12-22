@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -17,8 +18,7 @@ struct FamilyView: View {
             if let family = sharing.family {
                 if family.needsSecondOrganizer {
                     Section {
-                        Label("family.secondOrganizer", systemImage: "person.2.badge.gearshape")
-                            .foregroundStyle(.orange)
+                        StateNote(Text("family.secondOrganizer"), tone: .warning)
                             .accessibilityIdentifier("family.secondOrganizer")
                     }
                 }
@@ -27,8 +27,9 @@ struct FamilyView: View {
                         HStack {
                             Text(member.nameLocal.isEmpty ? String(localized: "sharing.member.you") : member.nameLocal)
                             Spacer(minLength: 0)
-                            Text(member.role == .organizer ? "family.organizer" : "family.member")
-                                .foregroundStyle(.secondary)
+                            if member.role == .organizer {
+                                Text("family.organizer").foregroundStyle(.secondaryInk)
+                            }
                         }
                     }
                     if family.iAmOrganizer {
@@ -39,8 +40,6 @@ struct FamilyView: View {
                         }
                         .accessibilityIdentifier("family.invite")
                     }
-                } header: {
-                    Text("family.members")
                 }
                 recoverySection(family)
                 if !sharing.helpers.isEmpty {
@@ -56,12 +55,12 @@ struct FamilyView: View {
                 }
             } else {
                 Section {
-                    Text("family.empty").foregroundStyle(.secondary)
+                    Text("family.empty")
                     Button {
                         guard model.unlock(.familyVault) else { return }
                         act { _ = try await model.session.createFamily(vaultName: String(localized: "family.vaultName")) }
                     } label: {
-                        HStack(spacing: 8) {
+                        HStack(spacing: Theme.Space.s) {
                             Text("family.create")
                             ProBadge(.familyVault)
                         }
@@ -87,20 +86,18 @@ struct FamilyView: View {
     }
 
     @ViewBuilder private func recoverySection(_ family: FfiFamily) -> some View {
-        Section {
-            if let enrollment = sharing.recoveryEnrollment {
-                LabeledContent("recovery.enrolledWith", value: enrollment.organizerNameLocal)
-            } else if !family.iAmOrganizer {
-                // Never gated: the organizer pays for the family, the member only joins its recovery.
-                Button {
-                    enrolling = true
-                } label: {
-                    Text("recovery.enroll.title")
+        if sharing.recoveryEnrollment != nil || !family.iAmOrganizer {
+            Section {
+                if let enrollment = sharing.recoveryEnrollment {
+                    LabeledContent("recovery.enrolledWith", value: enrollment.organizerNameLocal)
+                } else {
+                    // Never gated: the organizer pays for the family, the member only joins its recovery.
+                    Button("recovery.enroll.title") { enrolling = true }
+                        .accessibilityIdentifier("recovery.enroll")
                 }
-                .accessibilityIdentifier("recovery.enroll")
+            } header: {
+                Text("recovery.section")
             }
-        } header: {
-            Text("recovery.section")
         }
     }
 
@@ -118,10 +115,13 @@ private struct FamilyInviteSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var errorMessage: String?
 
+    private var verified: [FfiContact] { model.session.sharing.contacts.filter { $0.level == .verified } }
+
     var body: some View {
         NavigationStack {
             Form {
-                ForEach(model.session.sharing.contacts.filter { $0.level == .verified }, id: \.accountId) { contact in
+                if verified.isEmpty { Text("family.invite.empty") }
+                ForEach(verified, id: \.accountId) { contact in
                     Menu {
                         Button("family.member") { invite(contact, .member) }
                         Button("family.organizer") { invite(contact, .organizer) }

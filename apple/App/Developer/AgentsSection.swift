@@ -3,9 +3,8 @@ import SwiftUI
 import VaultKit
 
 #if os(macOS)
-/// The "Agents" card of Réglages > Développeur (agent identity spec 5): each paired program as an
-/// identity, with its code identity, its rights, its lease and its last action, and the kill
-/// switch. The actions write their audit lines in the core; the iPhones get the new roster.
+/// The "Agents" section of Réglages > Développeur (agent identity spec 5): each paired program with
+/// its lease, its code identity, its rights and its last action, and the kill switch. The actions write their audit lines in the core; the iPhones get the new roster.
 struct AgentsSection: View {
     let agents: DeveloperAgents
     /// `DeveloperHosts.revision`: a server touched the clients, grants or audit log.
@@ -44,7 +43,7 @@ struct AgentsSection: View {
                     .accessibilityIdentifier("settings.developer.stopAllAgents")
             }
             if let error = agents.errorMessage {
-                Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                StateNote(Text(error))
             } else if let stopped = agents.lastStopped {
                 Text("agents.stopped \(Int(stopped))").font(.caption).foregroundStyle(.secondary)
             }
@@ -75,7 +74,7 @@ struct AgentsSection: View {
     }
 }
 
-/// One agent: name, code identity, lease, last action, and its menu.
+/// One agent: name, lease, code identity, last action, rights, and its menu.
 private struct AgentRow: View {
     enum Action { case renew, limit, suspend, closeMission, revoke }
 
@@ -85,16 +84,9 @@ private struct AgentRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            Image(systemName: agent.surface == "ssh" ? "key.horizontal" : "cpu")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .frame(width: 28)
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                HStack(spacing: Theme.Space.s) {
-                    Text(agent.label).font(.body.weight(.medium))
-                    LeaseBadge(agent: agent)
-                }
+                Text(agent.label).font(.body.weight(.medium))
+                LeaseLine(state: agent.leaseState, expiresAt: agent.leaseExpiresAt)
                 Text(agent.signed ? "agents.signed \(agent.code)" : "agents.unsigned \(agent.code)")
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
@@ -123,6 +115,7 @@ private struct AgentRow: View {
                 Button("agents.revoke", role: .destructive) { act(.revoke) }
             } label: {
                 Image(systemName: "ellipsis.circle")
+                    .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
@@ -134,27 +127,17 @@ private struct AgentRow: View {
     }
 
     private var activity: Text {
-        var line: Text
-        if let at = agent.lastActivityAt {
-            let date = Date(timeIntervalSince1970: TimeInterval(at))
-            let when = date.formatted(.relative(presentation: .named))
-            line = Text("agents.lastAction \(agent.lastAction ?? "") \(when)")
-        } else {
-            line = Text("agents.neverActive")
-        }
-        line = line + Text(verbatim: " · ") + Text("agents.actions30d \(Int(agent.actions30d))")
-        if agent.connections > 0 {
-            line = line + Text(verbatim: " · ") + Text("agents.connected \(Int(agent.connections))")
-        }
-        return line
+        guard let at = agent.lastActivityAt else { return Text("agents.neverActive") }
+        let when = Date(timeIntervalSince1970: TimeInterval(at)).formatted(.relative(presentation: .named))
+        return Text("agents.lastAction \(AgentRequestText.actionTitle(agent.lastAction ?? "")) \(when)")
     }
 
     private var scopes: String {
         if let keys = agent.sshKeys {
             return keys.joined(separator: ", ")
         }
-        return agent.scopes.map { "\($0.vaultName) (\($0.scopes.joined(separator: ", ")))" }
-            .joined(separator: " · ")
+        return agent.scopes.map { "\($0.vaultName) (\(AgentScope.names($0.scopes)))" }
+            .joined(separator: ", ")
     }
 }
 
@@ -170,16 +153,11 @@ struct MissionLine: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-            Label {
-                Text("agents.mission \(sites) \(until)")
-            } icon: {
-                Image(systemName: "scope")
-            }
-            .font(.caption.weight(.medium))
+            Text("agents.mission \(sites) \(until)")
+                .font(.caption.weight(.medium))
             if let request = mission.userRequest {
                 Text("agents.missionRequest \(request)")
                     .font(.caption)
-                    .italic()
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
             }
@@ -204,36 +182,16 @@ struct MissionLine: View {
     }
 }
 
-/// The lease state in one short badge (Mac settings and the iPhone's "Mes agents").
-struct LeaseBadge: View {
+/// When the lease of an agent ends (Mac settings and the iPhone's "Mes agents"). Only an expired one
+/// takes a color.
+struct LeaseLine: View {
     let state: FfiLeaseState
     let expiresAt: Int64?
 
-    init(agent: FfiAgent) {
-        state = agent.leaseState
-        expiresAt = agent.leaseExpiresAt
-    }
-
-    init(state: FfiLeaseState, expiresAt: Int64?) {
-        self.state = state
-        self.expiresAt = expiresAt
-    }
-
     var body: some View {
         label
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .foregroundStyle(tint)
-            .background(tint.opacity(0.14), in: Capsule())
-    }
-
-    private var tint: Color {
-        switch state {
-        case .active: .green
-        case .expired: .orange
-        case .unbounded: .secondary
-        }
+            .font(.caption)
+            .foregroundStyle(state == .expired ? Theme.RX.Palette.warning.color : Color.secondary)
     }
 
     private var label: Text {

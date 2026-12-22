@@ -106,30 +106,6 @@ extension Theme.Wash {
 
     /// The trailing glow's strength against the leading one.
     static let trailingStrength = 0.85
-
-    /// How far a glow reaches, as a fraction of the box it is drawn in (SwiftUI measures an
-    /// elliptical gradient's radius against the box's full width and height). Over a box 58% of
-    /// the screen tall this reaches 71% of the width and 41% of the height.
-    static let glowReach: CGFloat = 0.71
-
-    /// The two glows behind an item's detail header: soft ellipses from the top corners, each in
-    /// the identity color turned slightly around the hue wheel, fading out on a smooth curve so no
-    /// edge shows. The view stacks them in a box 58% of the screen tall.
-    public static func identityGlows(_ color: Color, dark: Bool) -> (leading: EllipticalGradient, trailing: EllipticalGradient) {
-        let peak = identityOpacity(dark: dark)
-        return (
-            glow(IdentityTint.rotated(color, by: leadingHueShift), peak: peak, center: .topLeading),
-            glow(IdentityTint.rotated(color, by: trailingHueShift), peak: peak * trailingStrength, center: .topTrailing)
-        )
-    }
-
-    /// One glow, its alpha following 1 - smoothstep(r) from the center out.
-    private static func glow(_ color: Color, peak: Double, center: UnitPoint) -> EllipticalGradient {
-        let curve: [(Double, Double)] = [(0, 1), (0.25, 0.844), (0.5, 0.5), (0.75, 0.156), (1, 0)]
-        return EllipticalGradient(
-            stops: curve.map { .init(color: color.opacity(peak * $0.1), location: $0.0) },
-            center: center, startRadiusFraction: 0, endRadiusFraction: glowReach)
-    }
 }
 
 extension IdentityTint {

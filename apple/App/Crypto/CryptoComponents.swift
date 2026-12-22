@@ -29,12 +29,6 @@ enum CryptoFormat {
         (abs(change) / 100).formatted(.percent.precision(.fractionLength(2)))
     }
 
-    /// Up green, down red (system colors: they adapt to dark mode and increased contrast).
-    static func color(_ change: Double?) -> Color {
-        guard let change else { return .secondary }
-        return change < 0 ? .red : .green
-    }
-
     /// `bc1qcr8t…306fyu`.
     static func short(_ address: String) -> String {
         guard address.count > 16 else { return address }
@@ -42,21 +36,21 @@ enum CryptoFormat {
     }
 }
 
-/// "▼ 12,52 %" in red, "▲ 0,60 %" in green.
+/// An arrow and "12,52 %": the arrow says the direction, no color.
 struct ChangeLabel: View {
     let change: Double?
     var font: Font = .subheadline
 
     var body: some View {
         if let change {
-            HStack(spacing: 3) {
-                Image(systemName: change < 0 ? "arrowtriangle.down.fill" : "arrowtriangle.up.fill")
-                    .font(.system(size: 8, weight: .bold))
+            HStack(spacing: Theme.Space.xs) {
+                Image(systemName: change < 0 ? "arrow.down" : "arrow.up")
+                    .imageScale(.small)
                 Text(verbatim: CryptoFormat.percent(change))
                     .monospacedDigit()
             }
             .font(font)
-            .foregroundStyle(CryptoFormat.color(change))
+            .foregroundStyle(.secondaryInk)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(change < 0
                 ? Text("crypto.change.down \(CryptoFormat.percent(change))")
@@ -65,93 +59,106 @@ struct ChangeLabel: View {
     }
 }
 
-/// A rounded card on the Crypto screen: translucent over the header color, solid below it.
+/// A rounded card on the Crypto screens.
 struct CryptoCard<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.regularMaterial, in: .rect(cornerRadius: 26, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.primary.opacity(0.06))
-            }
+            .background(
+                Theme.RX.Palette.cardBackground.color,
+                in: .rect(cornerRadius: Theme.RX.Radius.card, style: .continuous))
     }
 }
 
-/// "Titre ›" heading inside a card.
+/// The title of a card.
 struct CryptoCardTitle: View {
     let title: LocalizedStringKey
 
     var body: some View {
         Text(title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 18)
-            .padding(.top, 16)
-            .padding(.bottom, 4)
+            .font(.headline)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.top, Theme.Space.l)
+            .padding(.bottom, Theme.Space.xs)
             .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// One holding: coin mark, name, "amount SYMBOL · unit price", value and change on the right.
+/// A coin and its figures: mark, name and what is under it, the amounts on the right. At accessibility
+/// text sizes the amounts move under the name.
+struct CryptoAmountRow<Figures: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let coin: String
+    let symbol: String
+    let name: String
+    /// The amount held.
+    var amount: String?
+    @ViewBuilder var figures: Figures
+
+    var body: some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xs))
+            : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+        HStack(spacing: Theme.Space.m) {
+            CoinIcon(coin: coin, symbol: symbol, size: 40)
+            layout {
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    Text(verbatim: name).font(.body)
+                    if let amount {
+                        Text(verbatim: amount).font(.subheadline).monospacedDigit().foregroundStyle(.secondaryInk)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: stacked ? .leading : .trailing, spacing: Theme.Space.xxs) { figures }
+                    .layoutPriority(1)
+            }
+        }
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.vertical, Theme.Space.s)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One holding: the coin, the amount held, its value and change. The unit price is on the coin's page.
 struct HoldingRow: View {
     let holding: CryptoHolding
     let currency: String
 
     var body: some View {
-        HStack(spacing: 14) {
-            CoinIcon(coin: holding.coin, symbol: holding.symbol, size: 42)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: holding.name).font(.body.weight(.medium)).lineLimit(1)
-                Text(verbatim: subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+        CryptoAmountRow(
+            coin: holding.coin, symbol: holding.symbol, name: holding.name,
+            amount: CryptoFormat.amount(holding.amount, symbol: holding.symbol)
+        ) {
+            if let value = holding.value {
+                Text(verbatim: CryptoFormat.money(value, currency: currency)).font(.body).monospacedDigit()
+            } else {
+                Text("crypto.noPrice").font(.subheadline).foregroundStyle(.secondaryInk)
             }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 2) {
-                if let value = holding.value {
-                    Text(verbatim: CryptoFormat.money(value, currency: currency))
-                        .font(.body.weight(.medium))
-                        .monospacedDigit()
-                } else {
-                    Text("crypto.noPrice").font(.subheadline).foregroundStyle(.secondary)
-                }
-                ChangeLabel(change: holding.change)
-            }
+            ChangeLabel(change: holding.change)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var subtitle: String {
-        let amount = CryptoFormat.amount(holding.amount, symbol: holding.symbol)
-        guard let price = holding.price else { return amount }
-        return "\(amount) · \(CryptoFormat.money(price, currency: currency))"
     }
 }
 
-/// Smooth line chart of a series, no axes. `baseline` draws a dotted line at the first value (the
-/// period's open); `fill` puts a soft wash under the line.
+/// Line chart of a series, no axes. `baseline` draws a dotted line at the first value (the period's
+/// open).
 struct CryptoLineChart: View {
     let points: [CryptoChartPoint]
-    var color: Color = .primary
     var lineWidth: CGFloat = 2.5
     var baseline = false
-    var fill = false
     @Binding var selection: Date?
 
-    init(points: [CryptoChartPoint], color: Color = .primary, lineWidth: CGFloat = 2.5, baseline: Bool = false,
-         fill: Bool = false, selection: Binding<Date?> = .constant(nil)) {
+    private let color = Theme.RX.Palette.textPrimary.color
+
+    init(points: [CryptoChartPoint], lineWidth: CGFloat = 2.5, baseline: Bool = false,
+         selection: Binding<Date?> = .constant(nil)) {
         self.points = points
-        self.color = color
         self.lineWidth = lineWidth
         self.baseline = baseline
-        self.fill = fill
         _selection = selection
     }
 
@@ -166,14 +173,7 @@ struct CryptoLineChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 4]))
             }
             ForEach(points, id: \.date) { p in
-                if fill {
-                    AreaMark(x: .value("t", p.date), yStart: .value("lo", lo - pad), yEnd: .value("v", p.value))
-                        .interpolationMethod(.catmullRom)
-                        .foregroundStyle(LinearGradient(colors: [color.opacity(0.22), color.opacity(0)],
-                                                        startPoint: .top, endPoint: .bottom))
-                }
                 LineMark(x: .value("t", p.date), y: .value("v", p.value))
-                    .interpolationMethod(.catmullRom)
                     .foregroundStyle(color)
                     .lineStyle(StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
             }
@@ -208,6 +208,8 @@ struct PeriodPicker: View {
             Text("crypto.period")
         }
         .pickerStyle(.segmented)
+        // "24 h, 1 S, 1 M, 1 A" under a chart says it: the label is for VoiceOver.
+        .labelsHidden()
         .accessibilityIdentifier("crypto.period")
     }
 

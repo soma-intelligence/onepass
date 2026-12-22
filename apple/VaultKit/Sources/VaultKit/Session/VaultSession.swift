@@ -1660,6 +1660,9 @@ public final class VaultSession {
         noteActivity()
     }
 
+    /// Clears what Cléon copied, unless something else was copied since. The session stays open.
+    public func clearClipboard() { clipboard.clear() }
+
     /// A PNG image that carries a secret (the Wi-Fi QR code): local only, concealed, cleared after
     /// 90 s and on lock, like `copy`.
     public func copyImage(png: Data) {

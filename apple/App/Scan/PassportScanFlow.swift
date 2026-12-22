@@ -5,7 +5,7 @@ import VaultKit
 import VisionKit
 
 /// The passport scan on iPhone (NFC documents spec 6.2): the camera finds the two MRZ lines, the
-/// phone goes on the document, Core NFC reads the chip, the booklet reveals what it read, then
+/// phone goes on the document, Core NFC reads the chip, the booklet shows what it read, then
 /// "Enregistrer". Leaving the screen cancels a read in progress, which closes the system sheet.
 struct PassportScanFlow: View {
     @Environment(AppModel.self) private var app
@@ -36,7 +36,7 @@ struct PassportScanFlow: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .modifier(ScanCaptureMask())
-        .animation(.easeOut(duration: 0.2), value: phaseKey)
+        .animation(Motion.fade, value: phaseKey)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("common.close", systemImage: "xmark") { app.finishScan(nil) }
@@ -101,7 +101,7 @@ private struct ScanCaptureMask: ViewModifier {
                 if captured {
                     Label("scan.hiddenWhileCaptured", systemImage: "eye.slash")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryInk)
                         .multilineTextAlignment(.center)
                         .padding(Theme.Space.l)
                         .accessibilityIdentifier("scan.captureMask")
@@ -113,7 +113,8 @@ private struct ScanCaptureMask: ViewModifier {
 // MARK: - Camera
 
 /// "Montre la page avec ta photo": the camera reads the MRZ. After 20 s without it, or when the
-/// camera cannot start, "Saisir les lignes" lets the user type them.
+/// camera cannot start, the line under the camera says so and "Saisir les lignes" lets the user type
+/// them.
 private struct ScanCameraStep: View {
     let onMRZ: @MainActor ([String]) -> Void
     @State private var stuck = false
@@ -129,43 +130,36 @@ private struct ScanCameraStep: View {
             VStack(spacing: Theme.Space.l) {
                 camera
                     .aspectRatio(PassportFace.aspectRatio, contentMode: .fit)
-                    .clipShape(.rect(cornerRadius: 18, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(.white.opacity(0.8), lineWidth: 2)
-                    }
+                    .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
                     .overlay(alignment: .bottom) {
                         // Where the two lines go.
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(.white.opacity(0.9), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                        RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous)
+                            .strokeBorder(.white, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
                             .frame(height: 44)
-                            .padding(12)
+                            .padding(Theme.Space.m)
                             .accessibilityHidden(true)
                     }
-                    .padding(.horizontal, Theme.Space.l)
                     .accessibilityIdentifier("scan.camera")
-                Text("scan.camera.instruction")
+                // One line: what to show, then what the camera cannot do.
+                Text(cameraFailed ? "scan.camera.unavailable" : stuck ? "scan.camera.stuck" : "scan.camera.instruction")
                     .font(.title3.weight(.semibold))
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(stuck || cameraFailed ? "scan.camera.stuck" : "scan.camera.instruction")
                 if stuck || cameraFailed {
-                    VStack(spacing: Theme.Space.m) {
-                        Text(cameraFailed ? "scan.camera.unavailable" : "scan.camera.stuck")
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .accessibilityIdentifier("scan.camera.stuck")
-                        Button("scan.camera.typeLines") { typing = true }
-                            .buttonStyle(.borderedProminent)
-                            .accessibilityIdentifier("scan.typeLines")
-                    }
-                    .transition(.opacity)
+                    Button("scan.camera.typeLines") { typing = true }
+                        .buttonStyle(.borderedProminent).tint(Theme.accent)
+                        .controlSize(.large)
+                        .accessibilityIdentifier("scan.typeLines")
                 }
                 Spacer(minLength: 0)
             }
             .padding(.top, Theme.Space.l)
             .padding(.horizontal, Theme.Space.l)
+            .animation(Motion.fade, value: stuck || cameraFailed)
             .task {
                 try? await Task.sleep(for: Self.patience)
-                if !Task.isCancelled { withAnimation { stuck = true } }
+                if !Task.isCancelled { stuck = true }
             }
         }
     }
@@ -174,7 +168,7 @@ private struct ScanCameraStep: View {
         if ChipLinks.isFake {
             fakeCamera
         } else if DataScannerViewController.isSupported, DataScannerViewController.isAvailable {
-            MRZScanner(onMRZ: onMRZ) { _ in withAnimation { cameraFailed = true } }
+            MRZScanner(onMRZ: onMRZ) { _ in cameraFailed = true }
         } else {
             Color.black.onAppear { cameraFailed = true }
         }
@@ -256,14 +250,12 @@ private struct ManualMRZEntry: View {
 
 // MARK: - Place and read
 
-/// "Pose ton téléphone sur le document.": a preview of the document filled from the MRZ alone
-/// (no portrait, no chip status), the top of the iPhone's back coming down onto it, then "Lire la
-/// puce" opens the system NFC sheet (spec 6.2 step 2).
+/// Where to put the iPhone, in one sentence and one drawing: the document filled from the MRZ alone
+/// (no portrait, no chip status) with the top of the iPhone's back on it. Then "Lire la puce" opens
+/// the system NFC sheet (spec 6.2 step 2).
 private struct ScanPlaceStep: View {
     let model: PassportScanModel
     let onRead: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var lowered = false
     @State private var preview: FfiItem?
     @State private var previewOpen = true
 
@@ -274,65 +266,59 @@ private struct ScanPlaceStep: View {
     }
 
     var body: some View {
-        VStack(spacing: Theme.Space.xl) {
-            Spacer(minLength: 0)
-            ZStack(alignment: .top) {
-                PassportFace(
-                    family: family, data: preview.map { PassportBooklet.data(of: $0, portrait: nil) } ?? PassportData(),
-                    isOpen: $previewOpen, secretsRevealed: false)
-                    .frame(maxWidth: 300)
-                    .allowsHitTesting(false)
-                    .accessibilityIdentifier("scan.place.preview")
-                // The phone, back up, comes down onto the top of the page.
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(.background)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .strokeBorder(.primary.opacity(0.7), lineWidth: 2.5)
-                    }
-                    .overlay(alignment: .topLeading) {
-                        // The camera bump marks the top of the back.
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(.primary.opacity(0.6), lineWidth: 2)
-                            .frame(width: 34, height: 34)
-                            .padding(8)
-                    }
-                    .frame(width: 92, height: 180)
-                    .offset(x: 60, y: lowered ? -96 : -150)
-                    .opacity(0.95)
-                    .accessibilityElement()
-                    .accessibilityLabel(Text("scan.place.illustration"))
-            }
-            .frame(height: 340, alignment: .bottom)
-            .padding(.horizontal, Theme.Space.l)
-            VStack(spacing: Theme.Space.s) {
+        ScrollView {
+            VStack(spacing: Theme.Space.xl) {
+                illustration
                 Text("scan.place.title")
                     .font(.title3.weight(.semibold))
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("scan.place.title")
-                Text("scan.place.hint")
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
             }
-            .padding(.horizontal, Theme.Space.l)
-            Spacer(minLength: 0)
+            .padding(Theme.Space.l)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom) {
             Button(action: onRead) {
                 Text("scan.place.read").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.borderedProminent).tint(Theme.accent)
             .controlSize(.large)
-            .padding(.horizontal, Theme.Space.l)
-            .padding(.bottom, Theme.Space.l)
+            .padding(Theme.Space.l)
             .accessibilityIdentifier("scan.read")
         }
         .task(id: model.mrz) { preview = await model.mrzItem() }
-        .onAppear {
-            guard !reduceMotion else {
-                lowered = true
-                return
-            }
-            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { lowered = true }
+    }
+
+    private var illustration: some View {
+        ZStack(alignment: .top) {
+            PassportFace(
+                family: family, data: preview.map { PassportBooklet.data(of: $0, portrait: nil) } ?? PassportData(),
+                isOpen: $previewOpen, secretsRevealed: false)
+                .frame(maxWidth: 300)
+                .allowsHitTesting(false)
+                .accessibilityIdentifier("scan.place.preview")
+            // The phone, back up, on the top of the page.
+            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                .fill(.background)
+                .overlay {
+                    RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                        .strokeBorder(.secondaryInk, lineWidth: 2)
+                }
+                .overlay(alignment: .topLeading) {
+                    // The camera bump marks the top of the back.
+                    RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                        .strokeBorder(.secondaryInk, lineWidth: 2)
+                        .frame(width: 34, height: 34)
+                        .padding(Theme.Space.s)
+                }
+                .frame(width: 92, height: 180)
+                .offset(x: 60, y: -96)
+                .accessibilityElement()
+                .accessibilityLabel(Text("scan.place.illustration"))
         }
+        .frame(height: 340, alignment: .bottom)
     }
 }
 
@@ -343,32 +329,32 @@ private struct ScanReadingStep: View {
     var body: some View {
         VStack(spacing: Theme.Space.l) {
             Spacer(minLength: 0)
+            Text("scan.reading.hint")
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             ProgressView(value: progress)
                 .frame(maxWidth: 260)
             Text(verbatim: PassportScanModel.alertMessage(progress: progress))
-                .font(.headline)
+                .foregroundStyle(.secondaryInk)
                 .monospacedDigit()
                 .accessibilityIdentifier("scan.reading")
-            Text("scan.reading.hint")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
             Spacer(minLength: 0)
         }
         .padding(Theme.Space.l)
     }
 }
 
-// MARK: - Reveal
+// MARK: - Result
 
-/// The booklet fills in with what the chip gave (portrait, rows, then the badge), the conflicts of
-/// a later read with the user's values, the vault, and "Enregistrer".
+/// The booklet with what the chip gave (portrait, rows, badge), the conflicts of a later read with
+/// the user's values, the vault, and "Enregistrer".
 private struct ScanRevealStep: View {
     @Environment(AppModel.self) private var app
     @Bindable var model: PassportScanModel
     let item: FfiItem
     let portrait: Data?
     @State private var isOpen = true
-    @State private var revealProgress = 0.0
     @State private var vaultID: String = ""
     @State private var saving = false
     @State private var saveError: String?
@@ -396,14 +382,13 @@ private struct ScanRevealStep: View {
             VStack(spacing: Theme.Space.l) {
                 PassportFace(
                     family: PassportBooklet.family(of: item), data: data, isOpen: $isOpen,
-                    revealProgress: revealProgress, secretsRevealed: false)
+                    revealProgress: 1, secretsRevealed: false)
                     .documentAccent(accent)
                     .frame(maxWidth: 440)
                     .accessibilityIdentifier("scan.booklet")
                 if let status = data.status, let readOn = data.readOn {
                     ChipBadge(status: status, readOn: readOn)
                         .frame(maxWidth: 440, alignment: .leading)
-                        .opacity(revealProgress >= 1 ? 1 : 0)
                         .accessibilityIdentifier("scan.badge")
                 }
                 if !model.conflicts.isEmpty {
@@ -425,7 +410,7 @@ private struct ScanRevealStep: View {
                 } label: {
                     Text("common.save").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderedProminent).tint(Theme.accent)
                 .controlSize(.large)
                 .frame(maxWidth: 440)
                 .disabled(saving)
@@ -434,10 +419,7 @@ private struct ScanRevealStep: View {
             .padding(Theme.Space.l)
             .frame(maxWidth: .infinity)
         }
-        .onAppear {
-            if vaultID.isEmpty { vaultID = item.vaultId }
-            withAnimation(.linear(duration: PassportFace.revealDuration)) { revealProgress = 1 }
-        }
+        .onAppear { if vaultID.isEmpty { vaultID = item.vaultId } }
     }
 
     /// A later read that disagrees with what the user typed: both values, theirs kept by default.
@@ -445,9 +427,12 @@ private struct ScanRevealStep: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text("scan.conflicts.title")
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            // Two values and no label: which one is kept is not on screen without this.
             Text("scan.conflicts.body")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
             ForEach(model.conflicts, id: \.fieldId) { conflict in
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
                     Text(verbatim: label(of: conflict.fieldId))
@@ -463,9 +448,11 @@ private struct ScanRevealStep: View {
                     .disabled(model.choicesLocked)
                     .privacySensitive()
                     .accessibilityIdentifier("scan.conflict.\(conflict.fieldId)")
-                    Text(model.takeScanned.contains(conflict.fieldId) ? "scan.conflicts.chipKept" : "scan.conflicts.yoursKept")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    if model.takeScanned.contains(conflict.fieldId) {
+                        Text("scan.conflicts.chipKept")
+                            .font(.footnote)
+                            .foregroundStyle(.secondaryInk)
+                    }
                 }
             }
         }
@@ -526,13 +513,10 @@ private struct ScanFailureStep: View {
     var body: some View {
         VStack(spacing: Theme.Space.l) {
             Spacer(minLength: 0)
-            Image(systemName: symbol)
-                .font(.system(size: 44, weight: .regular))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
             Text(verbatim: PassportScanModel.message(for: error))
                 .font(.title3.weight(.semibold))
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("scan.error")
             Spacer(minLength: 0)
             VStack(spacing: Theme.Space.s) {
@@ -543,15 +527,6 @@ private struct ScanFailureStep: View {
             .padding(.bottom, Theme.Space.l)
         }
         .padding(.horizontal, Theme.Space.l)
-    }
-
-    private var symbol: String {
-        switch error {
-        case .accessDenied: "lock.slash"
-        case .lostContact: "wave.3.right"
-        case .noChip, .nfcUnavailable: "sensor.tag.radiowaves.forward"
-        case .unsupported, .cancelled: "exclamationmark.triangle"
-        }
     }
 
     /// The first one is the main action.
@@ -573,7 +548,7 @@ private struct ScanFailureStep: View {
         .controlSize(.large)
         .accessibilityIdentifier(identifier(action))
         if action == actions.first {
-            button.buttonStyle(.borderedProminent)
+            button.buttonStyle(.borderedProminent).tint(Theme.accent)
         } else {
             button.buttonStyle(.bordered)
         }

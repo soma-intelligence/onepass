@@ -29,7 +29,8 @@ struct AccountBadgeAvatar: View {
     }
 }
 
-/// One account in a list: avatar, name, kind and whether it is locked; a check on the account shown.
+/// One account in a list: avatar, name and whether it is locked; a check on the account shown. Its
+/// kind (the avatar's badge) is written only to tell two accounts of the same name apart.
 struct AccountRowLabel: View {
     @Environment(AppModel.self) private var model
     let profile: AccountProfile
@@ -38,37 +39,40 @@ struct AccountRowLabel: View {
     var body: some View {
         let active = profile.slot == model.accounts.activeSlot
         let locked = model.accounts.madeSession(profile.slot)?.state != .unlocked
-        HStack(spacing: 12) {
+        HStack(spacing: Theme.Space.m) {
             AccountBadgeAvatar(
                 initials: model.initials(of: profile),
                 photo: active ? model.profileImage : nil,
                 color: AccountStyle.color(profile.color), badge: AccountStyle.badge(profile), size: avatarSize)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(verbatim: model.displayName(of: profile))
-                    .font(.body.weight(active ? .semibold : .regular))
+                    .fontWeight(active ? .semibold : .regular)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text(verbatim: AccountStyle.kindName(profile.kind))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if model.sharesItsName(profile) {
+                    Text(verbatim: AccountStyle.kindName(profile.kind))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondaryInk)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
             if locked {
                 Image(systemName: "lock.fill")
                     .font(.footnote)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondaryInk)
                     .accessibilityLabel(Text("accounts.row.locked"))
             }
             if active {
                 Image(systemName: "checkmark")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(AccountStyle.color(profile.color))
+                    .foregroundStyle(Theme.controlTint)
                     .accessibilityHidden(true)
             }
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(verbatim: AccountStyle.kindName(profile.kind)))
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
@@ -127,6 +131,11 @@ enum AccountsPanelAction: Equatable {
 }
 
 extension AppModel {
+    /// Another account of this device goes by the same name.
+    func sharesItsName(_ profile: AccountProfile) -> Bool {
+        accounts.profiles.count { displayName(of: $0) == displayName(of: profile) } > 1
+    }
+
     /// Runs an accounts section action once the panel or menu is gone.
     func runAccountAction(_ action: AccountsPanelAction) {
         switch action {
@@ -145,12 +154,11 @@ private struct AccountsPanelLink: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: Theme.Space.m) {
                 Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryInk)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Color.primary.opacity(0.06)))
+                    .accessibilityHidden(true)
                 Text(title)
                     .foregroundStyle(.primary)
                 Spacer(minLength: 0)
@@ -176,7 +184,9 @@ struct AccountsMenuItems: View {
                 )) {
                     Label {
                         Text(verbatim: model.displayName(of: profile))
-                        Text(verbatim: AccountStyle.kindName(profile.kind))
+                        if model.sharesItsName(profile) {
+                            Text(verbatim: AccountStyle.kindName(profile.kind))
+                        }
                     } icon: {
                         Image(systemName: profile.symbol)
                     }

@@ -1,7 +1,7 @@
 import SwiftUI
 import VaultKit
 
-/// One organisation change waiting for the user's yes: what it does, as rows of "before → after"
+/// One organisation change waiting for the user's yes: what it does, as rows of "before, becomes after"
 /// built from the local summary (`OrgSession.summary(for:)`, never a fresh server answer), and the
 /// call that signs it once confirmed.
 struct OrgConfirmation: Identifiable {
@@ -43,20 +43,30 @@ struct OrgConfirmation: Identifiable {
         var rows: [Row] = []
         let rolesBefore = OrgText.roles(summary.rolesBefore)
         let rolesAfter = OrgText.roles(summary.rolesAfter)
-        rows.append(Row(
-            label: String(localized: "org.summary.roles"),
-            value: rolesBefore == rolesAfter ? rolesAfter : "\(rolesBefore) → \(rolesAfter)"))
+        // Only what changes; an account that comes in has no "before", so it shows both.
+        let arrives = summary.stateBefore == nil
+        if arrives || rolesBefore != rolesAfter {
+            rows.append(Row(
+                label: String(localized: "org.summary.roles"),
+                value: arrives ? rolesAfter : change(rolesBefore, rolesAfter)))
+        }
         let stateAfter = OrgText.state(summary.stateAfter)
         let stateBefore = summary.stateBefore.map(OrgText.state)
-        rows.append(Row(
-            label: String(localized: "org.summary.state"),
-            value: stateBefore.map { $0 == stateAfter ? stateAfter : "\($0) → \(stateAfter)" } ?? stateAfter))
-        rows.append(Row(
-            label: String(localized: "org.summary.devices"),
-            value: String(localized: "org.member.devices \(devices)")))
+        if stateBefore != stateAfter {
+            rows.append(Row(
+                label: String(localized: "org.summary.state"),
+                value: stateBefore.map { change($0, stateAfter) } ?? stateAfter))
+        }
         return OrgConfirmation(
             title: title, rows: rows, allowed: summary.allowed, destructive: destructive,
             perform: { password in _ = try await org.apply(edit, password: password) })
+    }
+}
+
+extension OrgConfirmation {
+    /// "Admin, devient Propriétaire".
+    static func change(_ before: String, _ after: String) -> String {
+        String(localized: "org.summary.change \(before) \(after)")
     }
 }
 
@@ -79,6 +89,7 @@ struct OrgConfirmSheet: View {
                 Section {
                     Text(confirmation.title)
                         .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("org.confirm.title")
                 }
                 if !confirmation.rows.isEmpty {
@@ -91,25 +102,20 @@ struct OrgConfirmSheet: View {
                 if let note = confirmation.note {
                     Section {
                         Text(note)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
                     }
                 }
                 if !confirmation.allowed {
                     Section {
-                        Label(OrgActionError.notAllowed.message, systemImage: "hand.raised")
-                            .foregroundStyle(.red)
+                        StateNote(Text(OrgActionError.notAllowed.message))
                     }
                 }
                 if let errorMessage {
                     Section {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.red)
+                        StateNote(Text(errorMessage))
                     }
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("app.confirm")
             #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -130,7 +136,7 @@ struct OrgConfirmSheet: View {
         #endif
         .interactiveDismissDisabled(busy)
         .sheet(isPresented: $askPassword, onDismiss: passwordClosed) {
-            PasswordPromptSheet(title: "app.confirm", footer: "settings.confirmWithMasterPassword") { password in
+            PasswordPromptSheet(title: "app.confirm", footer: "pairing.confirmWithMasterPassword") { password in
                 do {
                     try await confirmation.perform(password)
                 } catch {

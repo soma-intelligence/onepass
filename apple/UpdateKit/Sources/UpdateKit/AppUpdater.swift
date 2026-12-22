@@ -108,7 +108,7 @@ final class UpdateGuard: NSObject, SPUUpdaterDelegate {
             throw NSError(domain: SUSparkleErrorDomain, code: Int(SUError.noUpdateError.rawValue), userInfo: [
                 NSLocalizedDescriptionKey: String(
                     localized: "updates.refused.notNewer",
-                    defaultValue: "This update is not newer than the installed version: Cleon refused it.",
+                    defaultValue: "This update is not newer than the installed version: Cléon refused it.",
                     bundle: .module),
             ])
         }

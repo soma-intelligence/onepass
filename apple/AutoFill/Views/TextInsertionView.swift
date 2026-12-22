@@ -16,15 +16,9 @@ struct TextItemsView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     SessionErrorText(session: session)
-                        .padding(.horizontal, 6)
-                    AutoFillLabel(query.isEmpty ? "views.allItems" : "views.results")
+                        .padding(.horizontal, 16)
                     if shown.isEmpty {
-                        Text(query.isEmpty ? "views.noItems" : "views.noResults")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .autofillCard()
+                        AutoFillEmptyText(query.isEmpty ? "views.noItems" : "views.noResults")
                     } else {
                         AutoFillCardRows {
                             ForEach(shown, id: \.id) { item in
@@ -32,13 +26,12 @@ struct TextItemsView: View {
                                     choose(item)
                                 } label: {
                                     AutoFillRow(
-                                        type: item.itemType, title: item.title,
-                                        detail: item.listSubtitle.isEmpty ? ItemCategory.of(item.itemType).singular : item.listSubtitle,
+                                        type: item.itemType, title: item.title, detail: item.listSubtitle,
                                         url: item.primaryUrl, custom: CustomIconKey(item)
                                     ) {
                                         Image(systemName: "chevron.forward")
                                             .font(.footnote.weight(.semibold))
-                                            .foregroundStyle(.tertiary)
+                                            .foregroundStyle(.secondaryInk)
                                             .accessibilityHidden(true)
                                     }
                                 }
@@ -49,7 +42,7 @@ struct TextItemsView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 6)
+                .padding(.top, 8)
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.immediately)
@@ -88,41 +81,24 @@ struct TextFieldsView: View {
         AutoFillScaffold(title: Text("views.chooseField"), model: model, back: { Task { await model.showTextItems() } }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    AutoFillHeader(
-                        type: item.itemType, iconTitle: item.title,
-                        url: (item.urls.first(where: \.primary) ?? item.urls.first)?.url, custom: CustomIconKey(item),
-                        title: Text(verbatim: item.title), subtitle: ItemCategory.of(item.itemType).singular)
-                        .padding(.bottom, 14)
                     SessionErrorText(session: session)
-                        .padding(.horizontal, 6)
-                    AutoFillLabel("views.fieldToInsert")
+                        .padding(.horizontal, 16)
+                    AutoFillLabel(verbatim: item.title)
                     let fields = model.insertableFields(of: item)
                     if fields.isEmpty {
-                        Text("views.itemHasNoFields")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .autofillCard()
+                        AutoFillEmptyText("views.itemHasNoFields")
                     } else {
-                        AutoFillCardRows {
+                        AutoFillCardRows(inset: 16) {
                             ForEach(fields, id: \.id) { field in
                                 Button {
                                     insert(field)
                                 } label: {
-                                    HStack(spacing: 8) {
-                                        AutoFillFieldRow(label: Text(verbatim: Self.labelCase(field.displayLabel))) {
-                                            Text(verbatim: Self.preview(field))
-                                                .foregroundStyle(.primary)
-                                                .lineLimit(1)
-                                        }
-                                        .accessibilityValue(Self.isSecret(field) ? Text("views.hidden") : Text(verbatim: Self.preview(field)))
-                                        Image(systemName: "text.insert")
-                                            .font(.system(size: 16, weight: .medium))
-                                            .foregroundStyle(Theme.readableAccent)
-                                            .padding(.trailing, 16)
-                                            .accessibilityHidden(true)
+                                    AutoFillFieldRow(label: Text(verbatim: Self.labelCase(field.displayLabel))) {
+                                        Text(verbatim: Self.preview(field))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
                                     }
+                                    .accessibilityValue(Self.isSecret(field) ? Text("views.hidden") : Text(verbatim: Self.preview(field)))
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(AutoFillRowStyle())

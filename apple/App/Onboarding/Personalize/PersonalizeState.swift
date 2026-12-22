@@ -4,12 +4,12 @@ import VaultKit
 import os
 
 /// The state of the onboarding v2 steps (iPhone and iPad): the answers, the export chosen before
-/// the vault exists, what Watchtower found once it is imported, the plan and its signature.
+/// the vault exists, what Watchtower found once it is imported and the plan ("Étapes").
 ///
 /// Account after value, as far as the core allows: the export is read and counted before any
 /// account exists (`VaultSession.previewImport` needs no vault), its bytes wait in an
 /// `ImportBuffer` that wipes itself, and the items are written right after the vault is created on
-/// the master password step. Watchtower runs on a vault only, so its wow comes right after.
+/// the master password step. Watchtower runs on a vault only, so its findings come right after.
 /// Killing the app before the master password loses the export, which is fine: nothing was saved.
 @MainActor
 @Observable
@@ -45,47 +45,51 @@ final class PersonalizeState {
 
     var hasImport: Bool { itemCount > 0 }
 
-    // MARK: Vault, wow, plan, letter
+    // MARK: Vault, plan
 
+    /// The question left with "Passer les questions": the steps that need answers are left out.
+    /// Back from the import returns there.
+    var skippedFrom: OnboardingStep?
     /// The vault exists: the master password step shows what is set.
     var vaultCreated = false
     /// What the first Watchtower run found, frozen when the plan is built.
     var findings: OnboardingFindings?
     private(set) var plan: OnboardingPlan?
-    /// Held to the end: the commitment is signed.
-    private(set) var signedAt: Date?
-    /// The letter is written and signed: its two buttons show.
-    var letterDone = false
-    /// Bumped by the hold to sign at each eighth (a light haptic each).
-    var holdTick = 0
 
     private static let log = Logger(subsystem: "me.somalabs.onepass", category: "onboarding")
 
     // MARK: - Sources
 
-    /// The four sources of the import step, in the order the answers put them: where the passwords
-    /// live first. Demo data adds a fictional export on top (Debug only).
+    /// The sources of the import step. Demo data adds a fictional export on top (Debug only).
     func sources() -> [ImportSource] {
-        let groups: [(OnboardingAnswers.Source, [String])] = [
-            (.apple, ["apple"]), (.manager, ["1password", "bitwarden"]), (.browser, ["chrome"]),
-        ]
-        let chosen = Set(answers.sources)
-        let ordered = groups.enumerated()
-            .sorted { lhs, rhs in
-                let l = chosen.contains(lhs.element.0), r = chosen.contains(rhs.element.0)
-                return l != r ? l : lhs.offset < rhs.offset
-            }
-            .flatMap { $0.element.1 }
-        var list = ordered.compactMap { id in ImportSource.all.first { $0.id == id } }
+        var list = ["apple", "1password", "bitwarden", "chrome"].compactMap { id in
+            ImportSource.all.first { $0.id == id }
+        }
         #if DEBUG
         if DemoData.requested { list.insert(OnboardingDemoExport.source, at: 0) }
         #endif
-        return Array(list.prefix(5))
+        return list
     }
 
+    /// The passwords live in the head or on paper: nothing to import, the first step is a first login.
+    var startsByHand: Bool { answers.startsByHand }
+
+    /// The source picked, the first one by default. Nil when there is nothing to export.
     var selectedSource: ImportSource? {
+        guard !startsByHand else { return nil }
         let all = sources()
         return all.first { $0.id == sourceID } ?? all.first
+    }
+
+    func choose(_ source: ImportSource) {
+        if case .failed = importPhase { reset() }
+        answers.sources = []
+        sourceID = source.id
+    }
+
+    func chooseByHand() {
+        reset()
+        answers.sources = [.head]
     }
 
     // MARK: - Reading the export
@@ -179,21 +183,26 @@ final class PersonalizeState {
 
     // MARK: - Plan
 
-    /// Built once, when the wow gives way (or after the vault when nothing was imported), then
-    /// kept on the device for Accueil.
-    func buildPlan() {
+    /// The steps as they stand: the plan kept, else the one today's findings give. AutoFill already
+    /// on is not a step.
+    func planSoFar(autoFillOn: Bool) -> OnboardingPlan {
+        if let plan { return plan }
+        var built = OnboardingPlan.build(answers: answers, findings: hasImport ? findings : nil)
+        // The analysis failed: the import is done all the same.
+        if hasImport { built.steps.removeAll { $0.kind == .importItems } }
+        if autoFillOn { built.steps.removeAll { $0.kind == .autofill } }
+        return built
+    }
+
+    /// Built once, when "Étapes" is left, then kept on the device for Accueil.
+    func buildPlan(autoFillOn: Bool) {
         guard plan == nil else { return }
-        let built = OnboardingPlan.build(answers: answers, findings: hasImport ? findings : nil)
+        let built = planSoFar(autoFillOn: autoFillOn)
         plan = built
         OnboardingPlanStore.save(answers: answers, plan: built)
         #if os(iOS)
         PlanGlance.publish(built)
         #endif
-    }
-
-    func sign() {
-        guard signedAt == nil else { return }
-        signedAt = Date()
     }
 
     /// The lock: nothing of the export stays in memory.
@@ -235,13 +244,18 @@ enum OnboardingPlanStore {
     }
 }
 
+extension OnboardingAnswers {
+    /// Nothing to import: the passwords live in the head or on paper only.
+    var startsByHand: Bool { !sources.isEmpty && sources.allSatisfy { $0 == .head || $0 == .paper } }
+}
+
 #if DEBUG
 /// Demo data (`-OnePassDemoData YES -OnePassDemoOnboarding YES`): a fictional Apple Passwords export
 /// with weak and reused passwords on real public sites (so the two-step and breach checks have
 /// something to say). Fictional accounts only (`exemple.fr`, Camille Durand).
 enum OnboardingDemoExport {
     static let source = ImportSource(
-        id: "demo", name: "Démo", formats: ["safari-csv"], hint: "")
+        id: "demo", name: String(localized: "onboarding.v2.source.demo"), formats: ["safari-csv"], hint: "")
 
     static var csv: Data {
         let user = "camille.durand@exemple.fr"

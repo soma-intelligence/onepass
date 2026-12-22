@@ -145,6 +145,11 @@ public struct OnboardingPlan: Codable, Equatable, Sendable {
     public var to: Int?
     /// Steps ticked on Accueil.
     public var done: Set<String> = []
+
+    /// Keep the original order and let later tasks take the place of completed ones.
+    public var nextSteps: [Step] {
+        Array(steps.lazy.filter { !done.contains($0.id) }.prefix(3))
+    }
     /// Reused passwords found, for the letter's P.S.
     public var reusedFound: Int
     public var leaksFound: Int

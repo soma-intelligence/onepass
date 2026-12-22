@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -15,14 +16,13 @@ struct GeneratorProfileSection: View {
 
     var body: some View {
         Section {
-            LabeledContent("Profil") {
-                Picker("Profil", selection: kind) {
+            LabeledContent("settings.autofill.generator.header") {
+                Picker("settings.autofill.generator.header", selection: kind) {
                     Text("settings.autofill.generator.strong").tag(Kind.strong)
                     Text("settings.autofill.generator.readable").tag(Kind.readable)
                     Text("settings.autofill.generator.custom").tag(Kind.custom)
                 }
-                .labelsHidden()
-                .fixedSize()
+                .settingsMenu()
                 .accessibilityIdentifier("autofill.generator.profile")
             }
             if case .custom(let length, let digits, let symbols) = profile {
@@ -42,32 +42,24 @@ struct GeneratorProfileSection: View {
                     }
                     .accessibilityIdentifier("autofill.generator.length")
                 }
-                Toggle("Chiffres", isOn: Binding(
+                NamedToggle("Chiffres", isOn: Binding(
                     get: { digits },
                     set: { save(.custom(length: length, digits: $0, symbols: symbols)) }))
                     .accessibilityIdentifier("autofill.generator.digits")
-                Toggle("Symboles", isOn: Binding(
+                NamedToggle("Symboles", isOn: Binding(
                     get: { symbols },
                     set: { save(.custom(length: length, digits: digits, symbols: $0)) }))
                     .accessibilityIdentifier("autofill.generator.symbols")
             }
-        } header: {
-            SettingsHeader("settings.autofill.generator.header")
         } footer: {
-            SettingsFootnote(footer)
+            // What the two named profiles hold; the controls of a custom one say it themselves.
+            switch profile {
+            case .strong: SettingsFootnote("settings.autofill.generator.strong.footer")
+            case .readable: SettingsFootnote("settings.autofill.generator.readable.footer")
+            case .custom: EmptyView()
+            }
         }
         .onAppear { profile = store.profile }
-    }
-
-    private var footer: LocalizedStringKey {
-        switch profile {
-        case .strong:
-            "settings.autofill.generator.strong.footer"
-        case .readable:
-            "settings.autofill.generator.readable.footer"
-        case .custom:
-            "settings.autofill.generator.custom.footer"
-        }
     }
 
     private var kind: Binding<Kind> {

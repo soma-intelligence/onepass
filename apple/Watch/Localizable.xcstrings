@@ -1,46 +1,6 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
-    "Cleon" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cleon"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cleon"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cleon"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cleon"
-          }
-        }
-      }
-    },
     "concealedValueView.hidden" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -178,53 +138,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "轻点以显示"
-          }
-        }
-      }
-    },
-    "entryDetailView.code" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Code"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Code"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Código"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Code"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Codice"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "코드"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "验证码"
           }
         }
       }
@@ -371,53 +284,6 @@
         }
       }
     },
-    "totpRing.text %u" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%u"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%u"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%u"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%u"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%u"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%u"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%u"
-          }
-        }
-      }
-    },
     "watchApproval.approve" : {
       "comment" : "Apple Watch: button and notification action approving the iPhone's request.",
       "extractionState" : "manual",
@@ -521,43 +387,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Mit Cleon ausfüllen?"
+            "value" : "Mit Cléon ausfüllen?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fill with Cleon?"
+            "value" : "Fill with Cléon?"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Rellenar con Cleon?"
+            "value" : "¿Rellenar con Cléon?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remplir avec Cleon ?"
+            "value" : "Remplir avec Cléon ?"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compilare con Cleon?"
+            "value" : "Compilare con Cléon?"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon으로 채울까요?"
+            "value" : "Cléon으로 채울까요?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "用 Cleon 填充？"
+            "value" : "用 Cléon 填充？"
           }
         }
       }
@@ -569,43 +435,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon mit dieser Uhr bestätigen?"
+            "value" : "Cléon mit dieser Uhr bestätigen?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Approve Cleon from this watch?"
+            "value" : "Approve Cléon from this watch?"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Aprobar Cleon desde este reloj?"
+            "value" : "¿Aprobar Cléon desde este reloj?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Approuver Cleon depuis cette montre ?"
+            "value" : "Approuver Cléon depuis cette montre ?"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Approvare Cleon da questo orologio?"
+            "value" : "Approvare Cléon da questo orologio?"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 Watch에서 Cleon을 승인할까요?"
+            "value" : "이 Watch에서 Cléon을 승인할까요?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "用这块手表批准 Cleon？"
+            "value" : "用这块手表批准 Cléon？"
           }
         }
       }
@@ -617,90 +483,91 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon entsperren?"
+            "value" : "Cléon entsperren?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlock Cleon?"
+            "value" : "Unlock Cléon?"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Desbloquear Cleon?"
+            "value" : "¿Desbloquear Cléon?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déverrouiller Cleon ?"
+            "value" : "Déverrouiller Cléon ?"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sbloccare Cleon?"
+            "value" : "Sbloccare Cléon?"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon을 잠금 해제할까요?"
+            "value" : "Cléon을 잠금 해제할까요?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "解锁 Cleon？"
+            "value" : "解锁 Cléon？"
           }
         }
       }
     },
     "watchRootView.markItemsOnApple" : {
+      "comment" : "Watch: no item to show",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Markiere Objekte in Cleon auf deinem iPhone als „Auf der Apple Watch“."
+            "value" : "Markiere ein Objekt auf deinem iPhone mit „Auf der Apple Watch“."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mark items “On Apple Watch” in Cleon on your iPhone."
+            "value" : "Mark an item “On Apple Watch” on your iPhone."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Marca elementos «En el Apple Watch» en Cleon en tu iPhone."
+            "value" : "Marca un elemento «En el Apple Watch» en tu iPhone."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Marque des éléments « Sur l'Apple Watch » dans Cleon sur ton iPhone."
+            "value" : "Marque un élément « Sur l'Apple Watch » sur ton iPhone."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Contrassegna elementi «Su Apple Watch» in Cleon su iPhone."
+            "value" : "Contrassegna un elemento «Su Apple Watch» sul tuo iPhone."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "iPhone의 Cleon에서 항목을 ‘Apple Watch에 표시’로 설정해요."
+            "value" : "iPhone에서 항목을 “Apple Watch에 표시”로 설정하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在你 iPhone 上的 Cleon 中，将项目标记为“在 Apple Watch 上”。"
+            "value" : "在 iPhone 上将项目标记为“在 Apple Watch 上”。"
           }
         }
       }
@@ -711,43 +578,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Aktiviere einen Code auf deiner Apple Watch, um Cleon zu verwenden"
+            "value" : "Aktiviere einen Code auf deiner Apple Watch, um Cléon zu verwenden"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Set a passcode on your Apple Watch to use Cleon"
+            "value" : "Set a passcode on your Apple Watch to use Cléon"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configura un código en tu Apple Watch para usar Cleon"
+            "value" : "Configura un código en tu Apple Watch para usar Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Active un code sur ton Apple Watch pour utiliser Cleon"
+            "value" : "Active un code sur ton Apple Watch pour utiliser Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Imposta un codice su Apple Watch per usare Cleon"
+            "value" : "Imposta un codice su Apple Watch per usare Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon를 사용하려면 Apple Watch에 암호를 설정해요."
+            "value" : "Cléon를 사용하려면 Apple Watch에 암호를 설정해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在你的 Apple Watch 上设置密码以使用 Cleon"
+            "value" : "在你的 Apple Watch 上设置密码以使用 Cléon"
           }
         }
       }
@@ -758,43 +625,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Entsperre deine Apple Watch, um Cleon zu öffnen."
+            "value" : "Entsperre deine Apple Watch, um Cléon zu öffnen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlock your Apple Watch to open Cleon."
+            "value" : "Unlock your Apple Watch to open Cléon."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desbloquea tu Apple Watch para abrir Cleon."
+            "value" : "Desbloquea tu Apple Watch para abrir Cléon."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déverrouille ton Apple Watch pour ouvrir Cleon."
+            "value" : "Déverrouille ton Apple Watch pour ouvrir Cléon."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sblocca Apple Watch per aprire Cleon."
+            "value" : "Sblocca Apple Watch per aprire Cléon."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon를 열려면 Apple Watch의 잠금을 해제해요."
+            "value" : "Cléon를 열려면 Apple Watch의 잠금을 해제해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "解锁你的 Apple Watch 以打开 Cleon。"
+            "value" : "解锁你的 Apple Watch 以打开 Cléon。"
           }
         }
       }

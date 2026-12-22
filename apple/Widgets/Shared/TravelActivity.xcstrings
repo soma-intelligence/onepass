@@ -110,12 +110,12 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Back Home?"
+            "value" : "Back home?"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "¿De vuelta?"
           }
         },
@@ -127,7 +127,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Di ritorno?"
           }
         },
@@ -158,12 +158,12 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Departs In"
+            "value" : "Departs in"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Salida en"
           }
         },
@@ -175,7 +175,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Partenza tra"
           }
         },
@@ -206,12 +206,12 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn On"
+            "value" : "Turn on"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Activar"
           }
         },
@@ -223,7 +223,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Attiva"
           }
         },
@@ -254,12 +254,12 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn Off"
+            "value" : "Turn off"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Desactivar"
           }
         },
@@ -271,7 +271,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Disattiva"
           }
         },
@@ -398,12 +398,12 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Time Zone"
+            "value" : "New time zone"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nueva zona horaria"
           }
         },
@@ -415,7 +415,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Nuovo fuso orario"
           }
         },
@@ -446,12 +446,12 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Back Home"
+            "value" : "Back home"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "De vuelta"
           }
         },
@@ -463,7 +463,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Di ritorno"
           }
         },
@@ -590,12 +590,12 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn On Travel Mode"
+            "value" : "Turn on Travel Mode"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Activar Travel Mode"
           }
         },
@@ -607,7 +607,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Attiva Travel Mode"
           }
         },
@@ -638,12 +638,12 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn Off Travel Mode"
+            "value" : "Turn off Travel Mode"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Desactivar Travel Mode"
           }
         },
@@ -655,7 +655,7 @@
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Disattiva Travel Mode"
           }
         },

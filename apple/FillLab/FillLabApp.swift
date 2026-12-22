@@ -18,6 +18,13 @@ import WebKit
 /// 6. `filllab.clearing`: a secure field that clears itself when its value is set through
 ///    Accessibility, so the helper falls back to `typing`.
 ///
+/// The third column holds the steps of a sign-in cut in pages, each in a `WKWebView` of its own (a
+/// page is judged alone), with the pill the helper should log for each (`pill=`):
+/// 7. `filllab.identifier`: an email alone, `username`.
+/// 8. `filllab.passwordstep`: a password under the account it is for, `password`.
+/// 9. `filllab.code`: a one-time code, `oneTimeCode`.
+/// 10. `filllab.search`: a search box and a newsletter, no pill.
+///
 /// `-FillLabWindowTitle <title>` sets the window title, which the helper's picker searches first
 /// when no login names this app.
 @main
@@ -37,7 +44,7 @@ final class FillLabApp: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let window = NSWindow(
-            contentRect: CGRect(x: 0, y: 0, width: 820, height: 560),
+            contentRect: CGRect(x: 0, y: 0, width: 1200, height: 620),
             styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.title = UserDefaults.standard.string(forKey: "FillLabWindowTitle") ?? "FillLab"
         window.setAccessibilityIdentifier("filllab.window")
@@ -54,7 +61,7 @@ final class FillLabApp: NSObject, NSApplicationDelegate {
 
     // MARK: Layout
 
-    /// Two columns. The plain "Password hint" field sits alone at the bottom of the right column:
+    /// Three columns. The plain "Password hint" field sits alone at the bottom of the right column:
     /// with a password field right below it, the helper would read it as a username.
     private static func content() -> NSView {
         let secure = NSSecureTextField()
@@ -67,11 +74,12 @@ final class FillLabApp: NSObject, NSApplicationDelegate {
         let clearing = ClearingSecureField()
         clearing.placeholderString = "Clears itself on set"
         let web = WebLogin()
+        let steps = SignInPage.all.map { (page: $0, view: WebLogin(page: $0)) }
 
         let ids: [(NSView, String)] = [
             (secure, "filllab.secure"), (custom, "filllab.custom"), (hint, "filllab.hint"),
             (labelled, "filllab.labelled"), (clearing, "filllab.clearing"), (web, "filllab.web"),
-        ]
+        ] + steps.map { ($0.view, $0.page.id) }
         for (view, id) in ids {
             view.setAccessibilityIdentifier(id)
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -85,6 +93,10 @@ final class FillLabApp: NSObject, NSApplicationDelegate {
             web.widthAnchor.constraint(equalToConstant: 340),
             web.heightAnchor.constraint(equalToConstant: 230),
         ])
+        for step in steps {
+            step.view.widthAnchor.constraint(equalToConstant: 320).isActive = true
+            step.view.heightAnchor.constraint(equalToConstant: 100).isActive = true
+        }
 
         let left = column([
             section("1. NSSecureTextField (accessibility)", secure),
@@ -96,7 +108,9 @@ final class FillLabApp: NSObject, NSApplicationDelegate {
             section("5. Web view login page (accessibility)", web),
             section("3. Plain field, title only (none offered)", hint),
         ])
-        let row = NSStackView(views: [left, right])
+        let pages = column(steps.map { section($0.page.caption, $0.view) })
+        pages.spacing = 12
+        let row = NSStackView(views: [left, right, pages])
         row.orientation = .horizontal
         row.alignment = .top
         row.spacing = 40
@@ -230,9 +244,7 @@ final class ClearingSecureField: NSSecureTextField {
 /// page by URL (`AXURL` of the web area). Nothing is fetched: the page is self-contained.
 final class WebLogin: WKWebView {
     init() {
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
-        super.init(frame: .zero, configuration: configuration)
+        super.init(frame: .zero, configuration: Self.isolated())
         if let url = Bundle.main.url(forResource: "login", withExtension: "html"),
             let html = try? String(contentsOf: url, encoding: .utf8)
         {
@@ -240,5 +252,70 @@ final class WebLogin: WKWebView {
         }
     }
 
+    /// One page of a sign-in cut in steps.
+    init(page: SignInPage) {
+        super.init(frame: .zero, configuration: Self.isolated())
+        loadHTMLString(page.html, baseURL: URL(string: "https://github.com/" + page.path))
+    }
+
     required init?(coder: NSCoder) { nil }
+
+    private static func isolated() -> WKWebViewConfiguration {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        return configuration
+    }
+}
+
+// MARK: 7 to 10. A sign-in cut in pages
+
+/// A small page as Google and Microsoft cut their sign-in, or one that only looks like it. The
+/// address is an example, nothing is sent.
+struct SignInPage {
+    let id: String
+    let caption: String
+    let path: String
+    let title: String
+    let body: String
+
+    var html: String {
+        """
+        <!doctype html><html lang="en"><head><meta charset="utf-8"><title>\(title)</title>
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+        <style>
+        body { font: 13px -apple-system, sans-serif; margin: 8px; color: CanvasText; background: Canvas; }
+        input, button { font: inherit; padding: 4px; }
+        </style></head><body><form onsubmit="return false">\(body)</form></body></html>
+        """
+    }
+
+    static let all = [
+        SignInPage(
+            id: "filllab.identifier", caption: "7. Identifier step (pill, username)", path: "session/identifier",
+            title: "Sign in",
+            body: """
+                <p>Sign in</p>
+                <input type="email" id="identifierId" aria-label="Email or phone"> <button>Next</button>
+                """),
+        SignInPage(
+            id: "filllab.passwordstep", caption: "8. Password step, account shown (pill, password)",
+            path: "session/password", title: "Sign in",
+            body: """
+                <p>ana@example.com</p>
+                <input type="password" aria-label="Enter your password"> <button>Next</button>
+                """),
+        SignInPage(
+            id: "filllab.code", caption: "9. One-time code (pill, oneTimeCode)", path: "sessions/two-factor",
+            title: "Two-factor authentication",
+            body: """
+                <p>Open your authenticator app.</p>
+                <input type="text" id="app_totp" aria-label="Authentication code"> <button>Verify</button>
+                """),
+        SignInPage(
+            id: "filllab.search", caption: "10. Search and newsletter (no pill)", path: "blog", title: "Blog",
+            body: """
+                <p><input type="search" aria-label="Search"></p>
+                <input type="email" placeholder="Your email"> <button>Subscribe</button>
+                """),
+    ]
 }

@@ -177,12 +177,12 @@ final class NearbyLoader {
     /// Where the last search started from (the iPhone home card's map).
     private(set) var origin: CLLocationCoordinate2D?
 
-    /// The summaries to list, the distance first in their subtitle ("à 350 m · camille@exemple.fr").
+    /// The summaries to list, the distance first in their subtitle ("à 350 m, camille@exemple.fr").
     var summaries: [FfiItemSummary] {
         items.map { nearby in
             var summary = nearby.summary
             let distance = LocationIndex.distanceLabel(nearby.distance)
-            summary.subtitle = summary.subtitle.isEmpty ? distance : "\(distance) · \(summary.subtitle)"
+            summary.subtitle = summary.subtitle.isEmpty ? distance : "\(distance), \(summary.subtitle)"
             return summary
         }
     }
@@ -219,19 +219,18 @@ final class NearbyLoader {
     }
 }
 
-/// Sidebar and Éléments tile of "À proximité" (same shape as the category tiles).
+/// Sidebar and Éléments symbol of "À proximité".
 struct NearbyTile: View {
     var size: CGFloat = 18
 
     var body: some View {
-        SymbolTile(symbol: "location.fill", color: Color(red: 0x0A / 255, green: 0x84 / 255, blue: 0xFF / 255),
-            size: size)
+        SymbolTile(symbol: "location.fill", size: size)
     }
 }
 
 /// What "À proximité" shows instead of rows: looking for the position, refused permission (with a
-/// button to the settings), no fix, or nothing around. Every state sits on the same drawn map, its
-/// text and button in the same place, so the column never jumps from one state to the next.
+/// button to the settings), no fix, or nothing around. Every state keeps its text and its button in the
+/// same place, so the column never jumps from one state to the next.
 struct NearbyStatusView: View {
     let phase: NearbyLoader.Phase
     let retry: () -> Void
@@ -242,7 +241,6 @@ struct NearbyStatusView: View {
         content
             .padding(.horizontal, RX.Space.gutter)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { NearbyMapBackdrop() }
     }
 
     @ViewBuilder private var content: some View {
@@ -252,7 +250,7 @@ struct NearbyStatusView: View {
                 ProgressView()
                 Text("browse.findingLocation")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryInk)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("list.nearby.locating")
@@ -263,7 +261,7 @@ struct NearbyStatusView: View {
                 Text("browse.allowOnepassToUse")
             } actions: {
                 Button("app.openSettings") { LocationAccess.openSettings() }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.glassProminent).tint(Theme.accent)
                     .accessibilityIdentifier("list.nearby.openSettings")
             }
             .accessibilityIdentifier("list.nearby.denied")
@@ -275,7 +273,7 @@ struct NearbyStatusView: View {
             } actions: {
                 // The same place and shape as "Ouvrir les Réglages": one action per state.
                 Button("Réessayer", action: retry)
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.glassProminent).tint(Theme.accent)
                     .accessibilityIdentifier("list.nearby.retry")
             }
             .accessibilityIdentifier("list.nearby.unavailable")
@@ -285,42 +283,5 @@ struct NearbyStatusView: View {
                 message: String(localized: "browse.addPlaceToItem"))
             .accessibilityIdentifier("list.nearby.empty")
         }
-    }
-}
-
-/// Behind the "À proximité" states: a drawn city plan (streets, a river, a park) in fine lines, tinted
-/// with the secondary text color and fading out towards the edges of the space it is given (a narrow
-/// Mac list column as well as a full iPhone screen: never a hard cut at a column edge). A fixed image
-/// bundled with the app, the same for everyone: it shows no real place and needs no position.
-/// Decoration only, hidden from VoiceOver.
-struct NearbyMapBackdrop: View {
-    /// A fixed scale, whatever the window: streets keep the size of a city plan.
-    private static let side: CGFloat = 520
-
-    var body: some View {
-        GeometryReader { proxy in
-            // The fade spans the smaller of the plan and the space, so it ends inside both.
-            let width = min(proxy.size.width, Self.side), height = min(proxy.size.height, Self.side)
-            Image("nearby-map")
-                .resizable()
-                .interpolation(.high)
-                .frame(width: Self.side, height: Self.side)
-                .foregroundStyle(.secondary)
-                .opacity(0.45)
-                .frame(width: width, height: height)
-                .clipped()
-                .mask {
-                    EllipticalGradient(
-                        stops: [
-                            .init(color: .black, location: 0),
-                            .init(color: .black.opacity(0.6), location: 0.5),
-                            .init(color: .clear, location: 1),
-                        ],
-                        center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
-                }
-                .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }

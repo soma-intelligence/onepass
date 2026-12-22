@@ -254,7 +254,7 @@ final class PaywallUITests: XCTestCase {
         XCTAssertFalse(element("settings.plan.manage").exists, "manage row on the free plan")
         card.tap()
         waitForPaywall()
-        XCTAssertFalse(element("pro.paywall.context").label.contains("Travel Mode"), "a feature context without a feature")
+        XCTAssertFalse(element("pro.paywall.context").exists, "a feature context without a feature")
     }
 
     func testSettingsCardShowsProAfterPurchase() throws {
@@ -265,7 +265,7 @@ final class PaywallUITests: XCTestCase {
         element("pro.paywall.buy").tap()
         XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout), "paywall still open after the purchase")
         let card = card()
-        XCTAssertTrue(card.label.contains("Cléon Pro · annuel"), "card reads: \(card.label)")
+        XCTAssertTrue(card.label.contains("Cléon Pro, annuel"), "card reads: \(card.label)")
         XCTAssertFalse(card.label.contains("Passer à Pro"), "still offers the upgrade: \(card.label)")
         XCTAssertTrue(element("settings.plan.manage").waitForExistence(timeout: Self.uiTimeout), "no manage row on a paid plan")
     }
@@ -280,7 +280,7 @@ final class PaywallUITests: XCTestCase {
         element("pro.paywall.buy").tap()
         XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout), "paywall still open after the purchase")
         let paid = self.card()
-        XCTAssertTrue(paid.label.contains("Cléon Pro · annuel"), "card reads: \(paid.label)")
+        XCTAssertTrue(paid.label.contains("Cléon Pro, annuel"), "card reads: \(paid.label)")
         paid.tap()
         XCTAssertTrue(element("rx.plan").waitForExistence(timeout: Self.uiTimeout), "plan page not pushed")
         XCTAssertTrue(element("rx.plan.manage").waitForExistence(timeout: Self.uiTimeout), "no manage row on the plan page")
@@ -319,16 +319,16 @@ final class PaywallUITests: XCTestCase {
             ["-CleonStoreFake", "YES", "-CleonStoreFakeTier", "pro"], opening: Self.generalArguments, ready: "settings.wallpaper",
             rx: true, scrollToReady: true)
         let row = element("settings.wallpaper")
-        XCTAssertEqual(row.value as? String, "auto")
+        XCTAssertEqual(row.value as? String, "Par défaut")
         row.tap()
         let tile = element("rx.wallpaper.wp-soma-2")
         XCTAssertTrue(tile.waitForExistence(timeout: Self.uiTimeout), "no wallpaper tile")
         tile.tap()
         element("rx.wallpaper.close").tap()
-        XCTAssertTrue(waitForValue(of: row, "wp-soma-2"), "wallpaper not applied: \(String(describing: row.value))")
+        XCTAssertTrue(waitForValue(of: row, "Aube"), "wallpaper not applied: \(String(describing: row.value))")
         // The plan ends.
         notify_post("me.somalabs.onepass.debug.expireFakeStore")
-        XCTAssertTrue(waitForValue(of: row, "auto"), "wallpaper not reset: \(String(describing: row.value))")
+        XCTAssertTrue(waitForValue(of: row, "Par défaut"), "wallpaper not reset: \(String(describing: row.value))")
         XCTAssertTrue(row.exists, "Réglages closed")
         XCTAssertFalse(app.secureTextFields.firstMatch.exists, "the vault locked")
         XCTAssertFalse(element("pro.paywall").exists, "a paywall opened on its own")
@@ -348,7 +348,7 @@ final class PaywallUITests: XCTestCase {
         element("pro.paywall.close").tap()
         XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout))
         element("rx.wallpaper.close").tap()
-        XCTAssertEqual(element("settings.wallpaper").value as? String, "auto")
+        XCTAssertEqual(element("settings.wallpaper").value as? String, "Par défaut")
     }
 
     private func waitForValue(of element: XCUIElement, _ expected: String) -> Bool {
@@ -375,11 +375,20 @@ final class PaywallUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.037, dy: 0.045)).tap()
     }
 
+    /// Accueil after a launch: on the iPad it is the sidebar, opened first.
+    private func waitForHome() {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: Self.seedTimeout))
+            openSidebar()
+        }
+        XCTAssertTrue(element("autofill.tip").waitForExistence(timeout: Self.seedTimeout), "Accueil did not show")
+    }
+
     func testHomeCardOpensPaywallThenCloseHidesItForGood() throws {
         launchHome()
         element("pro.offer.open").tap()
         waitForPaywall()
-        XCTAssertTrue(element("pro.paywall.context").label.hasPrefix("Mots de passe, passkeys"), "context reads: \(element("pro.paywall.context").label)")
+        XCTAssertFalse(element("pro.paywall.context").exists, "a feature context without a feature")
         element("pro.paywall.close").tap()
         XCTAssertTrue(element("pro.paywall").waitForNonExistence(timeout: Self.uiTimeout), "paywall still open after Fermer")
         XCTAssertTrue(element("pro.offer").exists, "the card left without being closed")
@@ -390,9 +399,7 @@ final class PaywallUITests: XCTestCase {
         app.launchArguments[app.launchArguments.firstIndex(of: "-OnePassUITestReset")! + 1] = "NO"
         app.launch()
         unlockIfNeeded()
-        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: Self.uiTimeout))
-        openSidebar()
-        XCTAssertTrue(element("autofill.tip").waitForExistence(timeout: Self.uiTimeout), "the sidebar did not open")
+        waitForHome()
         XCTAssertFalse(element("pro.offer").waitForExistence(timeout: 8), "the card came back after a relaunch")
     }
 
@@ -405,9 +412,7 @@ final class PaywallUITests: XCTestCase {
         ]
         app.launch()
         unlockIfNeeded()
-        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: Self.seedTimeout))
-        openSidebar()
-        XCTAssertTrue(element("autofill.tip").waitForExistence(timeout: Self.uiTimeout), "the sidebar did not open")
+        waitForHome()
         XCTAssertFalse(element("pro.offer").waitForExistence(timeout: 8), "the card shows on the first day")
     }
 

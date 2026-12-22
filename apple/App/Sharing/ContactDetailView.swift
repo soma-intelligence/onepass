@@ -16,14 +16,12 @@ struct ContactDetailView: View {
             if let contact {
                 Section {
                     HStack {
-                        Text(contact.nameLocal).font(.title3.weight(.semibold))
+                        Text(contact.nameLocal).font(.headline)
                         Spacer(minLength: 0)
                         if contact.level == .link {
                             UnverifiedBadge()
                         } else {
-                            Label("sharing.contact.verified", systemImage: "checkmark.seal.fill")
-                                .foregroundStyle(.green)
-                                .font(.callout)
+                            Text("sharing.contact.verified").foregroundStyle(.secondaryInk)
                         }
                     }
                 } footer: {

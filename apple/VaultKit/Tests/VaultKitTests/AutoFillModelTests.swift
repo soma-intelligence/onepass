@@ -312,6 +312,46 @@ struct AutoFillModelTests {
         }
     }
 
+    /// A password fill copies the Login's verification code, after the lock, for the next page of
+    /// the sign-in; the setting off, or a Login without a code, copies nothing.
+    @Test func passwordFillCopiesTheCodeForTheNextPage() async throws {
+        let f = try Fixture()
+        defer { f.cleanUp() }
+        let (seed, login) = try await f.seed()
+        let plain = try await addLogin(seed, title: "Sans code", url: "https://example.com", user: "sans")
+        seed.lock()
+
+        let (model, session, done) = f.model(
+            .credential(recordID: "\(login.vaultId):\(login.id)", kind: .password, passkey: nil))
+        await model.start()
+        await model.unlock(password: testPassword)
+        #expect(done.results == [.password(user: loginUser, password: loginPassword)])
+        #expect(session.state == .locked)
+        let expected = try totpNow(
+            secretOrUri: totpSecret, unixSeconds: UInt64(f.h.clock.now.timeIntervalSince1970)).code
+        let copied = f.h.pasteboard.snapshot
+        #expect(copied.contents == expected)
+        #expect(copied.concealed)
+        #expect(copied.expiresAfter == Clipboard.defaultClearAfter)
+
+        // A Login without a code leaves the clipboard alone.
+        f.h.pasteboard.clearIfUnchanged()
+        let (other, _, _) = f.model(
+            .credential(recordID: "\(plain.vaultId):\(plain.id)", kind: .password, passkey: nil))
+        await other.start()
+        await other.unlock(password: testPassword)
+        #expect(f.h.pasteboard.snapshot.contents == nil)
+
+        // Setting off: nothing copied.
+        f.h.settings.copyCodeAfterFill = false
+        let (off, _, offDone) = f.model(
+            .credential(recordID: "\(login.vaultId):\(login.id)", kind: .password, passkey: nil))
+        await off.start()
+        await off.unlock(password: testPassword)
+        #expect(offDone.results.count == 1)
+        #expect(f.h.pasteboard.snapshot.contents == nil)
+    }
+
     // MARK: - One-time codes
 
     @Test func oneTimeCode() async throws {

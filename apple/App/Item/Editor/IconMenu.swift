@@ -16,10 +16,10 @@ struct IconMenu<Label: View>: View {
     var body: some View {
         Menu {
             Section {
-                Button("editor.icon.choose", systemImage: "square.grid.2x2", action: onChoose)
+                Button("editor.icon.choose", action: onChoose)
                     .accessibilityIdentifier("editor.icon.choose")
                 if hasCustomIcon {
-                    Button("editor.icon.reset", systemImage: "arrow.counterclockwise", action: onReset)
+                    Button("editor.icon.reset", action: onReset)
                         .accessibilityIdentifier("editor.icon.reset")
                 }
             }
@@ -37,17 +37,15 @@ struct IconMenu<Label: View>: View {
             }
             .pickerStyle(.menu)
         } label: {
-            label
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 20, height: 20)
-                        .background(.background, in: Circle())
-                        .overlay { Circle().strokeBorder(.separator, lineWidth: 0.5) }
-                        .offset(x: 4, y: 4)
-                }
-                .contentShape(.rect)
+            HStack(spacing: Theme.Space.s) {
+                label
+                Image(systemName: "chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+            }
+            .contentShape(.rect)
+            // One control: the picture and its chevron each became a menu button on the Mac.
+            .accessibilityElement(children: .ignore)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)

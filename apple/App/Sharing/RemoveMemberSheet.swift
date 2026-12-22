@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -32,9 +33,10 @@ struct RemoveMemberSheet: View {
                     }
                 } else {
                     Section {
-                        Text("sharing.member.removeConfirm \(member.nameLocal)")
-                    } footer: {
-                        Text("sharing.member.removeFooter")
+                        VStack(alignment: .leading, spacing: Theme.Space.s) {
+                            Text("sharing.member.removeConfirm \(member.nameLocal)").font(.headline)
+                            Text("sharing.member.removeFooter")
+                        }
                     }
                     Section {
                         Button("sharing.member.remove", role: .destructive) { remove() }
@@ -45,7 +47,6 @@ struct RemoveMemberSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(Text("sharing.member.remove"))
             #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

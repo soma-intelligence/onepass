@@ -149,91 +149,91 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Öffne OnePass, um dieses Feld auszufüllen."
+            "value" : "Öffne Cléon, um dieses Feld auszufüllen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open OnePass to fill this field."
+            "value" : "Open Cléon to fill this field."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre OnePass para rellenar este campo."
+            "value" : "Abre Cléon para rellenar este campo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre OnePass pour remplir ce champ."
+            "value" : "Ouvre Cléon pour remplir ce champ."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri OnePass per compilare questo campo."
+            "value" : "Apri Cléon per compilare questo campo."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "이 필드를 채우려면 OnePass를 여세요."
+            "value" : "이 필드를 채우려면 Cléon를 여세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打开 OnePass 以填充此字段。"
+            "value" : "打开 Cléon 以填充此字段。"
           }
         }
       }
     },
     "fill.picker.error" : {
-      "comment" : "Fill picker, any other error",
+      "comment" : "Fill picker, any other error of the Mac app",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Etwas ist schiefgelaufen. Versuche es erneut."
+            "value" : "Cléon konnte nicht antworten. Versuche es erneut."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Something went wrong. Try again."
+            "value" : "Cléon couldn't answer. Try again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se produjo un error. Inténtalo de nuevo."
+            "value" : "Cléon no ha podido responder. Inténtalo de nuevo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une erreur s'est produite. Réessaie."
+            "value" : "Cléon n'a pas pu répondre. Réessaie."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si è verificato un errore. Riprova."
+            "value" : "Cléon non ha potuto rispondere. Riprova."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "문제가 발생했습니다. 다시 시도하세요."
+            "value" : "Cléon이 응답하지 못했습니다. 다시 시도하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "出现问题。请重试。"
+            "value" : "Cléon 无法响应。请重试。"
           }
         }
       }
@@ -341,43 +341,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "OnePass ist gesperrt. Entsperre es, um dieses Feld auszufüllen."
+            "value" : "Cléon ist gesperrt. Entsperre es, um dieses Feld auszufüllen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OnePass is locked. Unlock it to fill this field."
+            "value" : "Cléon is locked. Unlock it to fill this field."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OnePass está bloqueado. Desbloquéalo para rellenar este campo."
+            "value" : "Cléon está bloqueado. Desbloquéalo para rellenar este campo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OnePass est verrouillé. Déverrouille-le pour remplir ce champ."
+            "value" : "Cléon est verrouillé. Déverrouille-le pour remplir ce champ."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OnePass è bloccato. Sbloccalo per compilare questo campo."
+            "value" : "Cléon è bloccato. Sbloccalo per compilare questo campo."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "OnePass가 잠겨 있습니다. 이 필드를 채우려면 잠금을 해제하세요."
+            "value" : "Cléon가 잠겨 있습니다. 이 필드를 채우려면 잠금을 해제하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "OnePass 已锁定。解锁后即可填充此字段。"
+            "value" : "Cléon 已锁定。解锁后即可填充此字段。"
           }
         }
       }
@@ -485,43 +485,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "OnePass hat OnePass Fill blockiert. Erlaube es in den Einstellungen von OnePass."
+            "value" : "Cléon hat Cléon Fill blockiert. Erlaube es in den Einstellungen von Cléon."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OnePass has blocked OnePass Fill. Allow it in OnePass settings."
+            "value" : "Cléon has blocked Cléon Fill. Allow it in Cléon settings."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OnePass ha bloqueado OnePass Fill. Permítelo en los ajustes de OnePass."
+            "value" : "Cléon ha bloqueado Cléon Fill. Permítelo en los ajustes de Cléon."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OnePass a bloqué OnePass Fill. Autorise-le dans les réglages de OnePass."
+            "value" : "Cléon a bloqué Cléon Fill. Autorise-le dans les réglages de Cléon."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OnePass ha bloccato OnePass Fill. Consentilo nelle impostazioni di OnePass."
+            "value" : "Cléon ha bloccato Cléon Fill. Consentilo nelle impostazioni di Cléon."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "OnePass가 OnePass Fill을 차단했습니다. OnePass 설정에서 허용하세요."
+            "value" : "Cléon가 Cléon Fill을 차단했습니다. Cléon 설정에서 허용하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "OnePass 已阻止 OnePass Fill。请在 OnePass 设置中允许它。"
+            "value" : "Cléon 已阻止 Cléon Fill。请在 Cléon 设置中允许它。"
           }
         }
       }
@@ -581,43 +581,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "OnePass öffnen"
+            "value" : "Cléon öffnen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open OnePass"
+            "value" : "Open Cléon"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir OnePass"
+            "value" : "Abrir Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir OnePass"
+            "value" : "Ouvrir Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri OnePass"
+            "value" : "Apri Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "OnePass 열기"
+            "value" : "Cléon 열기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打开 OnePass"
+            "value" : "打开 Cléon"
           }
         }
       }
@@ -869,43 +869,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "OnePass hat nicht rechtzeitig geantwortet. Versuche es erneut."
+            "value" : "Cléon hat nicht rechtzeitig geantwortet. Versuche es erneut."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OnePass didn't answer in time. Try again."
+            "value" : "Cléon didn't answer in time. Try again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OnePass no respondió a tiempo. Inténtalo de nuevo."
+            "value" : "Cléon no respondió a tiempo. Inténtalo de nuevo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OnePass n'a pas répondu à temps. Réessaie."
+            "value" : "Cléon n'a pas répondu à temps. Réessaie."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OnePass non ha risposto in tempo. Riprova."
+            "value" : "Cléon non ha risposto in tempo. Riprova."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "OnePass가 제때 응답하지 않았습니다. 다시 시도하세요."
+            "value" : "Cléon가 제때 응답하지 않았습니다. 다시 시도하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "OnePass 未及时响应。请重试。"
+            "value" : "Cléon 未及时响应。请重试。"
           }
         }
       }
@@ -1055,49 +1055,337 @@
       }
     },
     "fill.pill.help" : {
-      "comment" : "Tooltip and accessibility label of the key pill next to a password field in any Mac app",
+      "comment" : "Tooltip and accessibility label of the key pill in a sign-in field of any Mac app; a click opens the list of logins",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Mit OnePass ausfüllen"
+            "value" : "Mit Cléon ausfüllen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fill with OnePass"
+            "value" : "Fill with Cléon"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rellenar con OnePass"
+            "value" : "Rellenar con Cléon"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remplir avec OnePass"
+            "value" : "Remplir avec Cléon"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compila con OnePass"
+            "value" : "Compila con Cléon"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "OnePass로 채우기"
+            "value" : "Cléon로 채우기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "使用 OnePass 填充"
+            "value" : "使用 Cléon 填充"
+          }
+        }
+      }
+    },
+    "fill.pill.fill %@ %@" : {
+      "comment" : "Tooltip and accessibility label of the pill in a sign-in field once a login is expected; a click fills it. First the username, then the vault name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mit %1$@ ausfüllen, Tresor %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill with %1$@, vault %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rellenar con %1$@, bóveda %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir avec %@, coffre %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compila con %1$@, cassaforte %2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@(으)로 채우기, 보관함 %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "使用%1$@填充，保险库%2$@"
+          }
+        }
+      }
+    },
+    "fill.pill.choose" : {
+      "comment" : "Tooltip and accessibility label of the chevron at the end of the pill, and name of the panel it opens: the list of logins",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Account auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose an Account"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir una cuenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un compte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli un account"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "계정 선택"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "选择账户"
+          }
+        }
+      }
+    },
+    "fill.picker.noCode" : {
+      "comment" : "Fill picker opened on a one-time code field when no login of the page or app holds a code",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Kein Login hat hier einen Einmalcode. Suche ihn nach Namen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No login here has a one-time code. Search for it by name."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún inicio de sesión de aquí tiene un código de un solo uso. Búscalo por su nombre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun login d'ici n'a de code à usage unique. Cherche-le par son nom."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun login di qui ha un codice monouso. Cercalo per nome."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "여기에는 일회용 코드가 있는 로그인이 없습니다. 이름으로 검색하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这里没有带一次性验证码的登录信息。请按名称搜索。"
+          }
+        }
+      }
+    },
+    "fill.picker.webApp.question %@" : {
+      "comment" : "Picker: an app that is no browser shows a web page. The answer holds for every site this app opens. %@ is the site on screen now",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Diese App zeigt %@ an. Die Accounts aller Websites anbieten, die sie öffnet?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app shows %@. Offer the accounts of every site it opens?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta app muestra %@. ¿Ofrecer las cuentas de todos los sitios que abra?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app affiche %@. Proposer les comptes de tous les sites qu'elle ouvre ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa app mostra %@. Proporre gli account di tutti i siti che apre?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 앱은 %@을(를) 표시합니다. 이 앱이 여는 모든 사이트의 계정을 제안할까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "此 App 显示了%@。要提供它打开的所有网站的账户吗？"
+          }
+        }
+      }
+    },
+    "fill.picker.webApp.allow" : {
+      "comment" : "Button under the question about the web page of an app: yes, offer the accounts of the site in this app",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Anbieten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ofrecer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proposer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proponi"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "제안"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "提供"
+          }
+        }
+      }
+    },
+    "fill.picker.webApp.refuse" : {
+      "comment" : "Button under the question about the web page of an app: no, never offer the accounts of the site in this app",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nicht anbieten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't Offer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ofrecer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas proposer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non proporre"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "제안 안 함"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不提供"
           }
         }
       }

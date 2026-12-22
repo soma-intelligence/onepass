@@ -3,8 +3,7 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// The Cleon Pro offer of Réglages: the plan card on the iPhone and everything it opens (the plan
-/// page, the "Get more from Plus" perk carousel). Only store builds with the offer switched on by
+/// The Cleon Pro offer of Réglages: the plan card on the iPhone and the plan page it opens. Only store builds with the offer switched on by
 /// the server sell a plan (`CleonOffer`): every other build has everything unlocked, so the card
 /// stays hidden there.
 enum RXPlus {
@@ -13,10 +12,9 @@ enum RXPlus {
 
 #if os(iOS)
 
-/// Réglages in the RX look, frosted (spec 2026-11-17-settings-frosted-design): the wallpaper blurred
-/// behind the page, the account big in the middle (the line under it opens the profile QR), the
-/// Plus plan card while a plan is offered (`RXPlus.offered`), then every page of Réglages in
-/// frosted cards, grouped and ordered as the Mac's column (`RXMacSettingsColumn`). Each row pushes the same page as
+/// Réglages in the RX look: the screen below blurred behind the page, the account big in the middle ("Partager mon
+/// profil" under it), the Plus plan card while a plan is offered (`RXPlus.offered`), then every
+/// page of Réglages in solid cards, grouped and ordered as the Mac's column (`RXMacSettingsColumn`). Each row pushes the same page as
 /// the classic list (`SettingsPage`), so nothing is lost. Every pushed page zooms out of its row.
 ///
 /// Every row and card pushes by value (`SettingsRoute`) through the path of the stack in
@@ -32,18 +30,15 @@ struct RXSettingsHome: View {
 
     @ViewBuilder private var planCard: some View {
         let plan = model.planSummary
-        let card = PlanCard(
-            title: plan.title, subtitle: Text("rx.plan.cardSubtitle"), art: Image("rx-plan-lux"),
-            perks: ["key.fill", "person.3.fill", "airplane", "chevron.right"],
-            frosted: true)
+        let card = PlanCard(title: plan.title, frosted: true)
         if plan.tier == .free {
             Button { model.paywall = PaywallRequest(feature: nil) } label: { card }
                 .buttonStyle(.plain)
-                .rxPress(haptic: .selection)
+                .rxPress()
                 .accessibilityIdentifier("settings.plan")
         } else {
             NavigationLink(value: SettingsRoute.plan) { card }
-                .rxPress(haptic: .selection)
+                .rxPress()
                 .zoomSource(Self.planZoomID)
                 .accessibilityIdentifier("settings.plan")
         }
@@ -51,7 +46,7 @@ struct RXSettingsHome: View {
 
     var body: some View {
         let _ = model.settingsRevision
-        RXFrostedPage {
+        RXSettingsPage {
             RXAvatar(initials: model.initials, photo: model.profileImage, size: RXFrost.compactAvatar, ring: false)
         } header: {
             header
@@ -59,7 +54,7 @@ struct RXSettingsHome: View {
             // The plan card scrolls with the rest: free opens the paywall, a plan opens its page.
             // Hidden outside store builds (`RXPlus.offered`).
             if RXPlus.offered { planCard }
-            RXFrostedCard {
+            RXCard {
                 menu(.general)
                 pushRow(Text("rx.settings.homeCards"), systemImage: "house.fill", id: "rx.settings.homeCards",
                         route: .homeCards)
@@ -67,7 +62,7 @@ struct RXSettingsHome: View {
                 menu(.autofill)
                 menu(.sync)
             }
-            RXFrostedCard {
+            RXCard {
                 menu(.accounts)
                 menu(.vaults, value: model.session.vaults.count)
                 menu(.contacts)
@@ -82,20 +77,20 @@ struct RXSettingsHome: View {
                 pushRow(Text(verbatim: "Agents"), systemImage: "point.3.connected.trianglepath.dotted",
                         id: "settings.agents", route: .agents)
             }
-            RXFrostedCard {
+            RXCard {
                 menu(.about)
                 Button {
                     showsFeatureRequest = true
                 } label: {
                     RXFrostedRow(Text("featureRequest.title", tableName: FeatureRequestSheet.table),
-                                 systemImage: "lightbulb")
+                                 systemImage: "lightbulb.fill")
                 }
                 .accessibilityIdentifier("settings.featureRequest")
                 #if DEBUG
                 menu(.iconCheck)
                 #endif
             }
-            RXFrostedCard {
+            RXCard {
                 // The same words as the account menu; not destructive (nothing is lost), and
                 // through `perform`, which asks first when an edit is not saved.
                 Button {
@@ -106,13 +101,8 @@ struct RXSettingsHome: View {
                 }
                 .accessibilityIdentifier("rx.settings.lock")
             }
-            RXFrostedFooter([
-                // swiftlint:disable:next db_unlocalized_string - product name and version number
-                Text(verbatim: "Cleon \(Self.version)"),
-                Text("settings.onepassOpenSourceAgpl"),
-            ])
         }
-        .rxPress(haptic: .selection)
+        .rxPress()
         .toolbarColorScheme(colorScheme, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -124,7 +114,7 @@ struct RXSettingsHome: View {
         .accessibilityIdentifier("rx.settings")
         .sheet(isPresented: $showsFeatureRequest) { FeatureRequestSheet() }
         #if DEBUG
-        // Captures: `-OnePassDemoFeatureRequest YES` opens Suggérer une fonctionnalité.
+        // Captures: `-OnePassDemoFeatureRequest YES` opens Suggérer une idée.
         .task {
             guard UserDefaults.standard.bool(forKey: "OnePassDemoFeatureRequest") else { return }
             try? await Task.sleep(for: .milliseconds(600))
@@ -136,8 +126,7 @@ struct RXSettingsHome: View {
     static let planZoomID = "rx.plan"
     static let profileQRZoomID = "rx.profileQR"
 
-    /// The account: the avatar and the name open the profile, the line under them opens the
-    /// profile QR (the device mode, with a small QR glyph).
+    /// The account: the avatar and the name open the profile, the line under them the profile QR.
     private var header: some View {
         VStack(spacing: 0) {
             NavigationLink(value: SettingsRoute.profile) {
@@ -146,18 +135,15 @@ struct RXSettingsHome: View {
                     RXAvatar(initials: model.initials, photo: model.profileImage, size: RXFrost.avatar)
                 }
             }
-            .rxPress(haptic: .selection)
+            .rxPress()
             .zoomSource("settings.account")
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("settings.account")
             NavigationLink(value: SettingsRoute.profileQR) {
-                RXFrostedProfileDetail(
-                    Text(model.settings.deviceMode == .shared ? "Appareil partagé" : "Appareil personnel"),
-                    systemImage: "qrcode")
+                RXFrostedProfileDetail(Text("rx.profileQR.open"), systemImage: "qrcode")
             }
             .buttonStyle(.plain)
             .zoomSource(Self.profileQRZoomID)
-            .accessibilityLabel(Text("rx.profileQR.open"))
             .accessibilityIdentifier("rx.settings.profileQR")
         }
     }
@@ -179,16 +165,50 @@ struct RXSettingsHome: View {
         .zoomSource(id)
         .accessibilityIdentifier(id)
     }
+}
 
-    private static var version: String {
-        let info = Bundle.main.infoDictionary
-        let short = info?["CFBundleShortVersionString"] as? String ?? "?"
-        let build = info?["CFBundleVersion"] as? String ?? "?"
-        return "\(short) (\(build))"
+/// The page of Réglages: one scroll on the plain grouped background. The large header scrolls away
+/// and `compact` (a small avatar) takes its place in the middle of the bar.
+private struct RXSettingsPage<Compact: View, Header: View, Content: View>: View {
+    @ViewBuilder let compact: Compact
+    @ViewBuilder let header: Header
+    @ViewBuilder let content: Content
+    @State private var offset: CGFloat = 0
+    @State private var headerHeight: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var collapsed: Bool { headerHeight > 0 && offset > headerHeight * 0.55 }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: Theme.RX.Space.l) {
+                header
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+                content
+            }
+            .padding(.horizontal, Theme.RX.Space.gutter)
+            .padding(.bottom, Theme.RX.Space.xxl)
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, new in
+            offset = new
+        }
+        .modifier(RXSettingsBackdrop())
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                compact
+                    .opacity(collapsed ? 1 : 0)
+                    .scaleEffect(collapsed || reduceMotion ? 1 : 0.8)
+                    .animation(Motion.control(reduceMotion: reduceMotion), value: collapsed)
+                    .accessibilityHidden(!collapsed)
+            }
+            .sharedBackgroundVisibility(.hidden)
+        }
     }
 }
 
-/// The background of a pushed page of the frosted Réglages: the screen under the sheet, blurred.
+/// The background of Réglages and its pushed pages: the screen under Réglages, blurred
+/// (docs/design-rules.md, section 8). The same as `ClassicSettingsBackground`.
 struct RXSettingsBackdrop: ViewModifier {
     func body(content: Content) -> some View {
         content
@@ -214,7 +234,7 @@ enum HomeCardKeys {
 /// Récemment utilisés are part of the RX Home itself, so they are not listed.
 struct RXHomeCardsSettings: View {
     @AppStorage(HomeCardKeys.nearby, store: AppModel.browseDefaults) private var showsNearby = false
-    @AppStorage(HomeCardKeys.profile, store: AppModel.browseDefaults) private var showsProfile = true
+    @AppStorage(HomeCardKeys.profile, store: AppModel.browseDefaults) private var showsProfile = false
     @AppStorage(HomeCardKeys.frequent, store: AppModel.browseDefaults) private var showsFrequent = true
     @AppStorage(HomeCardKeys.crypto, store: AppModel.browseDefaults) private var showsCrypto = true
 
@@ -222,12 +242,11 @@ struct RXHomeCardsSettings: View {
 
     var body: some View {
         ScrollView {
-            RXFrostedCard {
-                RXCardHeader(Text("browse.showOnHome"))
-                toggle("À proximité", systemImage: "location.fill", isOn: $showsNearby, id: "nearby")
-                toggle("Profil", systemImage: "person.crop.circle.fill", isOn: $showsProfile, id: "profile")
-                toggle("home.frequentlyUsed", systemImage: "chart.bar.fill", isOn: $showsFrequent, id: "frequent")
-                toggle("crypto.title", systemImage: "bitcoinsign.circle.fill", isOn: $showsCrypto, id: "crypto")
+            RXCard {
+                toggle("À proximité", isOn: $showsNearby, id: "nearby")
+                toggle("Profil", isOn: $showsProfile, id: "profile")
+                toggle("home.frequentlyUsed", isOn: $showsFrequent, id: "frequent")
+                toggle("crypto.title", isOn: $showsCrypto, id: "crypto")
             }
             .padding(RX.Space.gutter)
         }
@@ -237,18 +256,12 @@ struct RXHomeCardsSettings: View {
         .accessibilityIdentifier("rx.homeCards")
     }
 
-    private func toggle(_ title: LocalizedStringKey, systemImage: String, isOn: Binding<Bool>, id: String) -> some View {
+    private func toggle(_ title: LocalizedStringKey, isOn: Binding<Bool>, id: String) -> some View {
         Toggle(isOn: isOn) {
-            HStack(spacing: RX.Space.l) {
-                Image(systemName: systemImage)
-                    .font(RX.Glyph.font(RX.Glyph.menu, weight: .medium))
-                    .frame(width: RX.Metrics.menuGlyph, height: RX.Metrics.menuGlyph)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .rxFont(.bodyMedium)
-                    .dbText(maxLines: 2)
-            }
-            .foregroundStyle(RX.Palette.textPrimary.color)
+            Text(title)
+                .rxFont(.bodyMedium)
+                .foregroundStyle(RX.Palette.textPrimary.color)
+                .dbText(maxLines: 2)
         }
         .tint(RX.Palette.accent.color)
         .padding(.horizontal, RX.Space.l)
@@ -260,117 +273,8 @@ struct RXHomeCardsSettings: View {
 
 #endif
 
-/// "Get more from Plus" (D-CAROUSELS): perk tiles on `RXCarousel`, each opening the page of
-/// Réglages that holds the feature (nothing here is a feature this build lacks), one tile per
-/// page. The tiles snap one by one and the next one peeks at the trailing edge. `bleed` is the
-/// page gutter the row runs under, so it scrolls edge to edge while its first tile lines up with
-/// the cards.
-struct RXPerkCarousel: View {
-    var bleed: CGFloat = 0
-    var idPrefix = "rx.settings.perk"
-    @State private var position = ScrollPosition(idType: String.self)
-    /// The tile widens with the text size (up to a maximum), so its glyph and title are never cut.
-    @ScaledMetric(relativeTo: .headline) private var tileWidth = Theme.RX.Metrics.perkCarouselTileWidth
-
-    private typealias RX = Theme.RX
-
-    /// Captures: `-OnePassDemoPerk <id>` starts the carousel on that tile. Debug builds only.
-    private static var demoPerk: String? {
-        #if DEBUG
-        UserDefaults.standard.string(forKey: "OnePassDemoPerk")
-        #else
-        nil
-        #endif
-    }
-
-    struct Perk: Identifiable {
-        let id: String
-        let page: SettingsPage
-        let title: LocalizedStringKey
-        let subtitle: LocalizedStringKey
-        let symbol: String
-        let art: String
-    }
-
-    /// One tile per page: emergency access lives on the Famille page, which the family tile opens.
-    static let perks: [Perk] = [
-        Perk(id: "family", page: .family, title: "rx.perks.family.title", subtitle: "rx.perks.family.subtitle",
-             symbol: "person.3.fill", art: "rx-perk-lux-family"),
-        Perk(id: "keys", page: .security, title: "rx.perks.keys.title", subtitle: "rx.perks.keys.subtitle",
-             symbol: "key.fill", art: "rx-perk-lux-hardware"),
-        Perk(id: "passkeys", page: .autofill, title: "Passkeys", subtitle: "rx.perks.passkeys.subtitle",
-             symbol: "person.badge.key.fill", art: "rx-perk-lux-passkey"),
-        Perk(id: "travel", page: .travel, title: "Travel Mode", subtitle: "rx.perks.travel.subtitle",
-             symbol: "airplane", art: "rx-perk-lux-travel"),
-    ]
-
-    #if os(macOS)
-    /// Mac: the window is wide, so the four tiles sit in a grid (four across on the readable
-    /// width, two when narrower), shorter than on the iPhone; no scroll bar, nothing hidden.
-    @Environment(\.rxMacSettingsSelect) private var select
-
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: RX.Space.m, alignment: .top)],
-                  alignment: .leading, spacing: RX.Space.m) {
-            ForEach(Self.perks) { perk in
-                link(perk)
-                    .accessibilityIdentifier("\(idPrefix).\(perk.id)")
-            }
-        }
-        .buttonStyle(.dbPress)
-    }
-    #else
-    var body: some View {
-        RXCarousel(nil, items: Self.perks, bleed: bleed, position: $position) { perk in
-            link(perk)
-                .frame(width: min(tileWidth, RX.Metrics.perkCarouselTileMaxWidth))
-                .accessibilityIdentifier("\(idPrefix).\(perk.id)")
-        }
-        .task {
-            guard let id = Self.demoPerk else { return }
-            try? await Task.sleep(for: .milliseconds(500))
-            position.scrollTo(id: id, anchor: .leading)
-        }
-        .rxPress(haptic: .selection)
-    }
-    #endif
-
-    private func tile(_ perk: Perk) -> some View {
-        #if os(macOS)
-        PerkTile(title: Text(perk.title), subtitle: Text(perk.subtitle), systemImage: perk.symbol, art: Image(perk.art),
-                 minHeight: 150)
-        #else
-        PerkTile(title: Text(perk.title), subtitle: Text(perk.subtitle), systemImage: perk.symbol, art: Image(perk.art))
-        #endif
-    }
-
-    /// iPhone: the page zooms out of its tile (its own route). The Mac pushes the page itself, as
-    /// its rows do.
-    @ViewBuilder private func link(_ perk: Perk) -> some View {
-        #if os(iOS)
-        NavigationLink(value: SettingsRoute.perk(perk.id)) {
-            tile(perk)
-        }
-        .zoomSource("perk.\(perk.id)")
-        #elseif os(macOS)
-        if let select {
-            // In the Réglages page of the main window: the page opens in place.
-            Button { select(.page(perk.page)) } label: { tile(perk) }
-        } else {
-            NavigationLink(value: SettingsRoute.page(perk.page)) {
-                tile(perk)
-            }
-        }
-        #else
-        NavigationLink(value: SettingsRoute.page(perk.page)) {
-            tile(perk)
-        }
-        #endif
-    }
-}
-
-/// The account in the RX look: a round photo, or the initials on the indigo gradient of the mock,
-/// with a soft white ring.
+/// The account in the RX look: a round photo, or the initials on a graphite disc, with a soft white
+/// ring.
 struct RXAvatar: View {
     let initials: String
     var photo: Image?
@@ -386,10 +290,7 @@ struct RXAvatar: View {
                     .font(Theme.RX.Glyph.font(size * 0.38, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(
-                        LinearGradient(
-                            colors: Theme.RX.Wash.avatar,
-                            startPoint: UnitPoint(x: 0.2, y: 0), endPoint: UnitPoint(x: 0.8, y: 1)))
+                    .background(RXInk.disc)
             }
         }
         .frame(width: size, height: size)
@@ -400,14 +301,13 @@ struct RXAvatar: View {
         .accessibilityHidden(true)
     }
 }
-/// The Plus card's page (Penpot "Plan benefits", laid out as a plan page: the name big over the
-/// photo, the perk carousel, then grouped lists). Each line opens the page of Réglages that
-/// already holds it. Every benefit listed is a feature
-/// of this build, so nothing here is invented. The name is the plan this install runs on. The system back button stays (long press menu,
-/// swipe back) on a clear bar over the photo.
+
+/// The page of the plan: its name in the bar, the App Store subscription when the person has one,
+/// then what the plan includes. Drawn like the other pages of Réglages (docs/design-rules.md, 3.3: no
+/// picture behind a title). Each line opens the page of Réglages that holds it, and every benefit
+/// listed is a feature of this build. The name is the plan this install runs on.
 struct RXPlanPage: View {
     @Environment(AppModel.self) private var model
-    @ScaledMetric(relativeTo: .largeTitle) private var planNameSize: CGFloat = 52
     #if os(macOS)
     @Environment(\.rxMacSettingsSelect) private var select
     #endif
@@ -415,54 +315,46 @@ struct RXPlanPage: View {
     private typealias RX = Theme.RX
 
     var body: some View {
-        RXHeroPage(photo: Image(RXHero.settings)) {
-            VStack(alignment: .leading, spacing: RX.Space.xl) {
-                // The plan name big and centred, a line under it.
-                VStack(spacing: RX.Space.s) {
-                    model.planSummary.name
-                        .font(RX.Typography.display.font(size: planNameSize))
-                        .tracking(-1.5)
-                        .dbText(maxLines: 1, minimumScale: 0.7)
-                    Text("rx.plan.tagline")
-                        .rxFont(.callout)
-                        .rxOnPhotoSecondary()
-                        .multilineTextAlignment(.center)
-                }
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.top, RX.Space.s)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-            }
-            .padding(.bottom, RX.Space.l)
-        } sheet: {
+        let plan = model.planSummary
+        ScrollView {
             VStack(spacing: RX.Space.l) {
-                RXSectionTitle(Text("rx.perks.title"))
-                RXPerkCarousel(bleed: RX.Space.gutter, idPrefix: "rx.plan.perk")
-                RXSectionTitle(Text("rx.plan.included"))
-                // The carousel opens Famille, Sécurité, Remplissage and Voyage: the list holds the
-                // rest, so no page has two entries on this screen.
-                RXCard {
-                    if model.planSummary.managedByStore {
+                if plan.managedByStore {
+                    RXCard {
                         ManageSubscriptionButton {
-                            RXMenuRow(Text("pro.settings.manage"), systemImage: "creditcard")
+                            RXFrostedRow(Text("pro.settings.manage"), systemImage: "creditcard.fill")
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("rx.plan.manage")
                     }
-                    benefit(.vaults, Text("rx.plan.vaults"))
-                    benefit(.contacts, Text("rx.plan.sharing"))
-                    benefit(.organisation, Text("rx.plan.organisation"))
-                    benefit(.devices, Text("rx.plan.devices"))
-                    benefit(.crypto, Text("rx.plan.crypto"))
                 }
-                .rxPress(haptic: .selection)
+                VStack(alignment: .leading, spacing: RX.Space.s) {
+                    Text("rx.plan.included")
+                        .rxFont(.headline)
+                        .foregroundStyle(RX.Palette.textPrimary.color)
+                        .padding(.horizontal, RX.Space.l)
+                        .accessibilityAddTraits(.isHeader)
+                    RXCard {
+                        benefit(.family, Text("rx.perks.family.title"))
+                        benefit(.security, Text("rx.perks.keys.title"))
+                        benefit(.autofill, Text("Passkeys"))
+                        benefit(.travel, Text("Travel Mode"))
+                        benefit(.vaults, Text("rx.plan.vaults"))
+                        benefit(.contacts, Text("rx.plan.sharing"))
+                        benefit(.organisation, Text("rx.plan.organisation"))
+                        benefit(.devices, Text("rx.plan.devices"))
+                        benefit(.crypto, Text("rx.plan.crypto"))
+                    }
+                }
             }
+            .rxPress()
+            .padding(RX.Space.gutter)
         }
+        .navigationTitle(plan.name)
         #if os(iOS)
-        .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .modifier(RXSettingsBackdrop())
         .navigationBarTitleDisplayMode(.inline)
+        #else
+        .background(RX.Palette.pageBackground.color.ignoresSafeArea())
         #endif
         .accessibilityIdentifier("rx.plan")
     }
@@ -471,7 +363,7 @@ struct RXPlanPage: View {
         #if os(macOS)
         if let select {
             // In the Réglages page of the main window: the page opens in place.
-            Button { select(.page(page)) } label: { RXMenuRow(title, systemImage: page.symbol) }
+            Button { select(.page(page)) } label: { RXFrostedRow(title, systemImage: page.symbol) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("rx.plan.\(page.rawValue)")
         } else {
@@ -484,7 +376,7 @@ struct RXPlanPage: View {
 
     private func benefitLink(_ page: SettingsPage, _ title: Text) -> some View {
         NavigationLink(value: SettingsRoute.page(page)) {
-            RXMenuRow(title, systemImage: page.symbol)
+            RXFrostedRow(title, systemImage: page.symbol)
         }
         .accessibilityIdentifier("rx.plan.\(page.rawValue)")
     }
@@ -576,7 +468,7 @@ struct RXProfileQRPage: View {
                 ShareLink(item: card, preview: SharePreview(Text(verbatim: name))) {
                     Label("rx.profileQR.share", systemImage: "square.and.arrow.up")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderedProminent).tint(Theme.accent)
                 // ShareLink has no action to observe: count the taps for the haptic.
                 .simultaneousGesture(TapGesture().onEnded { shares += 1 })
                 .dbHaptic(.selection, trigger: shares)
@@ -653,10 +545,3 @@ struct RXProfileQRSheet: View {
     }
 }
 #endif
-
-extension View {
-    /// The pressed look of RX cards and tiles: DesignBridge's 0.97 press on every platform.
-    func rxPressable() -> some View {
-        rxPress()
-    }
-}

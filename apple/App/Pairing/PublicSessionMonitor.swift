@@ -25,37 +25,28 @@ struct PublicSessionMonitor: View {
     var body: some View {
         Form {
             Section {
-                Label {
-                    Text(countdown)
-                        .font(.headline)
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .accessibilityIdentifier("approve.monitor.countdown")
-                } icon: {
-                    Image(systemName: "person.badge.clock").foregroundStyle(.orange)
-                }
+                Text(countdown)
+                    .font(.headline)
+                    .monospacedDigit()
+                    .accessibilityIdentifier("approve.monitor.countdown")
             } header: {
                 Text("pairing.guestSessionInProgress")
             }
             Section {
                 if journal.isEmpty {
                     Text("pairing.nothingOpenedYet")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryInk)
                 } else {
                     ForEach(journal) { entry in
-                        HStack(spacing: 12) {
-                            Image(systemName: Self.symbol(entry.action))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 22)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: Theme.Space.m) {
+                            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                                 Text(entry.title.isEmpty ? String(localized: "Élément") : entry.title).lineLimit(1)
-                                Text(Self.label(entry.action)).font(.footnote).foregroundStyle(.secondary)
+                                Text(Self.label(entry.action)).font(.footnote).foregroundStyle(.secondaryInk)
                             }
                             Spacer(minLength: 0)
                             Text(entry.at.formatted(date: .omitted, time: .shortened))
                                 .font(.footnote.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.secondaryInk)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -73,13 +64,6 @@ struct PublicSessionMonitor: View {
             }
         }
         .formStyle(.grouped)
-    }
-
-    private static func symbol(_ action: FfiAuditAction) -> String {
-        switch action {
-        case .opened: "eye"
-        case .copied: "doc.on.doc"
-        }
     }
 
     private static func label(_ action: FfiAuditAction) -> String {

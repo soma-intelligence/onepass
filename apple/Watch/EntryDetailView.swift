@@ -1,5 +1,4 @@
 import CompanionLink
-import DesignKit
 import OnePassCore
 import SwiftUI
 
@@ -14,23 +13,20 @@ struct EntryDetailView: View {
                 Section {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let code = model.code(for: entry.itemId, at: context.date)
-                        VStack(spacing: 6) {
+                        VStack(spacing: 8) {
                             Text(code.map { TotpFormat.grouped($0.code) } ?? "--- ---")
                                 .font(.title2.weight(.semibold))
                                 .monospacedDigit()
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.5)
                             if let code {
-                                // The watch's own ring (DesignKit has a larger one by the same name).
-                                OnePassWatch.TotpRing(remaining: code.remaining, period: code.period)
+                                TotpRing(remaining: code.remaining, period: code.period)
                                     .frame(width: 28, height: 28)
                             }
                         }
                         .frame(maxWidth: .infinity)
                         .accessibilityElement(children: .combine)
                     }
-                } header: {
-                    Text("entryDetailView.code")
                 }
             }
             ForEach(Array(entry.fields.enumerated()), id: \.offset) { _, field in
@@ -41,21 +37,7 @@ struct EntryDetailView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) { identityBand }
         .navigationTitle(entry.title)
-    }
-
-    /// A thin band in the entry's category color under the title, flat at 60%: the identity wash
-    /// fades out too fast to show at this height. The watch has no site icons, so the category
-    /// decides.
-    private var identityBand: some View {
-        let color = IdentityTint.color(
-            brand: nil, siteIcon: nil, category: ItemCategory.of(entry.itemType).color)
-        return color.opacity(0.6)
-            .frame(height: 6)
-            .frame(maxWidth: .infinity)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 }
 

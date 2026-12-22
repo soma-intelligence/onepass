@@ -7,7 +7,7 @@ public struct VaultBadge: View {
     private let size: CGFloat
     private let tile: Bool
 
-    /// `tile`: the sidebar's squircle with a gradient, like its other row tiles.
+    /// `tile`: the sidebar's squircle, like its other row tiles.
     public init(name: String, colorName: String, size: CGFloat = 24, tile: Bool = false) {
         self.name = name
         self.colorName = colorName
@@ -46,6 +46,12 @@ public struct VaultBadge: View {
         }
     }
 
+    /// Whether the initial is drawn dark on this color: white would be under 3:1 there, dark ink
+    /// is above 6:1.
+    nonisolated static func usesDarkInk(on name: String) -> Bool {
+        ["orange", "amber", "yellow", "lime", "mint", "cyan", "sky", "rose"].contains(name)
+    }
+
     nonisolated static func initial(of name: String) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let first = trimmed.first else { return "?" }
@@ -57,11 +63,7 @@ public struct VaultBadge: View {
         Group {
             if tile {
                 RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-                    .fill(color.gradient)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-                            .strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
-                    }
+                    .fill(color)
             } else {
                 Circle().fill(color)
             }
@@ -70,11 +72,11 @@ public struct VaultBadge: View {
             .overlay {
                 Text(Self.initial(of: name))
                     .font(.system(size: size * 0.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Self.usesDarkInk(on: colorName) ? Theme.RX.Palette.textPrimary.light.color : .white)
                     .minimumScaleFactor(0.5)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: "Coffre \(name)"))
+            .accessibilityLabel(Text("vaultBadge.a11y \(name)", bundle: DesignKitStrings.bundle))
     }
 }
 

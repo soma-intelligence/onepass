@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -19,7 +20,7 @@ struct SharingBanners: View {
         let session = model.session
         let sharing = session.sharing
         let unlocked = session.state == .unlocked
-        VStack(spacing: 8) {
+        VStack(spacing: Theme.Space.s) {
             ForEach(session.recoveryAlerts, id: \.enrollmentId) { alert in
                 RecoveryAlertBanner(alert: alert)
             }
@@ -65,11 +66,12 @@ struct SharingBanners: View {
             HStack {
                 Label(title, systemImage: symbol)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondaryInk)
+                    .accessibilityHidden(true)
             }
-            .padding(12)
+            .padding(Theme.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(.tint.opacity(0.10), in: RoundedRectangle(cornerRadius: Theme.RX.Radius.card, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

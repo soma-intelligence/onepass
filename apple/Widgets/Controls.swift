@@ -16,7 +16,6 @@ struct GeneratorControl: ControlWidget {
             }
         }
         .displayName("controls.generatePassword")
-        .description("controls.opensOnepassPasswordGenerator")
     }
 }
 
@@ -31,7 +30,6 @@ struct SearchControl: ControlWidget {
             }
         }
         .displayName("controls.searchOnepass")
-        .description("controls.opensOnepassSearch")
     }
 }
 

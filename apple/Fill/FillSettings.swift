@@ -1,5 +1,6 @@
 import FillKit
 import Foundation
+import OnePassCore
 
 /// The helper's settings, read from the App Group defaults the Mac app's "Remplir partout" page
 /// writes. The key names and defaults are `FillDefaults` (shared with the app). Every key is
@@ -71,4 +72,33 @@ struct FillSettings: Equatable {
         guard let own = bundle.bundleIdentifier, own.hasSuffix(".fill") else { return nil }
         return String(own.dropLast(".fill".count))
     }
+
+    // MARK: Apps that show web pages
+
+    /// What the person answered so far. Read again for every question and every value: an answer
+    /// taken back in the app counts at once.
+    static func webApps(bundle: Bundle = .main) -> WebAppAnswers {
+        WebAppAnswers.decoding(sharedDefaults(bundle: bundle)?.data(forKey: Key.webApps))
+    }
+
+    /// Keeps the answer for `app`. An app with no team changes nothing.
+    static func answerWebApp(_ allowed: Bool, for app: AllowedApp, bundle: Bundle = .main) {
+        var answers = webApps(bundle: bundle)
+        guard (try? answers.set(allowed, for: app)) != nil else { return }
+        sharedDefaults(bundle: bundle)?.set(answers.encoded(), forKey: Key.webApps)
+    }
+
+    // MARK: Browser profiles
+
+    /// The salt of the profile ids (`BrowserProfile.opaqueID`), drawn once by the core and kept in the
+    /// helper's own defaults: the app only ever sees the ids. Nil when the draw fails: no id then, as
+    /// for a profile the helper cannot name.
+    static let profileSalt: Data? = {
+        let key = "fill.profileSalt"
+        let own = UserDefaults.standard
+        if let kept = own.data(forKey: key), kept.count == BrowserProfile.saltLength { return kept }
+        guard let drawn = try? newGateSalt(), drawn.count == BrowserProfile.saltLength else { return nil }
+        own.set(drawn, forKey: key)
+        return drawn
+    }()
 }

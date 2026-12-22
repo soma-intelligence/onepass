@@ -67,13 +67,13 @@ struct SSHKeySheet: View {
                 }
                 Section {
                     TextField("developer.hosts", text: $hosts, prompt: Text("github.com, *.exemple.fr"))
-                    Toggle("developer.useInSshAgent", isOn: $useInAgent)
-                    Toggle("developer.askAtEveryUse", isOn: $confirmEachUse)
+                    NamedToggle("developer.useInSshAgent", isOn: $useInAgent)
+                    NamedToggle("developer.askAtEveryUse", isOn: $confirmEachUse)
                 } footer: {
                     Text("developer.keyBoundToHosts")
                 }
                 if let errorMessage {
-                    Section { Text(errorMessage).foregroundStyle(.orange) }
+                    Section { StateNote(Text(errorMessage)) }
                 }
             }
             .formStyle(.grouped)

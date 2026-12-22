@@ -20,15 +20,14 @@ struct MyAgentsView: View {
             Group {
                 if agents.rosters.isEmpty {
                     Section {
-                        Label("agents.noRoster", systemImage: "laptopcomputer")
-                            .foregroundStyle(.secondary)
+                        Text("agents.noRoster").foregroundStyle(.secondary)
                     } footer: {
                         SettingsFootnote("agents.noRosterFooter")
                     }
                 }
                 if let error {
                     Section {
-                        Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        StateNote(Text(error))
                     }
                 }
                 ForEach(agents.rosters, id: \.mac) { roster in
@@ -79,6 +78,7 @@ struct MyAgentsView: View {
             }
             if !roster.agents.isEmpty {
                 Button("agents.stopAll", role: .destructive) { stopping = roster }
+                    .destructiveInk()
                     .accessibilityIdentifier("agents.stopAll")
             }
         } header: {
@@ -91,14 +91,9 @@ struct MyAgentsView: View {
 
     private func row(_ agent: FfiRosterAgent, mac: String) -> some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            Image(systemName: agent.surface == "ssh" ? "key.horizontal" : "cpu")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .frame(width: 28)
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(verbatim: agent.label).font(.body.weight(.medium))
-                LeaseBadge(state: agent.leaseState, expiresAt: agent.leaseExpiresAt)
+                LeaseLine(state: agent.leaseState, expiresAt: agent.leaseExpiresAt)
                 Text(agent.signed ? "agents.signed \(agent.code)" : "agents.unsigned \(agent.code)")
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
@@ -113,7 +108,7 @@ struct MyAgentsView: View {
                     }
                 }
                 if agents.orderSent(agent: agent.id, on: mac) {
-                    Label("agents.orderSent", systemImage: "paperplane")
+                    Text("agents.orderSent")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -138,7 +133,7 @@ struct MyAgentsView: View {
     private func lastAction(_ agent: FfiRosterAgent) -> Text {
         guard let at = agent.lastActivityAt else { return Text("agents.neverActive") }
         let when = Date(timeIntervalSince1970: TimeInterval(at)).formatted(.relative(presentation: .named))
-        return Text("agents.lastAction \(agent.lastAction ?? "") \(when)")
+        return Text("agents.lastAction \(AgentRequestText.actionTitle(agent.lastAction ?? "")) \(when)")
     }
 
     private func run(_ work: @escaping @MainActor () async throws -> Void) {

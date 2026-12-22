@@ -109,6 +109,13 @@ public enum ScreenGeometry {
             width: rect.width, height: rect.height)
     }
 
+    /// The pill's width: `ideal`, with the account, or less to leave the field the room to show what
+    /// is typed. Under `least` the account says nothing anymore: `compact`, the icon alone.
+    public static func pillWidth(ideal: CGFloat, least: CGFloat, compact: CGFloat, field: CGFloat) -> CGFloat {
+        let width = min(ideal, (field * 0.6).rounded(.down))
+        return width >= min(least, ideal) ? width : compact
+    }
+
     /// The pill's origin: inside the field's trailing edge, centred on its height, kept within
     /// `visible` (the visible frame of the field's screen). All in AppKit coordinates.
     public static func pillOrigin(field: CGRect, pill: CGSize, visible: CGRect, inset: CGFloat = 4) -> CGPoint {

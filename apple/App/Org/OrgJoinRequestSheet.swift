@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -17,14 +18,12 @@ struct OrgJoinRequestSheet: View {
             Form {
                 Section {
                     Text(request.displayName)
-                        .font(.title3.weight(.semibold))
-                    OrgRequestOrigin(request: request)
-                }
-                Section {
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
                     OrgCodeWords(words: request.codeWords)
                         .accessibilityIdentifier("org.request.codeWords")
-                } footer: {
                     Text("org.request.code")
+                    OrgRequestOrigin(request: request)
                 }
                 if let sso = org.sso, sso.settings.joinRequired || request.hasSsoProof {
                     ssoSection(sso)
@@ -43,7 +42,7 @@ struct OrgJoinRequestSheet: View {
                 .disabled(preparing)
                 if let errorMessage {
                     Section {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                        StateNote(Text(errorMessage))
                     }
                 }
             }
@@ -70,8 +69,11 @@ struct OrgJoinRequestSheet: View {
         let provider = OrgSso.displayName(sso.settings)
         Section {
             if let identity = org.ssoIdentities[request.accountId] {
-                Label(String(localized: "org.request.ssoVerified \(provider) \(identity.email)"), systemImage: "checkmark.seal.fill")
-                    .foregroundStyle(.green)
+                Label {
+                    Text(String(localized: "org.request.ssoVerified \(provider) \(identity.email)"))
+                } icon: {
+                    Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.RX.Palette.positive.color)
+                }
                     .accessibilityIdentifier("org.request.ssoVerified")
             } else if request.hasSsoProof {
                 Button {
@@ -82,8 +84,7 @@ struct OrgJoinRequestSheet: View {
                 .disabled(preparing)
                 .accessibilityIdentifier("org.request.ssoVerify")
             } else {
-                Label("org.request.ssoMissing", systemImage: "exclamationmark.circle")
-                    .foregroundStyle(.orange)
+                StateNote(Text("org.request.ssoMissing"), tone: .warning)
                     .accessibilityIdentifier("org.request.ssoMissing")
             }
         } header: {
@@ -137,14 +138,14 @@ struct OrgRequestOrigin: View {
 
     var body: some View {
         if request.issuedHere {
-            Label("org.request.issuedHere", systemImage: "checkmark.circle")
+            Text("org.request.issuedHere")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
         }
         if let label = request.inviteLabel, !label.isEmpty {
-            Label(label, systemImage: "tag")
+            Text(label)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
         }
     }
 }
@@ -158,7 +159,7 @@ struct OrgCodeWords: View {
             .font(.title2.monospaced().weight(.medium))
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 4)
+            .padding(.vertical, Theme.Space.xs)
             .accessibilityLabel(words.joined(separator: ", "))
     }
 }

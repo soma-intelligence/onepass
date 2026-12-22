@@ -37,7 +37,7 @@ struct ReceiveAddress: Hashable, Identifiable {
 }
 
 /// "Recevoir": one address at a time, as a QR code and as text, with Copier and Partager. Public data:
-/// nothing to mask. Nothing is signed or sent from here.
+/// nothing to mask. Nothing is signed or sent from here. The network warning stays next to the address.
 struct CryptoReceiveSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
@@ -48,11 +48,12 @@ struct CryptoReceiveSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: Theme.Space.l) {
                     if addresses.count > 1 {
-                        Picker(selection: $selected) {
+                        // The picker always names the network of the address on screen.
+                        Picker(selection: Binding(get: { selected ?? addresses.first }, set: { selected = $0 })) {
                             ForEach(addresses) { a in
-                                Text(verbatim: "\(a.chain.name) · \(a.wallet)").tag(Optional(a))
+                                Text(verbatim: "\(a.chain.name), \(a.wallet)").tag(Optional(a))
                             }
                         } label: {
                             Text("crypto.receive.address")
@@ -62,16 +63,16 @@ struct CryptoReceiveSheet: View {
                     }
                     if let a = selected ?? addresses.first {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white)
+                            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(.white)
                             if let image = WifiQR.image(for: a.uri) {
                                 Image(decorative: image, scale: 1)
                                     .interpolation(.none)
                                     .resizable()
                                     .scaledToFit()
-                                    .padding(18)
+                                    .padding(Theme.Space.l)
                             }
                             CoinIcon(coin: a.chain.native.coin, symbol: a.chain.native.symbol, size: 44)
-                                .padding(4)
+                                .padding(Theme.Space.xs)
                                 .background(.white, in: .circle)
                         }
                         .frame(width: 260, height: 260)
@@ -81,27 +82,15 @@ struct CryptoReceiveSheet: View {
                             .font(.body.monospaced())
                             .multilineTextAlignment(.center)
                             .textSelection(.enabled)
-                            .padding(.horizontal, 24)
+                            .padding(.horizontal, Theme.Space.xl)
                         Text("crypto.receive.only \(a.chain.name)")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryInk)
                             .multilineTextAlignment(.center)
-                            .padding(.horizontal, 24)
-                        HStack(spacing: 12) {
-                            Button {
-                                model.session.copy(a.address, concealed: false)
-                                copied = true
-                            } label: {
-                                Label(copied ? "common.copied" : "common.copy", systemImage: copied ? "checkmark" : "doc.on.doc")
-                                    .frame(minWidth: 110, minHeight: 36)
-                            }
-                            .buttonStyle(.glass)
-                            .accessibilityIdentifier("crypto.receive.copy")
-                            ShareLink(item: a.address) {
-                                Label("common.share", systemImage: "square.and.arrow.up")
-                                    .frame(minWidth: 110, minHeight: 36)
-                            }
-                            .buttonStyle(.glass)
+                            .padding(.horizontal, Theme.Space.xl)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: Theme.Space.m) { actions(a) }
+                            VStack(spacing: Theme.Space.m) { actions(a) }
                         }
                     } else {
                         ContentUnavailableView {
@@ -111,7 +100,7 @@ struct CryptoReceiveSheet: View {
                         }
                     }
                 }
-                .padding(.vertical, 24)
+                .padding(.vertical, Theme.Space.xl)
                 .frame(maxWidth: .infinity)
             }
             .navigationTitle(Text("crypto.action.receive"))
@@ -125,6 +114,25 @@ struct CryptoReceiveSheet: View {
             }
             .onChange(of: selected) { copied = false }
         }
+    }
+
+    @ViewBuilder private func actions(_ a: ReceiveAddress) -> some View {
+        Button {
+            model.session.copy(a.address, concealed: false)
+            copied = true
+        } label: {
+            Label(copied ? "common.copied" : "common.copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                .fixedSize()
+                .frame(minWidth: 110, minHeight: 36)
+        }
+        .neutralGlass()
+        .accessibilityIdentifier("crypto.receive.copy")
+        ShareLink(item: a.address) {
+            Label("common.share", systemImage: "square.and.arrow.up")
+                .fixedSize()
+                .frame(minWidth: 110, minHeight: 36)
+        }
+        .neutralGlass()
     }
 }
 

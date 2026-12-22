@@ -113,13 +113,8 @@ final class SafariAutofillUITests: XCTestCase {
         let more = onePass.descendants(matching: .any)["editor.addField"].firstMatch
         if more.waitForExistence(timeout: 3) {
             tap(more, in: onePass)
-            let search = onePass.textFields["editor.addField.search"]
-            if search.waitForExistence(timeout: 5) {
-                search.typeText("code")
-                let row = onePass.buttons.matching(NSPredicate(
-                    format: "label CONTAINS[c] 'vérification' OR label CONTAINS[c] 'verification'")).firstMatch
-                if row.waitForExistence(timeout: 3) { row.tap() } else { print("Add field popover:\n\(onePass.debugDescription)") }
-            }
+            let row = onePass.descendants(matching: .any)["editor.addField.template.totp"].firstMatch
+            if row.waitForExistence(timeout: 5) { row.tap() } else { print("Add field menu:\n\(onePass.debugDescription)") }
             let totp = onePass.descendants(matching: .any)["editor.field.totp"].firstMatch
             if totp.waitForExistence(timeout: 3) { type(Self.otp, into: totp, in: onePass) }
         }
@@ -151,7 +146,7 @@ final class SafariAutofillUITests: XCTestCase {
     private func enableAutoFillProvider() {
         preferences.launch()
         let any = preferences.descendants(matching: .any)
-        let toggle = preferences.switches.matching(NSPredicate(format: "label CONTAINS 'Cleon'")).firstMatch
+        let toggle = preferences.switches.matching(NSPredicate(format: "label CONTAINS[d] 'Cleon'")).firstMatch
         if !toggle.waitForExistence(timeout: 3) {
             tap(any.matching(NSPredicate(format: "label IN %@", ["General", "Général"])).firstMatch, in: preferences)
             tap(any.matching(NSPredicate(format: "label IN %@",
@@ -162,7 +157,7 @@ final class SafariAutofillUITests: XCTestCase {
             toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         }
         // iOS may ask which provider fills by default (or to confirm): accepted.
-        for label in ["Use Cleon", "Utiliser Cleon", "OK", "Turn On", "Activer"] {
+        for label in ["Use Cléon", "Utiliser Cléon", "Use Cleon", "Utiliser Cleon", "OK", "Turn On", "Activer"] {
             let b = any.matching(NSPredicate(format: "label == %@ AND elementType == %d", label, XCUIElement.ElementType.button.rawValue)).firstMatch
             if b.waitForExistence(timeout: 1) { b.tap(); break }
         }
@@ -188,7 +183,7 @@ final class SafariAutofillUITests: XCTestCase {
         open(["Apps", "Applications", "Apps"])
         open(["Safari"])
         open(["Extensions"])
-        open(["Cleon"])
+        open(["Cléon", "Cleon"])
         let toggle = preferences.switches.firstMatch
         if toggle.waitForExistence(timeout: 5), toggle.value as? String == "0" {
             toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
@@ -220,7 +215,7 @@ final class SafariAutofillUITests: XCTestCase {
         attachScreenshot("icon-and-label")
 
         let icon = safari.descendants(matching: .any)
-            .matching(NSPredicate(format: "label IN %@", ["Ouvrir le menu Cleon", "Open the Cleon menu"])).firstMatch
+            .matching(NSPredicate(format: "label IN %@", ["Ouvrir le menu Cléon", "Open the Cléon menu", "Ouvrir le menu Cleon", "Open the Cleon menu"])).firstMatch
         if !icon.waitForExistence(timeout: Self.uiTimeout) {
             print("Safari without the Cleon icon:\n\(safari.debugDescription)")
             attachScreenshot("no-icon")
@@ -234,7 +229,7 @@ final class SafariAutofillUITests: XCTestCase {
         let row = safari.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", Self.title, Self.username)).firstMatch
         let passwordField = safari.secureTextFields.matching(NSPredicate(format: "placeholderValue IN %@ OR label IN %@",
-            ["Mot de passe principal", "Master password"], ["Mot de passe principal", "Master password"])).firstMatch
+            ["Mot de passe maître", "Master password"], ["Mot de passe maître", "Master password"])).firstMatch
         Thread.sleep(forTimeInterval: 2)
         attachScreenshot("unlock-sheet")
         if !row.waitForExistence(timeout: 12) {
@@ -382,14 +377,14 @@ final class SafariAutofillUITests: XCTestCase {
     func test7SystemSaveSheet() throws {
         let run = Int(Date().timeIntervalSince1970) % 100_000
         typeSignIn(username: "systeme.\(run)@exemple.fr", password: "Systeme-2026-test")
-        let onePass = safari.buttons["Cleon"]
+        let onePass = safari.buttons.matching(NSPredicate(format: "label ==[d] 'Cleon'")).firstMatch
         var found = false
         let deadline = Date().addingTimeInterval(30)
         while Date() < deadline, !found {
-            for app in [safari, springboard] where app.buttons["Cleon"].exists && app.buttons["Not Now"].exists {
+            for app in [safari, springboard] where app.buttons.matching(NSPredicate(format: "label ==[d] 'Cleon'")).firstMatch.exists && app.buttons["Not Now"].exists {
                 found = true
                 attachScreenshot("system-save-sheet")
-                app.buttons["Cleon"].tap()
+                app.buttons.matching(NSPredicate(format: "label ==[d] 'Cleon'")).firstMatch.tap()
                 break
             }
             if !found { Thread.sleep(forTimeInterval: 0.5) }
@@ -572,10 +567,8 @@ final class SafariAutofillUITests: XCTestCase {
                 swipes += 1
             }
             tap(more, in: onePass)
-            let search = onePass.textFields["editor.addField.search"]
-            if search.waitForExistence(timeout: 5) { search.typeText(labels[0]) }
             let row = onePass.buttons.matching(NSPredicate(format: "label IN %@", labels)).firstMatch
-            if row.waitForExistence(timeout: 3) { row.tap() } else { print("Add field popover:\n\(onePass.debugDescription)") }
+            if row.waitForExistence(timeout: 3) { row.tap() } else { print("Add field menu:\n\(onePass.debugDescription)") }
         }
         type(value + "\n", into: field, in: onePass)
     }
@@ -615,12 +608,12 @@ final class SafariAutofillUITests: XCTestCase {
         let row = safari.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@",
             "Create the account with a strong password", "Créer le compte avec un mot de passe fort")).firstMatch
         let icon = safari.descendants(matching: .any)
-            .matching(NSPredicate(format: "label IN %@", ["Ouvrir le menu Cleon", "Open the Cleon menu"])).firstMatch
+            .matching(NSPredicate(format: "label IN %@", ["Ouvrir le menu Cléon", "Open the Cléon menu", "Ouvrir le menu Cleon", "Open the Cleon menu"])).firstMatch
         if !row.waitForExistence(timeout: 3) {
             XCTAssertTrue(icon.waitForExistence(timeout: Self.uiTimeout), "no Cleon icon in the field")
             // The page has one icon per field: the one on screen (the password field's) is tapped.
             let icons = safari.descendants(matching: .any)
-                .matching(NSPredicate(format: "label IN %@", ["Ouvrir le menu Cleon", "Open the Cleon menu"]))
+                .matching(NSPredicate(format: "label IN %@", ["Ouvrir le menu Cléon", "Open the Cléon menu", "Ouvrir le menu Cleon", "Open the Cleon menu"]))
             let visible = (0..<icons.count).map { icons.element(boundBy: $0) }.last { $0.isHittable }
             XCTAssertNotNil(visible, "no Cleon icon on screen")
             visible?.tap()
@@ -629,7 +622,7 @@ final class SafariAutofillUITests: XCTestCase {
         var typed = false
         while Date() < deadline, !(row.exists && row.isHittable) {
             let master = safari.secureTextFields.matching(NSPredicate(format: "placeholderValue IN %@",
-                ["Mot de passe principal", "Master password", "Mot de passe maître"])).firstMatch
+                ["Mot de passe maître", "Master password"])).firstMatch
             if !typed, master.exists, Date() > deadline.addingTimeInterval(-Self.kdfTimeout + 15) {
                 master.tap()
                 master.typeText(Self.masterPassword + "\n")
@@ -702,7 +695,7 @@ final class SafariAutofillUITests: XCTestCase {
         typeCard()
         decideOnCard(["Save", "Enregistrer"], expect: ["Save this card", "Enregistrer cette carte"])
         typeCard()
-        decideOnCard(["Save", "Enregistrer"], expect: ["Save this card", "Enregistrer cette carte"], outcome: ["Already in Cleon", "Déjà dans Cleon"])
+        decideOnCard(["Save", "Enregistrer"], expect: ["Save this card", "Enregistrer cette carte"], outcome: ["Already in Cléon", "Déjà dans Cléon"])
     }
 
     /// The card that only says a login is saved (a generated signup password, already confirmed).
@@ -749,7 +742,7 @@ final class SafariAutofillUITests: XCTestCase {
         }
         Thread.sleep(forTimeInterval: 2)
         for app in [host, springboard] {
-            let choice = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Cleon' OR label BEGINSWITH 'Cleon'"))
+            let choice = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[d] 'Cleon' OR label BEGINSWITH[d] 'Cleon'"))
                 .allElementsBoundByIndex.first { $0.isHittable && $0.elementType != .secureTextField }
             if let choice { choice.tap(); break }
         }
@@ -801,11 +794,11 @@ final class SafariAutofillUITests: XCTestCase {
         var sheet = false
         let until = Date().addingTimeInterval(15)
         while Date() < until, !sheet {
-            for app in [host, springboard] where app.buttons["Cleon"].exists {
+            for app in [host, springboard] where app.buttons.matching(NSPredicate(format: "label ==[d] 'Cleon'")).firstMatch.exists {
                 sheet = true
                 attachScreenshot("host-system-save-sheet")
                 Thread.sleep(forTimeInterval: 1.5)
-                app.buttons["Cleon"].tap()
+                app.buttons.matching(NSPredicate(format: "label ==[d] 'Cleon'")).firstMatch.tap()
                 break
             }
             if !sheet { Thread.sleep(forTimeInterval: 0.5) }
@@ -900,14 +893,14 @@ final class SafariAutofillUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         attachScreenshot("quicktype-\(step)")
         // The suggestion Cleon published (user name, or the code's label), never our in-page menu.
-        let wanted = NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@ OR label CONTAINS[c] 'Cleon'",
+        let wanted = NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@ OR label CONTAINS[cd] 'Cleon'",
                                  Self.username, Self.title)
         var suggestion: XCUIElement?
         let deadline = Date().addingTimeInterval(Self.uiTimeout)
         repeat {
             for app in [safari, springboard, inputUI] {
                 let found = app.descendants(matching: .any).matching(wanted).allElementsBoundByIndex
-                    .first { $0.isHittable && $0.frame.minY > 400 && $0.elementType != .textField && $0.elementType != .secureTextField && !$0.label.hasPrefix("Ouvrir") && !$0.label.hasPrefix("Open") && $0.label != "Cleon" }
+                    .first { $0.isHittable && $0.frame.minY > 400 && $0.elementType != .textField && $0.elementType != .secureTextField && !$0.label.hasPrefix("Ouvrir") && !$0.label.hasPrefix("Open") && !["Cleon", "Cléon"].contains($0.label) }
                 if let found { suggestion = found; break }
             }
             if suggestion == nil { Thread.sleep(forTimeInterval: 0.5) }
@@ -936,7 +929,7 @@ final class SafariAutofillUITests: XCTestCase {
     /// Our icon in the focused field, the unlock sheet if locked (Face ID once), then the account.
     private func fillFromInPageMenu(step: String) {
         let icon = safari.descendants(matching: .any)
-            .matching(NSPredicate(format: "label IN %@", ["Ouvrir le menu Cleon", "Open the Cleon menu"])).firstMatch
+            .matching(NSPredicate(format: "label IN %@", ["Ouvrir le menu Cléon", "Open the Cléon menu", "Ouvrir le menu Cleon", "Open the Cleon menu"])).firstMatch
         XCTAssertTrue(icon.waitForExistence(timeout: Self.uiTimeout), "\(step): no Cleon icon in the field")
         icon.tap()
         let row = safari.descendants(matching: .any)
@@ -959,7 +952,7 @@ final class SafariAutofillUITests: XCTestCase {
                 continue
             }
             let pw = safari.secureTextFields.matching(NSPredicate(format: "placeholderValue IN %@",
-                ["Mot de passe principal", "Master password", "Mot de passe maître"])).firstMatch
+                ["Mot de passe maître", "Master password"])).firstMatch
             if !typed, pw.exists, Date() > deadline.addingTimeInterval(-Self.kdfTimeout + 15) {
                 print("Face ID did not open the sheet (\(step)): master password")
                 pw.tap()
@@ -998,7 +991,7 @@ final class SafariAutofillUITests: XCTestCase {
         // A provider chooser when Passwords and Cleon are both on.
         for app in [safari, springboard] {
             let choice = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label == 'Cleon' OR label BEGINSWITH 'Cleon'")).allElementsBoundByIndex
+                .matching(NSPredicate(format: "label ==[d] 'Cleon' OR label BEGINSWITH[d] 'Cleon'")).allElementsBoundByIndex
                 .first { $0.isHittable && $0.elementType != .secureTextField }
             if let choice {
                 print("Provider chooser (\(step)): \(choice)")
@@ -1099,7 +1092,7 @@ final class SafariAutofillUITests: XCTestCase {
         let fields = (safari.webViews.textFields.allElementsBoundByIndex + safari.webViews.secureTextFields.allElementsBoundByIndex)
             .map(\.frame).filter { !$0.isEmpty }
         let icons = safari.descendants(matching: .any)
-            .matching(NSPredicate(format: "label IN %@", ["Ouvrir le menu Cleon", "Open the Cleon menu"]))
+            .matching(NSPredicate(format: "label IN %@", ["Ouvrir le menu Cléon", "Open the Cléon menu", "Ouvrir le menu Cleon", "Open the Cleon menu"]))
             .allElementsBoundByIndex.map(\.frame)
             .filter { !$0.isEmpty && screen.contains(CGPoint(x: $0.midX, y: $0.midY)) }
         for f in icons {

@@ -138,15 +138,15 @@ final class ImportBuffer {
 
 /// "Importer…" (Fichier menu, ⌘⇧I, and Réglages > Général): drop the export or choose its source,
 /// check what it holds, choose the vault, import. The file is read on this device only, never kept:
-/// its bytes are wiped once the import is done or the sheet closes. Laid out like the ⌘N type
-/// picker (`NewItemSheet`): custom header, searchable grid of colored tiles.
+/// its bytes are wiped once the import is done or the sheet closes.
 struct ImportSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The source the next chosen file is read as (`.automatic` for a dropped file).
     @State private var source: ImportSource?
-    /// The tile whose export steps are shown under the grid.
+    /// The source whose export steps are shown under its group.
     @State private var selected: ImportSource?
     @State private var query = ""
     @State private var dropTargeted = false
@@ -189,16 +189,16 @@ struct ImportSheet: View {
         ZStack {
             if passkeyGuide {
                 passkeyGuideStep
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(step(from: .trailing))
             } else if let done {
                 doneStep(done)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(step(from: .trailing))
             } else if let preview, let format {
                 previewStep(preview, format: format)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(step(from: .trailing))
             } else {
                 sourceStep
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+                    .transition(step(from: .leading))
             }
         }
         .clipped()
@@ -206,10 +206,10 @@ struct ImportSheet: View {
         .overlay {
             if busy { busyOverlay.transition(.opacity) }
         }
-        .animation(.easeInOut(duration: 0.25), value: preview != nil)
-        .animation(.easeInOut(duration: 0.25), value: passkeyGuide)
-        .animation(.easeInOut(duration: 0.2), value: busy)
-        .animation(.easeInOut(duration: 0.2), value: errorMessage)
+        .animation(Motion.layout(reduceMotion: reduceMotion), value: preview != nil)
+        .animation(Motion.layout(reduceMotion: reduceMotion), value: passkeyGuide)
+        .animation(Motion.fade, value: busy)
+        .animation(Motion.fade, value: errorMessage)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.data]) { result in
             switch result {
             case .success(let url): Task { await load(url) }
@@ -251,20 +251,20 @@ struct ImportSheet: View {
 
     // MARK: - Shared pieces
 
-    private func header(_ subtitle: LocalizedStringKey, showsCancel: Bool) -> some View {
+    private func header(_ title: LocalizedStringKey, showsCancel: Bool) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text("Importer").font(.title2.weight(.semibold))
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+            Text(title)
+                .font(.title2.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             if showsCancel { cancelButton }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, Theme.Space.l)
-        .padding(.bottom, Theme.Space.l)
+        .padding(.horizontal, Theme.Space.lx)
+        .padding(.vertical, Theme.Space.l)
+    }
+
+    private func step(from edge: Edge) -> AnyTransition {
+        reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity)
     }
 
     private var cancelButton: some View {
@@ -278,54 +278,35 @@ struct ImportSheet: View {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.secondary)
             .padding(.leading, Theme.Space.xs)
+            .accessibilityAddTraits(.isHeader)
     }
 
-    /// Red callout: the file could not be read, recognized or imported.
-    private func errorCallout(_ message: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
-            Text(message)
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .font(.callout)
-        .padding(Theme.Space.m)
-        .background(Color.red.opacity(0.1), in: .rect(cornerRadius: Theme.Radius.control))
-        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Color.red.opacity(0.35)) }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("import.error")
-        .transition(.opacity)
+    /// The file could not be read, recognized or imported.
+    private func errorNote(_ message: String) -> some View {
+        StateNote(Text(message))
+            .font(.callout)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("import.error")
+            .transition(.opacity)
     }
 
     private var busyOverlay: some View {
-        VStack(spacing: Theme.Space.m) {
-            ProgressView().controlSize(.large)
-            if preview == nil {
-                Text("settings.readingFile")
-            } else {
-                Text("settings.importing")
-            }
-        }
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 28)
-        .padding(.vertical, Theme.Space.xl)
-        .background(.regularMaterial, in: .rect(cornerRadius: Theme.Radius.card))
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.black.opacity(0.08))
+        ProgressView()
+            .controlSize(.large)
+            .accessibilityLabel(preview == nil ? Text("settings.readingFile") : Text("settings.importing"))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - Step 1: source
 
     private var sourceStep: some View {
         VStack(spacing: 0) {
-            header("Depuis un autre gestionnaire ou un navigateur", showsCancel: true)
+            header("Importer", showsCancel: true)
             Divider()
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                        if let errorMessage { errorCallout(errorMessage) }
+                        if let errorMessage { errorNote(errorMessage) }
                         // Passkeys an earlier 1PUX import could not bring: their guided screen
                         // stays reachable here while one is left to recreate.
                         PasskeyMigrationEntry(boxed: true) { passkeyGuide = true }
@@ -333,14 +314,14 @@ struct ImportSheet: View {
                         sourcePicker
                         privacyNote
                     }
-                    .padding(20)
+                    .padding(Theme.Space.lx)
                 }
                 .onChange(of: selected) { _, new in
                     guard new != nil else { return }
                     // Once the callout is laid out: bring it (and its button) into view.
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(80))
-                        withAnimation(.easeInOut(duration: 0.25)) {
+                        withAnimation(Motion.layout(reduceMotion: reduceMotion)) {
                             proxy.scrollTo(Self.calloutID, anchor: .bottom)
                         }
                     }
@@ -357,46 +338,27 @@ struct ImportSheet: View {
         } isTargeted: { dropTargeted = $0 }
     }
 
-    /// Dashed zone: drop the export, or click to choose it. The format comes from the content.
+    /// Dashed zone: drop the export, or press it to choose a file. The format comes from the content.
     private var dropZone: some View {
         Button {
             pickFile(as: .automatic)
         } label: {
-            VStack(spacing: Theme.Space.m) {
-                Image(systemName: dropTargeted ? "tray.and.arrow.down.fill" : "tray.and.arrow.down")
-                    .symbolRenderingMode(.hierarchical)
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 54, height: 54)
-                    .background(Theme.accent.opacity(dropTargeted ? 0.22 : 0.13), in: .circle)
-                VStack(spacing: Theme.Space.xxs) {
-                    Text("settings.dropExportHere")
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                    Text("settings.orChooseFile")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Theme.accent)
+            let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+            Label("settings.dropExportHere", systemImage: dropTargeted ? "tray.and.arrow.down.fill" : "tray.and.arrow.down")
+                .font(.headline)
+                .foregroundStyle(Theme.readableAccent)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Theme.Space.xxl)
+                .padding(.horizontal, Theme.Space.lx)
+                .background(dropTargeted ? Theme.RX.Palette.accentSoft.color : .clear, in: shape)
+                .overlay {
+                    shape.strokeBorder(
+                        dropTargeted ? Theme.accent : Theme.RX.Palette.textTertiary.color,
+                        style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
                 }
-                Text(ImportSource.automatic.hint)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 26)
-            .padding(.horizontal, 20)
-            .background(Theme.accent.opacity(dropTargeted ? 0.12 : 0.04), in: .rect(cornerRadius: Theme.Radius.card))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.card)
-                    .strokeBorder(
-                        Theme.accent.opacity(dropTargeted ? 0.9 : 0.45),
-                        style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
-            }
-            .contentShape(.rect(cornerRadius: Theme.Radius.card))
-            .scaleEffect(dropTargeted ? 1.01 : 1)
+                .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .animation(.easeInOut(duration: 0.15), value: dropTargeted)
         .accessibilityIdentifier("import.source.auto")
     }
 
@@ -420,8 +382,8 @@ struct ImportSheet: View {
                     .accessibilityIdentifier("import.search")
             }
             .padding(.horizontal, Theme.Space.m)
-            .padding(.vertical, Theme.Space.s)
-            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: Theme.Radius.control))
+            .frame(minHeight: Theme.RX.Metrics.minTapTarget)
+            .background(Theme.RX.Palette.field.color, in: .capsule)
 
             if groups.isEmpty {
                 ContentUnavailableView.search(text: query).padding(.vertical, Theme.Space.m)
@@ -438,16 +400,16 @@ struct ImportSheet: View {
                                     }
                                 }
                             }
-                            // The steps open under the group of the chosen tile, not at the bottom.
+                            // The steps open under the group of the chosen source, not at the bottom.
                             if let selected, group.sources.contains(selected) {
                                 exportSteps(selected)
                                     .id(Self.calloutID)
-                                    .transition(.opacity.combined(with: .move(edge: .top)))
+                                    .transition(.opacity)
                             }
                         }
                     }
                 }
-                .animation(.easeInOut(duration: 0.2), value: selected)
+                .animation(Motion.layout(reduceMotion: reduceMotion), value: selected)
             }
         }
     }
@@ -456,11 +418,7 @@ struct ImportSheet: View {
     private func exportSteps(_ s: ImportSource) -> some View {
         let steps = Self.steps(of: s.hint)
         return VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack(spacing: Theme.Space.m) {
-                ImportSourceGlyph(source: s, size: 24)
-                Text("settings.exportFrom \(s.name)").font(.subheadline.weight(.semibold))
-                Spacer(minLength: 0)
-            }
+            Text("settings.exportFrom \(s.name)").font(.subheadline.weight(.semibold))
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 if steps.count == 1 {
                     Text(steps[0])
@@ -468,38 +426,23 @@ struct ImportSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                        HStack(alignment: .top, spacing: Theme.Space.m) {
-                            Text(index + 1, format: .number)
-                                .font(.caption2.weight(.bold))
-                                .monospacedDigit()
-                                .foregroundStyle(.white)
-                                .frame(width: 18, height: 18)
-                                .background(Theme.accent, in: .circle)
-                            Text(step)
-                                .font(.callout)
-                                .fixedSize(horizontal: false, vertical: true)
-                                // Centers the first line on the 18 pt step circle.
-                                .padding(.top, 1)
-                        }
+                        NumberedStep(number: index + 1, text: Text(step))
                     }
                 }
             }
             if let note = ImportSource.passkeyNote(for: s.id) {
-                Label {
-                    Text(note).fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "person.badge.key")
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("import.passkeys.note")
+                Text(note)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("import.passkeys.note")
             }
             HStack {
                 Spacer()
                 Button {
                     pickFile(as: s)
                 } label: {
-                    Label("settings.chooseFile", systemImage: "doc.badge.plus")
+                    Text("settings.chooseFile")
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.accent)
@@ -507,20 +450,15 @@ struct ImportSheet: View {
             }
         }
         .padding(Theme.Space.l)
-        .background(Theme.accent.opacity(0.07), in: .rect(cornerRadius: Theme.Radius.control))
-        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.accent.opacity(0.25)) }
+        .background(Theme.RX.Palette.field.color, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
     }
 
     private var privacyNote: some View {
-        Label {
-            Text("settings.fileReadOnDevice")
-                .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: "lock.fill")
-        }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, Theme.Space.xs)
+        Text("settings.fileReadOnDevice")
+            .fixedSize(horizontal: false, vertical: true)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, Theme.Space.xs)
     }
 
     // MARK: - Step 3: result
@@ -532,22 +470,19 @@ struct ImportSheet: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    EditorCard {
-                        Label(Self.doneLine(d.items, vault: doneVaultName), systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                            .font(.headline)
-                            .editorRowPadding()
-                    }
-                    .accessibilityIdentifier("import.done")
+                    Text(Self.doneLine(d.items, vault: doneVaultName))
+                        .font(.headline)
+                        .padding(.horizontal, Theme.Space.xs)
+                        .accessibilityIdentifier("import.done")
                     if d.updated > 0 || d.archivedDuplicates > 0 {
-                        Label(Self.outcomeLine(d), systemImage: "arrow.triangle.2.circlepath")
+                        Text(Self.outcomeLine(d))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, Theme.Space.xs)
                             .accessibilityIdentifier("import.outcome")
                     }
                     if d.merged + d.skippedDuplicates + d.separate > 0 {
-                        Label(Self.duplicatesDoneLine(d), systemImage: "square.on.square")
+                        Text(Self.duplicatesDoneLine(d))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, Theme.Space.xs)
@@ -558,7 +493,7 @@ struct ImportSheet: View {
                     }
                     contentSection(d, done: true)
                 }
-                .padding(20)
+                .padding(Theme.Space.lx)
             }
             Divider()
             HStack {
@@ -573,7 +508,7 @@ struct ImportSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("import.finish")
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Theme.Space.lx)
             .padding(.vertical, Theme.Space.l)
         }
     }
@@ -581,39 +516,22 @@ struct ImportSheet: View {
     // MARK: - Step 4: passkeys left in 1Password
 
     /// After a 1PUX import with keyless passkeys: the count, why, and the button to the guided
-    /// screen. Orange, not red: the logins are imported, only their passkeys wait.
+    /// screen.
     private func passkeyCallout(_ n: Int) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-                Image(systemName: "person.badge.key.fill")
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.orange)
-                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                    Text(PasskeyMigrationText.title(n))
-                        .font(.headline)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("passkeyMigration.callout.body")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
+        EditorCard {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                Text(PasskeyMigrationText.title(n))
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("passkeyMigration.callout.body")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("passkeyMigration.callout.action") { passkeyGuide = true }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("import.passkeys.guide")
             }
-            HStack {
-                Spacer()
-                Button {
-                    passkeyGuide = true
-                } label: {
-                    Label("passkeyMigration.callout.action", systemImage: "arrow.right")
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.orange)
-                .accessibilityIdentifier("import.passkeys.guide")
-            }
+            .padding(Theme.Space.l)
         }
-        .padding(Theme.Space.l)
-        .background(Color.orange.opacity(0.1), in: .rect(cornerRadius: Theme.Radius.card))
-        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Color.orange.opacity(0.3)) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("import.passkeys")
     }
@@ -631,7 +549,7 @@ struct ImportSheet: View {
                 .accessibilityIdentifier("passkeyMigration.back")
                 Spacer()
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Theme.Space.lx)
             .padding(.vertical, Theme.Space.l)
             Divider()
             ScrollView {
@@ -639,7 +557,7 @@ struct ImportSheet: View {
                     importedCount: done.map(PasskeyMigration.keylessCount),
                     identified: done == nil || passkeysIdentified > 0,
                     onLeave: { dismiss() })
-                    .padding(20)
+                    .padding(Theme.Space.lx)
             }
             Divider()
             HStack {
@@ -654,7 +572,7 @@ struct ImportSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("passkeyMigration.finish")
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Theme.Space.lx)
             .padding(.vertical, Theme.Space.l)
         }
     }
@@ -663,7 +581,7 @@ struct ImportSheet: View {
 
     private func previewStep(_ p: FfiImportSummary, format: String) -> some View {
         VStack(spacing: 0) {
-            header("Vérifie ce que contient le fichier avant de l'importer", showsCancel: false)
+            header("import.preview.title", showsCancel: false)
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
@@ -671,7 +589,7 @@ struct ImportSheet: View {
                     contentSection(p)
                     destinationSection
                     if let into {
-                        Label(Self.outcomeLine(into), systemImage: "arrow.triangle.2.circlepath")
+                        Text(Self.outcomeLine(into))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, Theme.Space.xs)
@@ -681,13 +599,13 @@ struct ImportSheet: View {
                         duplicatesSection
                     }
                 }
-                .padding(20)
+                .padding(Theme.Space.lx)
             }
             // The destination decides what is an update: counted again for each vault.
             .task(id: vaultID) { await countUpdates() }
             if let errorMessage {
-                errorCallout(errorMessage)
-                    .padding(.horizontal, 20)
+                errorNote(errorMessage)
+                    .padding(.horizontal, Theme.Space.lx)
                     .padding(.bottom, Theme.Space.m)
             }
             Divider()
@@ -709,12 +627,12 @@ struct ImportSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Theme.Space.xs)
             HStack(spacing: Theme.Space.s) {
-                Button("import.duplicates.mergeAll", systemImage: "arrow.triangle.merge") {
+                Button("import.duplicates.mergeAll") {
                     duplicateChoices.setAll(.merge)
                 }
                 .disabled(duplicateChoices.all(.merge))
                 .accessibilityIdentifier("import.duplicates.mergeAll")
-                Button("import.duplicates.skipAll", systemImage: "arrow.uturn.right") {
+                Button("import.duplicates.skipAll") {
                     duplicateChoices.setAll(.skip)
                 }
                 .disabled(duplicateChoices.all(.skip))
@@ -762,21 +680,17 @@ struct ImportSheet: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
-                    Label {
-                        Text("import.duplicates.inVault \(Self.vaultLine(row))")
-                            .lineLimit(1)
-                    } icon: {
-                        Image(systemName: "arrow.turn.down.right")
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    Text("import.duplicates.inVault \(Self.vaultLine(row))")
+                        .lineLimit(1)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
             if row.exact {
-                Label("import.duplicates.exact", systemImage: "equal.circle.fill")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.green)
+                Text("import.duplicates.exact")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             } else if !row.differences.isEmpty {
                 Text(Self.differencesLine(row.differences))
                     .font(.footnote)
@@ -805,51 +719,43 @@ struct ImportSheet: View {
 
     private func fileCard(format: String) -> some View {
         EditorCard {
-            HStack(spacing: Theme.Space.l) {
-                Image(systemName: "doc.text.fill")
-                    .symbolRenderingMode(.hierarchical)
-                    .font(.system(size: 21))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 44, height: 44)
-                    .background(Theme.accent.opacity(0.14), in: .rect(cornerRadius: Theme.Radius.chip))
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Text(fileName)
-                        .font(.headline)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Label {
-                        Text(ImportSource.name(ofFormat: format))
-                    } icon: {
-                        Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
-                    }
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(fileName)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(ImportSource.name(ofFormat: format))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
             }
-            .padding(Theme.Space.l)
+            .editorRowPadding()
         }
         .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private func contentSection(_ p: FfiImportSummary, done: Bool = false) -> some View {
         // After the import, the passkeys left in 1Password have their own callout (`passkeyCallout`).
-        let notes: [(symbol: String, text: String)] =
-            (p.passkeys > 0 ? [("person.badge.key", Self.passkeysLine(p.passkeys))] : [])
-            + p.warnings.filter { !done || $0.code != PasskeyMigration.warningCode }
-                .map { ("info.circle", Self.warningLine($0)) }
-            + (p.skipped > 0 ? [("arrow.uturn.right", Self.skippedLine(p.skipped))] : [])
+        let notes = (p.passkeys > 0 ? [Self.passkeysLine(p.passkeys)] : [])
+            + p.warnings.filter { !done || $0.code != PasskeyMigration.warningCode }.map(Self.warningLine)
+            + (p.skipped > 0 ? [Self.skippedLine(p.skipped)] : [])
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             sectionTitle("Contenu")
             if p.byType.isEmpty {
                 EditorCard {
-                    Label("settings.theresNothingToImport", systemImage: "tray")
+                    Text("settings.theresNothingToImport")
                         .foregroundStyle(.secondary)
                         .editorRowPadding()
                 }
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
-                    ForEach(p.byType, id: \.itemType) { countTile($0) }
+                EditorCard {
+                    ForEach(Array(p.byType.enumerated()), id: \.element.itemType) { index, count in
+                        if index > 0 { CardDivider() }
+                        HStack(spacing: Theme.Space.m) {
+                            CategoryTile(category: .of(count.itemType), size: 26)
+                            Text(verbatim: Self.typeCount(count.itemType, Int(count.count))).monospacedDigit()
+                        }
+                        .editorRowPadding()
+                    }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Self.countsLine(p.byType))
@@ -859,7 +765,7 @@ struct ImportSheet: View {
                 EditorCard {
                     ForEach(Array(notes.enumerated()), id: \.offset) { index, note in
                         if index > 0 { CardDivider() }
-                        Label(note.text, systemImage: note.symbol)
+                        Text(verbatim: note)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -868,10 +774,8 @@ struct ImportSheet: View {
                 }
             }
             // With possible duplicates, their section says what happens to the vault items.
-            if done || duplicateChoices.isEmpty {
-                Text(done
-                    ? "Les éléments rangés autrement que dans la source sont dans la section « Importé » de chaque élément."
-                    : "Chaque élément est ajouté avec un nouvel identifiant : rien de ce qui est déjà dans Cleon n'est remplacé. Le dossier d'origine devient un tag.")
+            if !done, duplicateChoices.isEmpty {
+                Text("import.preview.nothingReplaced")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -880,47 +784,22 @@ struct ImportSheet: View {
         }
     }
 
-    /// "3 / identifiants" under the type's colored glyph.
-    private func countTile(_ c: FfiImportTypeCount) -> some View {
-        let n = Int(c.count)
-        return EditorCard {
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                CategoryTile(category: .of(c.itemType), size: 26)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(n, format: .number)
-                        .font(.system(size: 28, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                    Text(Self.typeLabel(c.itemType, n))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-            }
-            .padding(Theme.Space.l)
-        }
-    }
-
     private var destinationSection: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            sectionTitle("Destination")
-            EditorCard {
-                HStack(spacing: Theme.Space.m) {
-                    Image(systemName: "lock.rectangle.stack.fill")
-                        .foregroundStyle(Theme.accent)
-                    Text("term.vault")
-                    Spacer(minLength: 12)
-                    Picker("term.vault", selection: $vaultID) {
-                        ForEach(model.session.vaults, id: \.id) { vault in
-                            Text(vault.meta.name).tag(vault.id)
-                        }
+        EditorCard {
+            HStack(spacing: Theme.Space.m) {
+                Text("term.vault")
+                Spacer(minLength: Theme.Space.m)
+                Picker("term.vault", selection: $vaultID) {
+                    ForEach(model.session.vaults, id: \.id) { vault in
+                        Text(vault.meta.name).tag(vault.id)
                     }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .fixedSize()
-                    .accessibilityIdentifier("import.vault")
                 }
-                .editorRowPadding()
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityIdentifier("import.vault")
             }
+            .editorRowPadding()
         }
     }
 
@@ -928,7 +807,7 @@ struct ImportSheet: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Theme.Space.m) {
                 otherFileButton
-                Spacer(minLength: 12)
+                Spacer(minLength: Theme.Space.m)
                 cancelButton
                 importButton(p)
             }
@@ -941,7 +820,7 @@ struct ImportSheet: View {
                 otherFileButton
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, Theme.Space.lx)
         .padding(.vertical, Theme.Space.l)
     }
 
@@ -1155,12 +1034,6 @@ struct ImportSheet: View {
         return "\(n) \(n > 1 ? forms.many : forms.one)"
     }
 
-    /// The word under the number of a count tile: "identifiants", "carte".
-    private static func typeLabel(_ type: FfiItemType, _ n: Int) -> String {
-        if let forms = typeForms(type) { return n > 1 ? forms.many : forms.one }
-        return CoreLabels.typeName(type)
-    }
-
     private static func typeForms(_ type: FfiItemType) -> (one: String, many: String)? {
         switch type {
         case .login: (String(localized: "settings.login"), String(localized: "settings.logins"))
@@ -1269,7 +1142,22 @@ private enum ImportReadError: Error {
     }
 }
 
-/// A heading of the source grid and its tiles, in the order of `ImportSource.all`.
+/// One step to follow in another app, after its number.
+private struct NumberedStep: View {
+    let number: Int
+    let text: Text
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+            Text(verbatim: "\(number).").monospacedDigit().foregroundStyle(.secondary)
+            text.fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.callout)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A heading of the source grid and its sources, in the order of `ImportSource.all`.
 private struct ImportSourceGroup: Identifiable {
     let id: String
     let title: LocalizedStringKey
@@ -1295,13 +1183,10 @@ private struct ImportSourceGroup: Identifiable {
     ] }
 }
 
-/// The colored square of a source: a neutral symbol or the first letter of its name, never the
-/// vendor's logo.
+/// The square of a source: a symbol or the first letter of its name, never the vendor's logo.
 struct ImportSourceGlyph: View {
     let source: ImportSource
     var size: CGFloat = 28
-
-    private static let palette: [Color] = [.blue, .indigo, .teal, .orange, .pink, .purple, .green, .red, .cyan, .brown, .mint]
 
     private var symbol: String? {
         switch source.id {
@@ -1315,69 +1200,56 @@ struct ImportSourceGlyph: View {
         }
     }
 
-    private var color: Color {
-        switch source.id {
-        case "apple": .gray
-        case "onepass": Theme.accent
-        default:
-            // Position in the list: neighbors never share a color.
-            Self.palette[(ImportSource.all.firstIndex(of: source) ?? 0) % Self.palette.count]
-        }
-    }
+    private var initial: String { source.name.prefix(1).uppercased() }
 
     var body: some View {
         RoundedRectangle(cornerRadius: size / 4, style: .continuous)
-            .fill(color)
+            .fill(Theme.RX.Palette.field.color)
             .frame(width: size, height: size)
             .overlay {
                 if let symbol {
                     Image(systemName: symbol)
                         .font(.system(size: size / 2, weight: .semibold))
                 } else {
-                    Text(source.name.prefix(1).uppercased())
-                        .font(.system(size: size * 0.55, weight: .bold, design: .rounded))
+                    Text(verbatim: initial)
+                        .font(.system(size: size * 0.55, weight: .semibold))
                 }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
             .accessibilityHidden(true)
     }
 }
 
-/// One source in the grid, as the ⌘N tiles: glyph and name, highlighted on hover, tinted when its
-/// export steps are shown.
+/// One source in the grid: its name, highlighted under the pointer and while its export steps show.
 private struct ImportSourceTile: View {
     let source: ImportSource
     let isSelected: Bool
     let action: () -> Void
     @State private var hovering = false
 
-    private var fill: AnyShapeStyle {
-        if isSelected { return AnyShapeStyle(Theme.accent.opacity(0.14)) }
-        return hovering ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear)
+    private var fill: Color {
+        if isSelected { return Theme.RX.Palette.accentSoft.color }
+        return hovering ? Theme.RX.Palette.field.color : .clear
     }
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Theme.Space.m) {
-                ImportSourceGlyph(source: source)
-                Text(source.name)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(.primary)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, Theme.Space.s)
-            .padding(.vertical, Theme.Space.s)
-            .contentShape(.rect(cornerRadius: Theme.Radius.control))
-            .background(fill, in: .rect(cornerRadius: Theme.Radius.control))
-            .overlay {
-                if isSelected { RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.accent.opacity(0.5)) }
-            }
+            Text(source.name)
+                .foregroundStyle(isSelected ? Theme.readableAccent : .primary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: Theme.RX.Metrics.minTapTarget, alignment: .leading)
+                .padding(.horizontal, Theme.Space.m)
+                .padding(.vertical, Theme.Space.xs)
+                .contentShape(.rect(cornerRadius: Theme.Radius.control))
+                .background(fill, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .help(source.hint)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        // The Mac does not expose the trait of a plain button.
+        .accessibilityValue(isSelected ? Text("settings.selected.a11y") : Text(verbatim: ""))
         .accessibilityHint(source.hint)
         .accessibilityIdentifier("import.source.\(source.id)")
     }
@@ -1435,6 +1307,7 @@ struct PasskeyMigrationView: View {
     /// list then says so instead of "all done".
     var identified = true
     var onLeave: () -> Void = {}
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var pending: [FfiItemSummary] {
         // Read on every change of the summaries (`@Observable`): a passkey saved elsewhere, or a
@@ -1451,18 +1324,11 @@ struct PasskeyMigrationView: View {
             transferSection
             recreateSection(list)
         }
-        .animation(.easeInOut(duration: 0.25), value: list.map(\.id))
+        .animation(Motion.layout(reduceMotion: reduceMotion), value: list.map(\.id))
     }
 
     private func hero(count: Int) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Image(systemName: "person.badge.key.fill")
-                .symbolRenderingMode(.hierarchical)
-                .font(.system(size: 24, weight: .medium))
-                .foregroundStyle(.orange)
-                .frame(width: 52, height: 52)
-                .background(Color.orange.opacity(0.14), in: .circle)
-                .accessibilityHidden(true)
             Text(PasskeyMigrationText.title(count))
                 .font(.title3.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
@@ -1487,20 +1353,7 @@ struct PasskeyMigrationView: View {
             EditorCard {
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
                     ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                        HStack(alignment: .top, spacing: Theme.Space.m) {
-                            Text(index + 1, format: .number)
-                                .font(.caption2.weight(.bold))
-                                .monospacedDigit()
-                                .foregroundStyle(.white)
-                                .frame(width: 20, height: 20)
-                                .background(Theme.accent, in: .circle)
-                            Text(step)
-                                .font(.callout)
-                                .fixedSize(horizontal: false, vertical: true)
-                                // Centers the first line on the 20 pt step circle.
-                                .padding(.top, 1)
-                        }
-                        .accessibilityElement(children: .combine)
+                        NumberedStep(number: index + 1, text: Text(step))
                     }
                 }
                 .padding(Theme.Space.l)
@@ -1516,11 +1369,8 @@ struct PasskeyMigrationView: View {
             footnote("passkeyMigration.recreate.how")
             EditorCard {
                 if pending.isEmpty {
-                    Label(
-                        PasskeyMigrationText.empty(identified: identified),
-                        systemImage: identified ? "checkmark.circle.fill" : "questionmark.circle")
+                    Text(PasskeyMigrationText.empty(identified: identified))
                         .font(.callout)
-                        .foregroundStyle(identified ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary))
                         .fixedSize(horizontal: false, vertical: true)
                         .editorRowPadding()
                         .accessibilityIdentifier("passkeyMigration.empty")
@@ -1529,19 +1379,16 @@ struct PasskeyMigrationView: View {
                         ForEach(Array(pending.enumerated()), id: \.element.id) { n, item in
                             if n > 0 { CardDivider() }
                             row(item)
-                                .transition(.opacity.combined(with: .move(edge: .leading)))
+                                .transition(.opacity)
                         }
                     }
                 }
             }
             .accessibilityIdentifier("passkeyMigration.list")
-            if !pending.isEmpty {
-                footnote("passkeyMigration.recreate.live")
-            }
         }
     }
 
-    /// The item (opens it), its site, the "Passkey à recréer" mark, and "Ouvrir le site".
+    /// The item (opens it) and "Ouvrir le site".
     private func row(_ item: FfiItemSummary) -> some View {
         let site = PasskeyMigration.siteURL(item.primaryUrl)
         return HStack(spacing: Theme.Space.m) {
@@ -1554,19 +1401,10 @@ struct PasskeyMigrationView: View {
                         ItemIcon(type: item.itemType, title: item.title, siteIcon: icon, size: 34,
                             domain: ItemIconResolver.registrableDomain(item.primaryUrl))
                     }
-                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                        Text(item.title.isEmpty ? (PasskeyMigration.host(item.primaryUrl) ?? "") : item.title)
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                        Text("passkeyMigration.badge")
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1)
-                            .foregroundStyle(.orange)
-                            .padding(.horizontal, Theme.Space.s)
-                            .padding(.vertical, Theme.Space.xxs)
-                            .background(Color.orange.opacity(0.14), in: .capsule)
-                    }
+                    Text(item.title.isEmpty ? (PasskeyMigration.host(item.primaryUrl) ?? "") : item.title)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .contentShape(.rect)
@@ -1578,7 +1416,7 @@ struct PasskeyMigrationView: View {
                 Button {
                     openURL(site)
                 } label: {
-                    Label("passkeyMigration.openSite", systemImage: "safari")
+                    Text("passkeyMigration.openSite")
                         .lineLimit(1)
                 }
                 .buttonStyle(.bordered)
@@ -1616,7 +1454,7 @@ struct PasskeyMigrationSheet: View {
         NavigationStack {
             ScrollView {
                 PasskeyMigrationView(onLeave: { dismiss() })
-                    .padding(20)
+                    .padding(Theme.Space.lx)
             }
             .navigationTitle("passkeyMigration.navTitle")
             #if os(iOS)
@@ -1639,7 +1477,7 @@ struct PasskeyMigrationSheet: View {
 /// `action` opens the guided screen; without one, the row presents `PasskeyMigrationSheet` itself.
 struct PasskeyMigrationEntry: View {
     @Environment(AppModel.self) private var model
-    /// Drawn as its own orange card (the import sheet); false for a row inside a list or card.
+    /// Drawn as its own card (the import sheet); false for a row inside a list or card.
     var boxed = false
     var action: (() -> Void)?
     @State private var presenting = false
@@ -1653,29 +1491,16 @@ struct PasskeyMigrationEntry: View {
                     if let action { action() } else { presenting = true }
                 } label: {
                     HStack(spacing: Theme.Space.m) {
-                        Image(systemName: "person.badge.key.fill")
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(.orange)
-                            .frame(width: 32, height: 32)
-                            .background(Color.orange.opacity(0.14), in: .rect(cornerRadius: Theme.Radius.chip))
-                        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                            Text(PasskeyMigrationText.entry(count))
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-                            Text("passkeyMigration.entry.subtitle")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                        Text(PasskeyMigrationText.entry(count))
+                            .font(.headline)
+                            .foregroundStyle(.primary)
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
+                        RXChevron()
                     }
                     .contentShape(.rect)
                     .padding(boxed ? Theme.Space.l : 0)
                     .background(
-                        Color.orange.opacity(boxed ? 0.08 : 0), in: .rect(cornerRadius: Theme.Radius.card))
+                        boxed ? Theme.RX.Palette.cardBackground.color : .clear, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("passkeyMigration.entry")

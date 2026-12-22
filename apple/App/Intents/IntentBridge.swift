@@ -19,11 +19,11 @@ enum IntentBridge {
         throw IntentError.unavailable
     }
 
-    /// Items a shortcut can pick. Unlocked: every item that is not in Supprimés récemment, outside
+    /// Items a shortcut can pick. `unlocked`: every item that is not in Supprimés récemment, outside
     /// the vaults hidden on this device. Locked (iPhone and iPad): the widget snapshot's favorites,
     /// titles only. Otherwise nothing.
     static func entities() -> [ItemEntity] {
-        if let session = model?.session, session.state == .unlocked {
+        if unlocked, let session = model?.session {
             let hidden = session.hiddenVaultIDs
             return session.summaries
                 .filter { $0.trashedAt == nil && !hidden.contains($0.vaultId) }
@@ -37,8 +37,12 @@ enum IntentBridge {
         #endif
     }
 
-    /// Whether the entity list comes from the open session (else: locked, partial or empty).
-    static var unlocked: Bool { model?.session.state == .unlocked }
+    /// Whether the entity list comes from the open session (else: locked, partial or empty). Behind a
+    /// locked Mac screen the vault may stay open a few minutes: Siri and Shortcuts read nothing of it.
+    static var unlocked: Bool {
+        guard let model else { return false }
+        return model.session.state == .unlocked && !model.screenLocked
+    }
 }
 
 /// What an intent reports to Shortcuts or Siri. Never carries vault data.

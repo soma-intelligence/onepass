@@ -46,7 +46,7 @@ struct RecoveryEnrollView: View {
                 SharingErrorSection(message: errorMessage)
             }
             .formStyle(.grouped)
-            .navigationTitle(Text("recovery.enroll.title"))
+            .navigationTitle(Text("recovery.section"))
             #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

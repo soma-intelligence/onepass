@@ -26,31 +26,6 @@ final class DuplicatesLoader {
 }
 
 enum DuplicatesText {
-    /// "Même identifiant sur github.com", from the strongest signal of the group.
-    static func reason(_ group: FfiDuplicateGroup) -> String {
-        switch group.signals.first {
-        case .sameTotp: String(localized: "duplicates.reason.sameTotp")
-        case .sameCardNumber: String(localized: "duplicates.reason.sameCard")
-        case .sameDocumentNumber: String(localized: "duplicates.reason.sameDocument")
-        case .sameLogin:
-            if let domain = group.domain, !domain.hasPrefix("app:") {
-                String(localized: "duplicates.reason.sameLogin \(domain)")
-            } else {
-                String(localized: "duplicates.reason.sameTitle")
-            }
-        case .sameTitleAndUsername, nil: String(localized: "duplicates.reason.sameTitle")
-        }
-    }
-
-    static func symbol(_ group: FfiDuplicateGroup) -> String {
-        switch group.signals.first {
-        case .sameTotp: "clock.badge.checkmark"
-        case .sameCardNumber: "creditcard"
-        case .sameDocumentNumber: "person.text.rectangle"
-        default: "square.on.square"
-        }
-    }
-
     static func aspect(_ a: FfiDuplicateAspect) -> String {
         switch a {
         case .title: String(localized: "duplicates.aspect.title")
@@ -66,16 +41,10 @@ enum DuplicatesText {
         }
     }
 
-    /// "Diffère : mot de passe, sites" or "Identique".
-    static func differences(_ copy: FfiDuplicateCopy) -> String {
-        guard !copy.differences.isEmpty else { return String(localized: "duplicates.copy.same") }
-        let list = copy.differences.map(aspect).formatted(.list(type: .and, width: .narrow))
-        return String(localized: "duplicates.copy.differs \(list)")
-    }
-
-    static func modified(_ copy: FfiDuplicateCopy) -> String {
+    /// "Personnel, modifié il y a 3 jours": what tells two copies apart.
+    static func place(_ copy: FfiDuplicateCopy) -> String {
         let date = Date(timeIntervalSince1970: TimeInterval(copy.summary.updatedAt))
-        return String(localized: "duplicates.copy.modified \(date.formatted(.relative(presentation: .named)))")
+        return String(localized: "duplicates.copy.place \(copy.vaultName) \(date.formatted(.relative(presentation: .named)))")
     }
 }
 
@@ -88,6 +57,7 @@ enum DuplicatesText {
 /// screen then.
 struct DuplicatesBanner: View {
     @AppStorage("onepass.home.duplicatesClosed", store: AppModel.browseDefaults) private var closedStored = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Owned and loaded by the home screen (this view is empty when hidden).
     let loader: DuplicatesLoader
 
@@ -99,26 +69,17 @@ struct DuplicatesBanner: View {
             if count > 0 {
                 HStack(spacing: 0) {
                     NavigationLink(value: PhoneRoute.duplicates) {
-                        HStack(spacing: 12) {
-                            SymbolTile(symbol: "square.on.square", color: .orange, size: 30)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text("duplicates.banner.title \(count)")
-                                    .font(.headline)
-                                    .foregroundStyle(.primary)
-                                Text("duplicates.banner.subtitle")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(3)
-                                    .minimumScaleFactor(0.85)
-                            }
-                            Spacer(minLength: 4)
-                            Image(systemName: "chevron.forward")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                                .accessibilityHidden(true)
+                        HStack(spacing: Theme.Space.m) {
+                            Text("duplicates.banner.title \(count)")
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: Theme.Space.xs)
+                            RXChevron()
                         }
-                        .padding(.leading, 14)
-                        .padding(.vertical, 10)
+                        .padding(.leading, Theme.Space.l)
+                        .padding(.vertical, Theme.Space.s)
+                        .frame(minHeight: 44)
                         .contentShape(.rect)
                     }
                     .buttonStyle(RowHighlightButtonStyle())
@@ -127,11 +88,11 @@ struct DuplicatesBanner: View {
                     Button {
                         var r = rule
                         r.close(loader.groups.map(\.id))
-                        withAnimation(.snappy) { closedStored = r.stored }
+                        withAnimation(Motion.layout(reduceMotion: reduceMotion)) { closedStored = r.stored }
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.secondary)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondaryInk)
                             .frame(width: 44, height: 44)
                             .contentShape(.rect)
                     }
@@ -140,7 +101,7 @@ struct DuplicatesBanner: View {
                     .accessibilityIdentifier("home.duplicates.close")
                 }
                 .phoneCard()
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(.opacity)
             }
         }
     }
@@ -163,6 +124,7 @@ struct DuplicatesReviewView: View {
     }
 
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var loader = DuplicatesLoader()
     /// Sure groups the user unticked: left out of the batch.
     @State private var excluded: Set<String> = []
@@ -172,6 +134,7 @@ struct DuplicatesReviewView: View {
     @State private var trashing: FfiDuplicateGroup?
     @State private var busy: Set<String> = []
     @State private var batchBusy = false
+    @State private var confirmsBatch = false
     var layout: Layout = .phone
 
     private var sure: [FfiDuplicateGroup] { loader.groups.filter { $0.confidence == .sure } }
@@ -199,6 +162,15 @@ struct DuplicatesReviewView: View {
             } message: { _ in
                 Text("duplicates.trash.body")
             }
+            .confirmationDialog(
+                "duplicates.sure.confirm.title \(ticked.count)", isPresented: $confirmsBatch, titleVisibility: .visible
+            ) {
+                Button("duplicates.sure.confirm.merge") { mergeSure() }
+                    .accessibilityIdentifier("duplicates.sure.confirm")
+                Button("common.cancel", role: .cancel) {}
+            } message: {
+                Text("duplicates.sure.confirm.body")
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -220,56 +192,48 @@ struct DuplicatesReviewView: View {
         #endif
     }
 
-    /// Mac, iPad and Vision Pro: the page header of Watchtower, then the two parts.
+    /// Mac, iPad and Vision Pro: the page title of Watchtower, then the two parts.
     private var page: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                PageHeader(
-                    title: String(localized: "duplicates.title"), symbol: "square.on.square", color: .orange,
-                    message: headerMessage)
+            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                Text("duplicates.title")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+                    .accessibilityAddTraits(.isHeader)
                 sections
             }
-            .padding(28)
-            .frame(maxWidth: 1000, alignment: .leading)
+            .frame(maxWidth: 960, alignment: .leading)
+            .padding(.horizontal, Theme.Space.xxl)
+            .padding(.vertical, Theme.Space.xl)
             .frame(maxWidth: .infinity)
+            .environment(\.rxCards, true)
         }
-    }
-
-    private var headerMessage: String {
-        guard loader.loaded, !loader.groups.isEmpty else { return String(localized: "duplicates.banner.subtitle") }
-        return String(localized: "duplicates.header.counts \(sure.count) \(toReview.count)")
+        .background { Theme.page.ignoresSafeArea() }
     }
 
     private var sections: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
             if loader.loaded && loader.groups.isEmpty {
-                ContentUnavailableView {
-                    Label("duplicates.empty.title", systemImage: "checkmark.circle")
-                } description: {
-                    Text("duplicates.empty.body")
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 40)
+                ContentUnavailableView("duplicates.empty.title", systemImage: "square.on.square")
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, Theme.Space.xxxl)
             }
             if !sure.isEmpty { sureSection }
             if !toReview.isEmpty { reviewSection }
         }
-        .animation(.snappy, value: loader.groups.map(\.id))
+        .animation(Motion.layout(reduceMotion: reduceMotion), value: loader.groups.map(\.id))
     }
 
     // MARK: Fusion sûre
 
     private var sureSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            DuplicatesHeading(
-                title: String(localized: "duplicates.sure.title"), symbol: "checkmark.seal.fill", color: .green,
-                message: String(localized: "duplicates.sure.body"), layout: layout
-            ) {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            DuplicatesHeading(title: String(localized: "duplicates.sure.title"), layout: layout) {
                 if layout == .page { mergeAllButton }
             }
             VStack(spacing: 0) {
                 ForEach(Array(sure.enumerated()), id: \.element.id) { index, group in
-                    if index > 0 { Divider().padding(.leading, layout == .phone ? 52 : 92) }
+                    if index > 0 { Divider().padding(.horizontal, Theme.Space.l) }
                     SureGroupRow(
                         group: group, layout: layout, busy: busy.contains(group.id) || batchBusy,
                         included: Binding(
@@ -278,24 +242,26 @@ struct DuplicatesReviewView: View {
                         actions: actions(group))
                 }
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, Theme.Space.xs)
             .modifier(DuplicateCardSurface(layout: layout))
             if layout == .phone { mergeAllButton.frame(maxWidth: .infinity) }
         }
+        // Without it, the identifier replaces the one of every control inside.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("duplicates.sure")
     }
 
     private var mergeAllButton: some View {
         Button {
-            mergeSure()
+            confirmsBatch = true
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: Theme.Space.s) {
                 if batchBusy { ProgressView().controlSize(.small) }
                 Text("duplicates.sure.mergeAll \(ticked.count)")
             }
             .frame(maxWidth: layout == .phone ? .infinity : nil)
         }
-        .buttonStyle(.glassProminent)
+        .buttonStyle(.glassProminent).tint(Theme.accent)
         .controlSize(layout == .phone ? .large : .regular)
         .disabled(ticked.isEmpty || batchBusy)
         .accessibilityIdentifier("duplicates.sure.mergeAll")
@@ -307,49 +273,47 @@ struct DuplicatesReviewView: View {
         let list = toReview
         let index = min(position, list.count - 1)
         let group = list[index]
-        return VStack(alignment: .leading, spacing: 12) {
-            DuplicatesHeading(
-                title: String(localized: "duplicates.review.title"), symbol: "questionmark.circle.fill",
-                color: .orange, message: String(localized: "duplicates.review.body"), layout: layout
-            ) {
-                if layout == .page, list.count > 1 { stepper(index: index, count: list.count) }
-            }
-            if layout == .phone, list.count > 1 {
-                stepper(index: index, count: list.count).frame(maxWidth: .infinity, alignment: .trailing)
+        return VStack(alignment: .leading, spacing: Theme.Space.m) {
+            DuplicatesHeading(title: String(localized: "duplicates.review.title"), layout: layout) {
+                if list.count > 1 { stepper(index: index, count: list.count) }
             }
             ConflictCard(
                 group: group, layout: layout, busy: busy.contains(group.id),
                 answer: { answer(group, $0) },
                 choose: { row, id in answers[group.id, default: [:]][row.subject] = id },
+                filled: sure.isEmpty,
                 merge: { mergeReviewed(group) },
-                skip: { position = (index + 1) % list.count },
                 actions: actions(group))
             .id(group.id)
             .transition(.opacity)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("duplicates.review")
     }
 
     private func stepper(index: Int, count: Int) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Theme.Space.s) {
             Button {
                 position = (index + count - 1) % count
             } label: {
                 Image(systemName: "chevron.backward")
+                    .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
+                    .contentShape(.rect)
             }
             .accessibilityLabel(Text("duplicates.review.previous"))
             Text("duplicates.review.position \(index + 1) \(count)")
                 .font(.callout.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
             Button {
                 position = (index + 1) % count
             } label: {
                 Image(systemName: "chevron.forward")
+                    .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
+                    .contentShape(.rect)
             }
             .accessibilityLabel(Text("duplicates.review.next"))
         }
-        .buttonStyle(.glass)
-        .controlSize(.small)
+        .buttonStyle(.plain)
     }
 
     // MARK: Answers and actions
@@ -387,7 +351,17 @@ struct DuplicatesReviewView: View {
             try await model.session.mergeDuplicates(
                 primary: primary.key, others: group.copies.dropFirst().map(\.key), answers: picks,
                 primaryTitle: title)
+            merged(1)
         }
+    }
+
+    /// Says where the other copies went. The page has the list of Archives beside it: a button opens it.
+    private func merged(_ count: Int) {
+        let model = model
+        model.showToast(
+            String(localized: "duplicates.sure.merged \(count)"),
+            action: layout == .phone ? nil : ToastAction(
+                kind: .other, title: String(localized: "duplicates.merged.showArchive")) { model.showItems(.archive) })
     }
 
     private func mergeSure() {
@@ -397,7 +371,7 @@ struct DuplicatesReviewView: View {
             defer { batchBusy = false }
             do {
                 let done = try await model.session.mergeSureDuplicates(ids)
-                model.showToast(String(localized: "duplicates.sure.merged \(done.count)"))
+                merged(done.count)
             } catch {
                 model.showToast(VaultError(error).localizedMessage, kind: .error)
             }
@@ -432,30 +406,18 @@ struct DuplicateGroupActions {
     let dismiss: () -> Void
 }
 
-/// Title of a part of the review: a tinted symbol, a heading, one line of explanation.
+/// Title of a part of the review, and what merging does when it needs saying.
 private struct DuplicatesHeading<Trailing: View>: View {
     let title: String
-    let symbol: String
-    let color: Color
-    let message: String
     let layout: DuplicatesReviewView.Layout
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 3) {
-                Label {
-                    Text(title)
-                } icon: {
-                    Image(systemName: symbol).foregroundStyle(color)
-                }
+        HStack(alignment: .center, spacing: Theme.Space.l) {
+            Text(title)
                 .font(layout == .phone ? .headline : .title2.weight(.semibold))
-                Text(message)
-                    .font(layout == .phone ? .footnote : .callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
         .accessibilityElement(children: .contain)
@@ -479,7 +441,7 @@ private struct DuplicateCardSurface: ViewModifier {
     }
 }
 
-/// What the group is: the kept copy's icon, title and username, then how many copies and where.
+/// What the group is: the kept copy's icon and title, then its username.
 private struct DuplicateGroupHeader: View {
     @Environment(AppModel.self) private var model
     let group: FfiDuplicateGroup
@@ -489,60 +451,76 @@ private struct DuplicateGroupHeader: View {
 
     var body: some View {
         if let primary {
-            HStack(spacing: 12) {
+            HStack(spacing: Theme.Space.m) {
                 ItemIconSource(primary.summary) { icon in
                     ItemIcon(
                         type: primary.summary.itemType, title: primary.summary.title, siteIcon: icon,
                         size: iconSize, brand: primary.summary.cardBrand,
                         domain: ItemIconResolver.registrableDomain(primary.summary.primaryUrl))
                 }
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text(primary.summary.title)
                         .font(.body.weight(.semibold))
-                        .lineLimit(1)
                     Text(verbatim: DuplicatesText.describe(group))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .font(.callout)
+                        .foregroundStyle(.secondaryInk)
                 }
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
         }
     }
 }
 
-/// One sure group: tick to merge it with the others, what it is, what the merge adds.
+/// One sure group: tick to merge it with the others, what it is, what the merge adds, then the copies
+/// side by side on demand and "Garder séparés".
 private struct SureGroupRow: View {
     let group: FfiDuplicateGroup
     let layout: DuplicatesReviewView.Layout
     let busy: Bool
     @Binding var included: Bool
     let actions: DuplicateGroupActions
+    @State private var compares = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            tick
-            VStack(alignment: .leading, spacing: 6) {
-                DuplicateGroupHeader(group: group, iconSize: layout == .phone ? 34 : 40)
-                Label {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            HStack(alignment: .top, spacing: Theme.Space.m) {
+                tick
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    DuplicateGroupHeader(group: group, iconSize: layout == .phone ? 34 : 40)
                     Text(verbatim: DuplicatesText.additions(group))
-                        .foregroundStyle(.secondary)
-                } icon: {
-                    Image(systemName: "plus.circle.fill").foregroundStyle(.green)
+                        .font(.callout)
+                        .foregroundStyle(.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                    choices
                 }
-                .font(.callout)
-                .lineLimit(layout == .phone ? 3 : 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                DuplicateActionsMenu(actions: actions)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            DuplicateActionsMenu(actions: actions)
+            if compares {
+                DuplicateDiffTable(
+                    group: group, layout: layout, answer: { _ in group.copies.first?.summary.id ?? "" },
+                    choose: { _, _ in })
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.vertical, Theme.Space.m)
         .disabled(busy)
-        .opacity(included ? 1 : 0.55)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("duplicates.sure.group")
+    }
+
+    private var choices: some View {
+        HStack(spacing: Theme.Space.l) {
+            Button(compares ? "duplicates.sure.compare.hide" : "duplicates.sure.compare") { compares.toggle() }
+                .accessibilityIdentifier("duplicates.sure.compare")
+            Button("duplicates.sure.keepSeparate", action: actions.dismiss)
+                .accessibilityIdentifier("duplicates.sure.keepSeparate")
+        }
+        .buttonStyle(.borderless)
+        .font(.callout.weight(.medium))
+        .tint(Theme.RX.Palette.accentText.color)
     }
 
     private var tick: some View {
@@ -551,8 +529,8 @@ private struct SureGroupRow: View {
         } label: {
             Image(systemName: included ? "checkmark.circle.fill" : "circle")
                 .font(.title3)
-                .foregroundStyle(included ? Theme.readableAccent : Color.secondary)
-                .frame(width: 28, height: 28)
+                .foregroundStyle(included ? Theme.readableAccent : Theme.RX.Palette.textSecondary.color)
+                .frame(width: Theme.RX.Metrics.minTapTarget, height: Theme.RX.Metrics.minTapTarget)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -568,21 +546,20 @@ private struct DuplicateActionsMenu: View {
 
     var body: some View {
         Menu {
-            Button("duplicates.action.notDuplicates", systemImage: "hand.raised", action: actions.dismiss)
             Button("duplicates.action.archiveOthers", systemImage: "archivebox", action: actions.archive)
                 .disabled(!actions.canChangeOthers)
             Button("duplicates.action.trashOthers", systemImage: "trash", role: .destructive, action: actions.trash)
                 .disabled(!actions.canChangeOthers)
         } label: {
             Image(systemName: "ellipsis")
-                .font(.body.weight(.semibold))
-                .frame(width: 30, height: 30)
+                .font(.body)
+                .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
                 .contentShape(.rect)
         }
         .menuIndicator(.hidden)
         .menuStyle(.button)
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.secondaryInk)
         .fixedSize()
         .accessibilityLabel(Text("duplicates.action.more"))
         .accessibilityIdentifier("duplicates.more")
@@ -596,29 +573,30 @@ private struct ConflictCard: View {
     let busy: Bool
     let answer: (FfiDuplicateRow) -> String
     let choose: (FfiDuplicateRow, String) -> Void
+    /// Whether the merge is the page's filled button: not beside the one of "Fusion sûre".
+    let filled: Bool
     let merge: () -> Void
-    let skip: () -> Void
     let actions: DuplicateGroupActions
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
             HStack(alignment: .top) {
-                DuplicateGroupHeader(group: group, iconSize: 44)
-                Spacer(minLength: 8)
+                DuplicateGroupHeader(group: group, iconSize: 40)
+                Spacer(minLength: Theme.Space.s)
                 DuplicateActionsMenu(actions: actions)
             }
             Text(verbatim: DuplicatesText.question(group))
-                .font(layout == .phone ? .headline : .title3.weight(.semibold))
+                .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("duplicates.question")
             DuplicateDiffTable(group: group, layout: layout, answer: answer, choose: choose)
             Text("duplicates.review.footer")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             buttons
         }
-        .padding(layout == .phone ? 14 : 20)
+        .padding(Theme.Space.l)
         .modifier(DuplicateCardSurface(layout: layout))
         .disabled(busy)
         .accessibilityElement(children: .contain)
@@ -629,34 +607,29 @@ private struct ConflictCard: View {
         let merge = Button(action: merge) {
             Text("duplicates.action.mergeChoices").frame(maxWidth: layout == .phone ? .infinity : nil)
         }
-        .buttonStyle(.glassProminent)
+        .mainActionStyle(filled: filled)
         .disabled(!actions.canChangeOthers)
         .accessibilityIdentifier("duplicates.merge")
         let keep = Button(action: actions.dismiss) {
             Text("duplicates.action.keepBoth").frame(maxWidth: layout == .phone ? .infinity : nil)
         }
-        .buttonStyle(.glass)
+        .neutralGlass()
         .accessibilityIdentifier("duplicates.dismiss")
-        let skip = Button("duplicates.action.skip", action: skip)
-            .buttonStyle(.glass)
-            .accessibilityIdentifier("duplicates.skip")
         if layout == .phone {
-            VStack(spacing: 8) {
+            VStack(spacing: Theme.Space.s) {
                 merge
-                HStack(spacing: 8) { keep; skip }
+                keep
             }
             .controlSize(.large)
         } else {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
+                HStack(spacing: Theme.Space.s) {
                     merge.fixedSize()
                     keep.fixedSize()
-                    Spacer(minLength: 0)
-                    skip.fixedSize()
                 }
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
                     merge
-                    HStack(spacing: 8) { keep; skip }
+                    keep
                 }
             }
             .lineLimit(1)
@@ -685,15 +658,15 @@ private struct DuplicateDiffTable: View {
     }
 
     private var grid: some View {
-        Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: 0) {
+        Grid(alignment: .topLeading, horizontalSpacing: Theme.Space.l, verticalSpacing: 0) {
             GridRow {
                 Color.clear.frame(width: 1, height: 1).gridCellUnsizedAxes([.horizontal, .vertical])
                 ForEach(group.copies, id: \.summary.id) { copy in
-                    CopyHeading(copy: copy, kept: copy.summary.id == group.copies.first?.summary.id)
+                    CopyHeading(copy: copy)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(.bottom, 10)
+            .padding(.bottom, Theme.Space.s)
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 Divider().gridCellUnsizedAxes(.horizontal)
                 GridRow(alignment: .firstTextBaseline) {
@@ -704,13 +677,13 @@ private struct DuplicateDiffTable: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .padding(.vertical, 10)
+                .padding(.vertical, Theme.Space.s)
                 if row.kind == .conflict, row.subject == "notes" {
                     GridRow {
                         Color.clear.frame(width: 1, height: 1)
                         bothNotes(row).gridCellColumns(group.copies.count)
                     }
-                    .padding(.bottom, 10)
+                    .padding(.bottom, Theme.Space.s)
                 }
             }
         }
@@ -719,15 +692,14 @@ private struct DuplicateDiffTable: View {
     private var stacked: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                if index > 0 { Divider().padding(.vertical, 10) }
-                VStack(alignment: .leading, spacing: 8) {
+                if index > 0 { Divider().padding(.vertical, Theme.Space.s) }
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
                     RowLabel(row: row)
                     ForEach(Array(group.copies.enumerated()), id: \.element.summary.id) { i, copy in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: copy.summary.title + " · " + copy.vaultName)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                            Text(verbatim: DuplicatesText.place(copy))
+                                .font(.footnote)
+                                .foregroundStyle(.secondaryInk)
                             cell(row, i, copy)
                         }
                     }
@@ -745,9 +717,9 @@ private struct DuplicateDiffTable: View {
             Button {
                 choose(row, copy.summary.id)
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                     Image(systemName: isWinner ? "largecircle.fill.circle" : "circle")
-                        .foregroundStyle(isWinner ? Theme.readableAccent : Color.secondary)
+                        .foregroundStyle(isWinner ? Theme.readableAccent : Theme.RX.Palette.textSecondary.color)
                         .accessibilityHidden(true)
                     DuplicateValueView(value: value, concealed: row.concealed, row: row, copy: copy, type: group.copies.first?.summary.itemType)
                 }
@@ -758,16 +730,13 @@ private struct DuplicateDiffTable: View {
             .accessibilityAddTraits(isWinner ? .isSelected : [])
             .accessibilityIdentifier("duplicates.choice.\(row.subject).\(index)")
         } else {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                 DuplicateValueView(value: value, concealed: row.concealed, row: row, copy: copy, type: group.copies.first?.summary.itemType)
-                    .opacity(row.kind == .kept && !isWinner ? 0.5 : 1)
                 if let tag = tag(row, index, isWinner: isWinner, hasValue: value != nil) {
                     Text(tag)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(Color.secondary.opacity(0.12), in: Capsule())
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryInk)
+                        .fixedSize()
                 }
             }
         }
@@ -794,9 +763,9 @@ private struct DuplicateDiffTable: View {
         return Button {
             choose(row, "")
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: Theme.Space.s) {
                 Image(systemName: both ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(both ? Theme.readableAccent : Color.secondary)
+                    .foregroundStyle(both ? Theme.readableAccent : Theme.RX.Palette.textSecondary.color)
                 Text("duplicates.row.bothNotes")
             }
             .contentShape(.rect)
@@ -807,42 +776,36 @@ private struct DuplicateDiffTable: View {
     }
 }
 
-/// Column title: the copy's title, its vault and last edit.
+/// Column title: the copy's title, then its vault and last edit, what tells two copies apart.
 private struct CopyHeading: View {
     let copy: FfiDuplicateCopy
-    let kept: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-                Text(copy.summary.title).font(.callout.weight(.semibold)).lineLimit(1)
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            HStack(spacing: Theme.Space.s) {
+                Text(copy.summary.title).font(.callout.weight(.semibold))
                 if !copy.writable {
-                    Image(systemName: "lock.fill").font(.caption2).foregroundStyle(.secondary)
+                    Image(systemName: "lock.fill").font(.footnote).foregroundStyle(.secondaryInk)
                         .accessibilityLabel(Text("duplicates.copy.readOnly"))
                 }
             }
-            Text(verbatim: "\(copy.vaultName) · \(DuplicatesText.modified(copy))")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            Text(verbatim: DuplicatesText.place(copy))
+                .font(.footnote)
+                .foregroundStyle(.secondaryInk)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// The name of a line, and a dot of color for a conflict.
+/// The name of a line. The question's lines, the ones with a choice, are in the primary ink.
 private struct RowLabel: View {
     let row: FfiDuplicateRow
 
     var body: some View {
-        HStack(spacing: 6) {
-            if row.kind == .conflict {
-                Circle().fill(.orange).frame(width: 7, height: 7).accessibilityHidden(true)
-            }
-            Text(verbatim: DuplicatesText.rowLabel(row).capitalizedFirst)
-                .font(.callout.weight(row.kind == .conflict ? .semibold : .regular))
-                .foregroundStyle(row.kind == .conflict ? Color.primary : Color.secondary)
-        }
+        Text(verbatim: DuplicatesText.rowLabel(row).capitalizedFirst)
+            .font(.callout)
+            .foregroundStyle(row.kind == .conflict ? Theme.RX.Palette.textPrimary.color : Theme.RX.Palette.textSecondary.color)
     }
 }
 
@@ -868,7 +831,8 @@ private struct DuplicateValueView: View {
                         .lineLimit(1)
                         .fixedSize()
                 } else {
-                    Text(verbatim: text)
+                    // A note reads as in the detail: bold, not asterisks.
+                    Text(row.aspect == .notes ? DuplicatesText.note(text) : AttributedString(text))
                         .font(concealed ? .callout.monospaced() : .callout)
                         .lineLimit(row.aspect == .notes ? 4 : 3)
                         .textSelection(.enabled)
@@ -879,8 +843,9 @@ private struct DuplicateValueView: View {
                         if shown { model.session.noteActivity() }
                     } label: {
                         Image(systemName: shown ? "eye.slash" : "eye")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryInk)
+                            .frame(minWidth: Theme.RX.Metrics.minTapTarget)
+                            .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .help(Text(shown ? "duplicates.secret.hide" : "duplicates.secret.show"))
@@ -897,7 +862,7 @@ private struct DuplicateValueView: View {
         } else {
             Text(verbatim: "–")
                 .font(.callout)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondaryInk)
                 .accessibilityLabel(Text("duplicates.value.none"))
         }
     }
@@ -915,15 +880,19 @@ private extension String {
 // MARK: - Texts of the review
 
 extension DuplicatesText {
-    /// "camille@exemple.fr · 2 copies · Personnel, Famille".
+    /// The username of the copies, else the vaults that hold them.
     static func describe(_ group: FfiDuplicateGroup) -> String {
-        var parts: [String] = []
-        if let user = group.copies.first?.summary.listSubtitle, !user.isEmpty { parts.append(user) }
-        parts.append(String(localized: "duplicates.copies \(group.copies.count)"))
+        if let user = group.copies.first?.summary.listSubtitle, !user.isEmpty { return user }
         var vaults: [String] = []
         for c in group.copies where !vaults.contains(c.vaultName) { vaults.append(c.vaultName) }
-        parts.append(vaults.joined(separator: ", "))
-        return parts.joined(separator: " · ")
+        return vaults.formatted(.list(type: .and, width: .narrow))
+    }
+
+    /// A note with its inline Markdown, its links left as words: this screen only compares.
+    static func note(_ text: String) -> AttributedString {
+        var note = ItemDetailView.markdown(text)
+        note.link = nil
+        return note
     }
 
     /// The name of a line: the aspect, or the field's own label.
@@ -940,7 +909,7 @@ extension DuplicatesText {
     static func question(_ group: FfiDuplicateGroup) -> String {
         let conflicts = group.rows.filter { $0.kind == .conflict }
         guard conflicts.count == 1, let row = conflicts.first else {
-            return String(localized: "duplicates.question.many \(conflicts.count)")
+            return String(localized: "duplicates.question.many")
         }
         switch row.aspect {
         case .password: return String(localized: "duplicates.question.password")
@@ -1031,18 +1000,20 @@ struct MergePickSheet: View {
     private var keys: [FfiItemKey] { refs.map { FfiItemKey(vaultId: $0.vaultID, itemId: $0.itemID) } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
             Text("merge.pick.title")
                 .font(.title2.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
             if let group {
                 content(group)
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 160)
             }
         }
-        .padding(24)
+        .padding(Theme.Space.xl)
         .frame(minWidth: 620, idealWidth: 720)
         .task(id: keptID) { await load() }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("merge.pick")
     }
 
@@ -1067,7 +1038,7 @@ struct MergePickSheet: View {
         } else {
             Text(verbatim: DuplicatesText.additions(group))
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
         }
         ScrollView {
@@ -1078,7 +1049,7 @@ struct MergePickSheet: View {
         .frame(maxHeight: 420)
         Text("duplicates.review.footer")
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.secondaryInk)
             .fixedSize(horizontal: false, vertical: true)
         HStack {
             Spacer()
@@ -1092,7 +1063,7 @@ struct MergePickSheet: View {
                     Text("merge.pick.merge")
                 }
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.glassProminent).tint(Theme.accent)
             .keyboardShortcut(.defaultAction)
             .disabled(busy || group.copies.first?.writable != true)
             .accessibilityIdentifier("merge.pick.merge")

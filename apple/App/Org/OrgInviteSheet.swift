@@ -56,7 +56,7 @@ struct OrgInviteSheet: View {
         .interactiveDismissDisabled(busy)
         .onAppear { if domain.isEmpty { domain = settings.orgInviteDomain ?? settings.orgDomain ?? "" } }
         .sheet(isPresented: $askPassword) {
-            PasswordPromptSheet(title: "org.invite", footer: "settings.confirmWithMasterPassword") { password in
+            PasswordPromptSheet(title: "org.invite", footer: "pairing.confirmWithMasterPassword") { password in
                 do {
                     try await make(password: password)
                 } catch {
@@ -77,12 +77,10 @@ struct OrgInviteSheet: View {
                 .keyboardType(.URL)
                 #endif
                 .accessibilityIdentifier("org.invite.domain")
-        } footer: {
-            Text("org.invite.footer")
         }
         if let errorMessage {
             Section {
-                Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                StateNote(Text(errorMessage))
             }
         }
     }
@@ -107,7 +105,8 @@ struct OrgInviteSheet: View {
             .accessibilityIdentifier("org.invite.copy")
         } header: {
             Text(trimmedLabel)
-        } footer: {
+        }
+        Section {
             Text("org.invite.footer")
         }
     }

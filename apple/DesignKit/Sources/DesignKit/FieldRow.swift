@@ -53,9 +53,9 @@ public struct FieldRow: View {
     }
 
     public var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(.footnote).foregroundStyle(.secondary)
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(label).font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 Text(hidden ? Self.mask : value)
                     .font(monospaced ? .body.monospaced() : .body)
                     .textSelection(.disabled)
@@ -78,7 +78,9 @@ public struct FieldRow: View {
                     }
                 }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(systemName: "ellipsis")
+                    .frame(width: Theme.RX.Metrics.minTapTarget, height: Theme.RX.Metrics.minTapTarget)
+                    .contentShape(.rect)
                     .accessibilityLabel(Text("fieldRow.actionsFor \(label)", bundle: DesignKitStrings.bundle))
             }
             .menuStyle(.borderlessButton)
@@ -97,7 +99,7 @@ public struct FieldRow: View {
         // Captured: masked now, and still masked once the capture ends.
         .onChange(of: captured) { _, now in if now, disclosure.revealed { setRevealed(false) } }
         .sheet(isPresented: largeBinding) {
-            VStack(spacing: 16) {
+            VStack(spacing: Theme.Space.l) {
                 Text(label).font(.headline)
                 Text(value)
                     .font(.system(.largeTitle, design: .monospaced))
@@ -105,7 +107,7 @@ public struct FieldRow: View {
                     .minimumScaleFactor(0.4)
                 Button(String(localized: "common.close", bundle: DesignKitStrings.bundle)) { disclosure.large = false }.keyboardShortcut(.cancelAction)
             }
-            .padding(32)
+            .padding(Theme.Space.xxl)
             .presentationDetents([.medium])
         }
     }

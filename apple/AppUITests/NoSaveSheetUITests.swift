@@ -60,7 +60,7 @@ final class NoSaveSheetUITests: XCTestCase {
         tap(app.buttons["item.edit"])
         type("Brouillon-abandonne-41", into: passwordField(app))
         tap(app.buttons["editor.cancel"])
-        tap(app.buttons["Abandonner"].firstMatch)
+        tap(app.buttons["discard.confirm"].firstMatch)
         XCTAssertTrue(app.buttons["item.edit"].waitForExistence(timeout: Self.uiTimeout), "draft not dropped")
         assertNoSaveSheet(app, after: "a draft dropped")
 

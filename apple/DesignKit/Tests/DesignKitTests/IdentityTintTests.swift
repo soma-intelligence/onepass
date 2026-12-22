@@ -4,6 +4,8 @@ import Testing
 
 @testable import DesignKit
 
+/// On the main actor, as `WashTests`: the accent is a dynamic color.
+@MainActor
 @Suite("IdentityTint")
 struct IdentityTintTests {
     private func close(_ a: Color, _ b: Color) -> Bool {

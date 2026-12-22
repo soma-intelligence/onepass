@@ -70,7 +70,10 @@ struct RootView: View {
                 routeChanged(from: old, to: new)
             }
             #endif
-            .onAppear { model.start() }
+            .onAppear {
+                model.start()
+                model.rootAppeared()
+            }
             .whatsNewAfterUpdate()
             .onChange(of: model.session.state) { old, state in
                 model.sessionStateChanged(state, from: old)
@@ -320,7 +323,7 @@ struct RootView: View {
                 .overlay(alignment: .topLeading) {
                     if model.canCancelAddingAccount {
                         Button("common.cancel") { model.cancelAddingAccount() }
-                            .buttonStyle(.glass)
+                            .neutralGlass()
                             .padding()
                             .accessibilityIdentifier("accounts.add.cancel")
                     }
@@ -427,7 +430,8 @@ extension RootView {
                 return
             }
             // The dial turns with a little catch at the end; the vault is already rendered below.
-            withAnimation(.spring(duration: 0.3, bounce: 0.18), completionCriteria: .logicallyComplete) {
+            // Kept short: the whole door is about 0.45 s (owner request 2026-12-15, it was 0.8 s).
+            withAnimation(.spring(duration: 0.18, bounce: 0), completionCriteria: .logicallyComplete) {
                 door = next
             } completion: {
                 turnFinished(generation: generation)
@@ -505,7 +509,7 @@ extension RootView {
 
 /// The opening door, its own animation started as it appears (so it parts from closed).
 private struct VaultDoorOpening: View {
-    static let animation: Animation = .spring(duration: 0.42, bounce: 0)
+    static let animation: Animation = .spring(duration: 0.28, bounce: 0)
 
     let snapshot: UIImage
     let seam: CGFloat?

@@ -79,13 +79,15 @@ import Testing
         let used = try await addItem(session, title: "Utilisé", type: .login)
         let opened = try await addItem(session, title: "Ouvert", type: .login)
         let trashed = try await addItem(session, title: "Corbeille", type: .login)
-        _ = try await addItem(session, title: "Rien", type: .login)
+        let untouched = try await addItem(session, title: "Rien", type: .login)
         try await use(session, used)
         try await use(session, trashed)
         try await session.trash(itemID: trashed.id, vaultID: trashed.vaultId)
         // Opened, never used: listed, dated by the session's clock (the fake one, in 1970, before
         // the core's real date of the use).
         _ = try await session.loadItem(vaultID: opened.vaultId, itemID: opened.id)
+        // Read in the background (the reminders of the papers): no opening, so not listed.
+        _ = try await session.storedItem(vaultID: untouched.vaultId, itemID: untouched.id)
 
         #expect(session.recentlyUsed().map(\.title) == ["Utilisé", "Ouvert"])
         #expect(session.recentlyUsed(limit: 1).map(\.title) == ["Utilisé"])

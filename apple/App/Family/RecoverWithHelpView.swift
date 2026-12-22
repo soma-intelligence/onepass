@@ -17,7 +17,7 @@ struct RecoverWithHelpView: View {
                     DeviceKeysUnavailableView()
                 }
             }
-            .navigationTitle(Text("recovery.lost"))
+            .navigationTitle(Text("recovery.section"))
             #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -50,6 +50,7 @@ private struct RecoverContent: View {
                 }
             }
         }
+        .formStyle(.grouped)
     }
 
     @MainActor final class Holder: ObservableObject {
@@ -70,27 +71,27 @@ private struct RecoverContent: View {
             case .showingQR(let text):
                 Section {
                     if let image = PairingQRView.image(text, side: 600) {
-                        Image(decorative: image, scale: 1).interpolation(.none).resizable()
+                        Image(image, scale: 1, label: Text("pairing.pairingQrCode")).interpolation(.none).resizable()
                             .aspectRatio(1, contentMode: .fit).frame(maxWidth: 260).frame(maxWidth: .infinity)
                     }
                 }
             case .comparing(let sas):
-                Section {
-                    Text(sas).font(.system(size: 34, weight: .bold, design: .monospaced)).frame(maxWidth: .infinity)
-                } footer: {
-                    Text("sharing.verify.compare")
-                }
+                Section { CodeToCompare(code: sas, prompt: "sharing.verify.compare") }
                 Section {
                     SecureField("recovery.newPassword", text: $newPassword)
                     if needsKit { TextField("recovery.kitSecretKey", text: $kitKey) }
-                    Button("sharing.verify.same") {
+                }
+                Section {
+                    PairingAnswers(prefix: "recovery.compare", matchDisabled: newPassword.isEmpty) {
                         flow.confirm(
                             newPassword: newPassword, kitSecretKey: needsKit ? kitKey : nil, keys: keys,
                             deviceName: VaultSession.currentDeviceName(), kind: VaultSession.currentDeviceKind, mode: .personal)
                         newPassword = ""
+                    } differ: {
+                        flow.reject()
                     }
-                    .disabled(newPassword.isEmpty)
-                    Button("sharing.verify.different", role: .destructive) { flow.reject() }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 }
             case .done(let key):
                 Section {
@@ -100,7 +101,7 @@ private struct RecoverContent: View {
                     Text("recovery.done.footer")
                 }
             case .failed(let failure):
-                Section { Label(failure.message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                Section { StateNote(Text(failure.message)) }
             }
         }
     }

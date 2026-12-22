@@ -173,6 +173,28 @@ public final class AccountSessions {
     /// unlock the provider keeps (`SharedAccountLockStamps`; a session stamps its own lock).
     public func lockAll() {
         for session in sessions.values { session.lock() }
+        stampAccountsWithoutSession()
+    }
+
+    /// The Mac's screen locked. Each open account follows its own setting: the ones that wait stay
+    /// open, every other one closes now, an agents-only window included. A copied value goes at once,
+    /// as with a lock: any process of the user's session may read it behind the locked screen.
+    /// Returns how long the open ones may stay, nil when nothing is open any more.
+    public func screenLocked() -> Duration? {
+        var longest: Duration?
+        for session in sessions.values {
+            guard session.state == .unlocked, let grace = session.environment.settings.screenLockGrace else {
+                session.lock()
+                continue
+            }
+            session.clearClipboard()
+            longest = max(longest ?? .zero, grace)
+        }
+        stampAccountsWithoutSession()
+        return longest
+    }
+
+    private func stampAccountsWithoutSession() {
         let now = primary.environment.clock.now
         for profile in profiles where sessions[profile.slot] == nil {
             SharedAccountLockStamps.record(for: VaultSettings(defaults: settingsDefaults, scope: profile.slot), at: now)

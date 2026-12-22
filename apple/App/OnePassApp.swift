@@ -51,7 +51,7 @@ struct OnePassApp: App {
         }
         .commands {
             BrowseCommands(model: model)
-            // View > Show/Hide Sidebar (⌃⌘S): the toolbar has no sidebar button on the Mac.
+            // View > Show/Hide Sidebar (⌃⌘S), the same as the button of the title bar.
             SidebarCommands()
             #if !ONEPASS_APP_STORE
             // Cleon > Rechercher les mises à jour…, after À propos.
@@ -64,7 +64,7 @@ struct OnePassApp: App {
         }
         // "Ouvrir dans une nouvelle fenêtre" of the item menu: one read-only detail per item.
         WindowGroup(id: ItemWindow.id, for: String.self) { $key in
-            ItemWindowRoot(key: key).environment(model).tint(Theme.accent)
+            ItemWindowRoot(key: key).environment(model).tint(Theme.controlTint)
         }
         // Never opened by a link: an empty item window would appear.
         .handlesExternalEvents(matching: [])
@@ -75,7 +75,7 @@ struct OnePassApp: App {
                 #if !ONEPASS_APP_STORE
                 .environment(updater)
                 #endif
-                .tint(Theme.accent)
+                .tint(Theme.controlTint)
         }
         // Menu bar icon: opens the window from anywhere, and the app stays there once the window is
         // closed (the vault stays open until the idle delay, sleep, the screen lock or quitting).
@@ -105,7 +105,12 @@ struct OnePassApp: App {
     private var root: some View {
         RootView()
             .environment(model)
-            .tint(Theme.accent)
+            .tint(Theme.controlTint)
+            #if os(macOS)
+            // The system draws the smaller Mac buttons as rounded rectangles, the large ones and our
+            // own as capsules: one shape for all, as on iPhone.
+            .buttonBorderShape(.capsule)
+            #endif
             // DesignBridgeKit: toast host and theme of the RX look, and the UI test launch
             // overrides (-DBColorScheme, -DBDynamicTypeSize, -DBReduceMotion; Debug only).
             .rxBridgeRoot()
@@ -205,15 +210,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if ONEPASS_CLOUDKIT
         NSApplication.shared.registerForRemoteNotifications()
         #endif
-        // Lock on system sleep, on screen lock and when another user takes the screen (fast user
-        // switching), like "Tout verrouiller" (no confirmation). With auto-lock on "Jamais" and the
-        // window closed, these are what locks an always-on Mac.
+        // Lock on system sleep and when another user takes the screen (fast user switching), at once
+        // and without a confirmation; on the screen lock, at once or a few minutes later (Réglages >
+        // Général). With auto-lock on "Jamais" and the window closed, these are what locks an
+        // always-on Mac.
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(lockNow), name: NSWorkspace.willSleepNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(lockNow), name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+        // `deliverImmediately`: the default holds a notification back while the app is not in front.
         DistributedNotificationCenter.default().addObserver(
-            self, selector: #selector(lockNow), name: Self.screenLocked, object: nil)
+            self, selector: #selector(screenDidLock), name: Self.screenLocked, object: nil,
+            suspensionBehavior: .deliverImmediately)
         // No Touch ID prompt on a screen that is asleep or locked (`AppModel.screenAway`): a
         // sleeping display counts too, and each of these ends it.
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -225,26 +233,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(screenBack), name: name, object: nil)
         }
         DistributedNotificationCenter.default().addObserver(
-            self, selector: #selector(screenBack), name: Self.screenUnlocked, object: nil)
+            self, selector: #selector(screenBack), name: Self.screenUnlocked, object: nil,
+            suspensionBehavior: .deliverImmediately)
     }
 
     static let screenLocked = Notification.Name("com.apple.screenIsLocked")
     static let screenUnlocked = Notification.Name("com.apple.screenIsUnlocked")
 
     @objc private func screenAway() {
+        returning?.cancel()
         model?.screenWentAway()
     }
 
+    /// The system can say "locked" for a moment after its own unlock notification: asked again until
+    /// it agrees, so the app does not wait for the next click to come back.
     @objc private func screenBack() {
-        model?.screenCameBack()
+        returning?.cancel()
+        guard let model else { return }
+        model.screenCameBack()
+        guard model.screenAway else { return }
+        returning = Task {
+            for wait in [Duration.milliseconds(300), .seconds(1), .seconds(3)] {
+                try? await Task.sleep(for: wait)
+                guard !Task.isCancelled else { return }
+                model.screenCameBack()
+                if !model.screenAway { return }
+            }
+        }
     }
 
-    /// Delivered on the main thread (workspace and distributed notifications both). Every account,
-    /// not only the one on screen: the browsers and the agents reach accounts that are not shown.
+    private var returning: Task<Void, Never>?
+
+    /// Delivered on the main thread (workspace and distributed notifications both), like the others.
+    @objc private func screenDidLock() {
+        returning?.cancel()
+        model?.screenDidLock()
+    }
+
+    /// Every account, not only the one on screen: the browsers and the agents reach accounts that are
+    /// not shown.
     @objc private func lockNow() {
-        // First: the lock screen this lock brings must not ask Touch ID on a screen going away.
-        model?.screenWentAway()
-        model?.lockAll()
+        returning?.cancel()
+        model?.screenTaken()
     }
 
     /// ⌘Q (and Quitter OnePass of the menu bar icon) while an edited item has unsaved changes: the
@@ -263,7 +293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // Quitting or closing the window ends a guest session (ruling A7).
         model?.publicSession?.end()
-        model?.lockAll()
+        model?.lockAll(.user)
     }
 
     func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
@@ -302,7 +332,8 @@ struct MenuBarLabel: View {
 
     var body: some View {
         Image(systemName: model.session.state == .unlocked ? "key.horizontal.fill" : "key.horizontal")
-            .accessibilityLabel(Text("Cleon"))
+            // swiftlint:disable:next db_unlocalized_string - app name, the same in every language
+            .accessibilityLabel(Text(verbatim: "Cléon"))
             .onChange(of: model.mainWindowRequest) {
                 openWindow(id: "main")
                 NSApp.activate()
@@ -336,7 +367,7 @@ struct MenuBarMenu: View {
             if !model.openSettingsInWindow(bringWindow: true) { openSettings() }
         }
         Divider()
-        Button("Quitter Cleon") { NSApp.terminate(nil) }
+        Button("menu.quit") { NSApp.terminate(nil) }
     }
 
     private func show() {

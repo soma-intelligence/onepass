@@ -12,10 +12,17 @@ import VaultKit
 enum Snapshot {
     static func run(model: AppModel, directory: URL) async {
         let login = model.session.summaries.first { $0.title == "Forge Atlas" }
-        // Sized once, before any capture, and made key (an inactive window draws its sidebar
-        // and selection differently). Placed off the visible screen area.
-        NSApp.activate()
-        mainWindow?.setFrame(NSRect(x: -4000, y: 80, width: 1280, height: 820), display: true)
+        // Optional compact-window pass for the same screenshots, including Home and Watchtower.
+        let requestedWidth = UserDefaults.standard.integer(forKey: "OnePassSnapshotWidth")
+        let width = (820...1920).contains(requestedWidth) ? CGFloat(requestedWidth) : 1280
+        // `-OnePassSnapshotActive YES` takes the focus from the other apps, for the look of an active
+        // window. Without it the window may stay inactive: greyed controls, a lighter sidebar.
+        if UserDefaults.standard.bool(forKey: "OnePassSnapshotActive") {
+            NSApp.activate(ignoringOtherApps: true)
+        } else {
+            NSApp.activate()
+        }
+        mainWindow?.setFrame(NSRect(x: -4000, y: 80, width: width, height: 820), display: true)
         mainWindow?.makeKeyAndOrderFront(nil)
         try? await Task.sleep(for: .milliseconds(800))
         logMenus()
@@ -55,11 +62,44 @@ enum Snapshot {
                 model.showItems(.all)
                 model.selectedItem = login.map { ItemRef(vaultID: $0.vaultId, itemID: $0.id) }
                 await capture(directory, "mac-rx-item-\(suffix)")
+                if let table = itemTable as? NSTableView {
+                    let visible = table.rows(in: table.visibleRect)
+                    DemoTrace.log("selected item visible: %@", NSLocationInRange(table.selectedRow, visible) ? "yes" : "no")
+                }
                 model.selectedItem = nil
                 model.page = .watchtower
                 try? await Task.sleep(for: .seconds(2))
                 await capture(directory, "mac-rx-watchtower-\(suffix)")
-                await captureSettings(directory, "mac-rx-settings-\(suffix)", height: 1120)
+                // RX Settings is an overlay in the main window. Dismiss it before the next
+                // appearance, otherwise it obscures the dark Home and item captures.
+                model.showSettings = true
+                await capture(directory, "mac-rx-settings-\(suffix)")
+                model.showSettings = false
+            }
+            NSApp.terminate(nil)
+            return
+        }
+
+        // `-OnePassSnapshotOnly rxpages` (with `-OnePassRX YES`): the RX look's other pages on the Mac,
+        // light then dark.
+        if UserDefaults.standard.string(forKey: "OnePassSnapshotOnly") == "rxpages" {
+            for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                NSApp.appearance = NSAppearance(named: appearance)
+                model.selectedItem = nil
+                for (name, page) in [("duplicates", BrowsePage.duplicates), ("crypto", .crypto), ("developer", .developer), ("profile", .profile)] {
+                    model.page = page
+                    try? await Task.sleep(for: .seconds(1))
+                    await capture(directory, "mac-rx-\(name)-\(suffix)")
+                }
+                model.showItems(.passkeys)
+                await capture(directory, "mac-rx-passkeys-\(suffix)")
+                model.showItems(.all)
+                await capture(directory, "mac-rx-list-\(suffix)")
+                model.showNewItemPicker = true
+                try? await Task.sleep(for: .milliseconds(1500))
+                if let sheet = mainWindow?.attachedSheet { render(sheet, directory, "mac-rx-newitem-\(suffix)") }
+                model.showNewItemPicker = false
+                try? await Task.sleep(for: .milliseconds(600))
             }
             NSApp.terminate(nil)
             return
@@ -231,12 +271,12 @@ enum Snapshot {
         try? await Task.sleep(for: .milliseconds(300))
     }
 
-    /// Menu items bound to ⌘F and ⌘⌫, to check that each has one owner.
+    /// Menu items bound to ⌘F, ⌘N, ⌘C, ⌘L and ⌘⌫, to check that each has one owner.
     private static func logMenus() {
         func walk(_ menu: NSMenu, _ path: String) {
             for item in menu.items {
                 let key = item.keyEquivalent
-                if item.keyEquivalentModifierMask.contains(.command), key == "f" || key == "\u{8}" || key == "l" || key == "n" {
+                if item.keyEquivalentModifierMask.contains(.command), key == "f" || key == "\u{8}" || key == "l" || key == "n" || key == "c" {
                     DemoTrace.log("menu: %@ > %@ [cmd-%@]", path, item.title, key == "\u{8}" ? "delete" : key)
                 }
                 if let sub = item.submenu { walk(sub, path + " > " + item.title) }

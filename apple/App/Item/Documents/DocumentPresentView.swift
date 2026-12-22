@@ -24,6 +24,8 @@ struct DocumentPresentView: View {
 
     @State private var item: FfiItem?
     @State private var failed = false
+    /// Second lines on the white page (5.7:1).
+    private static let quiet = Color.black.opacity(0.6)
     /// Images read so far, by attachment id; `nil` value: not on this device (yet).
     @State private var images: [String: PlatformImage?] = [:]
     #if os(iOS)
@@ -36,9 +38,9 @@ struct DocumentPresentView: View {
             if let item {
                 ScrollView {
                     page(item)
-                        .padding(.horizontal, 24)
-                        .padding(.top, 56)
-                        .padding(.bottom, 32)
+                        .padding(.horizontal, Theme.Space.xl)
+                        .padding(.top, Theme.Space.l + Theme.RX.Metrics.minTapTarget)
+                        .padding(.bottom, Theme.Space.xxl)
                         .frame(maxWidth: 640)
                         .frame(maxWidth: .infinity)
                 }
@@ -56,10 +58,10 @@ struct DocumentPresentView: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.black)
                     .frame(width: 44, height: 44)
-                    .background(.black.opacity(0.06), in: Circle())
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .padding(16)
+            .padding(Theme.Space.s)
             .keyboardShortcut(.cancelAction)
             .accessibilityLabel(Text("common.close"))
             .accessibilityIdentifier("documents.present.close")
@@ -72,20 +74,14 @@ struct DocumentPresentView: View {
     }
 
     @ViewBuilder private func page(_ item: FfiItem) -> some View {
-        VStack(alignment: .leading, spacing: 24) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(CoreLabels.typeName(item.itemType).uppercased())
-                    .font(.footnote.weight(.bold))
-                    .tracking(1.2)
-                    .foregroundStyle(.black.opacity(0.55))
-                Text(item.title)
-                    .font(.largeTitle.weight(.bold))
-                    .foregroundStyle(.black)
-            }
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            Text(item.title)
+                .font(.largeTitle.weight(.bold))
+                .foregroundStyle(.black)
             ForEach(DocumentPresentation.images(of: item), id: \.id) { attachment in
                 scan(attachment)
             }
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: Theme.Space.lx) {
                 ForEach(Array(DocumentPresentation.fields(of: item).enumerated()), id: \.offset) { _, field in
                     fieldRow(field, type: item.itemType)
                 }
@@ -99,19 +95,19 @@ struct DocumentPresentView: View {
             image.swiftUI
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
                 .overlay {
                     if captured {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.gray.opacity(0.9))
+                        RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).fill(.gray)
                     }
                 }
                 .accessibilityLabel(Text(attachment.name))
         case .some(.none):
             Label("item.fileHasntReachedDevice", systemImage: "icloud.slash")
                 .font(.callout)
-                .foregroundStyle(.black.opacity(0.55))
+                .foregroundStyle(Self.quiet)
         case .none:
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                 .fill(.black.opacity(0.05))
                 .aspectRatio(1.42, contentMode: .fit)
                 .overlay { ProgressView().tint(.black) }
@@ -119,11 +115,10 @@ struct DocumentPresentView: View {
     }
 
     @ViewBuilder private func fieldRow(_ field: FfiField, type: FfiItemType) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(field.displayLabel(itemType: type).uppercased())
-                .font(.caption.weight(.semibold))
-                .tracking(0.8)
-                .foregroundStyle(.black.opacity(0.5))
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Text(field.displayLabel(itemType: type))
+                .font(.subheadline)
+                .foregroundStyle(Self.quiet)
             switch field.value {
             case .barcode(let value, let format):
                 if let image = BarcodeRenderer.image(value, format: format), !captured {
@@ -235,10 +230,10 @@ struct TripDocumentBanner: View {
         Label {
             Text(Self.message(warning.level, deadlineType: warning.deadline.itemType, date: date))
         } icon: {
-            Image(systemName: "airplane.circle.fill")
+            Image(systemName: "airplane")
         }
         .font(.callout)
-        .foregroundStyle(warning.level == .underSixMonths ? Color.orange : Color.red)
+        .foregroundStyle(warning.level == .underSixMonths ? Theme.RX.Palette.warning.color : Theme.RX.Palette.negative.color)
         .padding(.horizontal, Theme.Space.l)
         .accessibilityIdentifier("documents.tripWarning")
     }

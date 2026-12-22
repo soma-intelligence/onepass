@@ -1,19 +1,33 @@
-#if os(iOS)
 import SwiftUI
 
-/// Motion shared by the iPhone app and the AutoFill sheet. One house style: critically damped
-/// springs (no overshoot, interruptible, they retarget from the current value), short. With Reduce
-/// Motion on, movement gives way to a short fade; feedback stays.
+/// The motion of docs/design-rules.md 6.2, one name per use: springs without bounce, interruptible.
+/// With Reduce Motion on, movement gives way to a short fade; feedback stays.
 public enum Motion {
-    /// A fold opening or closing, content swapping in a sheet: about 0.3 s, no bounce.
-    public static func fold(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.3, bounce: 0)
+    /// Seconds of the spring of a control, of a layout change, and of the Reduce Motion fade.
+    public static let controlDuration: Double = 0.3
+    public static let layoutDuration: Double = 0.4
+    public static let fadeDuration: Double = 0.2
+    /// The scale of a pressed control.
+    public static let pressScale: CGFloat = 0.97
+
+    /// A control that changes state: a press, a fold, a value that moves.
+    public static func control(reduceMotion: Bool) -> Animation {
+        reduceMotion ? fade : .spring(duration: controlDuration, bounce: 0)
     }
 
-    /// Rows appearing or leaving a list after a data change (favorite, trash, new item).
-    public static func list(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0)
+    /// A layout that changes: rows that come or leave, content that swaps.
+    public static func layout(reduceMotion: Bool) -> Animation {
+        reduceMotion ? fade : .spring(duration: layoutDuration, bounce: 0)
     }
+
+    /// Reduce Motion, and what only fades.
+    public static let fade = Animation.easeOut(duration: fadeDuration)
+
+    /// The other name of `control`, for the callers that use it.
+    public static func fold(reduceMotion: Bool) -> Animation { control(reduceMotion: reduceMotion) }
+
+    /// The other name of `layout`, for the callers that use it.
+    public static func list(reduceMotion: Bool) -> Animation { layout(reduceMotion: reduceMotion) }
 
     /// Content revealed by a fold: fades in while settling down a few points from under its
     /// header, and simply fades out (the exit is the system answering, it stays quick).
@@ -27,12 +41,13 @@ public enum Motion {
     public static let copiedHold: Duration = .milliseconds(1400)
 }
 
+#if os(iOS)
 /// Any card or tile that acts as a button: shrinks to 97% the moment the finger lands, springs back
 /// on release. With Reduce Motion the card dims instead of moving.
 public struct PressableButtonStyle: ButtonStyle {
     private let scale: CGFloat
 
-    public init(scale: CGFloat = 0.97) {
+    public init(scale: CGFloat = Motion.pressScale) {
         self.scale = scale
     }
 
@@ -60,30 +75,15 @@ public struct RowHighlightButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(Color.primary.opacity(configuration.isPressed ? 0.08 : 0))
-            .animation(configuration.isPressed ? nil : .easeOut(duration: 0.2), value: configuration.isPressed)
+            .animation(configuration.isPressed ? nil : Motion.fade, value: configuration.isPressed)
             .contentShape(.rect)
-    }
-}
-
-/// Reports a button's pressed state to its owner: a card whose tap target is an overlay link still
-/// shrinks as one piece.
-public struct PressReportingButtonStyle: ButtonStyle {
-    @Binding private var isPressed: Bool
-
-    public init(isPressed: Binding<Bool>) {
-        _isPressed = isPressed
-    }
-
-    public func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .onChange(of: configuration.isPressed, initial: false) { _, pressed in isPressed = pressed }
     }
 }
 
 extension View {
     /// The pressed look of `PressableButtonStyle`, for a view that receives its pressed state from
-    /// elsewhere (`PressReportingButtonStyle`).
-    public func pressedAppearance(_ pressed: Bool, scale: CGFloat = 0.97) -> some View {
+    /// elsewhere.
+    public func pressedAppearance(_ pressed: Bool, scale: CGFloat = Motion.pressScale) -> some View {
         modifier(PressedAppearance(pressed: pressed, scale: scale))
     }
 }
@@ -97,8 +97,8 @@ private struct PressedAppearance: ViewModifier {
         content
             .scaleEffect(pressed && !reduceMotion ? scale : 1)
             .opacity(pressed && reduceMotion ? 0.7 : 1)
-            // Down is quick (the finger is waiting for an answer), the release settles a little longer.
-            .animation(.spring(duration: pressed ? 0.12 : 0.25, bounce: 0), value: pressed)
+            // Retargets on release, so a quick tap never waits for the end of the way down.
+            .animation(Motion.control(reduceMotion: reduceMotion), value: pressed)
     }
 }
 #endif

@@ -19,6 +19,8 @@ struct ConcealedValueView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
             }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(revealed ? Text(value) : Text("concealedValueView.hidden"))

@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-/// Complication and Smart Stack card: the Cleon glyph and name, no vault data. Tapping it
+/// Complication and Smart Stack card: the Cléon glyph and name, no vault data. Tapping it
 /// opens the app.
 @main
 struct OnePassWatchWidgets: WidgetBundle {
@@ -49,7 +49,7 @@ struct LauncherView: View {
                 .widgetLabel("onePassWatchWidgets.onepass")
                 .accessibilityLabel("onePassWatchWidgets.onepass")
         case .accessoryRectangular:
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Image(systemName: "lock.shield")
                     .font(.title2)
                     .accessibilityHidden(true)

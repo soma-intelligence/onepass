@@ -38,19 +38,18 @@ struct SecretRotationSection: View {
                 card { ruled(rotation) }
             } else if loadFailed {
                 card {
-                    Label("rotation.loadFailed", systemImage: "exclamationmark.triangle")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    Text("rotation.loadFailed")
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                         .editorRowPadding()
                     if editable {
                         CardDivider()
-                        Button("rotation.retry") { Task { await load() } }
+                        Button { Task { await load() } } label: { Text("rotation.retry").cardRowTarget() }
                             .buttonStyle(.borderless)
-                            .editorRowPadding()
                     }
                 }
             } else if loaded, item.itemType == .apiCredential, editable {
-                card { setUpRow }
+                // The row names the feature: no title above it.
+                EditorCard { setUpRow }.accessibilityIdentifier("item.rotation")
             }
         }
         .task(id: LoadKey(id: item.id, updatedAt: item.updatedAt)) { await load() }
@@ -91,13 +90,7 @@ struct SecretRotationSection: View {
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text("rotation.header")
-                .textCase(.uppercase)
-                .font(.caption.weight(.bold))
-                .tracking(0.6)
-                .foregroundStyle(.secondary)
-                .padding(.leading, Theme.Space.l)
-                .accessibilityAddTraits(.isHeader)
+            CardTitle("rotation.header")
             EditorCard { content() }
         }
         .accessibilityIdentifier("item.rotation")
@@ -108,57 +101,48 @@ struct SecretRotationSection: View {
             editing = true
         } label: {
             HStack(spacing: Theme.Space.m) {
-                symbol("arrow.triangle.2.circlepath")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("rotation.setUp")
-                        .font(.subheadline.weight(.medium))
-                    Text("rotation.setUp.message")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 8)
+                Text("rotation.setUp")
+                Spacer(minLength: Theme.Space.s)
                 Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.secondary)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                    .accessibilityHidden(true)
             }
-            .contentShape(.rect)
+            .cardRowTarget()
         }
         .buttonStyle(.plain)
-        .editorRowPadding()
         .accessibilityIdentifier("rotation.setUp")
     }
 
     @ViewBuilder private func ruled(_ rotation: FfiRotationInfo) -> some View {
-        row(symbol: "arrow.triangle.2.circlepath", title: Text(SecretRotationText.provider(rotation.policy.provider)),
+        row(title: Text(SecretRotationText.provider(rotation.policy.provider)),
             value: Text(rotation.automatic ? "rotation.mode.automatic" : "rotation.mode.assisted"))
         CardDivider()
-        row(symbol: "clock", title: Text("rotation.last"),
+        row(title: Text("rotation.last"),
             value: rotation.lastRotated.flatMap(SecretRotationText.day).map(Text.init(verbatim:))
                 ?? Text("rotation.never"))
         if let next = rotation.nextDue, let text = SecretRotationText.day(next) {
             CardDivider()
-            row(symbol: "calendar", title: Text("rotation.next"), value: Text(verbatim: text),
-                tint: rotation.due ? .red : rotation.soon ? .orange : nil)
+            row(title: Text("rotation.next"), value: Text(verbatim: text), late: rotation.due)
         }
         if let expires = rotation.expiresOn, let text = SecretRotationText.day(expires) {
             CardDivider()
-            row(symbol: "calendar.badge.exclamationmark", title: Text("rotation.expires"), value: Text(verbatim: text))
+            row(title: Text("rotation.expires"), value: Text(verbatim: text))
         }
         if let code = rotation.status.failureCode {
             CardDivider()
-            notice(symbol: "exclamationmark.triangle.fill", tint: .red,
+            notice(symbol: "exclamationmark.triangle.fill", tint: Theme.RX.Palette.negative.color,
                    text: SecretRotationText.failure(code))
                 .accessibilityIdentifier("rotation.failed")
         }
         if !rotation.missingParams.isEmpty {
             CardDivider()
-            notice(symbol: "exclamationmark.circle", tint: .orange,
+            notice(symbol: "exclamationmark.circle", tint: Theme.RX.Palette.warning.color,
                    text: String(localized: "rotation.missingParams \(rotation.missingParams.joined(separator: ", "))"))
         }
         if rotation.status == .manualRevoke {
             CardDivider()
-            notice(symbol: "hand.raised", tint: .orange, text: String(localized: "rotation.manualRevoke"))
+            notice(symbol: "hand.raised", tint: Theme.RX.Palette.warning.color, text: String(localized: "rotation.manualRevoke"))
         }
         if !rotation.history.isEmpty {
             CardDivider()
@@ -176,33 +160,39 @@ struct SecretRotationSection: View {
                 Button {
                     if rotation.automatic { confirmRotate = true } else { askValue = true }
                 } label: {
-                    if working {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Label("rotation.rotateNow", systemImage: "arrow.clockwise")
+                    Group {
+                        if working {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Text("rotation.rotateNow")
+                        }
                     }
+                    .editorTapTarget()
                 }
                 .disabled(working || !rotation.missingParams.isEmpty)
                 .accessibilityIdentifier("rotation.rotateNow")
-                Spacer(minLength: 8)
-                Button("rotation.editRule") { editing = true }
+                Spacer(minLength: Theme.Space.s)
+                Button { editing = true } label: { Text("rotation.editRule").editorTapTarget() }
                     .disabled(working)
                     .accessibilityIdentifier("rotation.editRule")
             }
             .buttonStyle(.borderless)
-            .editorRowPadding()
+            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.xxs)
         }
     }
 
-    private func row(symbol name: String, title: Text, value: Text, tint: Color? = nil) -> some View {
+    private func row(title: Text, value: Text, late: Bool = false) -> some View {
         HStack(spacing: Theme.Space.m) {
-            symbol(name)
-            title.font(.subheadline)
-            Spacer(minLength: 8)
-            value
-                .font(.subheadline)
-                .foregroundStyle(tint ?? .secondary)
-                .multilineTextAlignment(.trailing)
+            title
+            Spacer(minLength: Theme.Space.s)
+            HStack(spacing: Theme.Space.xs) {
+                // Red alone would not say it to everyone.
+                if late { Image(systemName: "exclamationmark.triangle.fill") }
+                value.multilineTextAlignment(.trailing)
+            }
+            .foregroundStyle(late ? Theme.RX.Palette.negative.color : Theme.RX.Palette.textSecondary.color)
         }
         .editorRowPadding()
         .accessibilityElement(children: .combine)
@@ -215,7 +205,6 @@ struct SecretRotationSection: View {
                 .frame(width: 20)
                 .accessibilityHidden(true)
             Text(verbatim: text)
-                .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -223,56 +212,47 @@ struct SecretRotationSection: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func symbol(_ name: String) -> some View {
-        Image(systemName: name)
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(.secondary)
-            .frame(width: 20)
-            .accessibilityHidden(true)
-    }
-
     private func historyToggle(_ count: Int) -> some View {
         Button {
             withAnimation(FoldMotion.animation(reduceMotion: reduceMotion)) { showHistory.toggle() }
         } label: {
             HStack(spacing: Theme.Space.m) {
-                symbol("clock.arrow.circlepath")
-                Text("rotation.history \(count)").font(.subheadline)
-                Spacer(minLength: 8)
+                Text("rotation.history \(count)")
+                Spacer(minLength: Theme.Space.s)
                 Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.secondary)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                    .accessibilityHidden(true)
                     .rotationEffect(.degrees(showHistory ? 90 : 0))
             }
-            .contentShape(.rect)
+            .cardRowTarget()
         }
         .buttonStyle(.plain)
-        .editorRowPadding()
         .accessibilityIdentifier("rotation.history")
         .accessibilityValue(showHistory ? Text("item.expanded") : Text("item.collapsed"))
     }
 
     private func historyRow(_ previous: FfiRotationPrevious, console: String?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-            symbol(previous.revocation == .revoked ? "checkmark.circle" : "key")
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(verbatim: SecretRotationText.replaced(previous))
-                    .font(.subheadline)
                 Text(verbatim: SecretRotationText.revocation(previous))
-                    .font(.caption)
-                    .foregroundStyle(previous.revocation == .manual ? .orange : .secondary)
+                    .font(.footnote)
+                    .foregroundStyle(previous.revocation == .manual
+                        ? Theme.RX.Palette.warning.color : Theme.RX.Palette.textSecondary.color)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: Theme.Space.s)
             if editable, previous.revocation == .manual {
-                VStack(alignment: .trailing, spacing: 4) {
+                VStack(alignment: .trailing, spacing: 0) {
                     if let console, let url = URL(string: console) {
-                        Button("rotation.openConsole") { openURL(url) }
+                        Button { openURL(url) } label: { Text("rotation.openConsole").editorTapTarget() }
                     }
-                    Button("rotation.revoked.button") { confirmRevoked = previous }
+                    Button { confirmRevoked = previous } label: { Text("rotation.revoked.button").editorTapTarget() }
                         .accessibilityIdentifier("rotation.revoked.\(previous.index)")
                 }
                 .buttonStyle(.borderless)
-                .font(.caption)
+                .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+                .font(.callout)
             }
         }
         .editorRowPadding()
@@ -405,6 +385,7 @@ struct SecretRotationPolicySheet: View {
                             Text(SecretRotationText.provider(p.provider)).tag(p.provider)
                         }
                     }
+                    .accessibilityLabel(Text("rotation.provider"))
                     .accessibilityIdentifier("rotation.provider")
                 } footer: {
                     Text(verbatim: SecretRotationText.providerHelp(provider))
@@ -418,6 +399,8 @@ struct SecretRotationPolicySheet: View {
                                     .tag(s.id)
                             }
                         }
+                        .accessibilityLabel(Text("rotation.admin"))
+                        .accessibilityIdentifier("rotation.admin")
                     } footer: {
                         Text("rotation.admin.help")
                     }
@@ -428,6 +411,7 @@ struct SecretRotationPolicySheet: View {
                             TextField(text: binding(name), prompt: Text(verbatim: name)) {
                                 Text(verbatim: SecretRotationText.param(name))
                             }
+                            .accessibilityLabel(Text(verbatim: SecretRotationText.param(name)))
                             .autocorrectionDisabled()
                             #if os(iOS)
                             .textInputAutocapitalization(.never)
@@ -441,6 +425,8 @@ struct SecretRotationPolicySheet: View {
                             Text(verbatim: f.displayLabel(itemType: item.itemType)).tag(f.id)
                         }
                     }
+                    .accessibilityLabel(Text("rotation.field"))
+                    .accessibilityIdentifier("rotation.field")
                     Picker("rotation.interval", selection: $interval) {
                         ForEach(Self.intervals, id: \.self) { days in
                             if days == 0 {
@@ -450,19 +436,26 @@ struct SecretRotationPolicySheet: View {
                             }
                         }
                     }
+                    .accessibilityLabel(Text("rotation.interval"))
+                    .accessibilityIdentifier("rotation.interval")
                     Stepper(value: $warn, in: 1...90) {
                         LabeledContent("rotation.warn") { Text("rotation.days \(warn)") }
                     }
+                    .accessibilityLabel(Text("rotation.warn"))
+                    .accessibilityValue(Text("rotation.days \(warn)"))
                     Stepper(value: $grace, in: 0...30) {
                         LabeledContent("rotation.grace") {
                             grace == 0 ? Text("rotation.grace.none") : Text("rotation.days \(grace)")
                         }
                     }
+                    .accessibilityLabel(Text("rotation.grace"))
+                    .accessibilityValue(grace == 0 ? Text("rotation.grace.none") : Text("rotation.days \(grace)"))
                 } footer: {
                     Text("rotation.grace.help")
                 }
                 Section {
                     TextField("rotation.keyID", text: $keyID, prompt: Text("rotation.keyID.prompt"))
+                        .accessibilityLabel(Text("rotation.keyID"))
                         .autocorrectionDisabled()
                 } footer: {
                     Text("rotation.keyID.help")
@@ -481,13 +474,14 @@ struct SecretRotationPolicySheet: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { dismiss() }
+                    Button("Annuler") { dismiss() }.tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving {
                         ProgressView().controlSize(.small)
                     } else {
                         Button("Enregistrer") { Task { await commit() } }
+                            .sheetConfirmStyle()
                             .disabled(!canSave)
                             .accessibilityIdentifier("rotation.save")
                     }
@@ -506,7 +500,9 @@ struct SecretRotationPolicySheet: View {
                 Text("rotation.remove.message")
             }
         }
+        #if os(macOS)
         .frame(minWidth: 440, minHeight: 520)
+        #endif
         .onAppear(perform: fill)
         .onChange(of: provider) { _, new in
             if current == nil, let def = providers.first(where: { $0.provider == new })?.defaultField,
@@ -586,6 +582,7 @@ struct SecretRotationValueSheet: View {
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
                         #endif
+                        .accessibilityLabel(Text("rotation.newValue"))
                         .accessibilityIdentifier("rotation.newValue")
                 } footer: {
                     Text("rotation.newValue.help")
@@ -598,7 +595,7 @@ struct SecretRotationValueSheet: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { dismiss() }
+                    Button("Annuler") { dismiss() }.tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if working {
@@ -612,13 +609,16 @@ struct SecretRotationValueSheet: View {
                                 if ok { value = ""; dismiss() }
                             }
                         }
+                        .sheetConfirmStyle()
                         .disabled(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("rotation.replace")
                     }
                 }
             }
         }
+        #if os(macOS)
         .frame(minWidth: 420, minHeight: 360)
+        #endif
         .onAppear { focused = true }
         // The pasted key never outlives the sheet.
         .onDisappear { value = "" }

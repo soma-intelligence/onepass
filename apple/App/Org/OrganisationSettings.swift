@@ -44,8 +44,6 @@ private struct OrgEntryPage: View {
                     }
                     .accessibilityIdentifier("org.entry.create")
                 }
-            } footer: {
-                Text("org.entry.footer")
             }
         }
     }
@@ -114,8 +112,7 @@ private struct OrgPage: View {
                     unfinished
                 case .refused(let refusal):
                     Section {
-                        Label(refusal.message, systemImage: "exclamationmark.octagon")
-                            .foregroundStyle(.red)
+                        StateNote(Text(refusal.message))
                             .accessibilityIdentifier("org.refused")
                     }
                 case .ready:
@@ -129,7 +126,7 @@ private struct OrgPage: View {
         .sheet(item: $confirmation) { OrgConfirmSheet(confirmation: $0) }
         .sheet(item: $request) { OrgJoinRequestSheet(org: org, request: $0) }
         .sheet(isPresented: $sendingJoin, onDismiss: { settingsTick += 1 }) {
-            PasswordPromptSheet(title: "org.join.send", footer: "settings.confirmWithMasterPassword") { password in
+            PasswordPromptSheet(title: "org.join.send", footer: "pairing.confirmWithMasterPassword") { password in
                 let posted: Bool
                 do {
                     posted = try await model.sendJoinRequest(slot: model.accounts.activeSlot, password: password)
@@ -180,8 +177,7 @@ private struct OrgPage: View {
     /// R36: a spent or refused member token. Only a new link helps: no retry here.
     private var tokenRefused: some View {
         Section {
-            Label("org.join.tokenRefused", systemImage: "link.badge.plus")
-                .foregroundStyle(.orange)
+            StateNote(Text("org.join.tokenRefused"))
                 .accessibilityIdentifier("org.join.tokenRefused")
             NavigationLink {
                 SettingsPage.accounts.content
@@ -197,7 +193,7 @@ private struct OrgPage: View {
     @ViewBuilder private var joinStatus: some View {
         if let state = org.state {
             Section {
-                Text(state.name).font(.title3.weight(.semibold))
+                Text(state.name).font(.headline)
             }
         }
         if !settings.orgJoinPosted, settings.orgJoinNonce != nil, org.state != nil {
@@ -215,19 +211,13 @@ private struct OrgPage: View {
             OrgSsoMemberSection(org: org, joining: true)
             Section {
                 if let code = settings.orgJoinCode {
+                    Text("org.join.readCode")
                     OrgCodeWords(words: code)
-                        .font(.largeTitle)
                         .accessibilityIdentifier("org.join.code")
                 }
-            } header: {
-                Text("org.join.readCode")
-            }
-            Section {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text("org.join.waiting")
-                }
-                .accessibilityIdentifier("org.join.waiting")
+                Text("org.join.waiting")
+                    .foregroundStyle(.secondaryInk)
+                    .accessibilityIdentifier("org.join.waiting")
             } footer: {
                 if let error = org.refreshError { Text(error.message) }
             }
@@ -309,12 +299,11 @@ private struct OrgPage: View {
     @ViewBuilder private func header(_ state: FfiOrgState) -> some View {
         Section {
             Text(state.name)
-                .font(.title3.weight(.semibold))
+                .font(.headline)
                 .accessibilityIdentifier("org.name")
             OrgFingerprintView(words: state.fingerprintWords, source: state.source, domain: settings.orgDomain)
             if org.needsVerification {
                 Text("org.tofu.warning")
-                    .font(.footnote)
                     .accessibilityIdentifier("org.tofu.warning")
                 Button {
                     Task { await markVerified() }
@@ -326,7 +315,7 @@ private struct OrgPage: View {
             }
         } footer: {
             if let actionError {
-                Text(actionError).foregroundStyle(.red)
+                StateNote(Text(actionError))
             } else if let error = org.refreshError {
                 Text(error.message)
             }
@@ -363,21 +352,15 @@ private struct OrgPage: View {
                 Button {
                     request = item
                 } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(item.displayName).font(.body.weight(.medium)).foregroundStyle(.primary)
-                        Text(item.codeWords.joined(separator: " "))
-                            .font(.callout.monospaced())
-                            .foregroundStyle(.primary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.displayName).foregroundStyle(.primary)
                         OrgRequestOrigin(request: item)
                     }
-                    .padding(.vertical, 2)
                 }
                 .accessibilityIdentifier("org.request.\(item.accountId)")
             }
         } header: {
             Text("org.joinRequests")
-        } footer: {
-            Text("org.request.code")
         }
     }
 
@@ -391,7 +374,7 @@ private struct OrgPage: View {
                         Text(verbatim: "_onepass.\(domain)").font(.callout.monospaced()).textSelection(.enabled)
                     }
                 }
-                LabeledContent("org.dns.type") { Text(verbatim: "TXT").font(.callout.monospaced()) }
+                LabeledContent("org.dns.type") { Text(verbatim: "TXT") }
                 LabeledContent("org.dns.value") {
                     Text(state.dnsValue).font(.callout.monospaced()).textSelection(.enabled)
                 }

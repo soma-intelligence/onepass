@@ -23,7 +23,6 @@ struct AccountMenu: View {
     /// to a minute on device. The hosted panel keeps the same rule: it runs the action once its
     /// own fade has ended.
     @State private var pending: AccountPanelAction?
-    @State private var creatingVault = false
 
     /// The button's height (the tap target), so a page can keep its room when it is pinned.
     static let height: CGFloat = 44
@@ -33,7 +32,7 @@ struct AccountMenu: View {
     var body: some View {
         Button(action: open) {
             AccountBadgeAvatar(
-                initials: model.initials, photo: model.profileImage, color: model.accountTint,
+                initials: model.initials, photo: model.profileImage, color: AccountPanel.tint(model),
                 badge: model.accountBadge, size: Self.avatar, circle: true)
             .frame(minWidth: Self.height, minHeight: Self.height)
             .contentShape(.rect)
@@ -55,9 +54,6 @@ struct AccountMenu: View {
             }
             .presentationCompactAdaptation(.popover)
             .onDisappear(perform: runPending)
-        }
-        .sheet(isPresented: $creatingVault) {
-            VaultEditorView(vault: nil) { creatingVault = false }
         }
         .onChange(of: isOpen) { _, open in
             model.accountPanelsOpen = max(0, model.accountPanelsOpen + (open ? 1 : -1))
@@ -95,8 +91,6 @@ struct AccountMenu: View {
             SettingsTiming.mark("account panel closed")
             model.showSettings = true
         case .profile: push(.profile)
-        case .newVault: creatingVault = true
-        case .importItems: model.showImport = true
         case .scanCode: model.showOtpScanner = true
         case .setUpDevice: model.showDeviceSetup = true
         case .lock: model.perform(.lock)
@@ -132,7 +126,7 @@ final class AccountPanelPresenter {
 
     func open(from anchor: CGRect, then: @escaping @MainActor (AccountPanelAction) -> Void) {
         request = Request(anchor: anchor, then: then)
-        withAnimation(reduceMotion ? .easeOut(duration: Self.closeDuration) : .spring(duration: 0.3, bounce: 0.18)) {
+        withAnimation(Motion.control(reduceMotion: reduceMotion)) {
             shown = true
         }
     }
@@ -248,102 +242,90 @@ struct AccountPanelHost: ViewModifier {
 
 /// What a row of the account panel does.
 enum AccountPanelAction {
-    case settings, newVault, importItems, scanCode, setUpDevice, lock
-    /// Profil (spec 2026-11-14-profile-account-security): the account row, or its own row with several
-    /// accounts.
+    case settings, scanCode, setUpDevice, lock
+    /// Profil: the account row, or its own row with several accounts.
     case profile
     /// The accounts section: switch, add, search all, lock all (multi-account spec 7).
     case account(AccountsPanelAction)
 }
 
 /// The account panel: a glass panel under the account button (iPhone, `AccountPanelHost`), the same
-/// panel in a popover under the sidebar's account row (Mac). The accounts on this device on top (with several, each switches on
-/// tap), then the actions, each with its colored tile as in the sidebar, and Verrouiller apart at
-/// the bottom. On the Mac each action shows its shortcut, and Configurer un appareil takes the
-/// place of Scanner un code (no camera scanner there).
+/// panel in a popover under the sidebar's account row (Mac). The accounts on this device on top (with
+/// several, each switches on tap), then the actions, and Verrouiller apart at the bottom. On the Mac
+/// each action shows its shortcut, and Configurer un appareil takes the place of Scanner un code (no
+/// camera scanner there). A new vault is in Éléments > Coffres (the sidebar on the Mac), the import
+/// in the "Nouvel élément" sheet and Réglages > Général (and the Mac's File menu).
 struct AccountPanel: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let perform: (AccountPanelAction) -> Void
 
     #if os(iOS)
-    /// iPhone: the cards keep clear of the glass popover's edge, their corners following its curve
-    /// (8 pt read as cards pressed against the panel's side).
-    static let inset: CGFloat = Theme.Space.m
-    static let cardRadius: CGFloat = Theme.RX.Radius.card
-    /// The glass panel's corner: the cards' radius plus their inset, so both curves are concentric.
-    static let panelRadius: CGFloat = cardRadius + inset
+    static let panelRadius: CGFloat = Theme.RX.Radius.sheet
     static let width: CGFloat = 296
     #else
-    static let inset: CGFloat = Theme.Space.s
-    static let cardRadius: CGFloat = Theme.Radius.card
     /// visionOS: the panel keeps the iPhone width (the Mac caps it at the sidebar column instead).
     static let width: CGFloat = 296
     #endif
+
+    /// The initials' disc: ink with one account, the account's own color when it tells several apart.
+    static func tint(_ model: AppModel) -> Color {
+        model.accounts.hasSeveralAccounts ? model.accountTint : RXInk.disc
+    }
 
     var body: some View {
         let _ = model.settingsRevision
         VStack(alignment: .leading, spacing: 0) {
             accounts
-                .padding(.horizontal, Theme.Space.l)
-                .padding(.top, Theme.Space.l)
-                .padding(.bottom, Theme.Space.m)
-            AccountPanelGroup {
+            Divider().padding(.horizontal, Theme.Space.l)
+            VStack(spacing: 0) {
                 if model.accounts.hasSeveralAccounts {
-                    AccountPanelRow(title: "Profil", symbol: "person.crop.circle.fill", color: AccountPanelTint.accounts) {
+                    AccountPanelRow(title: "Profil", symbol: "person.crop.circle") {
                         perform(.profile)
                     }
                     .accessibilityIdentifier("account.profile")
                 }
-                AccountPanelRow(title: "accounts.add", symbol: "person.badge.plus", color: AccountPanelTint.accounts) {
+                AccountPanelRow(title: "accounts.add", symbol: "person.badge.plus") {
                     perform(.account(.add))
                 }
                 .accessibilityIdentifier("accounts.add")
-                AccountPanelRow(title: "Réglages", symbol: "gearshape.fill", color: AccountPanelTint.settings,
+                AccountPanelRow(title: "Réglages", symbol: "gearshape",
                     shortcut: "⌘,") {
                     perform(.settings)
                 }
                 .accessibilityIdentifier("account.settings")
-                AccountPanelRow(title: "Nouveau coffre", symbol: "square.stack.3d.up.fill", color: Theme.accent) {
-                    perform(.newVault)
-                }
-                .accessibilityIdentifier("account.newVault")
-                AccountPanelRow(title: "Importer", symbol: "square.and.arrow.down.fill", color: AccountPanelTint.importItems,
-                    shortcut: "⇧⌘I") {
-                    perform(.importItems)
-                }
-                .accessibilityIdentifier("account.import")
                 #if os(macOS)
-                AccountPanelRow(title: "Configurer un appareil", symbol: "qrcode", color: AccountPanelTint.scan) {
+                AccountPanelRow(title: "Configurer un appareil", symbol: "qrcode") {
                     perform(.setUpDevice)
                 }
                 .accessibilityIdentifier("account.setUpDevice")
                 #elseif os(iOS)
                 // Shown whenever the device can scan: the scanner sheet explains a denied camera.
                 if SecretKeyScanner.isDeviceSupported {
-                    AccountPanelRow(title: "account.panel.scanCode", symbol: "qrcode.viewfinder", color: AccountPanelTint.scan) {
+                    AccountPanelRow(title: "account.panel.scanCode", symbol: "qrcode.viewfinder") {
                         perform(.scanCode)
                     }
                     .accessibilityIdentifier("account.scanOtp")
                 }
                 #endif
             }
-            AccountPanelGroup {
-                AccountPanelRow(title: "Verrouiller", symbol: "lock.fill", color: .red, role: .destructive,
+            .padding(.vertical, Theme.Space.xs)
+            Divider().padding(.horizontal, Theme.Space.l)
+            VStack(spacing: 0) {
+                AccountPanelRow(title: "Verrouiller", symbol: "lock",
                     shortcut: "⌘L") {
                     perform(.lock)
                 }
                 .accessibilityIdentifier("account.lock")
                 if model.accounts.unlockedProfiles.count > 1 {
-                    AccountPanelRow(title: "accounts.lockAll", symbol: "lock.fill", color: .red, role: .destructive) {
+                    AccountPanelRow(title: "accounts.lockAll", symbol: "lock") {
                         perform(.account(.lockAll))
                     }
                     .accessibilityIdentifier("accounts.lockAll")
                 }
             }
-            .padding(.top, Theme.Space.s)
+            .padding(.vertical, Theme.Space.xs)
         }
-        .padding(.horizontal, AccountPanel.inset)
-        .padding(.bottom, AccountPanel.inset)
         #if os(macOS)
         // Never wider than the sidebar column (the panel was cut at its edge when it is narrow).
         .frame(maxWidth: 272)
@@ -352,20 +334,18 @@ struct AccountPanel: View {
         #endif
     }
 
-    /// The accounts of this device. One: the signed in account, its kind of device. Several: each
+    /// The accounts of this device. One: the signed in account. Several: each
     /// with its color and kind, switching on tap, and the search over all of them when chosen.
     @ViewBuilder private var accounts: some View {
         if model.accounts.hasSeveralAccounts {
             AccountsPanelSection(showsAdd: false, showsLockAll: false) { perform(.account($0)) }
-                .background(Theme.card.opacity(0.6), in: .rect(cornerRadius: AccountPanel.cardRadius, style: .continuous))
-                // Cancels the accounts block's side padding: the card runs to the groups' edges.
-                .padding(.horizontal, -Theme.Space.l)
+                .padding(.vertical, Theme.Space.xs)
         } else {
             currentAccount
         }
     }
 
-    /// The account and its kind of device: opens the Profil.
+    /// The account: opens the Profil. Only a shared device is said.
     private var currentAccount: some View {
         Button { perform(.profile) } label: {
             currentAccountLabel
@@ -377,16 +357,17 @@ struct AccountPanel: View {
     private var currentAccountLabel: some View {
         HStack(spacing: Theme.Space.m) {
             AccountBadgeAvatar(
-                initials: model.initials, photo: model.profileImage, color: model.accountTint,
+                initials: model.initials, photo: model.profileImage, color: Self.tint(model),
                 badge: model.accountBadge, size: AccountPanelRow.avatarSize)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(name)
                     .font(.headline)
-                    .lineLimit(1)
-                Text(device)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                if model.settings.deviceMode == .shared {
+                    Text("Appareil partagé")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondaryInk)
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
@@ -394,6 +375,7 @@ struct AccountPanel: View {
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
         }
+        .padding(Theme.Space.l)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
@@ -401,42 +383,9 @@ struct AccountPanel: View {
     private var name: String {
         model.settings.displayName.isEmpty ? String(localized: "app.myAccount") : model.settings.displayName
     }
-
-    private var device: String {
-        model.settings.deviceMode == .shared
-            ? String(localized: "Appareil partagé") : String(localized: "Appareil personnel")
-    }
 }
 
-/// Tiles of the account panel that are not the accent or red.
-enum AccountPanelTint {
-    static let settings = Color(red: 0.54, green: 0.55, blue: 0.58)
-    static let importItems = Color(red: 0.13, green: 0.63, blue: 0.42)
-    static let scan = Color(red: 0.0, green: 0.48, blue: 1.0)
-    static let accounts = Color(red: 0.35, green: 0.34, blue: 0.84)
-}
-
-/// Rows of the panel on one rounded card, a hairline between them, over the popover's glass.
-private struct AccountPanelGroup<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Group(subviews: content) { rows in
-                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                    if index > 0 {
-                        // Starts at the row title: padding, the tile, spacing.
-                        Divider().padding(.leading, Theme.Space.m + AccountPanelRow.tileSize + Theme.Space.m)
-                    }
-                    row
-                }
-            }
-        }
-        .background(Theme.card.opacity(0.6), in: .rect(cornerRadius: AccountPanel.cardRadius, style: .continuous))
-    }
-}
-
-/// One action of the panel: its tile, its short name, and on the Mac its shortcut on the right.
+/// One action of the panel: its symbol, its short name, and on the Mac its shortcut on the right.
 struct AccountPanelRow: View {
     #if os(macOS)
     // Mac rows are a menu's: shorter, smaller tiles, as the sidebar's density.
@@ -450,28 +399,27 @@ struct AccountPanelRow: View {
     #endif
     let title: LocalizedStringKey
     let symbol: String
-    let color: Color
-    var role: ButtonRole?
     /// The menu bar shortcut, shown on the Mac only.
     var shortcut: String?
     let action: () -> Void
 
     var body: some View {
-        Button(role: role, action: action) {
+        Button(action: action) {
             HStack(spacing: Theme.Space.m) {
-                SymbolTile(symbol: symbol, color: color, size: Self.tileSize)
+                SymbolTile(symbol: symbol, color: RXInk.disc, size: Self.tileSize)
                 Text(title)
                     .font(.body)
-                    .foregroundStyle(role == .destructive ? Color.red : Color.primary)
+                    .foregroundStyle(.primary)
                 Spacer(minLength: 0)
                 #if os(macOS)
                 if let shortcut {
                     Text(verbatim: shortcut)
                         .font(.callout)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondaryInk)
                 }
                 #endif
             }
+            // With the highlight's own inset, the text starts on the account's edge.
             .padding(.horizontal, Theme.Space.m)
             .frame(minHeight: Self.rowHeight)
             .contentShape(.rect)
@@ -493,7 +441,8 @@ private struct AccountPanelRowStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .background(Color.primary.opacity(configuration.isPressed ? 0.12 : hovering ? 0.07 : 0),
-                    in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+                    in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
+                .padding(.horizontal, Theme.Space.xs)
                 .onHover { hovering = $0 }
         }
     }
@@ -521,14 +470,16 @@ struct PhoneRootToolbar<Options: View>: ToolbarContent {
                 Menu {
                     options
                 } label: {
-                    Label("common.show", systemImage: "slider.horizontal.3")
+                    Label("common.show", systemImage: "ellipsis")
                 }
+                .tint(.primary)
                 .accessibilityIdentifier("root.options")
             }
         }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {
             Button("Nouvel élément", systemImage: "plus") { model.showNewItemPicker = true }
+                .tint(.primary)
                 .accessibilityIdentifier("items.new")
         }
     }

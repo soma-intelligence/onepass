@@ -40,6 +40,7 @@ struct LocationEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             TextField("item.label2", text: Binding(get: { location.label }, set: { t in update { $0.label = t } }))
+                .accessibilityLabel(Text("item.label2"))
                 .accessibilityIdentifier("editor.field.\(field.id)")
             addressField
             if addressFocused, !completer.results.isEmpty { suggestions }
@@ -47,9 +48,10 @@ struct LocationEditor: View {
                 Button {
                     Task { await useCurrentLocation() }
                 } label: {
-                    Label("item.useMyLocation", systemImage: "location.fill")
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(Theme.readableAccent)
+                    Text("item.useMyLocation")
+                        .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+                        .frame(minHeight: Theme.RX.Metrics.minTapTarget)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)
                 .disabled(status == .locating)
@@ -68,9 +70,8 @@ struct LocationEditor: View {
                 coordinate("Longitude", value: location.lon, range: -180...180) { v in update { $0.lon = v } }
                     .accessibilityIdentifier("editor.field.\(field.id).lon")
             }
-            .font(.callout)
             HStack {
-                Text("item.radiusM").foregroundStyle(.secondary)
+                Text("item.radiusM").foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 ParsedTextField(
                     title: String(localized: "app.radius"), prompt: "100", kind: .number,
                     value: Int64(location.radiusM),
@@ -79,7 +80,6 @@ struct LocationEditor: View {
                     commit: { v in update { $0.radiusM = UInt32(v ?? 0) } })
                     .multilineTextAlignment(.trailing)
             }
-            .font(.callout)
         }
         .onAppear { addressText = location.address ?? "" }
         .accessibilityElement(children: .contain)
@@ -90,8 +90,9 @@ struct LocationEditor: View {
 
     private var addressField: some View {
         HStack(spacing: Theme.Space.s) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass").foregroundStyle(Theme.RX.Palette.textSecondary.color).accessibilityHidden(true)
             TextField("item.address", text: $addressText, prompt: Text("item.searchForAddressOr"))
+                .accessibilityLabel(Text("item.address"))
                 .focused($addressFocused)
                 .onSubmit { Task { await geocodeTyped() } }
                 .accessibilityIdentifier("editor.location.address")
@@ -116,7 +117,7 @@ struct LocationEditor: View {
                     VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                         Text(completion.title).foregroundStyle(.primary)
                         if !completion.subtitle.isEmpty {
-                            Text(completion.subtitle).font(.caption).foregroundStyle(.secondary)
+                            Text(completion.subtitle).font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -128,9 +129,6 @@ struct LocationEditor: View {
                 if index < completer.results.count - 1 { Divider() }
             }
         }
-        .padding(.horizontal, Theme.Space.m)
-        .padding(.vertical, Theme.Space.xxs)
-        .background(.fill.tertiary, in: .rect(cornerRadius: Theme.Radius.control))
     }
 
     @ViewBuilder private var statusView: some View {
@@ -140,12 +138,12 @@ struct LocationEditor: View {
         case .locating:
             ProgressView().controlSize(.small)
         case .notFound:
-            Text("item.addressNotFound").font(.footnote).foregroundStyle(.secondary)
+            Text("item.addressNotFound").font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color)
         case .unavailable:
-            Text("app.locationNotFound").font(.footnote).foregroundStyle(.secondary)
+            Text("app.locationNotFound").font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color)
         case .denied:
             HStack(spacing: Theme.Space.s) {
-                Text("app.locationNotAllowed").font(.footnote).foregroundStyle(.secondary)
+                Text("app.locationNotAllowed").font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 Button("app.openSettings") { LocationAccess.openSettings() }
                     .font(.footnote)
                     .buttonStyle(.borderless)
@@ -287,7 +285,6 @@ struct LocationMap: View {
         // A new place re-centers the map (the initial position is read once).
         .id(point)
         .clipShape(.rect(cornerRadius: Theme.Radius.control))
-        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(.white.opacity(0.08)) }
         .accessibilityLabel(Text("item.mapOf \(title.isEmpty ? String(localized: "item.place2") : title)"))
     }
 }
@@ -319,11 +316,11 @@ struct PlaceBlock<Accessory: View>: View {
             HStack(alignment: .center, spacing: Theme.Space.m) {
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text(location.label.isEmpty ? String(localized: "item.place") : location.label)
-                        .font(.body.weight(.semibold))
                     if let address = location.address, !address.isEmpty {
-                        Text(address).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                        Text(address).font(.callout).foregroundStyle(Theme.RX.Palette.textSecondary.color).lineLimit(2)
                     } else if point.isPlaced {
-                        Text(LocationEditor.coordinates(location)).font(.callout.monospaced()).foregroundStyle(.secondary)
+                        Text(LocationEditor.coordinates(location)).font(.callout.monospacedDigit())
+                            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -335,7 +332,7 @@ struct PlaceBlock<Accessory: View>: View {
 }
 
 /// Apple Plans style search for a place: the search field, "Utiliser ma position" on top, then
-/// Apple's live suggestions (name and address, with a pin). Picking one hands back a place.
+/// Apple's live suggestions (name and address). Picking one hands back a place.
 ///
 /// Privacy: the typed text goes to Apple for the suggestions; "Utiliser ma position" keeps the
 /// coordinates on the device (no reverse geocoding).
@@ -347,12 +344,6 @@ struct LocationSearchSheet: View {
     @State private var status: LocationEditor.Status = .idle
     @FocusState private var focused: Bool
 
-    /// The round glyph of a result row.
-    static let glyphSize: CGFloat = 30
-    /// Where a result row's title starts (the glyph and the spacing): the hairlines and the settings
-    /// button start there too.
-    static let textInset: CGFloat = glyphSize + Theme.Space.m
-
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack {
@@ -363,10 +354,11 @@ struct LocationSearchSheet: View {
                     .accessibilityIdentifier("location.search.cancel")
             }
             HStack(spacing: Theme.Space.s) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                Image(systemName: "magnifyingglass").foregroundStyle(Theme.RX.Palette.textSecondary.color).accessibilityHidden(true)
                 TextField("common.search", text: $query, prompt: Text("item.searchForPlaceOr"))
                     .textFieldStyle(.plain)
                     .focused($focused)
+                    .accessibilityLabel(Text("common.search"))
                     .onSubmit { Task { await geocodeTyped() } }
                     .accessibilityIdentifier("location.search.field")
                 if status == .searching || status == .locating { ProgressView().controlSize(.small) }
@@ -381,21 +373,18 @@ struct LocationSearchSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     resultRow(
-                        icon: "location.fill", tint: .blue, title: String(localized: "item.useMyLocation"),
-                        subtitle: statusText, id: "location.search.current"
+                        title: String(localized: "item.useMyLocation"), subtitle: statusText, id: "location.search.current"
                     ) { Task { await useCurrentLocation() } }
                     if status == .denied {
                         Button("app.openSettings") { LocationAccess.openSettings() }
                             .buttonStyle(.borderless)
-                            .padding(.leading, LocationSearchSheet.textInset)
                             .padding(.bottom, Theme.Space.s)
                             .accessibilityIdentifier("location.search.openSettings")
                     }
                     ForEach(Array(completer.results.enumerated()), id: \.offset) { index, completion in
-                        Divider().padding(.leading, LocationSearchSheet.textInset)
+                        Divider()
                         resultRow(
-                            icon: "mappin", tint: .red, title: completion.title, subtitle: completion.subtitle,
-                            id: "location.search.result.\(index)"
+                            title: completion.title, subtitle: completion.subtitle, id: "location.search.result.\(index)"
                         ) { Task { await choose(completion) } }
                     }
                 }
@@ -418,24 +407,16 @@ struct LocationSearchSheet: View {
     }
 
     private func resultRow(
-        icon: String, tint: Color, title: String, subtitle: String, id: String, action: @escaping () -> Void
+        title: String, subtitle: String, id: String, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: Theme.Space.m) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: Self.glyphSize, height: Self.glyphSize)
-                    .background(tint, in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                    Text(title).foregroundStyle(.primary).lineLimit(1)
-                    if !subtitle.isEmpty {
-                        Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(title).foregroundStyle(.primary).lineLimit(1)
+                if !subtitle.isEmpty {
+                    Text(subtitle).font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color).lineLimit(1)
                 }
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, Theme.Space.s)
             .contentShape(.rect)
         }

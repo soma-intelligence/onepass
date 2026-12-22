@@ -8,80 +8,45 @@ struct PairingModeStep: View {
     @Bindable var model: OnboardingModel
 
     var body: some View {
-        StepTitle(
-            title: "Comment vas-tu utiliser cet appareil ?",
-            subtitle: "Ton autre appareil le valide : tu compares un code sur les deux écrans. Rien ne passe par un serveur.")
-        VStack(spacing: 10) {
+        StepTitle(title: "Mode de l'appareil", subtitle: nil)
+        VStack(spacing: Theme.Space.s) {
+            option(.personal, "Personnel", "Il est à toi : tout ton coffre, déverrouillage par \(model.biometryName).")
+            option(.shared, "Partagé", "Famille ou bureau : ton coffre, sans \(model.biometryName), coffres visibles au choix.")
             option(
-                .personal, "Personnel", "Il est à toi : tout ton coffre, déverrouillage par \(model.biometryName).",
-                symbol: "person")
-            option(
-                .shared, "Partagé", "Famille ou bureau : ton coffre, sans \(model.biometryName), coffres visibles au choix.",
-                symbol: "person.2")
-            option(
-                .public, "Public", "L'appareil de quelqu'un d'autre : quelques éléments prêtés, en lecture seule, rien n'y reste.",
-                symbol: "person.badge.clock")
+                .public, "Public",
+                "L'appareil de quelqu'un d'autre : quelques éléments prêtés, en lecture seule, rien n'y reste.")
         }
         // A guest session starts from the guest's QR code, scanned by the phone that lends the items.
         if model.pairDeviceMode != .public {
-            Text("pairing.howDoWantTo")
-                .font(.system(size: 15, weight: .semibold))
-                .padding(.top, 8)
-            VStack(spacing: 10) {
+            Text("pairing.method.title")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, Theme.Space.s)
+            VStack(spacing: Theme.Space.s) {
                 if OnboardingModel.PairMethod.scanAvailable {
-                    method(
-                        .scan, "Scanner un QR code",
-                        "pairing.method.scan.detail",
-                        symbol: "qrcode.viewfinder")
+                    method(.scan, "Scanner un QR code", "pairing.method.scan.detail")
                 }
-                method(
-                    .type, "Saisir un code",
-                    "pairing.method.type.detail",
-                    symbol: "keyboard")
-                method(
-                    .showCode, "Afficher un QR code",
-                    "Cet appareil affiche un QR code, que ton iPhone ou ton iPad scanne (Réglages > Appareils).",
-                    symbol: "qrcode")
+                method(.type, "Saisir un code", "pairing.method.type.detail")
+                method(.showCode, "Afficher un QR code", "pairing.method.show.detail")
             }
         }
     }
 
-    private func method(
-        _ method: OnboardingModel.PairMethod, _ title: LocalizedStringResource, _ subtitle: LocalizedStringResource,
-        symbol: String
+    private func option(
+        _ mode: FfiDeviceMode, _ title: LocalizedStringResource, _ access: LocalizedStringResource
     ) -> some View {
-        let selected = model.effectivePairMethod == method
-        return Button {
-            model.pairMethod = method
-        } label: {
-            HStack(spacing: 14) {
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(selected ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.fill.secondary))
-                    .frame(width: 40, height: 40)
-                    .overlay {
-                        Image(systemName: symbol)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(selected ? Color.white : Color.primary)
-                    }
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 16, weight: .semibold))
-                    Text(subtitle).font(.system(size: 13.5)).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(selected ? Theme.accent : .secondary)
-            }
-            .padding(16)
-            .contentShape(Rectangle())
-            .card(selected: selected)
+        PairingChoiceRow(title: title, detail: access, selected: model.pairDeviceMode == mode) {
+            model.pairDeviceMode = mode
         }
-        .buttonStyle(.plain)
-        .visionHoverEffect()
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("pairing.mode.\(DeviceKindText.modeKey(mode))")
+    }
+
+    private func method(
+        _ method: OnboardingModel.PairMethod, _ title: LocalizedStringResource, _ detail: LocalizedStringResource
+    ) -> some View {
+        PairingChoiceRow(title: title, detail: detail, selected: model.effectivePairMethod == method) {
+            model.pairMethod = method
+        }
         .accessibilityIdentifier("pairing.method.\(Self.methodKey(method))")
     }
 
@@ -92,43 +57,38 @@ struct PairingModeStep: View {
         case .showCode: "show"
         }
     }
+}
 
-    private func option(
-        _ mode: FfiDeviceMode, _ title: LocalizedStringResource, _ subtitle: LocalizedStringResource, symbol: String
-    ) -> some View {
-        let selected = model.pairDeviceMode == mode
-        return Button {
-            model.pairDeviceMode = mode
-        } label: {
-            HStack(spacing: 14) {
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(selected ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.fill.secondary))
-                    .frame(width: 40, height: 40)
-                    .overlay {
-                        Image(systemName: symbol)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(selected ? Color.white : Color.primary)
-                    }
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 16, weight: .semibold))
-                    Text(subtitle).font(.system(size: 13.5)).foregroundStyle(.secondary)
+/// One answer of the step: its name, what it means, and the radio mark.
+private struct PairingChoiceRow: View {
+    let title: LocalizedStringResource
+    let detail: LocalizedStringResource
+    let selected: Bool
+    let select: () -> Void
+
+    var body: some View {
+        Button(action: select) {
+            HStack(spacing: Theme.Space.m) {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    Text(title).fontWeight(.semibold)
+                    Text(detail)
+                        .foregroundStyle(.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 Image(systemName: selected ? "largecircle.fill.circle" : "circle")
                     .font(.title3)
-                    .foregroundStyle(selected ? Theme.accent : .secondary)
+                    .foregroundStyle(selected ? Theme.controlTint : .secondaryInk)
+                    .accessibilityHidden(true)
             }
-            .padding(16)
+            .padding(Theme.Space.l)
             .contentShape(Rectangle())
             .card(selected: selected)
         }
         .buttonStyle(.plain)
         .visionHoverEffect()
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("pairing.mode.\(DeviceKindText.modeKey(mode))")
     }
 }
 

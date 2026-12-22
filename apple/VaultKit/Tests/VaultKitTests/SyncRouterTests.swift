@@ -104,7 +104,7 @@ import Testing
         #expect(try await SyncBackendState.read(store: store) == .mailbox(home))
         try await SyncBackendState.write(.pendingSetup(.hosted), store: store)
         #expect(try await SyncBackendState.read(store: store) == .pendingSetup(.hosted))
-        #expect(SyncBackendState.mailbox(home).displayName(hosted: home.baseURL) == "Serveur Cleon")
+        #expect(SyncBackendState.mailbox(home).displayName(hosted: home.baseURL) == "Serveur Cléon")
         let selfHost = MailboxHome(baseURL: URL(string: "https://coffre.exemple.fr/mailbox")!, mailboxID: home.mailboxID)
         #expect(SyncBackendState.mailbox(selfHost).displayName(hosted: home.baseURL) == "coffre.exemple.fr")
         #expect(SyncBackendState.iCloud.displayName(hosted: nil) == "iCloud")

@@ -23,7 +23,7 @@ struct AgentsSettings: View {
                     content(agents)
                 } else {
                     Section {
-                        Label("settings.requiresIcloudVersionOf", systemImage: "icloud.slash")
+                        Text("settings.requiresIcloudVersionOf")
                             .foregroundStyle(.secondary)
                     } footer: {
                         SettingsFootnote("settings.agentRequestsGoThrough")
@@ -46,8 +46,7 @@ struct AgentsSettings: View {
     @ViewBuilder private func content(_ agents: PhoneAgents) -> some View {
         Section {
             if agents.isEnabled {
-                Label("settings.iphoneApprovesRequests", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                Text("settings.iphoneApprovesRequests")
                     .accessibilityIdentifier("agents.enabled")
                 Button("settings.seePendingRequests \(agents.requests.count)") {
                     showingRequests = true
@@ -70,20 +69,17 @@ struct AgentsSettings: View {
                 .accessibilityIdentifier("agents.enable")
             }
             if agents.faceIDNeedsReset {
-                Label("settings.faceIdChangedOn", systemImage: "faceid")
-                    .foregroundStyle(.orange)
+                StateNote(Text("settings.faceIdChangedOn"), tone: .warning)
                 Button("settings.turnFaceIdBack") {
                     run { try await agents.reArmFaceID() }
                 }
                 .accessibilityIdentifier("agents.rearmFaceID")
             }
             if agents.clockLooksWrong {
-                Label(RemoteResponderError.clockSkew.message, systemImage: "clock.badge.exclamationmark")
-                    .foregroundStyle(.orange)
+                StateNote(Text(RemoteResponderError.clockSkew.message), tone: .warning)
             }
             if let error {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                StateNote(Text(error))
             }
         } footer: {
             SettingsFootnote("settings.agents.footer")
@@ -122,6 +118,7 @@ struct AgentsSettings: View {
                     Button("settings.forgetRemoteUnlock", role: .destructive) {
                         forgetting = mac
                     }
+                    .destructiveInk()
                     .accessibilityIdentifier("agents.forget")
                 }
             } header: {
@@ -145,9 +142,9 @@ struct AgentsSettings: View {
             Section {
                 ForEach(agents.log) { line in
                     VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                        Text(verbatim: "\(line.client) · \(AgentRequestText.actionTitle(line.action))")
+                        Text(verbatim: "\(line.client), \(AgentRequestText.actionTitle(line.action))")
                             .font(.callout)
-                        Text(verbatim: "\(line.decision) · \(line.mac) · \(line.date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute()))")
+                        Text(verbatim: "\(line.decision), \(line.mac), \(line.date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute()))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

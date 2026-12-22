@@ -29,11 +29,12 @@ final class OnboardingV2UITests: XCTestCase {
         app.launch()
         let primary = app.buttons["onboarding.primary"]
 
-        // Bienvenue: the self-filling card, "Commencer".
-        XCTAssertTrue(primary.waitForExistence(timeout: Self.uiTimeout))
+        // Bienvenue: "Créer un coffre".
+        let create = app.buttons["onboarding.create"]
+        XCTAssertTrue(create.waitForExistence(timeout: Self.uiTimeout))
         sleep(3)
         shot("welcome")
-        tap(primary)
+        tap(create)
 
         // Prénom.
         let name = app.textFields["onboarding.v2.name"]
@@ -42,10 +43,8 @@ final class OnboardingV2UITests: XCTestCase {
         shot("name")
         tap(primary)
 
-        // The four questions and the reuse habit.
-        choose(app, ["apple", "manager"], shot: "q-sources")
-        choose(app, ["remember", "exposed"], shot: "q-goals")
-        choose(app, ["never"], shot: "q-reuse")
+        // The three questions.
+        choose(app, ["remember", "codes"], shot: "q-goals")
         choose(app, ["mac"], shot: "q-devices")
         choose(app, ["couple"], shot: "q-people")
 
@@ -53,14 +52,14 @@ final class OnboardingV2UITests: XCTestCase {
         tap(app.buttons["onboarding.v2.source.demo"])
         shot("import-sources")
         tap(primary)
-        XCTAssertTrue(app.staticTexts["onboarding.v2.import.count"].waitForExistence(timeout: Self.uiTimeout))
-        sleep(3)
+        let count = app.staticTexts["onboarding.v2.import.count"].firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: Self.uiTimeout))
         shot("import-count")
-        XCTAssertTrue(primary.label.contains("24"), "Protéger button: \(primary.label)")
+        XCTAssertEqual(count.label, "24 éléments")
         tap(primary)
 
         // Mot de passe maître, then the vault (Argon2id) with the import inside.
-        XCTAssertTrue(app.descendants(matching: .any)["onboarding.v2.password.count"].waitForExistence(timeout: Self.uiTimeout))
+        XCTAssertTrue(app.secureTextFields["onboarding.password"].waitForExistence(timeout: Self.uiTimeout))
         type(Self.password + "\n", into: app.secureTextFields["onboarding.password"])
         app.secureTextFields["onboarding.confirm"].typeText(Self.password)
         shot("password")
@@ -69,6 +68,7 @@ final class OnboardingV2UITests: XCTestCase {
         XCTAssertTrue(created.waitForExistence(timeout: Self.kdfTimeout), "vault not created")
         sleep(1)
         shot("vault-ready")
+        turnOnBiometrics(app)
         tap(primary)
 
         // Secret Key and Emergency Kit, when the key is not in iCloud Keychain.
@@ -79,45 +79,18 @@ final class OnboardingV2UITests: XCTestCase {
             tap(primary)
         }
 
-        // Wow: the real Watchtower on the import.
-        let headline = app.staticTexts["onboarding.v2.wow.headline"]
-        XCTAssertTrue(headline.waitForExistence(timeout: Self.uiTimeout))
-        sleep(2)
-        shot("wow-scan")
-        XCTAssertTrue(primary.waitForEnabled(timeout: 60), "Watchtower never finished")
-        sleep(3)
-        shot("wow")
-        tap(primary)
-
-        // Ton plan.
+        // Étapes: the real Watchtower on the import, then what to do.
         XCTAssertTrue(app.staticTexts["onboarding.v2.plan.title"].waitForExistence(timeout: Self.uiTimeout))
-        sleep(3)
-        shot("plan")
+        XCTAssertTrue(primary.waitForEnabled(timeout: 60), "Watchtower never finished")
+        XCTAssertTrue(app.descendants(matching: .any)["onboarding.v2.plan.reused"].firstMatch.waitForExistence(timeout: Self.uiTimeout),
+                      "no step for the reused passwords of the demo export")
+        shot("steps")
         tap(primary)
 
-        // Mon engagement: hold 1.6 s.
-        let hold = app.descendants(matching: .any)["onboarding.v2.commit.hold"]
-        XCTAssertTrue(hold.waitForExistence(timeout: Self.uiTimeout))
-        sleep(1)
-        shot("commit")
-        hold.press(forDuration: 2.0)
-        shot("commit-signed")
-
-        // The letter: the envelope, then the writing (tap to finish), then the signature.
-        let envelope = app.buttons["onboarding.v2.letter.envelope"]
-        XCTAssertTrue(envelope.waitForExistence(timeout: Self.uiTimeout))
-        sleep(1)
-        shot("letter-envelope")
-        envelope.tap()
-        sleep(4)
-        shot("letter-writing")
-        let reply = app.descendants(matching: .any)["onboarding.v2.letter.reply"]
-        if !reply.waitForExistence(timeout: 25) {
-            app.descendants(matching: .any)["onboarding.v2.letter"].tap()
-        }
-        XCTAssertTrue(reply.waitForExistence(timeout: Self.uiTimeout), "letter never signed")
-        sleep(1)
-        shot("letter-signed")
+        // The letter: a page of text, its two buttons already there.
+        XCTAssertTrue(app.descendants(matching: .any)["onboarding.v2.letter"].firstMatch.waitForExistence(timeout: Self.uiTimeout))
+        XCTAssertTrue(app.descendants(matching: .any)["onboarding.v2.letter.reply"].firstMatch.exists, "no way to reply")
+        shot("letter")
         XCTAssertEqual(primary.label, "Ouvrir Cléon")
         tap(primary)
 
@@ -131,7 +104,70 @@ final class OnboardingV2UITests: XCTestCase {
         shot("home-plan")
     }
 
+    /// The questions can be left in one tap, from any of them: no plan is shown at the end, and
+    /// "back" from the import returns to the question.
+    func testQuestionsCanBeSkipped() throws {
+        let app = XCUIApplication()
+        app.launchArguments += Self.launch
+        app.launch()
+        tap(app.buttons["onboarding.create"])
+        let name = app.textFields["onboarding.v2.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: Self.uiTimeout))
+        type("Camille", into: name)
+        tap(app.buttons["onboarding.primary"])
+        let option = app.buttons["onboarding.v2.option.remember"]
+        XCTAssertTrue(option.waitForExistence(timeout: Self.uiTimeout))
+        shot("skip-questions")
+        tap(app.buttons["onboarding.skip"])
+        let demo = app.buttons["onboarding.v2.source.demo"]
+        XCTAssertTrue(demo.waitForExistence(timeout: Self.uiTimeout), "the questions did not end")
+        tap(app.buttons["onboarding.back"])
+        XCTAssertTrue(option.waitForExistence(timeout: Self.uiTimeout), "back did not return to the question")
+    }
+
+    /// One tap on an option and one on Continue, with nothing between them: each step advances.
+    func testContinueRightAfterAChoice() throws {
+        let app = XCUIApplication()
+        app.launchArguments += Self.launch
+        app.launch()
+        tap(app.buttons["onboarding.create"])
+        let name = app.textFields["onboarding.v2.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: Self.uiTimeout))
+        type("Camille", into: name)
+        tap(app.buttons["onboarding.primary"])
+        let steps = ["remember", "mac", "couple"]
+        for (index, option) in steps.enumerated() {
+            let choice = app.buttons["onboarding.v2.option.\(option)"]
+            XCTAssertTrue(choice.waitForExistence(timeout: Self.uiTimeout), "\(option) not shown")
+            sleep(1)
+            let first = center(of: choice, in: app), second = center(of: app.buttons["onboarding.primary"], in: app)
+            first.tap()
+            second.tap()
+            let next = index + 1 < steps.count
+                ? app.buttons["onboarding.v2.option.\(steps[index + 1])"] : app.buttons["onboarding.v2.source.demo"]
+            XCTAssertTrue(next.waitForExistence(timeout: 5), "Continue ignored right after \(option)")
+        }
+    }
+
     // MARK: - Helpers
+
+    /// "Activer" on the Face ID row answers: on, or an error that says why. Never nothing.
+    private func turnOnBiometrics(_ app: XCUIApplication) {
+        let turnOn = app.buttons["onboarding.enableBiometrics"]
+        guard turnOn.waitForExistence(timeout: 2) else { return }
+        turnOn.tap()
+        let on = app.descendants(matching: .any)["onboarding.enableBiometrics.on"]
+        let error = app.descendants(matching: .any)["onboarding.error"]
+        let answered = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in on.exists || error.exists }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [answered], timeout: 20), .completed, "Face ID row without an answer")
+        shot("vault-ready-face-id")
+    }
+
+    private func center(of element: XCUIElement, in app: XCUIApplication) -> XCUICoordinate {
+        let frame = element.frame
+        return app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY))
+    }
 
     private func choose(_ app: XCUIApplication, _ options: [String], shot name: String) {
         for option in options { tap(app.buttons["onboarding.v2.option.\(option)"]) }

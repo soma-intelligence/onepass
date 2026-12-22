@@ -30,32 +30,34 @@ struct IntegrityFailureView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: Theme.Space.lx) {
                 Image(systemName: "exclamationmark.shield.fill")
-                    .font(.system(size: 52))
-                    .foregroundStyle(.red)
+                    .font(.largeTitle)
+                    .foregroundStyle(Theme.RX.Palette.negative.color)
                     .accessibilityHidden(true)
                 Text("Données refusées")
                     .font(.largeTitle.bold())
                 if let integrityKind {
                     IntegrityBanner(kind: integrityKind)
                     Text("root.onepassFoundChangeIn")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryInk)
                 } else {
                     Text(error.localizedMessage)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryInk)
                 }
                 if accountMissing {
                     recoveryActions
                 } else {
-                    HStack(spacing: 12) {
-                        retryButton(title: "Réessayer")
+                    let exits = integrityKind != nil && model?.session.safeExitAvailable == true
+                    HStack(spacing: Theme.Space.m) {
+                        // One filled button: with the safe exits below, theirs.
+                        retryButton(title: "Réessayer").mainActionStyle(filled: !exits)
                         Button("root.learnMore") { showDetails = true }
                             .accessibilityIdentifier("integrity.learnMore")
-                            .buttonStyle(.glass)
+                            .neutralGlass()
                             .controlSize(.large)
                     }
-                    if integrityKind != nil, model?.session.safeExitAvailable == true {
+                    if exits {
                         Divider()
                         SafeExitActions()
                             .disabled(retrying)
@@ -63,7 +65,7 @@ struct IntegrityFailureView: View {
                 }
             }
             .frame(maxWidth: 520, alignment: .leading)
-            .padding(32)
+            .padding(Theme.Space.xxl)
             .frame(maxWidth: .infinity)
         }
         .sheet(isPresented: $showDetails) { details }
@@ -106,7 +108,6 @@ struct IntegrityFailureView: View {
                 Text(title)
             }
         }
-        .buttonStyle(.glassProminent)
         .controlSize(.large)
         .disabled(retrying)
         .accessibilityIdentifier("integrity.retry")
@@ -114,12 +115,13 @@ struct IntegrityFailureView: View {
 
     /// iCloud first (when there is one), then the Emergency Kit, then starting over (destructive, last).
     private var recoveryActions: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text("root.ifVaultStillExists")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
             if cloudKitEnabled {
                 retryButton(title: "Récupérer depuis iCloud")
+                    .buttonStyle(.glassProminent).tint(Theme.accent)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Button {
@@ -127,7 +129,7 @@ struct IntegrityFailureView: View {
             } label: {
                 Label("root.restoreWithMyEmergency", systemImage: "doc.text.viewfinder")
             }
-            .buttonStyle(.glass)
+            .neutralGlass()
             .controlSize(.large)
             .disabled(retrying)
             .accessibilityIdentifier("integrity.kitRestore")
@@ -136,8 +138,7 @@ struct IntegrityFailureView: View {
             } label: {
                 Label("root.startOver", systemImage: "trash")
             }
-            .buttonStyle(.glass)
-            .tint(.red)
+            .neutralGlass(Theme.RX.Palette.negative.color)
             .controlSize(.large)
             .disabled(retrying)
             .accessibilityIdentifier("integrity.startOver")
@@ -170,7 +171,7 @@ struct IntegrityFailureView: View {
     private var details: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
                     Text("root.eachVaultCarriesSigned")
                     if accountMissing {
                         Text("root.accountDeviceKnewNo")
@@ -180,7 +181,7 @@ struct IntegrityFailureView: View {
                         Text("root.exportingEncryptedBackupKeeps")
                     }
                 }
-                .padding(24)
+                .padding(Theme.Space.xl)
             }
             .navigationTitle("Données refusées")
             .toolbar {
@@ -191,6 +192,7 @@ struct IntegrityFailureView: View {
         }
         #if os(macOS)
         .frame(width: 460, height: 360)
+        .onExitCommand { showDetails = false }
         #endif
     }
 }
@@ -213,7 +215,7 @@ struct StartOverConfirmation: View {
                 Section {
                     Text("root.copyOfVaultOn3")
                     Text("root.nothingErasedInIcloud")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryInk)
                 }
                 Section {
                     TextField("EFFACER", text: $typed)
@@ -225,7 +227,7 @@ struct StartOverConfirmation: View {
                 } header: {
                     Text("root.typeEraseToConfirm")
                 } footer: {
-                    if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
+                    if let errorMessage { Text(errorMessage).foregroundStyle(Theme.RX.Palette.negative.color) }
                 }
             }
             .formStyle(.grouped)

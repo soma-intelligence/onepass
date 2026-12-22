@@ -1,4 +1,5 @@
 import CompanionLink
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -35,7 +36,9 @@ struct SecuritySettings: View {
     /// The Emergency Kit protection shows only once this build pins its realms (or it is already
     /// on): no "coming soon" control in a release (App Review 2.1).
     @State private var guardVisible = false
-    @Environment(\.dynamicTypeSize) private var typeSize
+    #if os(macOS)
+    @Environment(\.rxMacSettingsSelect) private var select
+    #endif
 
     private var session: VaultSession { model.session }
     private var settings: VaultSettings { model.settings }
@@ -60,15 +63,15 @@ struct SecuritySettings: View {
                     }
                     deviceModeSection
                     Section {
-                        Button("settings.deleteAccount", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                        Button("settings.deleteAccount", role: .destructive) { confirmingDelete = true }
+                            .destructiveInk()
                             .accessibilityIdentifier("settings.deleteAccount")
                     } footer: {
                         SettingsFootnote("settings.deleteAccount.footer")
                     }
                     if let errorMessage {
                         Section {
-                            Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.red)
+                            StateNote(Text(errorMessage))
                                 .accessibilityIdentifier("settings.security.error")
                         }
                     }
@@ -133,22 +136,17 @@ struct SecuritySettings: View {
                         }
                     }
                 )) {
-                    // At an accessibility size the icon left too little room beside the switch:
-                    // "Déverrouiller" was cut mid-word.
-                    if typeSize.isAccessibilitySize {
-                        Text("Déverrouiller avec \(biometry)")
-                    } else {
-                        Label("Déverrouiller avec \(biometry)", systemImage: OnboardingModel.biometrySymbol)
-                    }
+                    Text("Déverrouiller avec \(biometry)")
                 }
                 .disabled(!hardwareAvailable)
+                .accessibilityLabel(Text("Déverrouiller avec \(biometry)"))
                 .accessibilityIdentifier("settings.biometrics")
             }
             // A Mac without Touch ID (Mac mini, closed MacBook) shows it too when a Watch is paired:
             // turning the Watch on is what makes the unlock above possible there (OP-41).
             if personal, hardwareAvailable || session.environment.biometrics.canOfferWatch {
                 #if os(macOS)
-                Toggle("Apple Watch", isOn: Binding(
+                NamedToggle("Apple Watch", isOn: Binding(
                     get: { settings.allowWatchUnlock },
                     set: { on in
                         errorMessage = nil
@@ -165,17 +163,17 @@ struct SecuritySettings: View {
             #if os(iOS)
             if personal { watchApprovalRow }
             #endif
-            // Every row of the card carries a symbol, so the titles share one leading edge.
+            // In the card of the master password; the sheet itself says the Emergency Kit stays valid.
+            Button("settings.security.changePassword") { changingPassword = true }
+                .accessibilityIdentifier("settings.changePassword")
+            // Last: the footer goes on about when the master password is asked.
             LabeledContent {
                 Text("settings.security.passwordReminder")
             } label: {
-                Label("Mot de passe maître", systemImage: "calendar.badge.clock")
+                Text("Mot de passe maître")
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("settings.passwordReminder")
-            // In the card of the master password; the sheet itself says the Emergency Kit stays valid.
-            Button("settings.security.changePassword", systemImage: "key") { changingPassword = true }
-                .accessibilityIdentifier("settings.changePassword")
         } header: {
             SettingsHeader("settings.unlock")
         } footer: {
@@ -193,8 +191,9 @@ struct SecuritySettings: View {
                     get: { settings.autofillUnlockReuse },
                     set: { on in model.updateSettings { $0.autofillUnlockReuse = on } }
                 )) {
-                    Label("settings.security.autofillReuse", systemImage: "timer")
+                    Text("settings.security.autofillReuse")
                 }
+                .accessibilityLabel(Text("settings.security.autofillReuse"))
                 .accessibilityIdentifier("settings.autofillReuse")
             } header: {
                 // The long rule (90 seconds, same site, passkeys excluded) behind the info button.
@@ -217,8 +216,9 @@ struct SecuritySettings: View {
                         model.settingsChanged()
                     }
                 )) {
-                    Label("settings.security.secretKeyInICloud", systemImage: "key.icloud")
+                    Text("settings.security.secretKeyInICloud")
                 }
+                .accessibilityLabel(Text("settings.security.secretKeyInICloud"))
                 .accessibilityIdentifier("settings.secretKeyInICloud")
             } footer: {
                 SettingsFootnote("settings.security.secretKeyInICloud.footer")
@@ -298,7 +298,7 @@ struct SecuritySettings: View {
                         }
                     }
                 )) {
-                    Label("settings.watchApproval", systemImage: "applewatch")
+                    Text("settings.watchApproval")
                 }
                 .disabled(card == nil && !approval.isActive)
                 .accessibilityIdentifier("settings.watchApproval")
@@ -337,11 +337,10 @@ struct SecuritySettings: View {
                     Text("Personnel").tag(DeviceMode.personal)
                     Text("Partagé").tag(DeviceMode.shared)
                 }
-                .labelsHidden()
-                .fixedSize()
+                .settingsMenu()
                 .accessibilityIdentifier("settings.deviceMode")
             } label: {
-                Label("settings.device", systemImage: settings.deviceMode == .shared ? "person.2" : "iphone")
+                Text("settings.device")
             }
             .id(Self.deviceModeAnchor)
             if settings.deviceMode == .shared {
@@ -351,12 +350,13 @@ struct SecuritySettings: View {
                     LabeledContent {
                         Text(visibleSummary)
                     } label: {
-                        Label("Coffres visibles", systemImage: "eye")
+                        Text("Coffres visibles")
                     }
                 }
                 .accessibilityIdentifier("settings.visibleVaults")
             }
-            Button("settings.lockNow", systemImage: "lock") {
+            autoLockRow
+            Button("settings.lockNow") {
                 // The discard confirmation of an edited draft belongs to the main screen.
                 model.showSettings = false
                 #if os(macOS)
@@ -372,6 +372,29 @@ struct SecuritySettings: View {
                 SettingsFootnote(Text("settings.security.deviceMode.sharedFooter \(biometry)"))
             }
         }
+    }
+
+    /// The delay, set in the first group of Général: people look for it here.
+    private var autoLockRow: some View {
+        let title = Text("settings.general.autoLock")
+        let delay = Text(settings.autoLockDelay.label)
+        #if os(macOS)
+        return LabeledContent {
+            if let select {
+                Button { select(.page(.general)) } label: { delay }
+            } else {
+                NavigationLink { GeneralSettings() } label: { delay }
+            }
+        } label: {
+            title
+        }
+        .accessibilityIdentifier("settings.security.autoLock")
+        #else
+        return NavigationLink(value: SettingsRoute.page(.general)) {
+            LabeledContent { delay } label: { title }
+        }
+        .accessibilityIdentifier("settings.security.autoLock")
+        #endif
     }
 
     private var visibleSummary: String {
@@ -397,8 +420,10 @@ struct SecuritySettings: View {
         // Drops the biometric enrollment when the new mode forbids it.
         session.setDeviceMode(mode)
         if mode == .shared {
-            // Shared devices lock after 5 minutes at most; a 1 minute delay already fits.
-            if settings.autoLockDelay != .oneMinute { model.updateSettings { $0.autoLockDelay = .fiveMinutes } }
+            // Shared devices lock after 5 minutes at most: a shorter choice stays.
+            if ![.oneMinute, .immediately].contains(settings.autoLockDelay) {
+                model.updateSettings { $0.autoLockDelay = .fiveMinutes }
+            }
             // At least one vault stays visible.
             if session.vaults.isEmpty, let first = session.allVaults.first {
                 session.setVaultHidden(first.id, hidden: false)
@@ -449,9 +474,7 @@ struct PasswordPromptSheet: View {
                     Text(footer)
                 }
                 if let errorMessage {
-                    Section {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                    }
+                    Section { StateNote(Text(errorMessage)) }
                 }
             }
             .formStyle(.grouped)
@@ -533,18 +556,18 @@ struct KitProtectionSection: View {
                 get: { state?.on ?? false },
                 set: { on in sheet = on ? .enable : .disable }
             )) {
-                Label("settings.guard.title", systemImage: "lock.shield")
+                Text("settings.guard.title")
             }
+            .accessibilityLabel(Text("settings.guard.title"))
             .disabled(state?.available != true)
             .accessibilityIdentifier("settings.guard")
             if needsRenewal {
-                Button("settings.guard.renew", systemImage: "arrow.triangle.2.circlepath") { sheet = .renew }
+                Button("settings.guard.renew") { sheet = .renew }
                     .accessibilityIdentifier("settings.guard.renew")
             }
             if let health, !health.failures.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("settings.guard.failures", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                    StateNote(Text("settings.guard.failures"))
                     ForEach(Array(VaultSession.guardFailureDates(health).enumerated()), id: \.offset) { _, date in
                         Text(verbatim: date.formatted(date: .long, time: .shortened))
                             .font(.footnote)
@@ -659,8 +682,7 @@ struct GuardEnableSheet: View {
                 }
                 if let errorMessage {
                     Section {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.red)
+                        StateNote(Text(errorMessage))
                             .accessibilityIdentifier("settings.guard.error")
                     }
                 }

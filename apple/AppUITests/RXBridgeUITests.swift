@@ -17,6 +17,9 @@ final class RXBridgeUITests: DBUITestCase {
         configurationOverride ?? .fromEnvironment(defaults: DBLaunchConfiguration(locale: "en_US"))
     }
 
+    /// The bench also runs the pages in French (`DB_LOCALE`).
+    private var french: Bool { launchConfiguration.locale?.hasPrefix("fr") == true }
+
     private static let demo = [
         "-OnePassDemoData", "YES", "-OnePassRX", "YES", "-OnePassDemoBiometrics", "NO",
         "-OnePassDemoCrypto", "NO",
@@ -45,31 +48,47 @@ final class RXBridgeUITests: DBUITestCase {
 
     // MARK: Toasts
 
-    /// Copying the one-time code from the code card shows the success toast, which then goes.
+    /// A visible field action confirms the copy inline as well as explaining clipboard expiry.
     func testCopyShowsToast() {
         launch(["-OnePassDemoItem", "Forge Atlas"], ready: "item.title")
         let copy = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'field.copy.'")).firstMatch
         XCTAssertTrue(copy.waitForExistence(timeout: Self.uiTimeout), "no copy button on the item")
+        XCTAssertTrue(copy.wait(for: \.isHittable, toEqual: true, timeout: Self.uiTimeout))
         copy.tap()
-        assertToast("Copied", disappearsWithin: 10)
+        // The inline check lasts 1.4s; the first waitForExistence poll alone takes a second.
+        XCTAssertTrue(element("field.copied").exists)
+        assertToast(french ? "Copié" : "Copied", disappearsWithin: 10)
     }
 
     /// A broken invitation link shows the error toast (the same words as the classic look).
     func testErrorShowsToast() throws {
         launch(ready: "rx.home.score")
         let link = try XCTUnwrap(URL(string: "onepass://org/join?invite=not-a-real-invite"))
-        // The first open can relaunch the app before it handles the link; the second reaches the
-        // running, unlocked vault.
+        // `XCUIApplication.open` launches the app again: the link waits for the vault to open.
         openLink(link)
         XCTAssertTrue(element("rx.home.score").waitForExistence(timeout: Self.seedTimeout))
-        openLink(link)
-        assertToast("isn't valid", timeout: 8)
+        assertToast(french ? "n'est pas valide" : "isn't valid", timeout: 8)
     }
 
     // MARK: Last row and duplicate actions
 
+    func testHomeSearchOpensVaultSearch() {
+        launch(ready: "rx.home.score")
+        let search = element("rx.home.search")
+        guard search.wait(for: \.isHittable, toEqual: true, timeout: Self.uiTimeout) else {
+            return XCTFail("Home search must be reachable without scrolling")
+        }
+        search.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: Self.uiTimeout))
+        field.tap()
+        field.typeText("Forge Atlas")
+        XCTAssertTrue(app.staticTexts["Forge Atlas"].firstMatch.waitForExistence(timeout: Self.uiTimeout))
+    }
+
     func testHome() throws {
         launch(ready: "rx.home.score")
+        XCTAssertFalse(element("rx.home.share").exists)
         assertNoDuplicateActions()
         saveScreenshot(named: captureName("home"))
         assertLastRowReachable()
@@ -86,7 +105,8 @@ final class RXBridgeUITests: DBUITestCase {
         launch(["-OnePassDemoSettings", "YES"], ready: "settings.general")
         assertNoDuplicateActions()
         saveScreenshot(named: captureName("settings"))
-        assertLastRowReachable()
+        // Réglages covers the whole screen: the tab bar behind it is still in the element tree.
+        assertLastRowReachable(overTabBar: true)
     }
 
     func testItem() throws {
@@ -97,12 +117,62 @@ final class RXBridgeUITests: DBUITestCase {
         assertLastRowReachable()
     }
 
+    func testLoginActionsFitAboveTheTabBar() throws {
+        launch(["-OnePassDemoItem", "Forge Atlas"], ready: "item.title")
+        let addFile = app.navigationBars.buttons["item.attachment.add"].firstMatch
+        XCTAssertTrue(addFile.wait(for: \.isHittable, toEqual: true, timeout: Self.uiTimeout),
+                      "A login without files should expose Add a File in the toolbar")
+        let copies = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'field.copy.'"))
+            .allElementsBoundByIndex.filter(\.isHittable)
+        XCTAssertGreaterThanOrEqual(copies.count, 3, "Username, password and verification code are immediately usable")
+        let column = try XCTUnwrap(copies.first).frame.midX
+        for button in copies {
+            XCTAssertEqual(button.frame.midX, column, accuracy: 1, "Copy should stay in one column")
+        }
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: Self.uiTimeout))
+    }
+
+    /// Leaving an item for another tab, then tapping Home twice: the second tap goes to its root.
+    func testTappingTheHomeTabAgainReturnsToItsRoot() throws {
+        launch(ready: "rx.home.score")
+        let seeAll = element("rx.home.seeAll")
+        for _ in 0..<6 where !seeAll.isHittable { app.swipeUp() }
+        seeAll.tap()
+        XCTAssertTrue(element("rx.recents.page").waitForExistence(timeout: Self.uiTimeout))
+        element("tab.watchtower").tap()
+        XCTAssertTrue(element("rx.watchtower.stat.weak").waitForExistence(timeout: Self.uiTimeout))
+        element("tab.home").tap()
+        XCTAssertTrue(element("rx.recents.page").waitForExistence(timeout: Self.uiTimeout), "the tab lost its place")
+        element("tab.home").tap()
+        XCTAssertTrue(element("rx.home.search").waitForExistence(timeout: Self.uiTimeout))
+        XCTAssertFalse(element("rx.recents.page").exists, "still on the pushed page")
+    }
+
+    /// An item opened from the favorites is in Home's Recents once closed.
+    func testAnItemJustViewedStaysInRecents() throws {
+        launch(ready: "rx.home.score")
+        let favorite = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'rx.home.favorite.'")).firstMatch
+        for _ in 0..<6 where !favorite.isHittable { app.swipeUp() }
+        let title = String(favorite.identifier.dropFirst("rx.home.favorite.".count))
+        favorite.tap()
+        XCTAssertTrue(element("item.title").wait(for: \.isHittable, toEqual: true, timeout: Self.uiTimeout))
+        settle()
+        app.navigationBars.buttons.firstMatch.tap()
+        let recents = element("home.recents")
+        XCTAssertTrue(recents.waitForExistence(timeout: Self.uiTimeout))
+        let row = recents.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.uiTimeout), "\(title) is not in Recents")
+    }
+
     // MARK: Accessibility
 
     func testHomeAccessibilityAudit() throws {
         launch(ready: "rx.home.score")
         settle()
-        try assertAccessibilityAudit()
+        try assertAccessibilityAudit(XCUIAccessibilityAuditType.all.subtracting(.contrast))
+        try assertContrastAboveTabBar()
     }
 
     func testItemAccessibilityAudit() throws {
@@ -113,11 +183,41 @@ final class RXBridgeUITests: DBUITestCase {
 
     // MARK: Private
 
-    /// Opens `url` in the app, accepting the system's "Open in Cleon?" prompt when it shows.
+    /// Opens `url` in the app, accepting the system's "Open in Cléon?" prompt when it shows.
     private func openLink(_ url: URL) {
         app.open(url)
         let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
         if open.waitForExistence(timeout: 3) { open.tap() }
+    }
+
+    /// The contrast audit, less what rests under the glass of the tab bar or off the screen, such as
+    /// the favorites past the fourth: the audit measures it through the glass or not drawn at all,
+    /// and it scrolls into view. An issue without an element cannot be placed: it is accepted only
+    /// beside one of those.
+    private func assertContrastAboveTabBar(file: StaticString = #filePath, line: UInt = #line) throws {
+        let glass = app.tabBars.firstMatch.frame
+        let window = app.windows.firstMatch.frame
+        var under: [String] = []
+        var unplaced = 0
+        var found: [String] = []
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            guard let element = issue.element else {
+                unplaced += 1
+                return true
+            }
+            let frame = element.frame
+            let name = "\(element.identifier) \"\(element.label)\" \(frame)"
+            if frame.maxY > glass.minY || !window.contains(frame) { under.append(name) } else { found.append(name) }
+            return true
+        }
+        if under.isEmpty, unplaced > 0 { found.append("\(unplaced) without an element") }
+        if !under.isEmpty {
+            let attachment = XCTAttachment(string: under.joined(separator: "\n"))
+            attachment.name = "Contrast under the tab bar or off the screen"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        XCTAssertTrue(found.isEmpty, "Contrast failed: " + found.joined(separator: ", "), file: file, line: line)
     }
 
     /// Lets transitions and the hero fade settle, so the audit measures the resting screen.
@@ -130,32 +230,8 @@ final class RXBridgeUITests: DBUITestCase {
         [
             DBAuditAllowance(.dynamicType, label: "CD",
                              reason: "account initials inside a fixed avatar disc; the name next to it scales"),
-            DBAuditAllowance(.hitRegion, label: "Password Strength",
-                             reason: "the strength meter is a read-only value, not a control"),
             DBAuditAllowance(.sufficientElementDescription, identifier: "item.url.open.0",
                              reason: "the website address is the content of the row"),
-            DBAuditAllowance(.contrast, label: "Carte Visa Exemple",
-                             reason: "at rest it sits under the tab bar glass; it scrolls clear of it"),
-            DBAuditAllowance(.contrast, label: "Forge Atlas",
-                             reason: "at rest it sits under the tab bar glass; it scrolls clear of it"),
-            DBAuditAllowance(.contrast, label: "Messagerie Exemple",
-                             reason: "at rest it sits under the tab bar glass; it scrolls clear of it"),
-            DBAuditAllowance(.contrast, label: "Wi-Fi Maison",
-                             reason: "at rest it sits under the tab bar glass; it scrolls clear of it"),
-            DBAuditAllowance(.contrast, label: "Tags",
-                             reason: "at rest it sits under the tab bar glass; it scrolls clear of it"),
-            DBAuditAllowance(.contrast, label: "Travail",
-                             reason: "at rest it sits under the tab bar glass; it scrolls clear of it"),
-            DBAuditAllowance(.contrast, label: "Excellent",
-                             reason: "at rest it sits under the tab bar glass; it scrolls clear of it"),
-            DBAuditAllowance(.contrast, label: "LOGIN",
-                             reason: "at rest it sits under the tab bar glass; it scrolls clear of it"),
-            DBAuditAllowance(.contrast, label: "Camille Durand",
-                             reason: "at rest it sits under the tab bar glass; it scrolls clear of it"),
-            DBAuditAllowance(.contrast, label: "Vaults",
-                             reason: "at rest it sits under the tab bar glass; it scrolls clear of it"),
-            DBAuditAllowance(.contrast, label: "1",
-                             reason: "at rest it sits under the tab bar glass; it scrolls clear of it"),
             DBAuditAllowance(.contrast, identifier: "item.notes",
                              reason: "at rest the Forge Atlas notes card sits under the tab bar glass; it scrolls clear of it"),
             DBAuditAllowance(.contrast, label: "Notes",
@@ -165,7 +241,7 @@ final class RXBridgeUITests: DBUITestCase {
 
     /// Scrolls to the end of the page, then checks its lowest button is hittable and above the
     /// tab bar (UX-SAFE-02).
-    private func assertLastRowReachable(file: StaticString = #filePath, line: UInt = #line) {
+    private func assertLastRowReachable(overTabBar: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         let scroller = app.scrollViews.firstMatch
         for _ in 0..<8 { scroller.exists ? scroller.swipeUp() : app.swipeUp() }
         let window = app.windows.firstMatch.frame
@@ -175,6 +251,10 @@ final class RXBridgeUITests: DBUITestCase {
             .max { $0.frame.maxY < $1.frame.maxY }
         guard let last else {
             XCTFail("no button on the page", file: file, line: line)
+            return
+        }
+        if overTabBar {
+            XCTAssertTrue(last.isHittable, "\(last.identifier) stays out of reach at the end of the page", file: file, line: line)
             return
         }
         assertReachable(lastElement: last, in: scroller.exists ? scroller : nil, maxSwipes: 2, file: file, line: line)

@@ -41,7 +41,6 @@ enum VaultStyle {
         ("leaf.fill", String(localized: "vaults.leaf")),
         ("flame.fill", String(localized: "vaults.flame")),
         ("drop.fill", String(localized: "vaults.drop")),
-        ("bolt.fill", String(localized: "vaults.energy")),
         ("sun.max.fill", String(localized: "vaults.sun")),
         ("moon.stars.fill", String(localized: "vaults.night")),
         ("cloud.fill", String(localized: "vaults.cloud")),
@@ -77,7 +76,6 @@ enum VaultStyle {
         ("lock.fill", String(localized: "vaults.lock")),
         ("shield.fill", String(localized: "vaults.shield")),
         ("flag.fill", String(localized: "vaults.flag")),
-        ("sparkles", String(localized: "vaults.sparkles")),
     ]
 
     static let icons = catalog.map(\.symbol)
@@ -100,6 +98,9 @@ enum VaultStyle {
         "figure.run": "shoe.fill",
         "chevron.left.forwardslash.chevron.right": "curlybraces",
         "testtube.2": "flask.fill",
+        // No longer offered: the app keeps these two symbols out of its interface.
+        "sparkles": "star.fill",
+        "bolt.fill": "flame.fill",
     ]
 
     /// Optical size of each glyph against a typical one (about 100 x 100 at 100 pt). SF Symbols
@@ -115,7 +116,7 @@ enum VaultStyle {
         "bag.fill": 1.06, "chart.bar.fill": 0.92, "doc.text.fill": 1.06, "phone.fill": 1.08,
         "bubble.left.and.bubble.right.fill": 0.80, "sailboat.fill": 0.82, "tram.fill": 0.94,
         "mountain.2.fill": 0.80, "tent.fill": 0.82, "tree.fill": 0.80, "flame.fill": 1.08,
-        "drop.fill": 1.14, "bolt.fill": 1.12, "sun.max.fill": 0.92, "snowflake": 1.08,
+        "drop.fill": 1.14, "sun.max.fill": 0.92, "snowflake": 1.08,
         "graduationcap.fill": 0.80, "note.text": 1.06, "paintpalette.fill": 0.92,
         "music.note": 1.14, "camera.fill": 0.94, "gamecontroller.fill": 0.88,
         "puzzlepiece.fill": 0.86, "shoe.fill": 0.90, "cross.case.fill": 0.94, "pills.fill": 0.92,
@@ -243,8 +244,8 @@ struct VaultIconTile: View {
     private var color: Color { VaultBadge.color(named: colorName) }
     private var symbol: String { VaultStyle.symbol(icon) }
 
-    /// Light, rim and shadow are drawn from 24 pt up: under that (menus, the item header's vault
-    /// chip) they only blur the edge of a 16 pt disc.
+    /// The rim of "Verre" is drawn from 24 pt up: under that (menus, the item header's vault chip) it
+    /// only blurs the edge of a 16 pt disc.
     private var detailed: Bool { size >= 24 }
 
     /// "Teinté": a pale disc of the color, the symbol in the color.
@@ -257,48 +258,25 @@ struct VaultIconTile: View {
             }
     }
 
-    /// "Verre": a translucent disc of the color, light on its upper half, a hairline rim brighter at
-    /// the top, the symbol in white.
+    /// "Verre": a translucent disc of the color with a rim of the full color, the symbol in white.
     private var glass: some View {
         Circle()
             .fill(color.opacity(dark ? 0.55 : 0.7))
             .overlay {
-                if detailed {
-                    Circle()
-                        .fill(LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .top,
-                            endPoint: .center))
-                        .padding(size * 0.03)
-                    Circle().strokeBorder(
-                        LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.08)], startPoint: .top,
-                            endPoint: .bottom),
-                        lineWidth: max(0.5, size * 0.025))
-                }
+                if detailed { Circle().strokeBorder(color, lineWidth: max(1, size * 0.04)) }
             }
             .overlay {
                 VaultGlyph(symbol: symbol, size: size).foregroundStyle(.white)
             }
     }
 
-    /// The first mark: a gradient disc with a sheen and the symbol in white.
+    /// The first mark: a flat disc of the color with the symbol in white.
     private var classic: some View {
         Circle()
-            .fill(LinearGradient(colors: [color.mix(with: .white, by: 0.22), color, color.mix(with: .black, by: 0.18)],
-                startPoint: .topLeading, endPoint: .bottomTrailing))
+            .fill(color)
             .overlay {
-                if detailed {
-                    // Soft sheen on the upper left.
-                    Circle()
-                        .fill(RadialGradient(colors: [.white.opacity(0.28), .clear],
-                            center: UnitPoint(x: 0.3, y: 0.22), startRadius: 0, endRadius: size * 0.55))
-                    Circle().strokeBorder(.white.opacity(0.2), lineWidth: 0.5)
-                }
+                VaultGlyph(symbol: symbol, size: size).foregroundStyle(.white)
             }
-            .overlay {
-                VaultGlyph(symbol: symbol, size: size)
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(detailed ? 0.18 : 0), radius: 0.6, y: 0.6)
-            }
-            .shadow(color: color.opacity(detailed ? 0.25 : 0), radius: size * 0.08, y: size * 0.04)
     }
 }
 
@@ -317,10 +295,12 @@ struct VaultGlyph: View {
     }
 }
 
-/// Creates a vault (`vault` nil) or renames and restyles one: a large live preview with the name
-/// under it, then the colors, then the symbols, each drawn in the chosen color. An existing vault is deleted here when it is empty and not the last (R14).
+/// Creates a vault (`vault` nil) or edits one: a large live preview with the name under it, who can
+/// read it, Travel Mode, then its looks. An existing vault is deleted here when it is empty and not
+/// the last (R14).
 struct VaultEditorView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let vault: FfiVault?
     let onDone: () -> Void
 
@@ -360,11 +340,7 @@ struct VaultEditorView: View {
                 Section {
                     VStack(spacing: Theme.Space.m) {
                         VaultIconTile(icon: stored, colorName: color, size: 76)
-                            .shadow(color: VaultBadge.color(named: color).opacity(0.35), radius: 14, y: 6)
-                            .animation(.spring(duration: 0.35, bounce: 0.3), value: color)
-                            .animation(.spring(duration: 0.35, bounce: 0.3), value: icon)
-                            .animation(.spring(duration: 0.35, bounce: 0.3), value: mark)
-                        TextField("vaults.vaultName", text: $name, prompt: Text("Projet Atlas"))
+                        TextField("vaults.vaultName", text: $name)
                             .labelsHidden()
                             .textFieldStyle(.plain)
                             .multilineTextAlignment(.center)
@@ -372,15 +348,27 @@ struct VaultEditorView: View {
                             .focused($nameFocused)
                             .onSubmit(save)
                             .submitLabel(.done)
-                            .padding(.vertical, Theme.Space.s)
-                            .padding(.horizontal, Theme.Space.m)
-                            .background(.fill.quaternary, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
+                            .frame(minHeight: Theme.RX.Metrics.minTapTarget)
+                            .accessibilityLabel(Text("vaults.vaultName"))
                             .accessibilityIdentifier("vault.editor.name")
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Theme.Space.m)
+                } footer: {
+                    if vault == nil {
+                        Text("vaults.editor.about").accessibilityIdentifier("vault.editor.about")
+                    }
                 }
-                Section("vaults.style") {
+                if let vault { shareSection(vault) }
+                // Before the looks: under the symbols nobody saw it.
+                Section {
+                    NamedToggle("app.safeForTravel", isOn: $travelSafe)
+                        .accessibilityIdentifier("vault.editor.travelSafe")
+                } footer: {
+                    Text("vaults.inTravelModeVaults")
+                }
+                // The looks need no title: each row shows what it changes.
+                Section {
                     HStack(spacing: Theme.Space.xl) {
                         ForEach(VaultStyle.Mark.allCases, id: \.self) { option in
                             markButton(option)
@@ -388,8 +376,8 @@ struct VaultEditorView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Theme.Space.s)
-                }
-                Section("vaults.color") {
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Text("vaults.style"))
                     // Two even rows: an adaptive grid left an orphan row of two swatches once
                     // the card took its inset margins.
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Space.xs),
@@ -400,8 +388,8 @@ struct VaultEditorView: View {
                         }
                     }
                     .padding(.vertical, Theme.Space.s)
-                }
-                Section("vaults.icon") {
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Text("vaults.color"))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 46, maximum: 52), spacing: Theme.Space.s)],
                         spacing: Theme.Space.s) {
                         ForEach(VaultStyle.icons, id: \.self) { symbol in
@@ -409,21 +397,14 @@ struct VaultEditorView: View {
                         }
                     }
                     .padding(.vertical, Theme.Space.s)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Text("vaults.icon"))
                 }
-                Section {
-                    Toggle("app.safeForTravel", isOn: $travelSafe)
-                        .accessibilityIdentifier("vault.editor.travelSafe")
-                } footer: {
-                    Text("vaults.inTravelModeVaults")
-                }
-                if let vault {
-                    shareSection(vault)
-                    deleteSection(vault)
-                }
+                if let vault { deleteSection(vault) }
                 if let errorMessage {
                     Section {
                         Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.RX.Palette.negative.color)
                             .accessibilityIdentifier("vault.editor.error")
                     }
                 }
@@ -437,6 +418,8 @@ struct VaultEditorView: View {
                     Button("Annuler", action: onDone)
                         #if os(macOS)
                         .buttonStyle(QuietToolbarButtonStyle())
+                        #else
+                        .tint(.primary)
                         #endif
                         .accessibilityIdentifier("vault.editor.cancel")
                 }
@@ -444,6 +427,8 @@ struct VaultEditorView: View {
                     Button(vault == nil ? "Créer" : "Enregistrer", action: save)
                         #if os(macOS)
                         .buttonStyle(AccentCapsuleButtonStyle())
+                        #else
+                        .sheetConfirmStyle()
                         #endif
                         .disabled(!canSave)
                         .accessibilityIdentifier("vault.editor.save")
@@ -466,20 +451,20 @@ struct VaultEditorView: View {
 
     /// "Partage" (sharing spec 10): the members of a shared vault, or "Partager" on a private one.
     @ViewBuilder private func shareSection(_ vault: FfiVault) -> some View {
-        Section("sharing.vault.section") {
+        Section {
             if model.session.sharedRole(of: vault.id) != nil {
                 NavigationLink {
                     MembersView(vaultID: vault.id)
                 } label: {
-                    Label("sharing.vault.members", systemImage: "person.2")
+                    Text("sharing.vault.members")
                 }
                 .accessibilityIdentifier("vault.editor.members")
             } else {
                 Button {
                     sharingVault = true
                 } label: {
-                    HStack(spacing: 8) {
-                        Label("sharing.vault.share", systemImage: "person.crop.circle.badge.plus")
+                    HStack(spacing: Theme.Space.s) {
+                        Text("sharing.vault.share").foregroundStyle(Theme.RX.Palette.textPrimary.color)
                         ProBadge(.sharing)
                     }
                 }
@@ -493,7 +478,7 @@ struct VaultEditorView: View {
         let last = model.session.allVaults.count <= 1
         let empty = isEmpty(vault)
         return Section {
-            Button("vaults.deleteVault", systemImage: "trash", role: .destructive) { confirmDelete = true }
+            Button("vaults.deleteVault", role: .destructive) { confirmDelete = true }
                 .disabled(last || !empty || saving)
                 .accessibilityIdentifier("vault.editor.delete")
         } footer: {
@@ -551,7 +536,7 @@ struct VaultEditorView: View {
         let tint = VaultBadge.color(named: color)
         let shown = VaultStyle.compose(symbol: symbol, mark: selected ? mark : .tinted)
         return Button {
-            withAnimation(.spring(duration: 0.3, bounce: 0.3)) { icon = symbol }
+            withAnimation(Motion.control(reduceMotion: reduceMotion)) { icon = symbol }
         } label: {
             selectionRing(selected, tint: tint) {
                 VaultIconTile(icon: shown, colorName: color, size: Self.cellSize)
@@ -571,7 +556,7 @@ struct VaultEditorView: View {
         let selected = mark == option
         let tint = VaultBadge.color(named: color)
         return Button {
-            withAnimation(.spring(duration: 0.3, bounce: 0.3)) { mark = option }
+            withAnimation(Motion.control(reduceMotion: reduceMotion)) { mark = option }
         } label: {
             VStack(spacing: Theme.Space.s) {
                 selectionRing(selected, tint: tint) {
@@ -580,7 +565,7 @@ struct VaultEditorView: View {
                 }
                 Text(option.label)
                     .font(.caption)
-                    .foregroundStyle(selected ? .primary : .secondary)
+                    .foregroundStyle(selected ? Theme.RX.Palette.textPrimary.color : Theme.RX.Palette.textSecondary.color)
             }
             .contentShape(.rect)
         }
@@ -596,11 +581,11 @@ struct VaultEditorView: View {
         let selected = color == colorName
         let fill = VaultBadge.color(named: colorName)
         return Button {
-            withAnimation(.spring(duration: 0.3, bounce: 0.3)) { color = colorName }
+            withAnimation(Motion.control(reduceMotion: reduceMotion)) { color = colorName }
         } label: {
             selectionRing(selected, tint: fill) {
                 Circle()
-                    .fill(fill.gradient)
+                    .fill(fill)
                     .frame(width: 24, height: 24)
             }
             // The whole cell answers the finger (44 pt tall), not only the 32 pt ring.
