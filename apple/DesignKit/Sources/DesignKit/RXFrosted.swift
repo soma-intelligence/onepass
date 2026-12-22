@@ -66,93 +66,13 @@ public struct RXFrostedBackdrop: View {
                 .accessibilityHidden(true)
         } else {
             Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(RXFrost.veil(scheme).opacity(0.6))
+                // Thick, then veiled with the page colour: the screen below gives a tone and no
+                // shapes, and the cards stand out as on any other page. A thinner material left
+                // Home as smudges behind the words; a grey veil hid the cards in dark.
+                .fill(.thickMaterial)
+                .overlay(RX.Palette.pageBackground.color.opacity(0.75))
                 .accessibilityHidden(true)
         }
-    }
-}
-
-/// A frosted page: one scroll over the blurred wallpaper. The large header scrolls away under a
-/// soft blur at the top, and `compact` (a small avatar) fades in at the centre of the bar once it
-/// has gone.
-public struct RXFrostedPage<Compact: View, Header: View, Content: View>: View {
-    let backdrop: Image?
-    let compact: Compact
-    let header: Header
-    let content: Content
-    @State private var offset: CGFloat = 0
-    @State private var headerHeight: CGFloat = 0
-
-    public init(backdrop: Image? = nil, @ViewBuilder compact: () -> Compact, @ViewBuilder header: () -> Header,
-                @ViewBuilder content: () -> Content) {
-        self.backdrop = backdrop
-        self.compact = compact()
-        self.header = header()
-        self.content = content()
-    }
-
-    private var collapsed: Bool { headerHeight > 0 && offset > headerHeight * 0.55 }
-
-    public var body: some View {
-        ScrollView {
-            VStack(spacing: RX.Space.l) {
-                header
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
-                    .opacity(headerHeight > 0 ? max(0, 1 - offset / max(headerHeight * 0.8, 1)) : 1)
-                content
-            }
-            .padding(.horizontal, RX.Space.gutter)
-            .padding(.bottom, RX.Space.xxl)
-        }
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, new in
-            offset = new
-        }
-        .modifier(RXPullDownToDismiss())
-        .background(RXFrostedBackdrop(image: backdrop).ignoresSafeArea())
-        #if os(iOS)
-        // The navigation stack paints no colour of its own: the backdrop (or the screen under a
-        // clear full screen cover) shows.
-        .containerBackground(Color.clear, for: .navigation)
-        #endif
-        .overlay(alignment: .top) { TopBlur(visible: offset > 4) }
-        #if os(iOS)
-        .toolbarBackground(.hidden, for: .navigationBar)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                compact
-                    .opacity(collapsed ? 1 : 0)
-                    .scaleEffect(collapsed ? 1 : 0.8)
-                    .animation(.smooth(duration: 0.25), value: collapsed)
-                    .accessibilityHidden(!collapsed)
-            }
-            .sharedBackgroundVisibility(.hidden)
-        }
-        #endif
-    }
-}
-
-/// The soft blur under the bar: content scrolling up goes out of focus before it reaches the
-/// buttons.
-private struct TopBlur: View {
-    let visible: Bool
-
-    var body: some View {
-        GeometryReader { proxy in
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .mask(LinearGradient(
-                    stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55),
-                            .init(color: .clear, location: 1)],
-                    startPoint: .top, endPoint: .bottom))
-                .frame(height: proxy.safeAreaInsets.top + 56)
-                .ignoresSafeArea(edges: .top)
-        }
-        .opacity(visible ? 1 : 0)
-        .animation(.smooth(duration: 0.2), value: visible)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
@@ -171,9 +91,7 @@ public struct RXFrostedProfileName<Avatar: View>: View {
         VStack(spacing: RX.Space.m) {
             avatar
             name
-                .font(RX.Typography.display.font(size: 34))
-                .fontWeight(.bold)
-                .tracking(-0.6)
+                .rxFont(.largeTitle)
                 .foregroundStyle(RX.Palette.textPrimary.color)
                 .multilineTextAlignment(.center)
                 .dbText(maxLines: 2, minimumScale: 0.7)
@@ -208,33 +126,9 @@ public struct RXFrostedProfileDetail: View {
     }
 }
 
-/// A frosted card: rows on a translucent fill, 28 pt continuous corners.
-public struct RXFrostedCard<Content: View>: View {
-    let content: Content
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    public init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
-
-    public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: RXFrost.radius, style: .continuous)
-        let flat = Theme.Wash.isFlat(increaseContrast: contrast == .increased, reduceTransparency: reduceTransparency)
-        VStack(alignment: .leading, spacing: 0) {
-            content
-        }
-        .padding(.vertical, RX.Space.s)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RXFrost.cardFill(scheme, flat: flat), in: shape)
-        .clipShape(shape)
-    }
-}
-
-/// A frosted row: a monochrome glyph without a tile, the title, an optional subtitle and an
-/// optional count badge. No chevron, no separator. `tint` colours glyph and title (a destructive
-/// row passes the negative token).
+/// A frosted row: a monochrome glyph without a tile, the title, an optional value and an optional
+/// count badge. No chevron, no separator. `tint` colours glyph and title (a destructive row passes
+/// the negative token). `subtitle` is for the cases of docs/design-rules.md 2.1 only.
 public struct RXFrostedRow: View {
     let title: Text
     let systemImage: String
@@ -298,39 +192,13 @@ public struct RXFrostedRow: View {
     }
 }
 
-/// The small centred lines at the bottom of the page (name and version, publisher, last activity).
-public struct RXFrostedFooter: View {
-    let lines: [Text]
-
-    public init(_ lines: [Text]) {
-        self.lines = lines
-    }
-
-    public var body: some View {
-        VStack(spacing: RX.Space.xxs) {
-            ForEach(lines.indices, id: \.self) { lines[$0] }
-        }
-        .rxFont(.footnote)
-        .foregroundStyle(RX.Palette.textTertiary.color)
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.top, RX.Space.l)
-    }
-}
-
-/// The Form pages of a frosted Réglages: the blurred wallpaper behind, frosted row fills. Apply to
-/// each `Section` (or the rows) for the fill, and `rxFrostedFormPage` to the Form.
+/// The rows of the Form pages of Réglages: the solid card of the root page, so both read the same
+/// over the blurred screen behind.
 public struct RXFrostedRowFill: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
     public init() {}
 
     public func body(content: Content) -> some View {
-        content.listRowBackground(RXFrost.cardFill(
-            scheme, flat: Theme.Wash.isFlat(increaseContrast: contrast == .increased,
-                                            reduceTransparency: reduceTransparency)))
+        content.listRowBackground(RX.Palette.cardBackground.color)
     }
 }
 
@@ -344,8 +212,7 @@ public extension EnvironmentValues {
 }
 
 /// Pull down to close: on a scroll view at its top, pulled down past `threshold` and let go, the
-/// presenting screen's `rxPullDownDismiss` runs. A light tap of the haptics marks the threshold.
-/// The close button stays: this only adds the gesture of a sheet back to a full screen cover.
+/// presenting screen's `rxPullDownDismiss` runs. The close button stays: this only adds the gesture of a sheet back to a full screen cover.
 public struct RXPullDownToDismiss: ViewModifier {
     @Environment(\.rxPullDownDismiss) private var dismiss
     @State private var armed = false
@@ -369,7 +236,6 @@ public struct RXPullDownToDismiss: ViewModifier {
                     dismiss()
                 }
             }
-            .sensoryFeedback(.impact(weight: .light), trigger: armed) { _, now in now && dismiss != nil }
         #else
         content
         #endif

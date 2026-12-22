@@ -3,15 +3,14 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// The one paywall of Cléon Pro and Famille, after the onboarding mock v4 (screen 8): the plan's
-/// name, one promise (or the trial and its timeline when StoreKit offers one), four things Cléon
-/// really does, the plans with their App Store prices, then a single ink button with restore, terms
-/// and privacy under it. It offers only products above what the person already owns
-/// (`CleonProduct.offered(above:)`); with nothing left to buy it says the plan is already included.
-/// It never blocks security: only the feature it was opened for waits behind it.
+/// The one paywall of Cléon Pro and Famille: the plan's name, the features it unlocks, the plans with
+/// their App Store prices (the billed amount is the large one), then a single ink button with the
+/// renewal terms, restore, terms and privacy under it. It offers only products above what the person
+/// already owns (`CleonProduct.offered(above:)`); with nothing left to buy it says the plan is
+/// already included. It never blocks security: only the feature it was opened for waits behind it.
 ///
-/// Wide (iPad page sheet, Mac): the promise and the benefits on the left, the plans on the right.
-/// Narrow, or an accessibility text size: one column.
+/// Wide (iPad page sheet, Mac): the plan on the left, the prices on the right. Narrow, or an
+/// accessibility text size: one column.
 struct CleonPaywall: View {
     let request: PaywallRequest
 
@@ -78,9 +77,6 @@ struct CleonPaywall: View {
     /// The trial of the selected product, when StoreKit offers one.
     private var selectedTrial: TrialOffer? { selected.flatMap { trials[$0] } }
 
-    /// The trial the headline speaks of: the selected one, else the plan's annual one.
-    private var headlineTrial: TrialOffer? { selectedTrial ?? trials[Self.product(shownTier, .annual)] }
-
     /// A subscription renews by itself: buying a lifetime on top of it would keep billing.
     private var lifetimeOverSubscription: Bool {
         selected?.kind == .lifetime && CleonProduct.isManageable(store.ownedProduct, familyShared: store.familySharedBy)
@@ -93,6 +89,10 @@ struct CleonPaywall: View {
 
     private var wide: Bool { width >= 700 && !typeSize.isAccessibilitySize }
 
+    /// One column: the renewal terms stay on screen with the button, up to the text sizes that
+    /// leave room for the plans above them.
+    private var pinsLegal: Bool { !wide && typeSize <= .xLarge }
+
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
@@ -100,13 +100,13 @@ struct CleonPaywall: View {
                     Group {
                         if wide {
                             HStack(alignment: .top, spacing: 48) {
-                                promiseColumn.frame(maxWidth: .infinity, alignment: .leading)
+                                planColumn.frame(maxWidth: .infinity, alignment: .leading)
                                 offerColumn.frame(width: 360)
                             }
                             .frame(maxWidth: 860)
                         } else {
-                            VStack(alignment: .leading, spacing: 28) {
-                                promiseColumn
+                            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                                planColumn
                                 offerColumn
                             }
                             .frame(maxWidth: 540)
@@ -130,7 +130,7 @@ struct CleonPaywall: View {
                 .safeAreaBar(edge: .top, spacing: 0) {
                     HStack {
                         closeButton
-                            .buttonStyle(.glass)
+                            .neutralGlass()
                             .controlSize(.large)
                         Spacer(minLength: 0)
                     }
@@ -168,7 +168,7 @@ struct CleonPaywall: View {
         .task(id: store.available) { await loadTrials() }
         .onChange(of: store.storeTier) { _, new in
             guard new >= (request.feature?.minimumTier ?? .pro), !unlocked else { return }
-            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0.2)) {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0)) {
                 unlocked = true
             }
             Task {
@@ -194,11 +194,10 @@ struct CleonPaywall: View {
 
     // MARK: - Columns
 
-    /// The plan's name, the promise, the trial timeline when there is one, the benefits.
-    private var promiseColumn: some View {
-        VStack(alignment: .leading, spacing: 24) {
+    /// The plan's name and the features it unlocks.
+    private var planColumn: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
             header
-            if selling, let trial = headlineTrial { TrialTimeline(trial: trial) }
             if !isBusiness { benefits }
         }
     }
@@ -245,101 +244,81 @@ struct CleonPaywall: View {
                     .transition(.opacity)
                     .id(Self.outcomeAnchor)
             }
-            if selling {
-                Text("pro.paywall.legal")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 4)
-                    .accessibilityIdentifier("pro.paywall.legal")
-            }
+            if selling, !pinsLegal { legal }
         }
+    }
+
+    private var legal: some View {
+        Text("pro.paywall.legal")
+            .font(.caption2)
+            .foregroundStyle(.secondaryInk)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("pro.paywall.legal")
     }
 
     // MARK: - Sections
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                AppGlyph(size: 26)
-                    .accessibilityHidden(true)
-                Text(shownTier == .family && !isBusiness
-                    ? LocalizedStringKey("pro.paywall.title.family") : LocalizedStringKey("pro.paywall.title"))
-                    .font(.headline)
-            }
-            Group {
-                if selling, let trial = headlineTrial {
-                    Text("pro.paywall.trial.headline \(trial.days)")
-                } else {
-                    Text("pro.paywall.headline")
-                }
-            }
-            .font(.largeTitle.bold())
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("pro.paywall.headline")
-            Text(contextLine)
-                .font(.body)
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text(shownTier == .family && !isBusiness
+                ? LocalizedStringKey("pro.paywall.title.family") : LocalizedStringKey("pro.paywall.title"))
+                .font(.largeTitle.bold())
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("pro.paywall.context")
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("pro.paywall.headline")
+            if let contextLine {
+                Text(contextLine)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("pro.paywall.context")
+            }
         }
     }
 
-    private var contextLine: String {
+    /// Why the paywall opened: the locked feature. Nil when the person opened it themselves.
+    private var contextLine: String? {
         if isBusiness { return String(localized: "pro.paywall.context.business") }
-        guard let feature = request.feature else { return String(localized: "pro.paywall.context.default") }
+        guard let feature = request.feature else { return nil }
         if feature.minimumTier >= .family { return String(localized: "pro.paywall.context.family") }
         return String(localized: "pro.paywall.context.feature \(feature.paywallName)")
     }
 
     private var benefits: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
             ForEach(PaywallBenefit.list(for: shownTier), id: \.self) { benefit in
-                Divider()
-                PaywallBenefitRow(benefit: benefit)
-                    .padding(.vertical, 14)
+                Text(benefit.title)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("pro.paywall.benefit.\(benefit)")
             }
-            Divider()
         }
     }
 
     /// Everything that could be sold is owned: nothing to buy, the subscription to manage if there is one.
     private var includedState: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label {
-                Text("pro.paywall.included")
-                    .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "checkmark.seal.fill")
-                    .foregroundStyle(.tint)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("pro.paywall.included")
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Text("pro.paywall.included")
+                .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("pro.paywall.included")
             if CleonProduct.isManageable(store.ownedProduct, familyShared: store.familySharedBy) {
                 ManageSubscriptionButton { Text("pro.settings.manage") }
                     .accessibilityIdentifier("pro.paywall.manage")
             }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     /// Under a lifetime card while a subscription is live: the subscription keeps renewing.
     private var renewalNote: some View {
         VStack(alignment: .leading, spacing: 6) {
             note("pro.paywall.lifetime.renewing", id: "pro.paywall.renewing")
-            ManageSubscriptionButton { Text("pro.settings.manage").font(.footnote.weight(.semibold)) }
+            ManageSubscriptionButton { Text("pro.settings.manage").font(.subheadline.weight(.semibold)) }
                 .accessibilityIdentifier("pro.paywall.manage")
         }
     }
 
     private func note(_ key: LocalizedStringKey, id: String) -> some View {
         Text(key)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+            .font(.subheadline)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier(id)
     }
@@ -356,28 +335,27 @@ struct CleonPaywall: View {
         }
     }
 
-    /// One plan, as in the mock: its name and what it costs on the left, the price per month (or
-    /// once) large on the right. Prices come from the App Store only; until it answers they are
+    /// One plan: its name on the left, the billed amount and its period on the right. Prices come from the App Store only; until it answers they are
     /// placeholders and the button stays off.
     private func card(_ product: CleonProduct) -> some View {
         let isSelected = product == selected
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Theme.RX.Radius.card, style: .continuous)
         return Button {
             kind = product.kind
         } label: {
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 12) {
+                HStack(alignment: .center, spacing: Theme.Space.m) {
                     cardName(product)
-                    Spacer(minLength: 8)
-                    cardPrice(product, alignment: .trailing)
+                    Spacer(minLength: Theme.Space.s)
+                    cardPrice(product)
                 }
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
                     cardName(product)
-                    cardPrice(product, alignment: .leading)
+                    cardPrice(product)
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.fill.quaternary, in: shape)
             .overlay(shape.strokeBorder(isSelected ? Color.primary : .clear, lineWidth: 2))
@@ -390,56 +368,43 @@ struct CleonPaywall: View {
     }
 
     private func cardName(_ product: CleonProduct) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                 Text(title(of: product)).font(.headline)
                 if product.kind == .annual, let percent = savingPercent {
-                    Text("pro.paywall.saving \(percent)")
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .foregroundStyle(.background)
-                        .background(.primary, in: Capsule())
+                    Text("pro.paywall.saving \(percent)").font(.subheadline)
                 }
             }
-            detailLine(product)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            if let monthly = store.monthlyEquivalent(product) {
+                Text("pro.paywall.monthlyEquivalent \(monthly)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryInk)
+            }
         }
     }
 
-    @ViewBuilder private func detailLine(_ product: CleonProduct) -> some View {
-        switch product.kind {
-        case .annual:
-            if let price = store.displayPrice(product) {
-                Text("pro.paywall.perYear \(price)")
-            } else {
-                Text(verbatim: Self.placeholderPrice)
-                    .redacted(reason: .placeholder)
-                    .accessibilityHidden(true)
-            }
-        case .monthly: Text("pro.paywall.monthly.detail")
-        case .lifetime: Text("pro.paywall.lifetime.detail")
+    /// The large figure is what the App Store bills, with its period.
+    @ViewBuilder private func cardPrice(_ product: CleonProduct) -> some View {
+        let price = store.displayPrice(product)
+        let figure = HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
+            Text(verbatim: price ?? Self.placeholderPrice).font(.title3.weight(.semibold).monospacedDigit())
+            Text(Self.period(product.kind)).font(.subheadline)
         }
-    }
-
-    /// The large figure: per month for annual and monthly, the whole price for lifetime.
-    @ViewBuilder private func cardPrice(_ product: CleonProduct, alignment: HorizontalAlignment) -> some View {
-        let figure = product.kind == .annual ? store.monthlyEquivalent(product) : store.displayPrice(product)
-        let unit: LocalizedStringKey = product.kind == .lifetime ? "pro.paywall.once.short" : "pro.paywall.perMonth.short"
-        if let figure {
-            VStack(alignment: alignment, spacing: 1) {
-                Text(figure).font(.headline.monospacedDigit())
-                Text(unit).font(.footnote).foregroundStyle(.secondary)
-            }
+        if price != nil {
+            figure
         } else {
-            VStack(alignment: alignment, spacing: 1) {
-                Text(verbatim: Self.placeholderPrice).font(.headline.monospacedDigit())
-                Text(unit).font(.footnote).foregroundStyle(.secondary)
-            }
-            .redacted(reason: .placeholder)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("pro.paywall.price.loading"))
+            figure
+                .redacted(reason: .placeholder)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("pro.paywall.price.loading"))
+        }
+    }
+
+    private static func period(_ kind: CleonProduct.Kind) -> LocalizedStringKey {
+        switch kind {
+        case .annual: "pro.paywall.perYear.short"
+        case .monthly: "pro.paywall.perMonth.short"
+        case .lifetime: "pro.paywall.once.short"
         }
     }
 
@@ -447,11 +412,10 @@ struct CleonPaywall: View {
     private static let placeholderPrice = "0000,00"
 
     private var buyBar: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Theme.Space.s) {
             if let selected, let trial = selectedTrial, let price = store.displayPrice(selected) {
                 Text("pro.paywall.trial.note \(trial.ends.formatted(.dateTime.day().month(.wide))) \(price)")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("pro.paywall.trial.note")
@@ -463,7 +427,7 @@ struct CleonPaywall: View {
                     if unlocked {
                         // The button morphs into a check: the purchase landed.
                         Label("pro.paywall.unlocked", systemImage: "checkmark")
-                            .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+                            .transition(.opacity)
                     } else {
                         HStack(spacing: 8) {
                             if store.purchasing { ProgressView().controlSize(.small).tint(Color(white: 0.5)) }
@@ -479,6 +443,7 @@ struct CleonPaywall: View {
             .disabled(!canBuy && !unlocked)
             .allowsHitTesting(!unlocked)
             .accessibilityIdentifier("pro.paywall.buy")
+            if pinsLegal { legal }
             links
         }
         .frame(maxWidth: 420)
@@ -488,9 +453,11 @@ struct CleonPaywall: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// Restaurer · Conditions · Confidentialité, one quiet line.
+    /// Restore, terms and privacy, one quiet line of three columns; stacked at the accessibility sizes.
     private var links: some View {
-        HStack(spacing: 16) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+        return layout {
             Button {
                 Task {
                     restoring = true
@@ -498,23 +465,33 @@ struct CleonPaywall: View {
                     restoring = false
                 }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: Theme.Space.xs) {
                     Text("pro.paywall.restore")
                     if restoring { ProgressView().controlSize(.mini) }
                 }
+                .modifier(LinkTarget())
             }
             .disabled(store.purchasing || restoring)
             .accessibilityIdentifier("pro.paywall.restore")
-            Link("pro.paywall.terms", destination: CleonLinks.terms)
+            Link(destination: CleonLinks.terms) { Text("pro.paywall.terms").modifier(LinkTarget()) }
                 .accessibilityIdentifier("pro.paywall.terms")
-            Link("pro.paywall.privacy", destination: CleonLinks.privacy)
+            Link(destination: CleonLinks.privacy) { Text("pro.paywall.privacy").modifier(LinkTarget()) }
                 .accessibilityIdentifier("pro.paywall.privacy")
         }
         .buttonStyle(.borderless)
         .font(.footnote)
-        .foregroundStyle(.secondary)
-        .tint(.secondary)
-        .frame(maxWidth: .infinity)
+        .foregroundStyle(.secondaryInk)
+        .tint(Color.secondaryInk)
+    }
+
+    /// A third of the line, at the height of a finger.
+    private struct LinkTarget: ViewModifier {
+        func body(content: Content) -> some View {
+            content
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: Platform.isMac ? 28 : 44)
+                .contentShape(.rect)
+        }
     }
 
     // MARK: - Values
@@ -620,16 +597,9 @@ struct CleonPaywall: View {
     /// After "Restaurer mes achats": restored (the sheet closes on its own when it unlocks the
     /// plan asked for), or nothing on this Apple account, said plainly.
     private func restoreLine(_ outcome: CleonStore.RestoreOutcome) -> some View {
-        Label {
-            Text(outcome == .restored ? "pro.paywall.restore.done" : "pro.paywall.restore.nothing")
-                .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: outcome == .restored ? "checkmark.circle" : "info.circle")
-        }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("pro.paywall.restoreOutcome")
+        note(
+            outcome == .restored ? "pro.paywall.restore.done" : "pro.paywall.restore.nothing",
+            id: "pro.paywall.restoreOutcome")
     }
 
     private static func slug(_ kind: CleonProduct.Kind) -> String {
@@ -641,63 +611,18 @@ struct CleonPaywall: View {
     }
 }
 
-/// The trial as two dated steps (mock v4): today everything is open; on the end date the
-/// subscription starts unless it was stopped. Both from StoreKit's offer, never a fixed length.
-private struct TrialTimeline: View {
-    let trial: TrialOffer
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            step(symbol: "lock.open.fill", filled: true, title: Text("pro.paywall.trial.today.title"),
-                 detail: Text("pro.paywall.trial.today.detail"))
-            Capsule()
-                .fill(.quaternary)
-                .frame(width: 2, height: 18)
-                .padding(.leading, 15)
-                .padding(.vertical, 2)
-                .accessibilityHidden(true)
-            step(symbol: "star.fill", filled: false,
-                 title: Text(trial.ends, format: .dateTime.day().month(.wide)),
-                 detail: Text("pro.paywall.trial.end.detail"))
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("pro.paywall.trial.timeline")
-    }
-
-    private func step(symbol: String, filled: Bool, title: Text, detail: Text) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: symbol)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(filled ? AnyShapeStyle(BackgroundStyle()) : AnyShapeStyle(HierarchicalShapeStyle.primary))
-                .frame(width: 32, height: 32)
-                .background(
-                    filled ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(FillShapeStyle().tertiary),
-                    in: Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                title.font(.headline)
-                detail
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.top, 5)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// The ink button of the mock: primary-coloured capsule, background-coloured label, so it is black
+/// The ink button: primary-coloured capsule, background-coloured label, so it is black
 /// on light and white on dark. Pressing dims and settles it; disabled fades it.
 private struct PaywallPrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(.background)
             .background(.primary, in: Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? 0.82 : 1) : 0.3)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
             .contentShape(Capsule())
     }
@@ -705,9 +630,12 @@ private struct PaywallPrimaryButtonStyle: ButtonStyle {
 
 /// A plan card settles a little under the finger.
 private struct PaywallCardButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .opacity(configuration.isPressed && reduceMotion ? 0.82 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }

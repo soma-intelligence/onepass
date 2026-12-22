@@ -66,6 +66,8 @@ fn page_at(top: &str, forms: Vec<FormContext>) -> PageContext {
         frame_kind: FrameKind::Top,
         forms,
         typed_username_hash: None,
+        shown_username_hash: None,
+        account_domain_hash: None,
     }
 }
 
@@ -85,6 +87,7 @@ fn cand(n: u8, kind: CandidateKind, quality: MatchQuality) -> Candidate {
         usage: None,
         has_totp: false,
         affinity: 0,
+        hint: 0,
         private_vault: true,
     }
 }
@@ -288,6 +291,64 @@ fn sole_exact_host_keeps_every_submit_guard() {
     let p = plan(&ctx, pool()).unwrap();
     assert_eq!(p.action, Action::Fill);
     assert!(p.reasons.contains(&ReasonCode::ChildFrame));
+}
+
+// Spec 2026-12-21: what guesses at the account orders the logins only.
+
+#[test]
+fn a_hint_chooses_the_account_and_never_sends_it() {
+    let hinted = |n: u8, hint: i64| Candidate { hint, ..login(n) };
+    // Two tied logins stay a menu, the hinted one on top of it.
+    let p = plan(
+        &page(vec![login_form()]),
+        logins(vec![login(1), hinted(2, 250)]),
+    )
+    .unwrap();
+    assert_eq!(p.action, Action::ShowMenu);
+    assert_eq!(p.confidence, Confidence::Low);
+    assert_eq!(p.groups[0].item, GroupItem::Item(id(2)));
+    assert_eq!(p.alternatives, vec![id(1)]);
+    // The sole exact host was sent on its own; a hint on another login puts
+    // that one first, filled at most.
+    let p = plan(
+        &page(vec![login_form()]),
+        logins(vec![
+            login(1),
+            Candidate {
+                hint: 250,
+                ..cand(2, CandidateKind::Login, MatchQuality::Domain)
+            },
+        ]),
+    )
+    .unwrap();
+    assert_eq!(p.groups[0].item, GroupItem::Item(id(2)));
+    assert_eq!(p.confidence, Confidence::Medium);
+    assert_eq!(p.action, Action::Fill);
+    // On the login a plan already trusted, it changes nothing.
+    let mut used = hinted(1, 250);
+    used.usage = last_here();
+    let p = plan(&page(vec![login_form()]), logins(vec![login(2), used])).unwrap();
+    assert_eq!(p.confidence, Confidence::High);
+    assert_eq!(p.action, Action::OpenChain);
+}
+
+#[test]
+fn a_hint_behind_two_tied_logins_is_still_a_menu() {
+    let p = plan(
+        &page(vec![login_form()]),
+        logins(vec![
+            login(1),
+            login(2),
+            Candidate {
+                hint: 250,
+                ..cand(3, CandidateKind::Login, MatchQuality::Domain)
+            },
+        ]),
+    )
+    .unwrap();
+    assert_eq!(p.groups[0].item, GroupItem::Item(id(3)));
+    assert_eq!(p.confidence, Confidence::Low);
+    assert_eq!(p.action, Action::ShowMenu);
 }
 
 /// The names the extension reads (`PlanReason` in `shared/messages.ts`).

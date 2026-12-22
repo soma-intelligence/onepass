@@ -4,8 +4,9 @@ import Foundation
 /// Debug builds only: `-OnePassFillTestLog <path>` makes the helper append one line per event to
 /// that file, for `FillAnywhereUITests` (a test runner cannot read the helper's `os_log`). Lines:
 /// `trusted=<true|false>` (the Accessibility grant, at launch and on each change),
-/// `bridge=<status>` (the first bridge status), `pill=<kind>` (the pill shown next to a field) and
-/// `strategy=<name>` (the strategy that filled a value). Never a value, a title or an account.
+/// `bridge=<status>` (the first bridge status), `pill=<kind>` (the pill shown in a field),
+/// `offer=<kind>` (a login shown on that pill, one click from filled) and `strategy=<name>` (the
+/// strategy that filled a value). Never a value, a title or an account.
 /// Release builds have neither the argument nor this file.
 enum FillTestLog {
     /// The file, from the launch argument; nil when the hook is off.

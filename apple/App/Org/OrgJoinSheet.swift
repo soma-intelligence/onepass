@@ -83,8 +83,7 @@ struct OrgJoinSheet: View {
                     .accessibilityIdentifier("org.join.link")
             } footer: {
                 if linkInvalid {
-                    Text("org.join.badLink")
-                        .foregroundStyle(.red)
+                    StateNote(Text("org.join.badLink"))
                         .accessibilityIdentifier("org.join.badLink")
                 }
             }
@@ -96,21 +95,19 @@ struct OrgJoinSheet: View {
             }
         case .failed(let message):
             Section {
-                Label(message, systemImage: "exclamationmark.octagon")
-                    .foregroundStyle(.red)
+                StateNote(Text(message))
                     .accessibilityIdentifier("org.join.refused")
             }
         case .ready(let state, let invite):
             Section {
                 Text(state.name)
-                    .font(.title3.weight(.semibold))
+                    .font(.headline)
                     .accessibilityIdentifier("org.join.orgName")
             }
             Section {
                 OrgFingerprintView(words: state.fingerprintWords, source: state.source, domain: invite.domain)
                 if case .tofu(verified: false) = state.source {
                     Text("org.tofu.warning")
-                        .font(.footnote)
                         .accessibilityIdentifier("org.tofu.warning")
                     Button {
                         Task { await markVerified(invite) }
@@ -131,7 +128,7 @@ struct OrgJoinSheet: View {
                 Text("org.join.yourName")
             } footer: {
                 if let actionError {
-                    Text(actionError).foregroundStyle(.red)
+                    StateNote(Text(actionError))
                 }
             }
         }

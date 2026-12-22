@@ -44,8 +44,8 @@ async function card(ext: Ext, page: Page, title: RegExp) {
 function shots(lang: "fr" | "en") {
   const T =
     lang === "fr"
-      ? { save: /^Login pour .* enregistré/, update: /^Mettre à jour le mot de passe pour/ }
-      : { save: /^Login for .* saved/, update: /^Update password for/ };
+      ? { save: /^Login enregistré/, update: /^Mettre à jour le mot de passe pour/ }
+      : { save: /^Login saved/, update: /^Update password for/ };
   for (const scheme of ["dark", "light"] as const) {
     paired(`save_card_shots_${lang}_${scheme}`, async ({ ext }) => {
       const out = OUT ?? "";
@@ -54,7 +54,7 @@ function shots(lang: "fr" | "en") {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width: 1100, height: 640 });
 
-      // A login the vault does not know: Cleon saves it and says so in a toast.
+      // A login the vault does not know: Cléon saves it and says so in a toast.
       await signUp(page, `alex.${scheme}.${lang}@atlas.dev`, "Nouv-Pass-0043");
       let save = await card(ext, page, T.save);
       await page.screenshot({ path: name("save-new") });

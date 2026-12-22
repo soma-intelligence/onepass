@@ -34,7 +34,7 @@ struct AutoFillRootView: View {
 
     var body: some View {
         screen
-            .tint(Theme.accent)
+            .tint(Theme.controlTint)
             .environment(\.autofillIcons, icons)
     }
 
@@ -45,18 +45,14 @@ struct AutoFillRootView: View {
             // extension and nothing from the vault stays on screen.
             Color.clear
         case .locked:
-            UnlockView(model: model, session: session, site: siteName)
+            UnlockView(model: model, session: session, site: siteName, account: accounts?.shownName)
         case .noAccount:
             MessageView(
                 model: model,
-                title: String(localized: "views.openOnepassToSet"),
-                systemImage: "lock.shield",
                 message: String(localized: "views.createOrRestoreAccount"))
         case .needsSecretKey:
             MessageView(
                 model: model,
-                title: String(localized: "views.openOnepassToSet"),
-                systemImage: "key",
                 message: String(localized: "views.enterSecretKeyIn"))
         case .integrityFailure(let failure):
             IntegrityView(model: model, failure: failure)
@@ -115,6 +111,12 @@ struct AutoFillAccounts {
         case .managed: return String(localized: "views.accountOrganization")
         }
     }
+
+    /// The name of the account this request is open on, nil when the device has only one.
+    var shownName: String? {
+        guard accounts.count > 1 else { return nil }
+        return accounts.first { $0.slot == current }.map(Self.name)
+    }
 }
 
 extension EnvironmentValues {
@@ -154,7 +156,26 @@ struct AutoFillScaffold<Content: View>: View {
     }
 }
 
-// MARK: - Design (the app's iPhone cards)
+// MARK: - Design
+
+extension ShapeStyle where Self == Color {
+    /// Text under a title: 4.7:1 on the grouped page, where the system's `.secondary` is 3.1:1.
+    static var secondaryInk: Color { Theme.RX.Palette.textSecondary.color }
+    /// An action written as text: the accent, readable in light and dark.
+    static var actionInk: Color { Theme.RX.Palette.accentText.color }
+}
+
+/// One layout change: 0.3 s without bounce, a short fade with Reduce Motion.
+enum AutoFillMotion {
+    static func layout(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.3, bounce: 0)
+    }
+}
+
+/// The smallest height of a row that can be pressed.
+enum AutoFillMetrics {
+    static let row: CGFloat = 48
+}
 
 /// The screen behind the cards: the plain grouped background, like the app's own (iOS); the
 /// window's own material on the Mac.
@@ -170,21 +191,20 @@ struct AutoFillBackground: View {
 }
 
 extension View {
-    /// A card of the app: the grouped cell color, a hairline, rounded corners.
+    /// A group of rows: the grouped cell color on the page, the app's card radius.
     func autofillCard() -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Theme.RX.Radius.card, style: .continuous)
         #if os(iOS)
-        let fill = Color(uiColor: .secondarySystemGroupedBackground)
+        let fill = Theme.card
         #else
         let fill = Color.primary.opacity(0.05)
         #endif
         return background(fill, in: shape)
             .clipShape(shape)
-            .overlay { shape.strokeBorder(Color.primary.opacity(0.06)) }
     }
 }
 
-/// Small lowercase label above a card, in the readable accent (the app's card labels).
+/// The header of a group of rows.
 struct AutoFillLabel: View {
     let text: Text
 
@@ -194,9 +214,25 @@ struct AutoFillLabel: View {
     var body: some View {
         text
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.readableAccent)
-            .padding(.leading, 6)
+            .foregroundStyle(.secondaryInk)
+            .padding(.leading, 16)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// An empty group: one short sentence where the rows would be.
+struct AutoFillEmptyText: View {
+    let text: LocalizedStringKey
+
+    init(_ text: LocalizedStringKey) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(.secondaryInk)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .autofillCard()
     }
 }
 
@@ -216,6 +252,7 @@ struct AutoFillRowStyle: ButtonStyle {
 
 /// An item row: chosen icon, site icon (or the category artwork), title, detail, and a trailing view.
 struct AutoFillRow<Trailing: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let type: FfiItemType
     let title: String
     let detail: String
@@ -227,25 +264,28 @@ struct AutoFillRow<Trailing: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             AutoFillIcon(type: type, title: title, url: url, custom: custom, size: 36)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: title)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .lineLimit(lines)
                 if !detail.isEmpty {
                     Text(verbatim: detail)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .foregroundStyle(.secondaryInk)
+                        .lineLimit(lines)
                 }
             }
             Spacer(minLength: 4)
             trailing
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
         .frame(minHeight: 56)
     }
+
+    /// Two accounts of one site differ by their username: it wraps at the accessibility sizes.
+    private var lines: Int { typeSize.isAccessibilitySize ? 3 : 1 }
 }
 
 /// `ItemIcon` with the chosen icon, else the site icon, loaded through the extension's loader.
@@ -299,15 +339,17 @@ struct AutoFillIcon: View {
     }
 }
 
-/// Rows in one card, hairlines between them.
+/// Rows in one card, hairlines between them, aligned with the text of the rows.
 struct AutoFillCardRows<Content: View>: View {
+    /// Where the text starts: after the icon of an `AutoFillRow`, or 16 for rows without one.
+    var inset: CGFloat = 64
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(spacing: 0) {
             Group(subviews: content) { rows in
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                    if index > 0 { Divider().padding(.leading, 62) }
+                    if index > 0 { Divider().padding(.leading, inset) }
                     row
                 }
             }
@@ -324,11 +366,10 @@ struct AutoFillPrimaryButton<Label: View>: View {
     var body: some View {
         Button(action: action) {
             label
-                .font(.system(size: 17, weight: .semibold))
-                .frame(maxWidth: .infinity)
-                .frame(height: 36)
+                .font(.body.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 36)
         }
-        .buttonStyle(.glassProminent)
+        .buttonStyle(.glassProminent).tint(Theme.accent)
         .buttonBorderShape(.capsule)
         .controlSize(.large)
     }
@@ -340,33 +381,43 @@ struct SessionErrorText: View {
 
     var body: some View {
         if let error = session.lastError, error != .passwordRequired {
-            Label(error.localizedMessage, systemImage: "exclamationmark.triangle.fill")
-                .font(.footnote)
-                .foregroundStyle(.red)
-                .accessibilityIdentifier("autofill.error")
+            AutoFillErrorText(error.localizedMessage)
         }
     }
 }
 
-/// "Open Cleon" screens: nothing can be filled from the extension, only "Annuler".
+/// An error next to what it concerns: the words in ink, the symbol alone in red.
+struct AutoFillErrorText: View {
+    let message: String
+
+    init(_ message: String) { self.message = message }
+
+    var body: some View {
+        Label {
+            Text(message)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+        }
+        .font(.footnote)
+        .accessibilityIdentifier("autofill.error")
+    }
+}
+
+/// "Ouvre Cléon": nothing can be filled from the extension, only "Annuler".
 private struct MessageView: View {
     let model: AutoFillModel
-    let title: String
-    let systemImage: String
     let message: String
 
     var body: some View {
         AutoFillScaffold(title: Text(verbatim: ""), model: model) {
-            VStack(spacing: 14) {
-                AppGlyph(size: 72)
-                Text(title)
+            VStack(spacing: 8) {
+                Text("views.openOnepassToSet")
                     .font(.title3.weight(.semibold))
-                    .multilineTextAlignment(.center)
                 Text(message)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                    .font(.body)
+                    .foregroundStyle(.secondaryInk)
             }
+            .multilineTextAlignment(.center)
             .padding(32)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .combine)
@@ -389,7 +440,7 @@ private struct IntegrityView: View {
                 }
                 Text("views.openOnepassToLearn")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryInk)
                 Spacer()
             }
             .padding(20)
@@ -402,64 +453,34 @@ func autofillIdentifier(_ prefix: String, _ title: String) -> String {
     "autofill.\(prefix).\(title)"
 }
 
-/// A field of a card: the small accent label above its value (the app's detail rows).
+/// A field of a card: its label above its value (the app's detail rows).
 struct AutoFillFieldRow<Value: View>: View {
     let label: Text
     @ViewBuilder var value: Value
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             label
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Theme.readableAccent)
+                .font(.subheadline)
+                .foregroundStyle(.secondaryInk)
             value
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// The top of the save and passkey screens: the site's icon, a title, one line below.
-struct AutoFillHeader: View {
-    let type: FfiItemType
-    let iconTitle: String
-    let url: String?
-    var custom: CustomIconKey? = nil
-    let title: Text
-    let subtitle: String?
-
-    var body: some View {
-        HStack(spacing: 14) {
-            AutoFillIcon(type: type, title: iconTitle, url: url, custom: custom, size: 52)
-            VStack(alignment: .leading, spacing: 3) {
-                title
-                    .font(.title3.weight(.bold))
-                    .fixedSize(horizontal: false, vertical: true)
-                if let subtitle, !subtitle.isEmpty {
-                    Text(verbatim: subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 4)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A selectable row: the content, then a filled accent check when chosen (empty ring otherwise).
+/// The check at the end of the chosen row; the other rows keep its place empty.
 struct AutoFillChoiceMark: View {
     let selected: Bool
 
     var body: some View {
-        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-            .font(.system(size: 22))
-            .foregroundStyle(selected ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.tertiary))
+        Image(systemName: "checkmark")
+            .font(.body.weight(.semibold))
+            .foregroundStyle(.actionInk)
+            .opacity(selected ? 1 : 0)
             .accessibilityHidden(true)
     }
 }

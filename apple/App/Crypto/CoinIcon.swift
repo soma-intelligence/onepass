@@ -36,10 +36,10 @@ struct CoinIcon: View {
             Image(systemName: "hexagon")
                 .font(.system(size: size * 0.5, weight: .bold))
         case "uniswap":
-            Text(verbatim: "U").font(.system(size: size * 0.46, weight: .heavy, design: .rounded))
+            Text(verbatim: "U").font(.system(size: size * 0.46, weight: .bold))
         default:
-            Text(verbatim: String(symbol.prefix(1)).uppercased())
-                .font(.system(size: size * 0.44, weight: .bold, design: .rounded))
+            Text(verbatim: String(symbol.prefix(1)).localizedUppercase)
+                .font(.system(size: size * 0.44, weight: .bold))
         }
     }
 

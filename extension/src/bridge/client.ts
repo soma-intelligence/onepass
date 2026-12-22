@@ -202,19 +202,24 @@ export interface AgentFilled {
 export type AgentResult<T> = { ok: T } | { err: AgentErrorCode };
 
 interface Ops {
-  status: { req: object; res: { locked: boolean; account: string; vaults: number } };
+  /** `capabilities`: what the app takes beyond the first protocol (session.ts `supports`); absent on an older app. */
+  status: { req: object; res: { locked: boolean; account: string; vaults: number; capabilities?: string[] } };
   /**
    * `origin`: the top-frame origin of the tab whose trusted gesture asks (https, or http on a
    * loopback host), for the app to show on its unlock. Absent when no page is concerned.
    */
   unlock: { req: { origin?: string }; res: { locked: boolean } };
-  /** `account`: the Cleon account of the vault, when the host names one (several accounts). */
+  /** `account`: the Cléon account of the vault, when the host names one (several accounts). */
   /**
    * `origin`: the page a new item is for. The vaults of the account that page routes to come
    * first (the first is the default of a save there); a `save_*` with `vault_id: ""` goes to it.
    */
   vaults: { req: { origin?: string }; res: { vaults: { id: string; name: string; color: string | null; account?: string; shared?: boolean }[] } };
-  list_for_origin: { req: { ctx: Ctx; origin: string }; res: { items: Summary[] } };
+  /**
+   * Best first. `typed_username_hash`: the account typed or shown on the page (`hashTypedUsername`,
+   * lowercase hex), which orders the list; only to an app that states `CAP_ACCOUNT_HINTS`.
+   */
+  list_for_origin: { req: { ctx: Ctx; origin: string; typed_username_hash?: string }; res: { items: Summary[] } };
   search: { req: { ctx: Ctx; query: string }; res: { items: Summary[] } };
   list_fillable: { req: { ctx: Ctx; origin: string; kind: "card" | "identity" }; res: { items: Summary[] } };
   /** `agent_request`: with ctx `agent` only, the approved agent request whose ticket this fill spends. */

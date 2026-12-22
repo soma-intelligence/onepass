@@ -313,7 +313,7 @@ public struct ItemIcon: View {
     func monogramColor(dark: Bool) -> Color? {
         if let tint { return tint }
         guard !useCategory, monogram != nil else { return nil }
-        let pair = MonogramStyle.palette[MonogramStyle.colorIndex(seed: domain ?? title)]
+        let pair = MonogramStyle.palette[MonogramStyle.tileIndex(seed: domain ?? title)]
         return dark ? pair.dark : pair.light
     }
 
@@ -346,7 +346,7 @@ public struct ItemIcon: View {
                 // other category's glyph), white.
                 // Inset like the category artwork's own tile, so both read the same size in a list.
                 RoundedRectangle(cornerRadius: corner * 0.8, style: .continuous)
-                    .fill(fill.gradient)
+                    .fill(fill)
                     .frame(width: side * 0.8, height: side * 0.8)
                     .frame(width: side, height: side)
                     .overlay {
@@ -477,7 +477,6 @@ private struct BrandCard: View {
             }
             .overlay { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5) }
             .frame(width: width, height: height)
-            .shadow(color: .black.opacity(0.25), radius: width * 0.04, y: width * 0.02)
     }
 
     @ViewBuilder private var mark: some View {

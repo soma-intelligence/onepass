@@ -276,6 +276,33 @@ describe("show_frame / remove_frame", () => {
     expect(s.ext.ofType("page_typed")).toHaveLength(0);
   });
 
+  it("one surface: a card that only proposes is refused while the menu is up or asked, a running sign-in's is not", async () => {
+    setPage(LOGIN);
+    s = start();
+    let answer: (r: unknown) => void = () => {};
+    s.ext.reply = (m) => ((m as { type: string }).type === "open_menu" ? new Promise((r) => (answer = r)) : { ok: null });
+    const offer = { type: "show_frame", kind: "overlay", url: `${EXT_BASE}overlay.html#${TOKEN}`, offer: true };
+    const srcs = () => [...s!.cs.internals.root.querySelectorAll("iframe")].map((f) => f.getAttribute("src"));
+    userClickIcon(icons(s)[0]!);
+    await flush();
+    expect(s.ext.ofType("open_menu")).toHaveLength(1);
+    // Asked, not answered yet.
+    expect(s.ext.deliver(offer)).toMatchObject({ ok: false });
+    expect(srcs()).toEqual([]);
+    answer({ ok: { url: `${EXT_BASE}menu.html#${TOKEN}` } });
+    await flush();
+    expect(srcs()).toEqual([`${EXT_BASE}menu.html#${TOKEN}`]);
+    expect(s.ext.deliver(offer)).toMatchObject({ ok: false });
+    expect(srcs()).toEqual([`${EXT_BASE}menu.html#${TOKEN}`]);
+    s.ext.deliver({ ...offer, offer: undefined });
+    expect(srcs()).toContain(`${EXT_BASE}overlay.html#${TOKEN}`);
+    // The menu gone, a proposal shows again.
+    s.ext.deliver({ type: "remove_frame", kind: "overlay" });
+    s.ext.deliver({ type: "remove_frame", kind: "menu" });
+    s.ext.deliver(offer);
+    expect(srcs()).toEqual([`${EXT_BASE}overlay.html#${TOKEN}`]);
+  });
+
   it("shows an extension frame and refuses foreign URLs or senders", () => {
     setPage(LOGIN);
     s = start();

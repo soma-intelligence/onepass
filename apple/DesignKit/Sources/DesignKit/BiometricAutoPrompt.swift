@@ -197,7 +197,7 @@ public struct BiometricAutoPrompt: Equatable, Sendable {
 
     /// How long the lock screen is on screen, active, before the automatic try: long enough to be
     /// seen (and for the shield to be gone), short enough not to feel like a wait.
-    public static let settle: Duration = .milliseconds(450)
+    public static let settle: Duration = .milliseconds(200)
 
     // MARK: - Private
 

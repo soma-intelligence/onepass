@@ -4,56 +4,76 @@ import VaultKit
 
 /// Card at the top of a login whose site offers two-factor authentication or a passkey it does
 /// not use yet: collapsible, with the main button (`SiteSetupButton`) and "Ignorer" (the check is
-/// excluded for this item, saved). Passkey in purple, two-factor in the Watchtower 2FA blue.
+/// excluded for this item, saved). A plain card like its neighbours: only the button has a color.
 struct SiteSetupBanner: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let offer: SiteSetupOffer
     let onIgnore: () -> Void
-    @State private var expanded = true
+    @State private var expanded: Bool
+
+    init(offer: SiteSetupOffer, initiallyExpanded: Bool, onIgnore: @escaping () -> Void) {
+        self.offer = offer
+        self.onIgnore = onIgnore
+        _expanded = State(initialValue: initiallyExpanded)
+    }
 
     var body: some View {
         let style = SiteSetupStyle(offer.kind)
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Button {
-                withAnimation(FoldMotion.animation(reduceMotion: reduceMotion)) { expanded.toggle() }
-            } label: {
-                HStack(spacing: Theme.Space.s) {
-                    Image(systemName: style.symbol)
-                    Text(style.title).font(.headline)
-                    Spacer()
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.bold))
-                        .rotationEffect(.degrees(expanded ? 0 : -90))
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("\(style.identifier).toggle")
-            if expanded {
-                Text(message)
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: Theme.Space.m) {
-                    SiteSetupButton(offer: offer)
-                    Button("Ignorer", action: onIgnore)
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("\(style.identifier).ignore")
-                }
-            }
+        EditorCard {
+            card(style)
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.vertical, Theme.Space.s)
         }
-        .padding(Theme.Space.l)
-        .background(style.tint.opacity(0.16), in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).stroke(style.tint.opacity(0.35)))
         // A container: the identifier names the card, its buttons keep their own.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(style.identifier)
     }
 
-    private var message: LocalizedStringKey {
-        switch offer.kind {
-        case .twoFactor: "item.siteOffersTwoFactor"
-        case .passkey: "item.supportsPasskeysPasskeyReplaces \(offer.host)"
+    private func card(_ style: SiteSetupStyle) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Button {
+                withAnimation(FoldMotion.animation(reduceMotion: reduceMotion)) { expanded.toggle() }
+            } label: {
+                HStack(spacing: Theme.Space.s) {
+                    Text(style.title).font(.headline)
+                    Spacer(minLength: Theme.Space.s)
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                        .accessibilityHidden(true)
+                        .rotationEffect(.degrees(expanded ? 0 : -90))
+                }
+                .frame(minHeight: Theme.RX.Metrics.minTapTarget)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("\(style.identifier).toggle")
+            .accessibilityValue(expanded ? Text("item.expanded") : Text("item.collapsed"))
+            if expanded {
+                if offer.kind == .passkey {
+                    Text("item.passkeyOffer.gloss")
+                        .font(.callout)
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                // One under the other when the text is too large for both on a line.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Theme.Space.m) { buttons(style) }
+                    VStack(alignment: .leading, spacing: Theme.Space.s) { buttons(style) }
+                }
+                .padding(.bottom, Theme.Space.s)
+            }
         }
+    }
+
+    @ViewBuilder private func buttons(_ style: SiteSetupStyle) -> some View {
+        SiteSetupButton(offer: offer)
+        Button("Ignorer", action: onIgnore)
+            .buttonStyle(.bordered)
+            .tint(.primary)
+            // The page can hold several "Ignorer": each says what it ignores.
+            .accessibilityLabel(Text("item.watchtower.ignore \(Text(style.title))"))
+            .accessibilityIdentifier("\(style.identifier).ignore")
     }
 }
 
@@ -68,11 +88,16 @@ struct SiteSetupButton: View {
 
     var body: some View {
         let style = SiteSetupStyle(offer.kind)
-        Button(label) { open() }
-            .buttonStyle(.borderedProminent)
-            .tint(style.tint)
-            .disabled(finding)
-            .accessibilityIdentifier(identifier ?? "\(style.identifier).\(offer.kind == .passkey ? "use" : "open")")
+        Group {
+            // The item page has one such button; a Watchtower list has one per row, kept quiet.
+            if identifier == nil {
+                Button(label) { open() }.buttonStyle(.borderedProminent).tint(Theme.accent)
+            } else {
+                Button(label) { open() }.buttonStyle(.bordered).tint(.primary)
+            }
+        }
+        .disabled(finding)
+        .accessibilityIdentifier(identifier ?? "\(style.identifier).\(offer.kind == .passkey ? "use" : "open")")
     }
 
     private var label: LocalizedStringKey {
@@ -122,23 +147,17 @@ struct WatchtowerSetupRow<Row: View>: View {
     }
 }
 
-/// Tint, symbol, title and accessibility identifier prefix of each kind of offer.
+/// Title and accessibility identifier prefix of each kind of offer.
 private struct SiteSetupStyle {
-    let tint: Color
-    let symbol: String
     let title: LocalizedStringKey
     let identifier: String
 
     init(_ kind: SiteSetupOffer.Kind) {
         switch kind {
         case .passkey:
-            tint = Color(red: 0.55, green: 0.36, blue: 0.96)
-            symbol = "person.badge.key.fill"
             title = "item.passkeyAvailable"
             identifier = "item.passkeyOffer"
         case .twoFactor:
-            tint = Color(red: 0.04, green: 0.39, blue: 0.78)
-            symbol = "lock.shield.fill"
             title = "item.twoFactorAvailable"
             identifier = "item.twoFactorOffer"
         }

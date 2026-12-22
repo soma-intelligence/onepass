@@ -78,7 +78,8 @@ final class DocumentReminderScheduler {
         for summary in papers {
             guard !Task.isCancelled else { break }
             do {
-                let item = try await session.loadItem(vaultID: summary.vaultId, itemID: summary.id)
+                // Not `loadItem`: it counts as an opening, and every paper would fill Récents.
+                let item = try await session.storedItem(vaultID: summary.vaultId, itemID: summary.id)
                 if let deadline = DocumentDeadlines.deadline(of: item) { out.append(deadline) }
             } catch {
                 log.error("paper not read for its reminder")

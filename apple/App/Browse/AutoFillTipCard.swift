@@ -2,107 +2,69 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// "Remplis tes mots de passe avec Cleon" (spec 6 and 7): on Accueil (iPhone) and at the bottom of
-/// the sidebar (iPad and Mac) while Cleon is not the AutoFill provider. "Activer" shows the system
+/// "Remplis tes mots de passe avec Cléon" (spec 6 and 7): on Accueil (iPhone) and at the bottom of
+/// the sidebar (iPad and Mac) while Cléon is not the AutoFill provider. "Activer" shows the system
 /// prompt; the close button hides the card for good (`autofillTipDismissed`). The caller shows it
 /// only when `AppModel.showsAutoFillTip` is true.
 struct AutoFillTipCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var requesting = false
-    /// One line for the Mac sidebar: icon, short title, "Activer", close.
+    /// One line for the Mac sidebar: the name, "Activer", close.
     var compact = false
 
     var body: some View {
-        if compact { compactBody } else { fullBody }
+        Group {
+            if compact { compactBody } else { fullBody }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("autofill.tip")
     }
 
-    @State private var hovering = false
-
-    /// Mac sidebar: the AutoFill tile, a title over a one-line reason, "Activer" as a small accent
-    /// capsule; the close button only shows under the pointer, in the top corner.
     private var compactBody: some View {
-        HStack(spacing: 10) {
-            SymbolTile(symbol: "key.viewfinder", color: Theme.accent, size: 26)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("term.autofill")
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                Text("app.off")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .layoutPriority(1)
-            Spacer(minLength: 4)
+        HStack(spacing: Theme.Space.s) {
+            Text("term.autofill")
+                .font(.callout.weight(.medium))
+                .frame(maxWidth: .infinity, alignment: .leading)
             Button("app.turnOn") { activate() }
-                .buttonStyle(SmallAccentCapsuleStyle())
+                .cardActionStyle(quiet: true)
                 .fixedSize()
                 .disabled(requesting)
                 .accessibilityIdentifier("autofill.tip.enable")
+            closeButton
         }
-        .overlay(alignment: .topTrailing) {
-            Button {
-                withAnimation(.snappy) { model.dismissAutoFillTip() }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 16, height: 16)
-                    .background(.regularMaterial, in: Circle())
-                    .overlay { Circle().strokeBorder(Color.primary.opacity(0.1)) }
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .offset(x: 8, y: -12)
-            .opacity(hovering ? 1 : 0)
-            .accessibilityLabel(Text("Fermer"))
-            .accessibilityIdentifier("autofill.tip.dismiss")
-        }
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: hovering)
-        .help("browse.loginsCodesAndPasskeys")
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("autofill.tip")
     }
 
     private var fullBody: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "key.viewfinder")
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(alignment: .top, spacing: Theme.Space.s) {
                 Text("browse.fillPasswordsWithOnepass")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Button {
-                    withAnimation(.snappy) { model.dismissAutoFillTip() }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(Text("Fermer"))
-                .accessibilityIdentifier("autofill.tip.dismiss")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                closeButton
             }
-            Text("browse.loginsCodesAndPasskeys")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Button {
-                activate()
-            } label: {
-                Text("app.turnOnOnepass")
-                    .font(.footnote.weight(.semibold))
-            }
-            .buttonStyle(.glassProminent)
-            .controlSize(.small)
-            .disabled(requesting)
-            .accessibilityIdentifier("autofill.tip.enable")
+            Button("app.turnOnOnepass") { activate() }
+                .buttonStyle(.glassProminent).tint(Theme.accent)
+                .controlSize(Platform.isMac ? .regular : .large)
+                .disabled(requesting)
+                .accessibilityIdentifier("autofill.tip.enable")
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("autofill.tip")
+    }
+
+    private var closeButton: some View {
+        Button {
+            withAnimation(Motion.layout(reduceMotion: reduceMotion)) { model.dismissAutoFillTip() }
+        } label: {
+            Image(systemName: "xmark")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondaryInk)
+                .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Fermer"))
+        .accessibilityIdentifier("autofill.tip.dismiss")
     }
 
     private func activate() {
@@ -112,20 +74,5 @@ struct AutoFillTipCard: View {
             await model.requestAutoFillActivation()
             requesting = false
         }
-    }
-}
-
-/// A compact accent capsule for a call to action inside a card.
-private struct SmallAccentCapsuleStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 5)
-            .background(Theme.accent, in: Capsule())
-            .overlay { Capsule().strokeBorder(.white.opacity(0.15), lineWidth: 0.5) }
-            .contentShape(Capsule())
-            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }

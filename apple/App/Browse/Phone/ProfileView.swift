@@ -5,20 +5,22 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// Accueil > Profil (iPhone, iPad), the Profil page of the sidebar (Mac): the account (photo, name,
-/// kind of device), Compte and Sécurité (spec 2026-11-14-profile-account-security), then two cards. Identité shows the main identity
-/// (name, address on one line, phone, email); Carte de paiement the main card (holder, number as its
-/// first and last four digits, expiry). Each card edits its item, or changes which item is the
-/// main one ("Automatique" falls back to the first). Without an identity or a card, the card offers
-/// to add one. The fields are read through the item loading path; an item behind a reprompt or the
-/// Travel Mode guard shows its title only, its fields stay in its detail.
+/// Accueil > Profil (iPhone, iPad), the Profil page of the sidebar (Mac): whose account it is (photo,
+/// name, ID to copy, work domains, sync), Sécurité (spec 2026-11-14-profile-account-security), then two
+/// cards. Identité shows the main identity (name, address on
+/// one line, phone, email); Carte de paiement the main card (holder, number as its first and last four
+/// digits, expiry). Each card edits its item, or changes which item is the main one ("Automatique"
+/// falls back to the first). Without an identity or a card, the card offers to add one. The fields
+/// are read through the item loading path; an item behind a reprompt or the Travel Mode guard shows
+/// its title only, its fields stay in its detail. Nothing is changed on the page itself: each row of
+/// Compte and Sécurité opens the screen that does it.
 struct ProfileView: View {
     @Environment(AppModel.self) private var model
     #if os(iOS)
     @Environment(\.pushPhoneRoute) private var push
     @Environment(\.openPhoneTab) private var openPhoneTab
-    /// On a tab stack of the iPhone; on the iPad split view (and the unfolded iPhone) the rows
-    /// open their page as the Mac does.
+    /// On a tab stack of the iPhone; on the iPad split view (and the unfolded iPhone) an item opens
+    /// as on the Mac.
     @Environment(\.inPhoneTabs) private var inPhoneTabs
     /// Set when the Profil is a sheet (unfolded iPhone): "Fermer", and Réglages open once it is closed.
     @Environment(\.closeProfileSheet) private var closeProfileSheet
@@ -32,13 +34,22 @@ struct ProfileView: View {
     @State private var picking: ProfileKind?
     /// The ID row says "copié" a moment after a tap (the toast can be under a sheet).
     @State private var idCopied = false
-    /// RX look: the round avatar on the Réglages art, RX cards on one 16/24 grid.
+    /// RX look: the round avatar, RX cards on one 16/24 grid.
     @AppStorage(RXDesign.storageKey, store: AppModel.browseDefaults) private var rxDesign = RXDesign.launchDefault
 
     private var session: VaultSession { model.session }
 
     /// The widest the cards get (Watchtower's readable width).
     private static let readableWidth: CGFloat = 640
+
+    private var sideMargin: CGFloat {
+        #if os(macOS)
+        // As the other Mac pages: the frosted frame takes its own inset.
+        Theme.RX.Space.xl + MacGlass.inset
+        #else
+        rxDesign ? Theme.RX.Space.gutter : Theme.Space.gutter(regularWidth: sizeClass == .regular)
+        #endif
+    }
 
     var body: some View {
         let mainIdentity = session.mainIdentity
@@ -55,7 +66,7 @@ struct ProfileView: View {
             // Mac and iPad: the cards keep a readable width, centred, instead of spanning the window.
             .frame(maxWidth: Self.readableWidth)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, rxDesign ? Theme.RX.Space.gutter : Theme.Space.gutter(regularWidth: sizeClass == .regular))
+            .padding(.horizontal, sideMargin)
             .padding(.bottom, Theme.Space.xl)
             .environment(\.rxCards, rxDesign)
         }
@@ -63,8 +74,10 @@ struct ProfileView: View {
         .background {
             if !rxDesign { PhoneBackground() }
         }
-        .modifier(RXScrollingBackdrop(name: RXHero.settings, height: 300, lightOpacity: 0.35, darkOpacity: 0.6, active: rxDesign))
+        .rxPlainPage(rxDesign)
         .navigationBarTitleDisplayMode(.inline)
+        #else
+        .background { Theme.page.ignoresSafeArea() }
         #endif
         .navigationTitle("Profil")
         #if os(iOS)
@@ -97,7 +110,7 @@ struct ProfileView: View {
     /// The item behind a summary, nil when it cannot be read or is behind extra protection.
     private func load(_ summary: FfiItemSummary?) async -> FfiItem? {
         guard let summary, session.state == .unlocked else { return nil }
-        guard let item = try? await session.loadItem(vaultID: summary.vaultId, itemID: summary.id) else { return nil }
+        guard let item = try? await session.storedItem(vaultID: summary.vaultId, itemID: summary.id) else { return nil }
         if item.reprompt || (item.travelGuard && session.isTravelling) { return nil }
         return item
     }
@@ -107,7 +120,6 @@ struct ProfileView: View {
     private var header: some View {
         VStack(spacing: Theme.Space.s) {
             if rxDesign {
-                // RX: avatar, name, label and device chip centred on one column, 8 pt apart.
                 RXAvatar(initials: model.initials, photo: model.profileImage, size: 88, ring: false)
                     .padding(.bottom, Theme.RX.Space.xs)
             } else {
@@ -125,52 +137,41 @@ struct ProfileView: View {
             if let label = model.activeProfile?.label, !label.isEmpty, label != name {
                 Text(verbatim: label)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryInk)
             }
-            Text(deviceText)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(model.accountTint)
-                .padding(.horizontal, Theme.Space.s)
-                .padding(.vertical, Theme.Space.xxs)
-                .background(model.accountTint.opacity(0.15), in: .capsule)
-                .accessibilityIdentifier("profile.deviceBadge")
+            // Only the exception: a personal device is the normal state.
+            if model.settings.deviceMode == .shared {
+                Text("Appareil partagé")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryInk)
+                    .accessibilityIdentifier("profile.deviceBadge")
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, rxDesign ? Theme.RX.Space.xl : Theme.Space.l)
     }
 
-    private var deviceText: String {
-        model.settings.deviceMode == .shared
-            ? String(localized: "Appareil partagé") : String(localized: "Appareil personnel")
-    }
-
     // MARK: - Compte
 
+    /// The kind of account when it is not a personal one, its ID, its work domains and its sync.
     private var accountCard: some View {
         let profile = model.activeProfile
-        return ProfileCard(
-            title: "profile.account.title", symbol: "person.text.rectangle.fill", color: AccountPanelTint.accounts,
-            canChange: false, onChange: {}
-        ) {
-            if let profile {
-                ProfileRow(label: "profile.account.kind", value: ProfileFacts.kindLabel(profile.kind))
-                if let short = ProfileFacts.shortID(profile.accountID), let full = profile.accountID {
-                    ProfileNavRow(
-                        label: "profile.account.id",
-                        value: idCopied ? String(localized: "profile.account.idCopied") : short,
-                        accessory: idCopied ? "checkmark" : "doc.on.doc", id: "profile.account.id"
-                    ) {
-                        session.copy(full, concealed: false)
-                        model.showToast(String(localized: "profile.account.idCopied"))
-                        idCopied = true
-                        Task {
-                            try? await Task.sleep(for: .seconds(2))
-                            idCopied = false
-                        }
+        let kind = profile.flatMap { $0.kind == .personal ? nil : ProfileFacts.kindLabel($0.kind) }
+        let domains = profile?.workDomains.joined(separator: ", ") ?? ""
+        return ProfileCard(title: "profile.account.title", canChange: false, onChange: {}) {
+            ProfileRow(label: "profile.account.kind", value: kind)
+            if let full = profile?.accountID, let short = ProfileFacts.shortID(full) {
+                ProfileCopyRow(label: "profile.account.id", value: short, copied: idCopied, id: "profile.account.id") {
+                    session.copy(full, concealed: false)
+                    model.showToast(String(localized: "profile.account.idCopied"))
+                    idCopied = true
+                    Task {
+                        try? await Task.sleep(for: Motion.copiedHold)
+                        idCopied = false
                     }
                 }
-                ProfileRow(label: "profile.account.workDomains", value: profile.workDomains.joined(separator: ", "))
             }
+            ProfileRow(label: "profile.account.workDomains", value: domains)
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 ProfileNavRow(
                     label: "profile.account.sync", value: ProfileFacts.syncLine(model.syncStatus, now: context.date),
@@ -179,7 +180,6 @@ struct ProfileView: View {
                     openSettings(.sync)
                 }
             }
-            Spacer().frame(height: Theme.Space.l)
         }
         .accessibilityIdentifier("profile.account")
     }
@@ -187,54 +187,29 @@ struct ProfileView: View {
     // MARK: - Sécurité
 
     private var securityCard: some View {
-        let report = model.watchtower.report
-        let failed = if case .failed = model.watchtower.phase { true } else { false }
-        let watchtowerText: String = switch ProfileFacts.watchtowerStatus(
-            report, failed: failed, among: ProfileFacts.problemChecks)
-        {
-        case .analyzing: String(localized: "profile.security.analyzing")
-        case .unavailable: String(localized: "profile.security.unavailable")
-        case .clear: String(localized: "profile.security.noIssues")
-        case .issues(let issues):
-            issues.map { issue in
-                let title = WatchtowerCard.all.first { $0.checks.contains(issue.check) }?.title ?? issue.check
-                return "\(issue.findings) \(title)"
-            }.joined(separator: " \u{00B7} ")
-        }
-        let biometry = model.settings.deviceMode.biometricsAllowed && session.canUseBiometrics
-            ? OnboardingModel.biometryName : nil
-        return ProfileCard(
-            title: "profile.security.title", symbol: "lock.shield.fill", color: SettingsPage.security.tint,
-            canChange: false, onChange: {}
-        ) {
-            ProfileNavRow(
-                label: "profile.security.watchtower", value: watchtowerText, id: "profile.security.watchtower",
-                leading: { WatchtowerScoreRing(score: report.map { Int($0.score) }) }
-            ) {
+        ProfileCard(title: "profile.security.title", canChange: false, onChange: {}) {
+            ProfileNavRow(label: "profile.security.watchtower", value: watchtowerText, id: "profile.security.watchtower") {
                 #if os(iOS)
                 if inPhoneTabs { openPhoneTab(.watchtower); return }
                 #endif
                 model.page = .watchtower
             }
-            ProfileNavRow(
-                label: "profile.security.unlock",
-                value: ProfileFacts.unlockLine(biometry: biometry, delay: model.settings.autoLockDelay),
-                id: "profile.security.unlock"
-            ) {
+            ProfileNavRow(label: "profile.security.unlock", value: unlockText, id: "profile.security.unlock") {
                 openSettings(.security)
             }
-            ProfileNavRow(label: "profile.security.device", value: deviceText, id: "profile.security.device") {
+            ProfileNavRow(
+                label: "profile.security.device",
+                value: model.settings.deviceMode == .shared
+                    ? String(localized: "profile.security.device.shared") : String(localized: "profile.security.device.personal"),
+                id: "profile.security.device"
+            ) {
                 openSettings(.security, focus: SecuritySettings.deviceModeAnchor)
             }
-            ProfileNavRow(
-                label: "profile.security.password", value: String(localized: "profile.security.change"),
-                id: "profile.security.password"
-            ) {
+            ProfileNavRow(label: "profile.security.password", id: "profile.security.password") {
                 changingPassword = true
             }
             ProfileNavRow(
-                label: "profile.security.passkeys",
-                value: String(localized: "profile.security.passkeyCount \(session.counts().passkeys)"),
+                label: "profile.security.passkeys", value: session.counts().passkeys.formatted(),
                 id: "profile.security.passkeys"
             ) {
                 #if os(iOS)
@@ -242,18 +217,36 @@ struct ProfileView: View {
                 #endif
                 model.showItems(.passkeys)
             }
-            Spacer().frame(height: Theme.Space.l)
         }
         .accessibilityIdentifier("profile.security")
     }
 
-    /// A Réglages page, scrolled to `focus` if given: the Settings window on the Mac, the settings
-    /// sheet elsewhere (after the Profil sheet is closed, when it is one).
+    /// How many problems Watchtower found. Nothing when all is well: the row alone leads there.
+    private var watchtowerText: String? {
+        let failed = if case .failed = model.watchtower.phase { true } else { false }
+        switch ProfileFacts.watchtowerStatus(model.watchtower.report, failed: failed, among: ProfileFacts.problemChecks) {
+        case .analyzing: return String(localized: "profile.security.analyzing")
+        case .unavailable: return String(localized: "profile.security.unavailable")
+        case .clear: return nil
+        case .issues:
+            let findings = ProfileFacts.topIssues(model.watchtower.report, among: ProfileFacts.problemChecks, limit: .max)
+                .reduce(0) { $0 + Int($1.findings) }
+            return String(localized: "profile.security.issues \(findings)")
+        }
+    }
+
+    private var unlockText: String? {
+        let biometry = model.settings.deviceMode.biometricsAllowed && session.canUseBiometrics
+            ? OnboardingModel.biometryName : nil
+        return ProfileFacts.unlockLine(biometry: biometry, delay: model.settings.autoLockDelay)
+    }
+
+    /// A Réglages page, scrolled to `focus` if given: the main window or the Settings window on the
+    /// Mac, the settings sheet elsewhere (after the Profil sheet is closed, when it is one).
     private func openSettings(_ page: SettingsPage, focus: String? = nil) {
         model.settingsPageRequest = page
         model.settingsFocusRequest = focus
         #if os(macOS)
-        // RX: the Réglages page of the main window; else the Settings window.
         if model.openSettingsInWindow(page) { return }
         NSApp.activate()
         openSettingsWindow()
@@ -271,27 +264,26 @@ struct ProfileView: View {
     // MARK: - Identité
 
     @ViewBuilder private func identityCard(_ summary: FfiItemSummary?) -> some View {
-        let color = ItemCategory.of(.identity).color
         ProfileCard(
-            title: "profile.identity", symbol: ItemCategory.of(.identity).symbol, color: color,
-            canChange: summary != nil, onChange: { picking = .identity }
+            title: "profile.identity", canChange: summary != nil, onChange: { picking = .identity }
         ) {
             if let summary {
                 let loaded = identity.flatMap { $0.id == summary.id ? $0 : nil }
                 if let loaded {
-                    ProfileRow(label: "profile.name", value: Self.fullName(loaded) ?? summary.title)
+                    // Not again when it is the account's name, above.
+                    let name = Self.fullName(loaded) ?? summary.title
+                    ProfileRow(label: "profile.name", value: name == model.settings.displayName ? nil : name)
                     ProfileRow(label: "profile.address", value: Self.address(loaded))
                     ProfileRow(label: "profile.phone", value: Self.phone(loaded))
                     ProfileRow(label: "profile.email", value: Self.text(loaded, "email"))
                 } else {
                     ProfileRow(label: "profile.name", value: summary.title)
                 }
-                ProfileAction(title: "profile.editIdentity", symbol: "pencil", color: color, id: "profile.identity.edit") {
+                ProfileAction(title: "common.edit", spoken: "profile.editIdentity", id: "profile.identity.edit") {
                     edit(summary)
                 }
             } else {
-                ProfileEmpty(text: "profile.noIdentity")
-                ProfileAction(title: "profile.addIdentity", symbol: "plus", color: color, id: "profile.identity.add") {
+                ProfileAction(title: "profile.addIdentity", id: "profile.identity.add") {
                     model.perform(.newItem(.identity))
                 }
             }
@@ -302,10 +294,8 @@ struct ProfileView: View {
     // MARK: - Carte de paiement
 
     @ViewBuilder private func paymentCard(_ summary: FfiItemSummary?) -> some View {
-        let color = ItemCategory.of(.creditCard).color
         ProfileCard(
-            title: "profile.paymentCard", symbol: ItemCategory.of(.creditCard).symbol, color: color,
-            canChange: summary != nil, onChange: { picking = .card }
+            title: "profile.paymentCard", canChange: summary != nil, onChange: { picking = .card }
         ) {
             if let summary {
                 let loaded = card.flatMap { $0.id == summary.id ? $0 : nil }
@@ -317,12 +307,11 @@ struct ProfileView: View {
                     ProfileRow(label: "profile.card", value: summary.title)
                     ProfileRow(label: "profile.cardNumber", value: summary.cardMask, monospaced: true)
                 }
-                ProfileAction(title: "profile.editCard", symbol: "pencil", color: color, id: "profile.card.edit") {
+                ProfileAction(title: "common.edit", spoken: "profile.editCard", id: "profile.card.edit") {
                     edit(summary)
                 }
             } else {
-                ProfileEmpty(text: "profile.noCard")
-                ProfileAction(title: "profile.addCard", symbol: "plus", color: color, id: "profile.card.add") {
+                ProfileAction(title: "profile.addCard", id: "profile.card.add") {
                     model.perform(.newItem(.creditCard))
                 }
             }
@@ -392,27 +381,16 @@ enum ProfileKind: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// A Profil card: the colored bar on top, the tile and title, "Changer", then the rows.
+/// A Profil card: the title, "Changer", then the rows.
 private struct ProfileCard<Content: View>: View {
     let title: LocalizedStringKey
-    let symbol: String
-    let color: Color
     let canChange: Bool
     let onChange: () -> Void
     @ViewBuilder var content: Content
-    /// RX look: no colored bar, the tile carries the color.
-    @Environment(\.rxCards) private var rxCards
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !rxCards {
-                Rectangle()
-                    .fill(color)
-                    .frame(height: 4)
-                    .accessibilityHidden(true)
-            }
             HStack(spacing: Theme.Space.m) {
-                SymbolTile(symbol: symbol, color: color, size: PhoneCard.headerTileSize)
                 Text(title)
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
@@ -420,25 +398,25 @@ private struct ProfileCard<Content: View>: View {
                 if canChange {
                     Button("profile.change", action: onChange)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.readableAccent)
+                        .foregroundStyle(Color.accentInk)
                         .frame(minHeight: 44)
                         .contentShape(.rect)
                         .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, Theme.Space.l)
-            .padding(.vertical, Theme.Space.xs)
-            .frame(minHeight: 52)
-            Divider().padding(.leading, PhoneCard.headerTextInset)
+            .padding(.top, Theme.Space.s)
+            .frame(minHeight: 44)
             content
         }
+        .padding(.bottom, Theme.Space.l)
         .phoneCard()
         // A container: the card's identifier never replaces its rows' own.
         .accessibilityElement(children: .contain)
     }
 }
 
-/// A label and its value, on one line each; nothing when the value is empty.
+/// A label and its value; nothing when the value is empty.
 private struct ProfileRow: View {
     let label: LocalizedStringKey
     let value: String?
@@ -448,12 +426,11 @@ private struct ProfileRow: View {
         if let value, !value.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(label)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryInk)
                 Text(verbatim: value)
                     .font(monospaced ? .body.monospacedDigit() : .body)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -465,34 +442,29 @@ private struct ProfileRow: View {
     }
 }
 
-/// A row that opens something: the label and value as `ProfileRow`, an optional leading view (the
-/// Watchtower ring), and a chevron (or `accessory`) at the end.
-private struct ProfileNavRow<Leading: View>: View {
+/// A row copied on a tap: the label and value as `ProfileRow`, and the copy glyph, a check for a moment.
+private struct ProfileCopyRow: View {
     let label: LocalizedStringKey
     let value: String
-    var accessory = "chevron.right"
+    let copied: Bool
     let id: String
-    @ViewBuilder var leading: Leading
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Theme.Space.m) {
-                leading
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text(label)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryInk)
                     Text(verbatim: value)
-                        .font(.body)
+                        .font(.body.monospaced())
                         .foregroundStyle(.primary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: Theme.Space.s)
-                Image(systemName: accessory)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .font(.body)
+                    .foregroundStyle(.accentInk)
                     .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -502,73 +474,78 @@ private struct ProfileNavRow<Leading: View>: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(copied ? Text("profile.account.idCopied") : Text(label))
+        .accessibilityValue(Text(verbatim: value))
+        .accessibilityHint(Text("common.copy"))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier(id)
         .privacySensitive()
     }
 }
 
-extension ProfileNavRow where Leading == EmptyView {
-    init(label: LocalizedStringKey, value: String, accessory: String = "chevron.right", id: String, action: @escaping () -> Void) {
-        self.init(label: label, value: value, accessory: accessory, id: id, leading: { EmptyView() }, action: action)
-    }
-}
-
-/// The Watchtower score on a small ring: green from 80, orange from 50, red under; empty while the
-/// report is computed.
-private struct WatchtowerScoreRing: View {
-    let score: Int?
-
-    var body: some View {
-        let value = score ?? 0
-        let color: Color = value >= 80 ? .green : value >= 50 ? .orange : .red
-        ZStack {
-            Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 4)
-            Circle()
-                .trim(from: 0, to: CGFloat(value) / 100)
-                .stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            if let score {
-                Text(verbatim: "\(score)")
-                    .font(.caption2.monospacedDigit().weight(.semibold))
-            }
-        }
-        .frame(width: 32, height: 32)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct ProfileEmpty: View {
-    let text: LocalizedStringKey
-
-    var body: some View {
-        Text(text)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Theme.Space.l)
-            .padding(.top, Theme.Space.m)
-    }
-}
-
-/// The card's action at its foot: "Modifier l'identité", "Ajouter une carte".
-private struct ProfileAction: View {
-    let title: LocalizedStringKey
-    let symbol: String
-    let color: Color
+/// A row that opens a screen: its name, what is set there, the chevron. The value goes under the name
+/// when the text is large.
+private struct ProfileNavRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let label: LocalizedStringKey
+    var value: String?
     let id: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: symbol)
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 44)
+            HStack(spacing: Theme.Space.m) {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xxs))
+                    : AnyLayout(HStackLayout(spacing: Theme.Space.m))
+                layout {
+                    Text(label)
+                        .foregroundStyle(.primary)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                    if let value {
+                        Text(verbatim: value)
+                            .foregroundStyle(.secondaryInk)
+                            .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                    }
+                }
+                .font(.body)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.horizontal, Theme.Space.l)
+            .contentShape(.rect)
         }
-        .buttonStyle(.bordered)
-        .tint(color)
-        .padding(Theme.Space.l)
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// The card's action at its foot: "Modifier", "Ajouter une carte".
+private struct ProfileAction: View {
+    let title: LocalizedStringKey
+    /// For VoiceOver, when two cards have a button of the same name.
+    var spoken: LocalizedStringKey?
+    let id: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.body.weight(.medium))
+                .foregroundStyle(.accentInk)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(spoken ?? title))
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.top, Theme.Space.s)
         .accessibilityIdentifier(id)
     }
 }
@@ -595,7 +572,7 @@ private struct ProfilePicker: View {
                             Text("profile.automatic").foregroundStyle(.primary)
                             Text(kind == .identity ? "profile.automaticIdentityHint" : "profile.automaticCardHint")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.secondaryInk)
                         }
                     }
                     .accessibilityIdentifier("profile.pick.automatic")
@@ -610,7 +587,7 @@ private struct ProfilePicker: View {
                                 if summary.id == current {
                                     Image(systemName: "checkmark")
                                         .font(.body.weight(.semibold))
-                                        .foregroundStyle(Theme.readableAccent)
+                                        .foregroundStyle(Color.accentInk)
                                         .accessibilityLabel(Text("profile.selected"))
                                 }
                             }

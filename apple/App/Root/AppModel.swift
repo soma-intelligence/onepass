@@ -175,6 +175,20 @@ final class AppModel {
     /// The Travel Mode sheet, opened by the suggestion card ("Oui", "Désactiver").
     var travelSheet: TravelSheetRequest?
     var selectedItem: ItemRef?
+    /// The list beside the detail shows its own empty state: the detail stays blank then.
+    var listIsEmpty = false
+    /// The secrets the selected item holds, by kind only (`readSelectionSecrets`): the copy commands
+    /// of the Élément menu are off for one it has not.
+    private(set) var selectionSecrets: Set<SelectedSecret> = []
+    /// Where the user was at the last lock, restored by the next unlock of the same account.
+    @ObservationIgnored var navigationMemory: NavigationMemory?
+    /// The lock in progress already kept or dropped the place: its report (`sessionStateChanged`),
+    /// which comes once the navigation was emptied, leaves it alone.
+    @ObservationIgnored private var placeSettled = false
+    /// The search fields of the item list and of Accueil (Mac), as typed. In memory only: they last
+    /// as long as their page, or until the unlock that follows a system lock (`PlaceSearch`).
+    var listSearch = ""
+    var homeSearch = ""
     var editing = false
     /// A new item's editor, shown in place of the detail until saved or cancelled.
     var newItemDraft: ItemDraft?
@@ -191,7 +205,13 @@ final class AppModel {
     private var draftAfterScan: FfiItem?
     /// What the main window shows right of the sidebar: the item list and detail, or a full page
     /// (Watchtower, Développeur). Choosing an item filter in the sidebar goes back to `.items`.
-    var page: BrowsePage = .items
+    var page: BrowsePage = .items {
+        didSet {
+            guard page != oldValue else { return }
+            if oldValue == .items { listSearch = "" }
+            if oldValue == .home { homeSearch = "" }
+        }
+    }
     /// Reported by the editor on screen: its draft has unsaved changes.
     var editorDirty = false
     /// An action that would drop a dirty draft, waiting for "Abandonner les modifications ?".
@@ -329,6 +349,13 @@ final class AppModel {
     /// one raised as the Mac went to sleep was never shown and never answered, and held the lock
     /// screen on its Touch ID state with no password field. Always false elsewhere.
     private(set) var screenAway = false
+    /// Mac: the screen is locked. The vault may stay open behind it for a few minutes
+    /// (`ScreenLockDelay`), and meanwhile the app is as good as locked for everyone: no window shows
+    /// its content, no server answers, no route runs. Always false elsewhere.
+    private(set) var screenLocked = false
+    #if os(macOS)
+    @ObservationIgnored let screenLockGrace = ScreenLockGrace()
+    #endif
     /// "Utiliser Touch ID pour déverrouiller ?" after a password unlock (once per account and device).
     /// Replacing or dropping it wipes the password it holds.
     var biometricOffer: BiometricOffer? {
@@ -1054,11 +1081,62 @@ final class AppModel {
         screenAway = true
     }
 
+    /// The screen locked. Every server stops answering and every window hides its content now; the
+    /// vault closes now or in a few minutes, as each account chose (`ScreenLockDelay`).
+    func screenDidLock() {
+        screenWentAway()
+        guard !screenLocked else { return }
+        screenLocked = true
+        // First: from here the core answers every client (browsers, fill helper, MCP, SSH) as on a
+        // locked vault, whatever the servers below still have in flight.
+        setScreenLocked(locked: true)
+        ScreenLockCover.shared.show()
+        browserBridge?.screenLocked = true
+        dropPendingOtpLink()
+        let served = primarySession.state == .unlocked
+        if served { developer.suspend() }
+        if session.state == .unlocked, settings.screenLockGrace == nil { settlePlace(.system) }
+        let grace = accounts.screenLocked()
+        if served, primarySession.state != .unlocked { developer.sessionLocked() }
+        guard let grace else { return }
+        screenLockGrace.begin(grace) { [weak self] in self?.lockAll(.system) }
+    }
+
+    /// The Mac goes to sleep, or another user takes the screen: no wait.
+    func screenTaken() {
+        screenWentAway()
+        lockAll(.system)
+    }
+
     /// Wake, screen unlock, or the user's session back in front: the automatic try may run again,
-    /// unless the screen is still locked (a wake that asks for the Mac's password first).
+    /// unless the screen is still locked (a wake that asks for the Mac's password first). The system
+    /// says so itself: a notification alone, which any process can post, opens nothing, and no answer
+    /// from the system counts as locked.
     func screenCameBack() {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-        screenAway = (session?["CGSSessionScreenIsLocked"] as? Bool) ?? false
+        guard let session, session["CGSSessionScreenIsLocked"] as? Bool != true else {
+            // The lock itself was missed, or the wait ended while its timer slept.
+            screenDidLock()
+            screenLockGrace.check()
+            return
+        }
+        screenAway = false
+        guard screenLocked else { return }
+        // Before anything is served or shown: the wait may have ended while its timer slept.
+        screenLockGrace.check()
+        screenLockGrace.cancel()
+        screenLocked = false
+        ScreenLockCover.shared.hide()
+        browserBridge?.screenLocked = false
+        setScreenLocked(locked: false)
+        let primary = primarySession
+        Task {
+            // Locked again before this ran: the next return does it.
+            guard !screenLocked else { return }
+            await developer.resume(primary)
+            if primary.state == .unlocked { await phoneApprovals.sessionUnlocked() }
+        }
+        consumePendingRoute()
     }
     #endif
 
@@ -1268,6 +1346,7 @@ final class AppModel {
     /// starts over. Nothing in iCloud is deleted.
     func startOver() async throws {
         try await session.resetForRecovery()
+        settlePlace(.user)
         onboardingStart = nil
         onboardingInProgress = true
     }
@@ -1277,6 +1356,7 @@ final class AppModel {
     /// starts. Nothing is erased when it throws.
     func deleteAccount(password: SecretBytes) async throws {
         try await session.deleteAccount(password: password)
+        settlePlace(.user)
         documents.clear()
         TransportHistoryFile.standard.erase()
         showSettings = false
@@ -1320,9 +1400,10 @@ final class AppModel {
     }
     #endif
 
-    /// Lock now, without asking. Explicit locks go through `perform(.lock)`.
-    func lock() {
-        resetNavigation()
+    /// Lock now, without asking. Explicit locks go through `perform(.lock)`. A lock asked for starts
+    /// again from the first page: only a lock of the system brings the place back.
+    func lock(_ reason: LockReason = .user) {
+        settlePlace(reason)
         dropPendingOtpLink()
         // A join not started yet (its pasted link, or a creation's server code) never outlives a lock.
         if managedOnboarding == nil { orgSheet = nil }
@@ -1342,7 +1423,7 @@ final class AppModel {
         let baseline = [lastUnlockAt, spentLockRequest].compactMap { $0 }.max()
         guard LockSignal.shouldLock(request: request, unlockedAt: baseline, launchedAt: launchedAt) else { return }
         Self.log.info("lock requested from a Control")
-        lockAll()
+        lockAll(.user)
         #endif
     }
 
@@ -1380,6 +1461,7 @@ final class AppModel {
             // The Pro card counts its two weeks from the first unlock (written once).
             ProOfferStore.recordFirstUse()
             consumePendingRoute()
+            restorePlace()
             // "Me prévenir": a report after each unlock, so new findings are notified even when the
             // Watchtower page stays closed. Off: Watchtower runs only when its page is shown.
             if watchtower.notify { watchtower.refreshIfNeeded(session) }
@@ -1411,6 +1493,13 @@ final class AppModel {
                 if let seen = travelUnlockSeen { seen.slot == slot ? seen.state : nil } else { old }
             if let previous, previous != .unlocked { enterTravelForTripIfDue() }
         } else {
+            // A lock of the account shown (never an account switch): its place comes back at the
+            // next unlock.
+            if old == .unlocked, state == .locked, !placeSettled,
+                travelUnlockSeen.map({ $0.slot == slot && $0.state == .unlocked }) ?? true
+            {
+                rememberPlace(slot: slot)
+            }
             resetNavigation()
             // Decrypted chosen icons never outlive the unlock; failures marked while locked go too.
             purgeChosenIcons()
@@ -1476,6 +1565,8 @@ final class AppModel {
         // The transport history names sites of the vaults now hidden (Watchtower check 18).
         TransportHistoryFile.standard.erase()
         travel.travelChanged(active: true)
+        // The last place may name what just left.
+        navigationMemory = nil
         showToast(String(localized: "Travel Mode activé"))
         return status
     }
@@ -1491,7 +1582,10 @@ final class AppModel {
         #endif
         #if os(macOS)
         if approvalPanel == nil { approvalPanel = ApprovalPanelController(hosts: developer) }
-        if state == .unlocked {
+        if state == .unlocked, screenLocked {
+            // Opened as the screen locked: served once the screen is back.
+            developer.suspend()
+        } else if state == .unlocked {
             let primary = primarySession
             Task {
                 await developer.sessionUnlocked(primary)
@@ -1523,6 +1617,8 @@ final class AppModel {
     /// Cold launch: the link starts the app and may unlock it before the extension's bridge session
     /// is up; the request that follows that unlock still sends the app back (`BrowserReturn`).
     func showForUnlock(fromBrowser: Bool = false) {
+        // Open behind a locked screen: nobody is there to answer, and there is nothing to open.
+        if screenLocked, primarySession.state == .unlocked { return }
         if fromBrowser, primarySession.state == .unlocked {
             // The vault the bridge serves is open already: nothing to show, and the app does not
             // jump over the browser. After a cold launch this request is the one the link's unlock
@@ -1606,7 +1702,7 @@ final class AppModel {
         pendingDiscard = nil
         dropAfterSave()
         answerQuit(false)
-        if settings.autoLockDelay.locksInBackground { lock() }
+        if settings.autoLockDelay.locksInBackground { lock(.system) }
         for entry in accounts.openSessions
         where entry.session !== session && entry.session.state == .unlocked
             && entry.session.environment.settings.autoLockDelay.locksInBackground
@@ -1681,7 +1777,7 @@ final class AppModel {
         // A route of its own (widget, Control, item or code link): the user stays in the app.
         cancelReturnToBrowser()
         #endif
-        guard session.state == .unlocked, !onboardingInProgress else {
+        guard session.state == .unlocked, !onboardingInProgress, !screenLocked else {
             pendingRoute = route
             pendingRouteFresh = IntentAuthentication.isFreshUnlockRequest(
                 state: session.state, onboarding: onboardingInProgress)
@@ -1711,7 +1807,8 @@ final class AppModel {
 
     /// After an unlock: the waiting route, if any.
     func consumePendingRoute() {
-        guard session.state == .unlocked, !onboardingInProgress, let route = pendingRoute else { return }
+        guard session.state == .unlocked, !onboardingInProgress, !screenLocked, let route = pendingRoute
+        else { return }
         #if DEBUG
         // The demo account unlocks before its items are seeded: the route waits for the browse
         // screens (`demoPreparing` off), or its toast would go before anything shows it.
@@ -1921,6 +2018,20 @@ final class AppModel {
         case password, verificationCode
     }
 
+    /// Reads which secrets the selected item holds, for the copy commands (`selectionSecrets`).
+    func readSelectionSecrets() async {
+        guard let ref = selectedItem,
+            let item = try? await session.loadItem(vaultID: ref.vaultID, itemID: ref.itemID)
+        else {
+            selectionSecrets = []
+            return
+        }
+        guard ref == selectedItem else { return }
+        selectionSecrets = []
+        if firstPasswordField(of: item) != nil { selectionSecrets.insert(.password) }
+        if firstOtpValue(of: item) != nil { selectionSecrets.insert(.verificationCode) }
+    }
+
     /// The copy commands of the Élément menu act on the selected item, outside its editor.
     var canCopyFromSelection: Bool {
         session.state == .unlocked && page == .items && selectedItem != nil && !isEditing
@@ -1932,6 +2043,13 @@ final class AppModel {
     /// read in its detail only. Every refusal says why.
     func copyFromSelection(_ secret: SelectedSecret) async {
         guard canCopyFromSelection, let ref = selectedItem else { return }
+        await copy(secret, of: ref)
+    }
+
+    /// Copies an item's password or verification code without opening it (⌘C on the selection, a
+    /// list row's long press or swipe on iPhone), with the same checks, clipboard and toasts.
+    func copy(_ secret: SelectedSecret, of ref: ItemRef) async {
+        guard session.state == .unlocked else { return }
         let item: FfiItem
         do {
             item = try await session.loadItem(vaultID: ref.vaultID, itemID: ref.itemID)
@@ -2037,6 +2155,99 @@ final class AppModel {
         }
     }
 
+    /// The place the user left at the last lock: on iPhone they switch to Safari to paste a code,
+    /// the vault locks, and the unlock must bring back the item they were on, not Accueil (owner
+    /// request 2026-12-15). Only identifiers, in memory: no decrypted value is kept past the lock,
+    /// and nothing shows before the next unlock.
+    struct NavigationMemory {
+        /// The account the place belongs to: another account never inherits it.
+        var slot: String
+        var selectedItem: ItemRef?
+        /// Mac and iPad: the page, the filter, the searches and the item, as the last system lock
+        /// found them (nil on the iPhone, whose tabs record their own place).
+        var place: BrowsePlace<BrowsePage>?
+        #if os(iOS)
+        /// The iPhone tabs record their place themselves while the vault is unlocked
+        /// (`PhoneTabsView`), and restore it, the selected item included.
+        var phoneTab: PhoneTab?
+        var phonePaths: [PhoneTab: [PhoneRoute]] = [:]
+        #endif
+    }
+
+    /// The item can still be shown: in the session and not in a hidden vault.
+    func canRestore(_ ref: ItemRef) -> Bool {
+        session.stillShows(item: ref.itemID, vault: ref.vaultID)
+    }
+
+    /// Before a lock empties the navigation: a lock of the system keeps the place, a lock asked for
+    /// drops it. Then no item stays on screen. Nothing is kept of an account that is locked already.
+    func settlePlace(_ reason: LockReason) {
+        switch reason {
+        case .user:
+            forgetPlace()
+            selection = .all
+            page = .items
+        case .system where session.state == .unlocked:
+            rememberPlace(slot: accounts.activeSlot)
+        case .system:
+            break
+        }
+        // Reset by the next unlock: a second lock (sleep after the screen lock) finds nothing to keep.
+        placeSettled = true
+        resetNavigation()
+    }
+
+    /// The next unlock starts from the first page: a lock asked for, another account, an account
+    /// taken off the device.
+    func forgetPlace() {
+        navigationMemory = nil
+        listSearch = ""
+        homeSearch = ""
+    }
+
+    private func rememberPlace(slot: String) {
+        if navigationMemory?.slot != slot { navigationMemory = NavigationMemory(slot: slot) }
+        navigationMemory?.selectedItem = selectedItem
+        navigationMemory?.place = BrowsePlace(
+            page: page, filter: selection,
+            item: selectedItem.map { .init(vaultID: $0.vaultID, itemID: $0.itemID) },
+            listSearch: listSearch, homeSearch: homeSearch,
+            flagged: watchtowerFilter.map { .init(title: $0.title, itemIDs: $0.itemIDs, check: $0.check) })
+    }
+
+    /// The place of the last system lock comes back, as far as the vault still holds it, unless a
+    /// link or a route chose another one. The iPhone tabs restore their own stacks, the item with
+    /// them (`PhoneTabsView`).
+    func restorePlace() {
+        placeSettled = false
+        guard let memory = navigationMemory, memory.slot == accounts.activeSlot else {
+            navigationMemory = nil
+            return
+        }
+        #if os(iOS)
+        if memory.phoneTab != nil { return }
+        #endif
+        // Used once: a later unlock must not bring back an older place.
+        navigationMemory = nil
+        guard selectedItem == nil, browseReveal == nil, newItemDraft == nil,
+            let place = memory.place?.stillShown(in: session)
+        else { return }
+        // The filter first: it ends a Watchtower list, and the page empties the search it leaves.
+        selection = place.filter
+        page = place.page
+        listSearch = place.listSearch
+        homeSearch = place.homeSearch
+        watchtowerFilter = place.flagged.map {
+            WatchtowerListFilter(title: $0.title, itemIDs: $0.itemIDs, check: $0.check)
+        }
+        selectedItem = place.item.map { ItemRef(vaultID: $0.vaultID, itemID: $0.itemID) }
+    }
+
+    /// The main window's content is back on screen: it may have been closed at the last unlock.
+    func rootAppeared() {
+        if session.state == .unlocked { restorePlace() }
+    }
+
     /// Drops every item-bearing navigation state (the new item's draft holds typed values).
     /// Also run when the session leaves `unlocked` on its own (auto-lock, background, failure).
     func resetNavigation() {
@@ -2111,6 +2322,10 @@ final class AppModel {
     private(set) var safariExtensionOn: Bool?
 
     func refreshSafariExtensionState() async {
+        #if DEBUG && os(macOS)
+        // Offscreen snapshots use demo data, not the Mac's Safari extension state.
+        if DemoData.snapshotFolder != nil { return }
+        #endif
         safariExtensionOn = await SafariExtensionSetup.isEnabled()
     }
 
@@ -2287,7 +2502,7 @@ final class AppModel {
             lock()
         case .lockAll:
             if session.state == .unlocked { biometricAutoPrompt.userWillLock() }
-            lockAll()
+            lockAll(.user)
         case .switchAccount(let slot):
             switchAccount(to: slot)
         case .revealInAccount(let slot, let ref):
@@ -2740,6 +2955,25 @@ extension AppModel {
     }
 }
 #endif
+
+/// The text of a search field, held by the model in place of the view's own state: the view goes with
+/// a lock, and the unlock after a system lock brings the search back (`AppModel.restorePlace`).
+@propertyWrapper
+struct PlaceSearch: DynamicProperty {
+    @Environment(AppModel.self) private var model
+    private let search: ReferenceWritableKeyPath<AppModel, String>
+
+    init(_ search: ReferenceWritableKeyPath<AppModel, String>) {
+        self.search = search
+    }
+
+    var wrappedValue: String {
+        get { model[keyPath: search] }
+        nonmutating set { model[keyPath: search] = newValue }
+    }
+
+    var projectedValue: Binding<String> { Bindable(model)[dynamicMember: search] }
+}
 
 /// The items a Watchtower card shows in the list, under the card's title.
 struct WatchtowerListFilter: Equatable {

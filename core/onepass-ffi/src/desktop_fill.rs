@@ -55,13 +55,18 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use onepass_bridge::BridgeError;
-use onepass_bridge::api::{Ctx, FillField, FillWire, ProbeWire, Request, SecretString, Summary};
+use onepass_bridge::api::{
+    CAP_ACCOUNT_HINTS, Ctx, FillField, FillWire, ProbeWire, Request, SecretString, Summary,
+};
 use onepass_bridge::channel::Channel;
 use onepass_bridge::framing::{read_frame, write_frame};
 use onepass_bridge::origin::MatchQuality;
 use onepass_bridge::pairing::{ExtPairing, PairingRecord};
+use onepass_bridge::policy::username_hash;
 use onepass_bridge::session;
 use onepass_bridge::wire::{self, Envelope};
+use onepass_core::autofill_history::BrowserKind;
+use onepass_core::fill_plan::context::hash_from_hex;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use zeroize::Zeroizing;
@@ -110,6 +115,42 @@ pub enum FfiFillStatus {
     Unlocked,
     /// The app is not running, or its bridge is off: "Open OnePass".
     AppClosed,
+}
+
+/// Where the helper fills: a browser without the extension, or a Mac app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiFillClientKind {
+    /// Any field outside a browser.
+    DesktopApp,
+    Safari,
+    Chrome,
+    Edge,
+    Brave,
+    Firefox,
+    Arc,
+    Opera,
+    Vivaldi,
+    Chromium,
+    /// A browser the list above does not name.
+    OtherBrowser,
+}
+
+impl From<FfiFillClientKind> for BrowserKind {
+    fn from(k: FfiFillClientKind) -> Self {
+        match k {
+            FfiFillClientKind::DesktopApp => Self::DesktopApp,
+            FfiFillClientKind::Safari => Self::Safari,
+            FfiFillClientKind::Chrome => Self::Chrome,
+            FfiFillClientKind::Edge => Self::Edge,
+            FfiFillClientKind::Brave => Self::Brave,
+            FfiFillClientKind::Firefox => Self::Firefox,
+            FfiFillClientKind::Arc => Self::Arc,
+            FfiFillClientKind::Opera => Self::Opera,
+            FfiFillClientKind::Vivaldi => Self::Vivaldi,
+            FfiFillClientKind::Chromium => Self::Chromium,
+            FfiFillClientKind::OtherBrowser => Self::Unknown,
+        }
+    }
 }
 
 /// How a candidate matched the target.
@@ -391,14 +432,88 @@ enum Retry {
 /// Opens a stream to the app, checked, with the opening frame sent.
 type Dial = Box<dyn Fn() -> io::Result<UnixStream> + Send + Sync>;
 
+/// What `client_info` says of the place the helper fills in, kept to say
+/// it again in every new session.
+#[derive(Clone, PartialEq)]
+struct ClientInfo {
+    browser: BrowserKind,
+    profile_id: Option<String>,
+    profile_name: Option<String>,
+    preferred_vault: Option<String>,
+}
+
 /// One open session.
 struct Live {
     stream: UnixStream,
     ch: Channel,
     next_id: u64,
+    /// Whether the app states `account_hints`, once asked.
+    hints: Option<bool>,
+    /// The salt of this session's username hashes, once asked.
+    salt: Option<Zeroizing<[u8; 32]>>,
+    /// The client info this session heard last.
+    told: Option<ClientInfo>,
 }
 
 impl Live {
+    /// One request and its `ok` payload. `Err`: the connection is of no
+    /// use any more. `Ok(Err)`: the app's error code.
+    fn ask<T: DeserializeOwned>(
+        &mut self,
+        req: impl FnOnce(u64) -> Request,
+    ) -> Result<Result<T, String>, Fail> {
+        let id = self.next_id;
+        self.next_id += 1;
+        let clear = self.call(&req(id))?;
+        let reply: Reply<T> = serde_json::from_slice(&clear).map_err(|_| Fail::Protocol)?;
+        if reply.id != id {
+            return Err(Fail::Protocol);
+        }
+        match (reply.ok, reply.err) {
+            (Some(ok), None) => Ok(Ok(ok)),
+            (None, Some(e)) => Ok(Err(e.code)),
+            _ => Err(Fail::Protocol),
+        }
+    }
+
+    /// Whether the app takes the client info and the hashes. An app from
+    /// before them refuses the whole request: it never gets one.
+    fn hints(&mut self) -> Result<bool, Fail> {
+        if let Some(known) = self.hints {
+            return Ok(known);
+        }
+        let known = self
+            .ask::<StatusOk>(|id| Request::Status { id })?
+            .is_ok_and(|s| s.capabilities.iter().any(|c| c == CAP_ACCOUNT_HINTS));
+        self.hints = Some(known);
+        Ok(known)
+    }
+
+    /// Say `info` to the app, once per session: `Ok(Err)` with its code
+    /// when the app refuses it.
+    fn tell(&mut self, info: &ClientInfo) -> Result<Result<(), String>, Fail> {
+        if self.told.as_ref() == Some(info) || !self.hints()? {
+            return Ok(Ok(()));
+        }
+        let said = self.ask::<AckOk>(|id| Request::ClientInfo {
+            id,
+            browser: info.browser,
+            profile_id: info.profile_id.clone(),
+            profile_name: info.profile_name.clone(),
+            preferred_vault: info.preferred_vault.clone(),
+        })?;
+        self.told = Some(info.clone());
+        Ok(said.map(|_| ()))
+    }
+
+    /// `hash` for an app that takes one.
+    fn typed(&mut self, hash: &Option<String>) -> Result<Option<String>, Fail> {
+        Ok(match hash {
+            Some(h) if self.hints()? => Some(h.clone()),
+            _ => None,
+        })
+    }
+
     /// Whether the app closed this connection (EOF or an error waiting):
     /// checked before a request is sent, so a fill never goes out on a
     /// connection already gone.
@@ -503,6 +618,9 @@ fn open_session(mut s: UnixStream, record: &PairingRecord) -> Result<Live, Fail>
         stream: s,
         ch,
         next_id: 1,
+        hints: None,
+        salt: None,
+        told: None,
     })
 }
 
@@ -576,6 +694,13 @@ struct Reply<T> {
 #[derive(Deserialize)]
 struct StatusOk {
     locked: bool,
+    #[serde(default)]
+    capabilities: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct SaltOk {
+    salt: SecretString,
 }
 
 #[derive(Deserialize)]
@@ -674,6 +799,8 @@ pub struct DesktopFillClient {
     dial: Dial,
     store: Arc<dyn FillPairingStore>,
     live: Mutex<Option<Live>>,
+    /// What `client_info` was given last.
+    info: Mutex<Option<ClientInfo>>,
     /// The agent requests this client holds a job for, by id.
     agent: Mutex<AgentRequests>,
 }
@@ -761,28 +888,112 @@ impl DesktopFillClient {
         }
     }
 
+    /// Where the helper fills now: the browser and its profile (an opaque
+    /// id and the name shown for it), or `DesktopApp`, and the vault the
+    /// user chose for that profile. They order the logins of the lists and
+    /// file the choices in the history, nothing else: a vault that is
+    /// unknown or not open is ignored.
+    ///
+    /// Said once: the client says it again in every new session, and to an
+    /// app that starts later. Each client has its own: a helper that reads
+    /// and fills through two of them says it to both. Nothing goes to an
+    /// app that does not know it. `Validation(bridge, invalid)` for an id
+    /// or a name the app refuses: the info is then dropped.
+    pub fn client_info(
+        &self,
+        browser: FfiFillClientKind,
+        profile_id: Option<String>,
+        profile_name: Option<String>,
+        preferred_vault: Option<String>,
+    ) -> Result<(), OnePassError> {
+        let info = ClientInfo {
+            browser: browser.into(),
+            profile_id,
+            profile_name,
+            preferred_vault,
+        };
+        *lock(&self.info) = None;
+        match self.on_session(Retry::Once, |l| l.tell(&info)) {
+            Ok(()) | Err(Fail::Closed) => {
+                *lock(&self.info) = Some(info);
+                Ok(())
+            }
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// The hash of an identifier read on the screen, for the lists below:
+    /// 64 hex digits, `SHA-256(salt || lowercase(trim(username)))` with the
+    /// salt of the app's session, as the extension's `fill_salt`. It means
+    /// nothing in another session, and the salt stays here. The identifier
+    /// itself never leaves the helper. `None` for a blank one, or for an
+    /// app that takes no hash.
+    pub fn username_hash(&self, username: String) -> Result<Option<String>, OnePassError> {
+        let username = Zeroizing::new(username);
+        if username.trim().is_empty() {
+            return Ok(None);
+        }
+        let hash = self.on_session(Retry::Once, |l| {
+            if !l.hints()? {
+                return Ok(Ok(None));
+            }
+            if l.salt.is_none() {
+                let ok = match l.ask::<SaltOk>(|id| Request::FillSalt {
+                    id,
+                    ctx: Ctx::Desktop,
+                })? {
+                    Ok(ok) => ok,
+                    Err(code) => return Ok(Err(code)),
+                };
+                l.salt = Some(Zeroizing::new(
+                    hash_from_hex(ok.salt.expose()).ok_or(Fail::Protocol)?,
+                ));
+            }
+            Ok(Ok(l.salt.as_ref().map(|s| username_hash(s, &username))))
+        })?;
+        Ok(hash.map(|h| data_encoding::HEXLOWER.encode(&h)))
+    }
+
     /// The logins for the Mac app `bundle_id`: its app entries first, else
-    /// logins whose title has a word of `window_title`.
+    /// logins whose title has a word of `window_title`. With
+    /// `typed_username_hash` (`username_hash` of what the identifier field
+    /// holds), the login of that identifier comes first.
+    #[uniffi::method(default(typed_username_hash = None))]
     pub fn list_for_app(
         &self,
         bundle_id: String,
         window_title: Option<String>,
+        typed_username_hash: Option<String>,
     ) -> Result<Vec<FfiFillCandidate>, OnePassError> {
-        let ok = self.call::<ItemsOk>(Retry::Once, |id| Request::ListForApp {
-            id,
-            ctx: Ctx::Desktop,
-            bundle_id: bundle_id.clone(),
-            window_title: window_title.clone(),
+        let ok = self.on_session(Retry::Once, |l| {
+            let typed_username_hash = l.typed(&typed_username_hash)?;
+            l.ask::<ItemsOk>(|id| Request::ListForApp {
+                id,
+                ctx: Ctx::Desktop,
+                bundle_id: bundle_id.clone(),
+                window_title: window_title.clone(),
+                typed_username_hash,
+            })
         })?;
         Ok(ok.items.into_iter().map(candidate).collect())
     }
 
-    /// The logins for a page shown in a browser without the extension.
-    pub fn list_for_url(&self, url: String) -> Result<Vec<FfiFillCandidate>, OnePassError> {
-        let ok = self.call::<ItemsOk>(Retry::Once, |id| Request::ListForOrigin {
-            id,
-            ctx: Ctx::Desktop,
-            origin: url.clone(),
+    /// The logins for a page shown in a browser without the extension,
+    /// `typed_username_hash` as for an app.
+    #[uniffi::method(default(typed_username_hash = None))]
+    pub fn list_for_url(
+        &self,
+        url: String,
+        typed_username_hash: Option<String>,
+    ) -> Result<Vec<FfiFillCandidate>, OnePassError> {
+        let ok = self.on_session(Retry::Once, |l| {
+            let typed_username_hash = l.typed(&typed_username_hash)?;
+            l.ask::<ItemsOk>(|id| Request::ListForOrigin {
+                id,
+                ctx: Ctx::Desktop,
+                origin: url.clone(),
+                typed_username_hash,
+            })
         })?;
         Ok(ok.items.into_iter().map(candidate).collect())
     }
@@ -1056,6 +1267,7 @@ impl DesktopFillClient {
             dial,
             store,
             live: Mutex::new(None),
+            info: Mutex::new(None),
             agent: Mutex::new(AgentRequests::default()),
         };
         {
@@ -1096,12 +1308,22 @@ impl DesktopFillClient {
         open_session(s, &record)
     }
 
-    /// One request and its `ok` payload. With `Retry::Once`, a connection
-    /// found closed is opened again and the request sent once more.
+    /// One request and its `ok` payload (see `on_session`).
     fn call<T: DeserializeOwned>(
         &self,
         retry: Retry,
         req: impl Fn(u64) -> Request,
+    ) -> Result<T, Fail> {
+        self.on_session(retry, |l| l.ask(&req))
+    }
+
+    /// `work` on the open session, which knows the client info by then.
+    /// With `Retry::Once`, a connection found closed is opened again and
+    /// `work` done once more.
+    fn on_session<T>(
+        &self,
+        retry: Retry,
+        work: impl Fn(&mut Live) -> Result<Result<T, String>, Fail>,
     ) -> Result<T, Fail> {
         let mut live = lock(&self.live);
         let mut retried = retry == Retry::Never;
@@ -1112,22 +1334,12 @@ impl DesktopFillClient {
             let Some(l) = live.as_mut() else {
                 return Err(Fail::Closed);
             };
-            let id = l.next_id;
-            l.next_id += 1;
-            match l.call(&req(id)) {
-                Ok(clear) => {
-                    let reply: Reply<T> =
-                        serde_json::from_slice(&clear).map_err(|_| Fail::Protocol)?;
-                    if reply.id != id {
-                        *live = None;
-                        return Err(Fail::Protocol);
-                    }
-                    return match (reply.ok, reply.err) {
-                        (Some(ok), None) => Ok(ok),
-                        (None, Some(e)) => Err(Fail::App(e.code)),
-                        _ => Err(Fail::Protocol),
-                    };
-                }
+            let info = lock(&self.info).clone();
+            // The info only orders lists: refused, the work goes on.
+            let told = info.map_or(Ok(()), |i| l.tell(&i).map(|_| ()));
+            match told.and_then(|()| work(l)) {
+                Ok(Ok(ok)) => return Ok(ok),
+                Ok(Err(code)) => return Err(Fail::App(code)),
                 Err(Fail::Closed) if !retried => {
                     retried = true;
                     *live = None;
@@ -1207,6 +1419,122 @@ mod tests {
             transport(&BridgeError::Io(ErrorKind::ConnectionReset)),
             Fail::Closed
         ));
+    }
+
+    /// The requests an app got, answering `status` as `status` and any
+    /// other with an empty list.
+    fn fake_app(mut s: UnixStream, status: &'static str) -> Vec<serde_json::Value> {
+        let Ok(Some(_)) = read_frame(&mut s) else {
+            panic!("no opening frame");
+        };
+        let Ok(Envelope::Hello(hello)) = recv(&mut s) else {
+            panic!("no hello");
+        };
+        let (pending, welcome) =
+            session::host_accept(hello, |_| Some(Zeroizing::new([5; 32]))).unwrap();
+        send(&mut s, &Envelope::Welcome(welcome)).unwrap();
+        let Ok(Envelope::Finish(finish)) = recv(&mut s) else {
+            panic!("no finish");
+        };
+        let mut ch = pending.on_finish(finish, now()).unwrap();
+        let mut got = Vec::new();
+        while let Ok(Envelope::Msg(m)) = recv(&mut s) {
+            let req: serde_json::Value = serde_json::from_slice(&ch.open(&m).unwrap()).unwrap();
+            let ok = match req["op"].as_str() {
+                Some("status") => status,
+                _ => r#"{"items":[]}"#,
+            };
+            let reply = format!(r#"{{"id":{},"ok":{ok}}}"#, req["id"]);
+            send(&mut s, &ch.seal(reply.as_bytes()).unwrap()).unwrap();
+            got.push(req);
+        }
+        got
+    }
+
+    struct Stored(Vec<u8>);
+
+    impl FillPairingStore for Stored {
+        fn load(&self) -> Option<Vec<u8>> {
+            Some(self.0.clone())
+        }
+        fn save(&self, _: Vec<u8>) {}
+    }
+
+    /// What reaches an app whose `status` is `status` when a helper uses
+    /// the hints.
+    fn heard_with(status: &'static str) -> Vec<serde_json::Value> {
+        let record = encode(&PairingRecord {
+            pairing_id: [3; 16],
+            key: Zeroizing::new([5; 32]),
+            ext_name: "OnePass Fill".into(),
+            browser: "macOS".into(),
+            created_at: 1,
+        })
+        .unwrap();
+        let (mut mine, app) = UnixStream::pair().unwrap();
+        let served = std::thread::spawn(move || fake_app(app, status));
+        write_frame(&mut mine, OPENING).unwrap();
+        let one = Mutex::new(Some(mine));
+        let c = DesktopFillClient::start(
+            Box::new(move || {
+                lock(&one)
+                    .take()
+                    .ok_or(io::Error::from(ErrorKind::NotFound))
+            }),
+            Arc::new(Stored(record.to_vec())),
+        )
+        .unwrap();
+        c.client_info(
+            FfiFillClientKind::Chrome,
+            Some("p1".into()),
+            None,
+            Some("v1".into()),
+        )
+        .unwrap();
+        let typed = Some("ab".repeat(32));
+        c.list_for_app("com.a.b".into(), None, typed.clone())
+            .unwrap();
+        c.list_for_url("https://a.b".into(), typed).unwrap();
+        if status.contains(CAP_ACCOUNT_HINTS) {
+            // This app answers a list where a salt is due.
+            assert_eq!(c.username_hash("lea".into()), Err(bridge("protocol")));
+        } else {
+            assert_eq!(c.username_hash("lea".into()), Ok(None));
+        }
+        drop(c);
+        served.join().unwrap()
+    }
+
+    #[test]
+    fn an_app_without_the_hints_hears_nothing_of_them() {
+        let got = heard_with(r#"{"locked":false}"#);
+        let ops: Vec<_> = got.iter().map(|r| r["op"].as_str().unwrap()).collect();
+        assert_eq!(ops, ["status", "list_for_app", "list_for_origin"]);
+        assert!(
+            got.iter().all(|r| r.get("typed_username_hash").is_none()),
+            "{got:?}"
+        );
+    }
+
+    #[test]
+    fn an_app_with_the_hints_hears_them_once_a_session() {
+        let got = heard_with(r#"{"locked":false,"capabilities":["account_hints"]}"#);
+        let ops: Vec<_> = got.iter().map(|r| r["op"].as_str().unwrap()).collect();
+        assert_eq!(
+            ops,
+            [
+                "status",
+                "client_info",
+                "list_for_app",
+                "list_for_origin",
+                "fill_salt"
+            ]
+        );
+        assert_eq!(got[1]["browser"], "chrome");
+        assert_eq!(got[1]["preferred_vault"], "v1");
+        assert_eq!(got[2]["typed_username_hash"], "ab".repeat(32));
+        // The identifier itself went nowhere.
+        assert!(!format!("{got:?}").contains("lea"));
     }
 
     fn probe_answered_for(r: &mut AgentRequests, id: u64) {

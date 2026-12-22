@@ -43,9 +43,9 @@ public struct EmptyState: View {
                 }
                 #if os(visionOS)
                 // No Liquid Glass button styles on visionOS: the bordered style draws on the window's glass.
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderedProminent).tint(Theme.accent)
                 #else
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.glassProminent).tint(Theme.accent)
                 #endif
                 .accessibilityIdentifier(actionIdentifier ?? "emptyState.action")
             }

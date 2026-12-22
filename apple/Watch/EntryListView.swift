@@ -9,6 +9,8 @@ struct EntryListView: View {
 
     private var codes: [FfiCompanionEntry] { model.entries.filter(\.hasTotp) }
     private var items: [FfiCompanionEntry] { model.entries.filter { !$0.hasTotp } }
+    /// A list of one kind needs no header.
+    private var showsHeaders: Bool { !model.emergency.isEmpty || (!codes.isEmpty && !items.isEmpty) }
 
     var body: some View {
         List {
@@ -24,7 +26,7 @@ struct EntryListView: View {
                 }
             }
             if !codes.isEmpty {
-                Section("entryListView.codes") {
+                Section {
                     ForEach(codes, id: \.itemId) { entry in
                         NavigationLink {
                             EntryDetailView(model: model, entry: entry)
@@ -32,10 +34,12 @@ struct EntryListView: View {
                             CodeRow(model: model, entry: entry)
                         }
                     }
+                } header: {
+                    if showsHeaders { Text("entryListView.codes") }
                 }
             }
             if !items.isEmpty {
-                Section("term.items") {
+                Section {
                     ForEach(items, id: \.itemId) { entry in
                         NavigationLink {
                             EntryDetailView(model: model, entry: entry)
@@ -43,6 +47,8 @@ struct EntryListView: View {
                             ItemRow(entry: entry)
                         }
                     }
+                } header: {
+                    if showsHeaders { Text("term.items") }
                 }
             }
         }
@@ -57,12 +63,12 @@ private struct CodeRow: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let code = model.code(for: entry.itemId, at: context.date)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(entry.title)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                HStack(alignment: .center, spacing: 6) {
+                HStack(alignment: .center, spacing: 8) {
                     Text(code.map { TotpFormat.grouped($0.code) } ?? "--- ---")
                         .font(.title3.weight(.semibold))
                         .monospacedDigit()
@@ -86,10 +92,10 @@ private struct ItemRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: ItemSymbol.name(for: entry.itemType))
-                .foregroundStyle(.tint)
+                .foregroundStyle(.secondary)
                 .frame(width: 20)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(entry.title).lineLimit(1)
                 if !entry.subtitle.isEmpty {
                     Text(entry.subtitle)

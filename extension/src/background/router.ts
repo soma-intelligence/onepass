@@ -268,6 +268,7 @@ function ghostMetrics(v: unknown): GhostMetrics {
     paddingRight: metric(o.paddingRight),
     textAlign: member<GhostMetrics["textAlign"]>(o.textAlign, TEXT_ALIGNS),
     fontFamily: o.fontFamily === null ? null : str(o.fontFamily, MAX_FONT_FAMILY),
+    onDark: bool(o.onDark),
     box: { x: metric(b.x, -MAX_METRIC), y: metric(b.y, -MAX_METRIC), width: metric(b.width), height: metric(b.height) },
   };
 }
@@ -332,6 +333,15 @@ function formContext(v: unknown): FormContext {
   };
 }
 
+/** A salted hash as the content script sends it in text: 64 lowercase hex digits. */
+const HEX_HASH = /^[0-9a-f]{64}$/;
+
+/** The hash a content script replied to `account_request`; undefined when it names no account or is malformed. */
+export function parseAccountHash(v: unknown): string | undefined {
+  const h = (v as { typed_username_hash?: unknown } | null | undefined)?.typed_username_hash;
+  return typeof h === "string" && HEX_HASH.test(h) ? h : undefined;
+}
+
 /** A page context body a content script replied to `plan_request`, rebuilt and bounded; null when malformed. */
 export function parsePlanContextBody(v: unknown): PlanContextBody | null {
   try {
@@ -348,7 +358,14 @@ function planContext(v: unknown): PlanContextBody {
     hash = list(o.typed_username_hash, USERNAME_HASH_LEN, (b) => byte(b));
     if (hash.length !== USERNAME_HASH_LEN) throw new Invalid();
   }
-  return { forms: list(o.forms, PAGE_CONTEXT_MAX_FORMS, formContext), typed_username_hash: hash };
+  const out: PlanContextBody = { forms: list(o.forms, PAGE_CONTEXT_MAX_FORMS, formContext), typed_username_hash: hash };
+  for (const k of ["shown_username_hash", "account_domain_hash"] as const) {
+    if (o[k] === undefined) continue;
+    const hex = str(o[k], 64);
+    if (!HEX_HASH.test(hex)) throw new Invalid();
+    out[k] = hex;
+  }
+  return out;
 }
 
 /** A fully validated, rebuilt content script message, or null. */
@@ -645,7 +662,10 @@ export function parseUiToBg(m: unknown): UiToBg | null {
       case "popup_forget":
       case "popup_smart_fill":
       case "popup_forget_site":
+      case "popup_profile_vaults":
         return { type: o.type };
+      case "popup_prefer_vault":
+        return { type: o.type, vaultId: o.vaultId === null ? null : str(o.vaultId, MAX_ITEM_ID) };
       case "popup_search":
         return { type: "popup_search", query: str(o.query, MAX_QUERY) };
       case "popup_fill":

@@ -8,6 +8,7 @@ import VaultKit
 /// the device home again: "De retour ?".
 struct TravelSuggestionCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var compact = false
 
     var body: some View {
@@ -30,14 +31,14 @@ struct TravelSuggestionCard: View {
                         model.travelSheet = .enter
                     }
                 }
-                .buttonStyle(.glassProminent)
+                .cardActionStyle(quiet: compact)
                 .accessibilityIdentifier("travel.suggest.yes")
-                Button("travel.suggest.no") { withAnimation(.snappy) { model.travel.answerNo() } }
-                    .buttonStyle(.glass)
+                Button("travel.suggest.no") { withAnimation(Motion.layout(reduceMotion: reduceMotion)) { model.travel.answerNo() } }
+                    .cardAnswerStyle(quiet: compact)
                     .accessibilityIdentifier("travel.suggest.no")
-                Button("app.later") { withAnimation(.snappy) { model.travel.answerNotNow() } }
+                Button("app.later") { withAnimation(Motion.layout(reduceMotion: reduceMotion)) { model.travel.answerNotNow() } }
                     .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryInk)
                     .accessibilityIdentifier("travel.suggest.later")
             }
             .accessibilityIdentifier("travel.suggest")
@@ -48,11 +49,11 @@ struct TravelSuggestionCard: View {
                 symbol: "airplane.arrival"
             ) {
                 Button("travel.welcome.turnOff") { model.travelSheet = .exit }
-                    .buttonStyle(.glassProminent)
+                    .cardActionStyle(quiet: compact)
                     .accessibilityIdentifier("travel.welcome.exit")
-                Button("app.later") { withAnimation(.snappy) { model.travel.dismissWelcome() } }
+                Button("app.later") { withAnimation(Motion.layout(reduceMotion: reduceMotion)) { model.travel.dismissWelcome() } }
                     .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryInk)
                     .accessibilityIdentifier("travel.welcome.later")
             }
             .accessibilityIdentifier("travel.welcome")
@@ -88,30 +89,28 @@ struct TravelSuggestionCard: View {
         title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String, error: String? = nil,
         @ViewBuilder buttons: () -> Buttons
     ) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 8 : 10) {
-            HStack(alignment: .center, spacing: 10) {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                 Image(systemName: symbol)
-                    .font(compact ? .body : .title3)
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(.secondaryInk)
                     .accessibilityHidden(true)
                 Text(title)
-                    .font(compact ? .subheadline.weight(.semibold) : .headline)
-                Spacer(minLength: 0)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .font(.headline)
             Text(detail)
-                .font(compact ? .caption : .footnote)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             if let error {
                 Text(error)
-                    .font(compact ? .caption : .footnote)
-                    .foregroundStyle(.orange)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.RX.Palette.warning.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("travel.suggest.error")
             }
-            HStack(spacing: 8) { buttons() }
-                .controlSize(.small)
-                .font(.footnote.weight(.semibold))
+            HStack(spacing: Theme.Space.s) { buttons() }
+                .controlSize(compact ? .regular : .large)
         }
         .accessibilityElement(children: .contain)
     }

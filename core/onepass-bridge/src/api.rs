@@ -245,10 +245,16 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         origin: Option<String>,
     },
+    /// The logins for the page, best first: the order `plan_fill` ranks in.
+    /// `typed_username_hash`: the account typed or shown on the page, 64 hex
+    /// digits, hashed as for a page context (`fill_salt`); its login comes
+    /// first. Only to an app that states `CAP_ACCOUNT_HINTS`.
     ListForOrigin {
         id: u64,
         ctx: Ctx,
         origin: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        typed_username_hash: Option<String>,
     },
     Search {
         id: u64,
@@ -562,6 +568,11 @@ pub enum Request {
     /// autofill history (`onepass_core::autofill_history`). `profile_id`:
     /// an opaque id the extension drew and keeps in its own storage;
     /// `profile_name` only when the browser exposes one.
+    /// `preferred_vault`: the vault the user set for this profile, whose
+    /// logins come first (`CAP_ACCOUNT_HINTS`); an id that names no open
+    /// vault orders nothing, and leaving it out takes it back. The fill
+    /// helper sends the front browser and its profile, or `desktop_app` in
+    /// an app that is no browser. Served locked too.
     ClientInfo {
         id: u64,
         browser: BrowserKind,
@@ -569,6 +580,8 @@ pub enum Request {
         profile_id: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         profile_name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        preferred_vault: Option<String>,
     },
     /// One autofill history event of the frame `origin`: a list shown
     /// (`shown`, best first), a pick of `item_id` at `rank`, a dismissal
@@ -661,14 +674,17 @@ pub enum Request {
         top_origin: String,
     },
     /// The logins for the Mac app `bundle_id` (`ctx` `desktop` only): those
-    /// with an app entry for it first; when none has one, the logins whose
-    /// title holds a word of `window_title`. Answers `items`.
+    /// with an app entry for it; when none has one, the logins whose title
+    /// holds a word of `window_title`. Ranked and hashed as
+    /// `list_for_origin`. Answers `items`.
     ListForApp {
         id: u64,
         ctx: Ctx,
         bundle_id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         window_title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        typed_username_hash: Option<String>,
     },
     /// The `fields` of a login the user picked for the Mac app `bundle_id`
     /// (`ctx` `desktop` only), as `fill_login` answers. `remember`: add an
@@ -1221,6 +1237,16 @@ pub struct PasskeySummary {
     pub credential_id: String,
 }
 
+/// The app takes the account hints: `preferred_vault` in `client_info`,
+/// `account_domain_hash` and `shown_username_hash` in a page context,
+/// `typed_username_hash` in `list_for_origin` and `list_for_app`, and `client_info` from the fill
+/// helper. An app that does not state it refuses the fields (unknown), so a
+/// client sends none of them there.
+pub const CAP_ACCOUNT_HINTS: &str = "account_hints";
+
+/// What `status` states.
+pub const CAPABILITIES: &[&str] = &[CAP_ACCOUNT_HINTS];
+
 /// The `ok` payload of a reply, one shape per operation. One value lives
 /// for one reply and is serialized at once: the size of the identity
 /// variant costs nothing worth a box.
@@ -1228,10 +1254,14 @@ pub struct PasskeySummary {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum Response {
+    /// `capabilities`: what this app takes beyond the first protocol
+    /// (`CAPABILITIES`). An older app sends none.
     Status {
         locked: bool,
         account: String,
         vaults: usize,
+        #[serde(skip_serializing_if = "<[&str]>::is_empty")]
+        capabilities: &'static [&'static str],
     },
     Unlock {
         locked: bool,
@@ -1455,6 +1485,57 @@ mod tests {
             "list_for_origin",
         );
         assert!(matches!(r, Request::ListForOrigin { ctx: Ctx::Menu, .. }));
+    }
+
+    #[test]
+    fn request_json_round_trip_account_hints() {
+        // As an older client writes them (above and below), and as one that
+        // read `CAP_ACCOUNT_HINTS` does.
+        let hash = "a7".repeat(32);
+        let r = round_trip(
+            &format!(
+                r#"{{"id":4,"op":"list_for_origin","ctx":"menu","origin":"https://a.test","typed_username_hash":"{hash}"}}"#
+            ),
+            4,
+            "list_for_origin",
+        );
+        assert!(matches!(
+            r,
+            Request::ListForOrigin {
+                typed_username_hash: Some(h),
+                ..
+            } if h == hash
+        ));
+        round_trip(
+            &format!(
+                r#"{{"id":5,"op":"list_for_app","ctx":"desktop","bundle_id":"com.a.b","typed_username_hash":"{hash}"}}"#
+            ),
+            5,
+            "list_for_app",
+        );
+        round_trip(
+            r#"{"id":5,"op":"list_for_app","ctx":"desktop","bundle_id":"com.a.b"}"#,
+            5,
+            "list_for_app",
+        );
+        round_trip(
+            r#"{"id":6,"op":"client_info","browser":"chrome","profile_id":"p"}"#,
+            6,
+            "client_info",
+        );
+        let r = round_trip(
+            r#"{"id":6,"op":"client_info","browser":"desktop_app","preferred_vault":"v"}"#,
+            6,
+            "client_info",
+        );
+        assert!(matches!(
+            r,
+            Request::ClientInfo {
+                browser: BrowserKind::DesktopApp,
+                preferred_vault: Some(_),
+                ..
+            }
+        ));
     }
 
     #[test]

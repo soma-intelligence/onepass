@@ -28,7 +28,7 @@ struct FavoritesWidgetView: View {
         case .stale:
             GlanceMessage.stale
         case .available(let snapshot) where snapshot.favorites.isEmpty:
-            GlanceMessage(symbol: "star", text: "favoritesWidget.addFavoriteInOnepass")
+            GlanceMessage("favoritesWidget.addFavoriteInOnepass")
         case .available(let snapshot):
             list(snapshot.favorites)
         }
@@ -37,10 +37,11 @@ struct FavoritesWidgetView: View {
     @ViewBuilder private func list(_ favorites: [GlanceItem]) -> some View {
         if family == .systemMedium {
             let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {
                 ForEach(Array(favorites.prefix(6))) { item in
                     Link(destination: item.link.url) {
                         FavoriteRow(item: item)
+                            .frame(minHeight: 40)
                     }
                 }
             }
@@ -48,17 +49,13 @@ struct FavoritesWidgetView: View {
         } else if let first = favorites.first {
             // A small widget is one tap target: the first favorite only.
             VStack(alignment: .leading, spacing: 8) {
-                GlanceTile(item: first, size: 32)
+                GlanceSymbol(item: first)
+                    .font(.title3)
                 Spacer(minLength: 0)
                 Text(first.title)
                     .font(.headline)
                     .lineLimit(2)
                     .privacySensitive()
-                if favorites.count > 1 {
-                    Text("widgets.more \(favorites.count - 1)")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .widgetURL(first.link.url)

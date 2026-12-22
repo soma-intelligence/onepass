@@ -112,7 +112,8 @@ struct IconLibrarySheet: View {
     private var logos: some View {
         VStack(spacing: 0) {
             HStack(spacing: Theme.Space.s) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Image(systemName: "magnifyingglass").foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                    .accessibilityHidden(true)
                 TextField("iconLibrary.search", text: $query)
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
@@ -123,7 +124,7 @@ struct IconLibrarySheet: View {
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                         .accessibilityLabel(Text("iconLibrary.clearSearch"))
                 }
             }
@@ -135,7 +136,7 @@ struct IconLibrarySheet: View {
             ScrollView {
                 if results.isEmpty {
                     Text("iconLibrary.noResults")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                         .frame(maxWidth: .infinity)
                         .padding(.top, Theme.Space.xl)
                         .accessibilityIdentifier("iconLibrary.noResults")
@@ -179,8 +180,8 @@ struct IconLibrarySheet: View {
             VStack(spacing: Theme.Space.xs) {
                 ItemIcon(type: .login, title: entry.name, siteIcon: data, size: 52)
                 Text(verbatim: entry.domain ?? entry.name)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .font(.caption)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -202,7 +203,7 @@ struct IconLibrarySheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Theme.Space.m) {
+                    HStack(spacing: Theme.Space.xxs) {
                         ForEach(MonogramStyle.palette.indices, id: \.self) { index in
                             colorSwatch(index)
                         }
@@ -229,6 +230,8 @@ struct IconLibrarySheet: View {
                 .frame(width: 30, height: 30)
                 .padding(3)
                 .overlay { Circle().strokeBorder(selected ? Color.primary : .clear, lineWidth: 2) }
+                .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("iconLibrary.color \(index + 1)"))
@@ -243,7 +246,7 @@ struct IconLibrarySheet: View {
             pick("image/png", png)
         } label: {
             VStack(spacing: Theme.Space.xs) {
-                RoundedRectangle(cornerRadius: 52 * 9 / 38, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                     .fill(tileColor)
                     .frame(width: 52, height: 52)
                     .overlay {
@@ -254,8 +257,8 @@ struct IconLibrarySheet: View {
                             .frame(width: 52 * 0.55, height: 52 * 0.55)
                     }
                 Text(icon.label)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .font(.caption)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
@@ -272,30 +275,27 @@ struct IconLibrarySheet: View {
 
     private var image: some View {
         VStack(spacing: Theme.Space.l) {
-            Image(systemName: "photo.on.rectangle")
-                .font(.system(size: 44, weight: .light))
-                .foregroundStyle(.secondary)
-                .padding(.top, Theme.Space.xl)
             Text("iconLibrary.image.hint")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, Theme.Space.xl)
+                .padding(.top, Theme.Space.xl)
             #if os(iOS)
             PhotosPicker(selection: $photo, matching: .images) {
                 Text("iconLibrary.image.choose")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.borderedProminent).tint(Theme.accent)
             .accessibilityIdentifier("iconLibrary.image.choose")
             #else
             Button("iconLibrary.image.choose") { choosingFile = true }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderedProminent).tint(Theme.accent)
                 .accessibilityIdentifier("iconLibrary.image.choose")
             #endif
             if let imageProblem {
                 Label(imageProblem, systemImage: "exclamationmark.circle.fill")
                     .font(.footnote)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.RX.Palette.negative.color)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, Theme.Space.xl)
                     .accessibilityIdentifier("iconLibrary.image.problem")

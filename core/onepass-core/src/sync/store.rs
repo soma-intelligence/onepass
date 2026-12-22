@@ -30,7 +30,7 @@ mod zones;
 
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use std::ops::Deref;
 
@@ -158,7 +158,6 @@ const IGNORED_PARAMS_KEY: &str = "ignored_params";
 const FETCH_MODE_KEY: &str = "zone.full_fetch";
 const FETCH_PLAIN: u8 = 1;
 const FETCH_RESET: u8 = 2;
-const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS base (
@@ -1037,16 +1036,7 @@ impl SyncStore {
     /// 5 s busy timeout, so a session and a sync manager can each hold a
     /// connection on the same file.
     pub fn open(path: &Path) -> Result<SyncStore> {
-        let conn = Connection::open(path).map_err(store_err)?;
-        conn.busy_timeout(BUSY_TIMEOUT).map_err(store_err)?;
-        let mode: String = conn
-            .query_row("PRAGMA journal_mode = WAL", [], |r| r.get(0))
-            .map_err(store_err)?;
-        if !mode.eq_ignore_ascii_case("wal") {
-            return Err(Error::Store("sqlite: WAL unavailable".into()));
-        }
-        conn.execute_batch("PRAGMA synchronous = FULL;")
-            .map_err(store_err)?;
+        let conn = crate::store::open_wal(path)?;
         init_schema(&conn)?;
         Ok(SyncStore {
             conn,
@@ -3727,6 +3717,18 @@ impl RecordStore for SyncStore {
         self.read(|c| crate::store::autofill_sql::rows(c, site_tag))
     }
 
+    fn autofill_rows_before(
+        &self,
+        before: i64,
+        limit: usize,
+    ) -> Result<Vec<crate::store::AutofillRow>> {
+        self.read(|c| crate::store::autofill_sql::rows_before(c, before, limit))
+    }
+
+    fn autofill_mark(&self) -> Result<(i64, usize)> {
+        self.read(crate::store::autofill_sql::mark)
+    }
+
     fn autofill_delete(&mut self, seqs: &[i64]) -> Result<()> {
         let tx = self.write_tx()?;
         crate::store::autofill_sql::delete(&tx, seqs)?;
@@ -4462,6 +4464,29 @@ impl RecordStore for SyncStore {
 
 #[cfg(test)]
 mod tests {
+    /// Several openings of a new store at the same moment: all succeed.
+    #[test]
+    fn a_new_store_opens_from_several_threads_at_once() {
+        for _ in 0..40 {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("vault.sqlite");
+            let gate = std::sync::Barrier::new(6);
+            std::thread::scope(|s| {
+                let all: Vec<_> = (0..6)
+                    .map(|_| {
+                        s.spawn(|| {
+                            gate.wait();
+                            SyncStore::open(&path).map(|_| ())
+                        })
+                    })
+                    .collect();
+                for one in all {
+                    one.join().unwrap().unwrap();
+                }
+            });
+        }
+    }
+
     #[test]
     fn trust_is_written_with_records_and_chain() {
         let mut s = SyncStore::open_in_memory().unwrap();

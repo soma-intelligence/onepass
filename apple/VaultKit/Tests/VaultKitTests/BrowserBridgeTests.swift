@@ -228,6 +228,51 @@ struct BrowserBridgeTests {
         #expect(bridge.published.map(\.unlocked) == [false, false])
     }
 
+    /// The screen is locked: every account is locked for the browsers, the ones still open behind it
+    /// too, and nothing is confirmed or counted as use.
+    @Test func aLockedScreenLocksEveryAccountForTheBrowsers() async throws {
+        let h = try AccountsHarness()
+        defer { h.cleanUp() }
+        let (work, bridge) = try await twoAccounts(h)
+        let personal = h.accounts.primary
+        try await personal.enrollBiometrics(password: testPassword)
+        #expect(bridge.canApprove)
+
+        bridge.screenLocked = true
+        #expect(bridge.published.map(\.unlocked) == [false, false])
+        #expect(personal.state == .unlocked)
+        #expect(!bridge.canApprove)
+        let refused = await bridge.reprompt()
+        #expect(!refused)
+        #expect(try presence(personal).prompts == 0)
+        // A change told meanwhile serves nothing.
+        bridge.accountsChanged()
+        h.accounts.lock(work)
+        #expect(bridge.published.map(\.unlocked) == [false, false])
+
+        bridge.screenLocked = false
+        #expect(bridge.published.map(\.unlocked) == [true, false])
+        let answered = await bridge.reprompt()
+        #expect(answered)
+    }
+
+    /// The screen locks under the Touch ID a fill asked for: the fill is refused.
+    @Test func theScreenLockingUnderAPromptRefusesIt() async throws {
+        let h = try SessionHarness()
+        defer { h.cleanUp() }
+        let session = h.makeSession()
+        _ = try await session.createAccount(password: testPassword, displayName: "", mode: .personal)
+        try await session.enrollBiometrics(password: testPassword)
+        let bridge = bridge(h, session)
+        h.presence.hold()
+        let asked = Task { await bridge.reprompt() }
+        await eventually { h.presence.pending == 1 }
+        bridge.screenLocked = true
+        h.presence.release()
+        let ok = await asked.value
+        #expect(!ok)
+    }
+
     @Test func hiddenVaultsAreToldPerAccount() async throws {
         let h = try AccountsHarness()
         defer { h.cleanUp() }
@@ -364,6 +409,9 @@ struct BrowserBridgeTests {
         let (work, bridge) = try await twoAccounts(h)
         let personal = h.accounts.primary
         let business = try #require(h.accounts.session(for: work))
+        // Both accounts run out after 15 minutes (the default is now never).
+        personal.environment.settings.autoLockDelay = .fifteenMinutes
+        business.environment.settings.autoLockDelay = .fifteenMinutes
 
         // The work account served the fill: it stays open, the primary one runs out.
         h.clock.advance(800)

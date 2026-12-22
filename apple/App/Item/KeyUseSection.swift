@@ -24,13 +24,7 @@ struct KeyUseSection: View {
     var body: some View {
         if let header = KeyUseSummary.header(uses, now: .now) {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Text("item.keyUses")
-                    .textCase(.uppercase)
-                    .font(.caption.weight(.bold))
-                    .tracking(0.6)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, Theme.Space.l)
-                    .accessibilityAddTraits(.isHeader)
+                CardTitle("item.keyUses")
                 EditorCard {
                     toggle(header)
                     if expanded {
@@ -40,14 +34,16 @@ struct KeyUseSection: View {
                         }
                         if editable {
                             CardDivider()
-                            Button("item.keyUses.clear", role: .destructive) { confirmClear = true }
-                                .buttonStyle(.borderless)
-                                .editorRowPadding()
+                            Button(role: .destructive) { confirmClear = true } label: {
+                                Text("item.keyUses.clear").cardRowTarget()
+                            }
+                            .buttonStyle(.borderless)
                                 .accessibilityIdentifier("item.keyUses.clear")
                         }
                     }
                 }
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("item.keyUses")
             .confirmationDialog("item.keyUses.clear.title", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("item.keyUses.clear", role: .destructive) {
@@ -70,24 +66,19 @@ struct KeyUseSection: View {
             if expanded { Task { await reload() } }
         } label: {
             HStack(spacing: Theme.Space.m) {
-                Image(systemName: "clock")
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20)
-                    .accessibilityHidden(true)
                 Text(verbatim: header)
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
+                Spacer(minLength: Theme.Space.s)
                 Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.secondary)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     .rotationEffect(.degrees(expanded ? 90 : 0))
+                    .accessibilityHidden(true)
             }
-            .contentShape(.rect)
+            .cardRowTarget()
         }
         .buttonStyle(.plain)
-        .editorRowPadding()
         .accessibilityIdentifier("item.keyUses.toggle")
         .accessibilityValue(expanded ? Text("item.expanded") : Text("item.collapsed"))
     }
@@ -95,32 +86,16 @@ struct KeyUseSection: View {
     private func row(_ use: FfiKeyUse) -> some View {
         let last = Date(timeIntervalSince1970: TimeInterval(use.lastAt))
         return HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-            Image(systemName: Self.symbol(use.channel))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.secondary)
-                .frame(width: 20)
-                .accessibilityHidden(true)
             Text(verbatim: KeyUseSummary.row(use))
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
+            Spacer(minLength: Theme.Space.s)
             Text(last, format: .relative(presentation: .named))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.subheadline)
+                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 .help(FieldDates.timestamp(use.lastAt))
         }
         .editorRowPadding()
         .accessibilityElement(children: .combine)
-    }
-
-    static func symbol(_ channel: FfiKeyUseChannel) -> String {
-        switch channel {
-        case .app: "app.badge"
-        case .autoFill: "rectangle.and.pencil.and.ellipsis"
-        case .cli: "terminal"
-        case .mcp: "sparkles"
-        case .sshAgent: "key.horizontal"
-        case .desktopFill: "macwindow"
-        }
     }
 }

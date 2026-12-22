@@ -67,14 +67,14 @@ struct AddOtpSheet: View {
                             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                                 Text(account.title)
                                 if let name = account.account, name != account.title {
-                                    Text(name).font(.footnote).foregroundStyle(.secondary)
+                                    Text(name).font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color)
                                 }
                             }
                             Spacer()
                             if let title = added[account.id] {
                                 Label(title, systemImage: "checkmark.circle.fill")
                                     .labelStyle(.iconOnly)
-                                    .foregroundStyle(.green)
+                                    .foregroundStyle(Theme.RX.Palette.positive.color)
                                     .accessibilityLabel(Text("item.addedTo \(title)"))
                             }
                         }
@@ -135,7 +135,7 @@ private struct OtpAccountTarget: View {
                     VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                         Text(account.title)
                         if let name = account.account, name != account.title {
-                            Text(name).font(.footnote).foregroundStyle(.secondary)
+                            Text(name).font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color)
                         }
                     }
                 }
@@ -146,7 +146,7 @@ private struct OtpAccountTarget: View {
                 Button {
                     Task { await create() }
                 } label: {
-                    Label("item.newLoginItem", systemImage: "plus.circle")
+                    Text("item.newLoginItem").foregroundStyle(Theme.RX.Palette.textPrimary.color)
                 }
                 .disabled(busy || model.vaultForNewItem == nil)
                 .accessibilityIdentifier("addOtp.newLogin")
@@ -161,12 +161,12 @@ private struct OtpAccountTarget: View {
             Section {
                 if others.isEmpty {
                     (query.isEmpty ? Text("item.noLoginItems") : Text("item.noResults"))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 } else {
                     ForEach(others, id: \.id) { row($0) }
                 }
             } header: {
-                query.isEmpty ? Text("item.addToExistingItem") : Text("item.results")
+                Text("item.addToExistingItem")
             }
         }
         .searchable(text: $query, prompt: Text("item.searchForLoginItem"))
@@ -219,7 +219,7 @@ private struct OtpAccountTarget: View {
                 VStack(alignment: .leading) {
                     Text(login.title).foregroundStyle(.primary)
                     if !login.subtitle.isEmpty {
-                        Text(login.subtitle).font(.footnote).foregroundStyle(.secondary)
+                        Text(login.subtitle).font(.footnote).foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     }
                 }
             }

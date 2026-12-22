@@ -1,16 +1,17 @@
 //! The device's autofill history (`crate::autofill_history`): record an
-//! event, read a site's events, the learned bonuses of a site, the switch,
-//! clear. Every call is a no-op on a store that keeps no history, so a
-//! fill never fails for want of one.
+//! event, read a site's events, the learned bonuses of a site, the choices
+//! of a browser profile on every site, the switch, clear. Every call is a
+//! no-op on a store that keeps no history, so a fill never fails for want of
+//! one.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use time::OffsetDateTime;
 
 use super::Repository;
 use crate::Result;
 use crate::autofill_history::{
-    AutofillEvent, ClientContext, HistoryKeys, MAX_PER_SITE, MAX_TOTAL, expired,
+    AutofillEvent, ClientContext, HistoryKeys, MAX_CHOICES, MAX_PER_SITE, MAX_TOTAL, expired,
 };
 use crate::fill_plan::learned;
 use crate::id::Id;
@@ -20,6 +21,33 @@ use crate::store::RecordStore;
 const SWITCH_KEY: &str = "autofill.history";
 /// A full sweep of expired rows every this many appends (by `seq`).
 const SWEEP_EVERY: i64 = 128;
+/// Rows opened at a time by `autofill_choices`.
+const CHOICES_PAGE: usize = 500;
+/// Browser profiles whose choices stay cached, the oldest read dropped.
+const CACHED_CLIENTS: usize = 4;
+
+/// What `autofill_choices` read last, valid while the store's
+/// `autofill_mark` is `mark`: a list of suggestions shown writes a row too,
+/// so the next menu must not open every row again.
+#[derive(Default)]
+pub(crate) struct ChoicesCache {
+    mark: (i64, usize),
+    by_client: Vec<(ClientContext, Vec<AutofillEvent>)>,
+}
+
+impl ChoicesCache {
+    /// `ev` was appended between the marks `before` and `after`: only the
+    /// choices of its own profile changed. Kept only when that append is
+    /// all that happened (another process may write too).
+    fn appended(&mut self, ev: &AutofillEvent, before: (i64, usize), after: (i64, usize)) {
+        if ev.is_choice() {
+            self.by_client.retain(|(c, _)| !c.same_context(&ev.client));
+        }
+        if self.mark == before && after.0 == before.0 + 1 && after.1 >= before.1 {
+            self.mark = after;
+        }
+    }
+}
 
 impl<S: RecordStore> Repository<S> {
     fn history_keys(&self) -> Result<HistoryKeys> {
@@ -36,12 +64,19 @@ impl<S: RecordStore> Repository<S> {
         Ok(self.store.local_meta(SWITCH_KEY)?.as_deref() != Some(&[0]))
     }
 
+    /// Whether a choice made now is kept: the history is on, and Travel Mode
+    /// is off. Then a choice the history does not know was not made here.
+    pub fn autofill_history_records(&self) -> Result<bool> {
+        Ok(!self.travelling && self.autofill_history_enabled()?)
+    }
+
     /// Turn the history on or off. Off erases it at once.
     pub fn set_autofill_history_enabled(&mut self, on: bool) -> Result<()> {
         if !self.store.keeps_autofill_history() {
             return Ok(());
         }
         if !on {
+            self.choices = ChoicesCache::default();
             self.store.autofill_clear()?;
             // The over-sharing store follows the same switch.
             self.clear_shared_fields()?;
@@ -63,8 +98,11 @@ impl<S: RecordStore> Repository<S> {
         let keys = self.history_keys()?;
         let tag = keys.site_tag(&ev.site);
         let blob = keys.seal_event(&tag, &ev)?;
+        let before = self.store.autofill_mark()?;
         self.store
             .autofill_append(&tag, &blob, MAX_PER_SITE, MAX_TOTAL)?;
+        let after = self.store.autofill_mark()?;
+        self.choices.appended(&ev, before, after);
         let rows = self.store.autofill_rows(Some(&tag))?;
         if rows
             .last()
@@ -119,6 +157,74 @@ impl<S: RecordStore> Repository<S> {
         Ok(learned::affinity(&events, client, now))
     }
 
+    /// The last choices made in `client` on every site, newest first, at
+    /// most `MAX_CHOICES`: what the environment of a browser profile is
+    /// learned from (`fill_plan::environment`). Empty while the history is
+    /// off, during Travel Mode, or on a store without history. Kept in
+    /// memory for the session until a choice, a forgotten site or a clear
+    /// changes them, so an event may have expired since: `learn` checks.
+    pub fn autofill_choices(
+        &mut self,
+        client: &ClientContext,
+        now: OffsetDateTime,
+    ) -> Result<&[AutofillEvent]> {
+        if self.travelling || !self.autofill_history_enabled()? {
+            self.choices = ChoicesCache::default();
+            return Ok(&[]);
+        }
+        let mark = self.store.autofill_mark()?;
+        if self.choices.mark != mark {
+            self.choices = ChoicesCache {
+                mark,
+                by_client: Vec::new(),
+            };
+        }
+        let known = |c: &ChoicesCache| c.by_client.iter().position(|(c, _)| c.same_context(client));
+        let at = match known(&self.choices) {
+            Some(i) => i,
+            None => {
+                let read = self.read_choices(client, now)?;
+                let list = &mut self.choices.by_client;
+                if list.len() >= CACHED_CLIENTS {
+                    list.remove(0);
+                }
+                list.push((client.clone(), read));
+                list.len() - 1
+            }
+        };
+        Ok(&self.choices.by_client[at].1)
+    }
+
+    /// Rows that do not open or are past the retention are left out here,
+    /// and deleted by the next sweep.
+    fn read_choices(
+        &self,
+        client: &ClientContext,
+        now: OffsetDateTime,
+    ) -> Result<Vec<AutofillEvent>> {
+        let keys = self.history_keys()?;
+        let mut out = Vec::new();
+        let mut before = i64::MAX;
+        loop {
+            let rows = self.store.autofill_rows_before(before, CHOICES_PAGE)?;
+            let Some((last, _, _)) = rows.last() else {
+                return Ok(out);
+            };
+            before = *last;
+            for (_, tag, data) in &rows {
+                let Ok(ev) = keys.open_event(tag, data) else {
+                    continue;
+                };
+                if ev.is_choice() && ev.client.same_context(client) && !expired(&ev, now) {
+                    out.push(ev);
+                    if out.len() == MAX_CHOICES {
+                        return Ok(out);
+                    }
+                }
+            }
+        }
+    }
+
     /// Delete every row past the retention or that no longer opens: how
     /// many went.
     pub fn prune_autofill_history(&mut self, now: OffsetDateTime) -> Result<usize> {
@@ -144,6 +250,7 @@ impl<S: RecordStore> Repository<S> {
         if !self.store.keeps_autofill_history() {
             return Ok(0);
         }
+        self.choices = ChoicesCache::default();
         self.clear_shared_fields()?;
         self.store.autofill_clear()
     }
@@ -164,6 +271,23 @@ impl<S: RecordStore> Repository<S> {
             .collect();
         self.store.autofill_delete(&seqs)?;
         Ok(seqs.len())
+    }
+
+    /// The sites and apps (`app_site` keys) where the user chose an item
+    /// `known` accepts, for the settings screen. Empty during Travel Mode.
+    pub fn autofill_history_sites(&self, known: impl Fn(Id) -> bool) -> Result<BTreeSet<String>> {
+        if self.travelling || !self.store.keeps_autofill_history() {
+            return Ok(BTreeSet::new());
+        }
+        let keys = self.history_keys()?;
+        Ok(self
+            .store
+            .autofill_rows(None)?
+            .iter()
+            .filter_map(|(_, tag, data)| keys.open_event(tag, data).ok())
+            .filter(|e| e.is_choice() && e.item_id.is_some_and(&known))
+            .map(|e| e.site)
+            .collect())
     }
 
     /// How many events the device keeps (for the settings screen).

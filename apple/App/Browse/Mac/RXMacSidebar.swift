@@ -4,10 +4,10 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// The Mac sidebar in the RX look (Penpot "Mac · *"), while the switch is on: flat, on the RX
-/// sidebar colour. The Cleon mark on top (the search lives in the title bar), plain rows with small counts and the
-/// selected one on a soft accent pill, the vaults with their coloured initials, the tags, Archive
-/// and Supprimés récemment, then the account row at the bottom, which opens the account panel.
+/// The Mac sidebar shares its frosted background with the frame around the reading pane.
+/// The Cléon mark on top (the search lives in the title bar), plain rows with small counts and the
+/// selected one on a soft accent pill, the vaults with the symbol the person chose, the tags,
+/// Archive and Supprimés récemment, then the account row at the bottom, which opens the account panel.
 /// Every row leads where the native sidebar's row leads.
 struct RXMacSidebar: View {
     @Environment(AppModel.self) private var model
@@ -16,13 +16,20 @@ struct RXMacSidebar: View {
     let duplicateGroups: Int
     @State private var accountMenuOpen = false
     @State private var titlebarHeight: CGFloat = 52
-    @Environment(\.macGlass) private var macGlass
     /// Tags picked with ⌘-click or ⇧-click, to delete several at once (right-click, or the header's
     /// trash button). A plain click empties it and opens the tag as before.
     @State private var selectedTags: Set<String> = []
     /// The tags the confirmation asks about.
     @State private var tagsToDelete: Set<String> = []
     @State private var tagDeletionFailed = false
+    /// The rows hold the keyboard focus: the arrows go through them, as in a Mac source list. The
+    /// ring shows once a key brought the focus or moved it, never after a click.
+    @FocusState private var rowsFocused: Bool
+    @State private var showsFocus = false
+    /// VoiceOver goes back to the Réglages row once its panel closes.
+    @AccessibilityFocusState private var settingsFocused: Bool
+
+    @Environment(\.colorScheme) private var scheme
 
     private typealias RX = Theme.RX
     private var session: VaultSession { model.session }
@@ -40,34 +47,38 @@ struct RXMacSidebar: View {
             // snapshots of the Debug screenshot mode draw a list, not a scroll view, in a sidebar).
             List {
                 VStack(alignment: .leading, spacing: RX.Space.xxs) {
-                    pageRow("rx.mac.home", symbol: "house.fill", page: .home, id: "sidebar.home")
-                    filterRow("Tous les éléments", symbol: "list.bullet.rectangle.fill", count: counts.all,
+                    pageRow("rx.mac.home", symbol: "house", page: .home, id: "sidebar.home")
+                    filterRow("Tous les éléments", symbol: "list.bullet.rectangle", count: counts.all,
                               filter: .all, id: "library.all")
-                    filterRow("Favoris", symbol: "star.fill", count: counts.favorites, filter: .favorites,
+                    filterRow("Favoris", symbol: "star", count: counts.favorites, filter: .favorites,
                               id: "library.favorites")
-                    filterRow("Passkeys", symbol: "person.badge.key.fill", count: counts.passkeys, filter: .passkeys,
+                    filterRow("Passkeys", symbol: "person.badge.key", count: counts.passkeys, filter: .passkeys,
                               id: "library.passkeys")
-                    pageRow("Watchtower", symbol: "checkmark.shield.fill", page: .watchtower, id: "sidebar.watchtower")
+                    pageRow("Watchtower", symbol: "checkmark.shield", page: .watchtower, id: "sidebar.watchtower")
                     if duplicateGroups > 0 || model.page == .duplicates {
                         pageRow("duplicates.title", symbol: "square.on.square", page: .duplicates,
                                 id: "sidebar.duplicates", count: duplicateGroups)
                     }
-                    pageRow("crypto.title", symbol: "bitcoinsign.circle.fill", page: .crypto, id: "sidebar.crypto")
+                    pageRow("crypto.title", symbol: "bitcoinsign.circle", page: .crypto, id: "sidebar.crypto")
                     pageRow("Développeur", symbol: "chevron.left.forwardslash.chevron.right", page: .developer,
                             id: "sidebar.developer")
-                    filterRow("À proximité", symbol: "location.fill", count: nil, filter: .nearby, id: "nearby")
-                    // A popup over the window (RXMacSettingsPopup), not a page: the row is never selected.
-                    rowButton(selected: false, id: "sidebar.settings", action: { model.openSettingsInWindow() }) {
-                        glyph("gearshape.fill")
+                    filterRow("À proximité", symbol: "location", count: nil, filter: .nearby, id: "nearby")
+                    // A popup over the window (RXMacSettingsPopup), not a page: the row is never
+                    // selected, and a second press closes it.
+                    rowButton(selected: false, id: "sidebar.settings", action: {
+                        if model.showSettings { model.showSettings = false } else { model.openSettingsInWindow() }
+                    }) {
+                        glyph("gearshape")
                         Text("Réglages")
                         Spacer(minLength: 0)
                     }
+                    .accessibilityFocused($settingsFocused)
                     vaults(counts)
                     tags(counts)
                     header(Text("rx.mac.more"))
-                    filterRow("Archive", symbol: "archivebox.fill", count: counts.archive, filter: .archive,
+                    filterRow("Archive", symbol: "archivebox", count: counts.archive, filter: .archive,
                               id: "library.archive")
-                    filterRow("Supprimés récemment", symbol: "trash.fill", count: counts.trash, filter: .trash,
+                    filterRow("Supprimés récemment", symbol: "trash", count: counts.trash, filter: .trash,
                               id: "library.trash")
                 }
                 .padding(.horizontal, RX.Space.l)
@@ -80,6 +91,12 @@ struct RXMacSidebar: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollIndicators(.never)
+            .focused($rowsFocused)
+            .onKeyPress(.downArrow) { move(1, counts) }
+            .onKeyPress(.upArrow) { move(-1, counts) }
+            .onChange(of: rowsFocused) { _, focused in
+                showsFocus = focused && NSApp.currentEvent?.type == .keyDown
+            }
             .frame(minHeight: 0, maxHeight: .infinity)
             // Rows scrolling up fade out under the brand instead of being cut sharp.
             .mask {
@@ -87,11 +104,8 @@ struct RXMacSidebar: View {
                     LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
                         .frame(height: RX.Space.m)
                     Rectangle()
-                    // "Verre liquide": the last rows fade above the footer cards too.
-                    if macGlass {
-                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                            .frame(height: RX.Space.xl)
-                    }
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: RX.Space.xl)
                 }
             }
             footerCards
@@ -99,10 +113,7 @@ struct RXMacSidebar: View {
         }
         .frame(maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: .top)
-        // Frosted: the desktop shows through. "Verre liquide": a glass panel floating on the backdrop.
-        .background {
-            if macGlass { MacGlassPanel().ignoresSafeArea() } else { SidebarMaterial().ignoresSafeArea() }
-        }
+        .background { MacGlassBackdrop() }
         .background { TitlebarHeightReader(height: $titlebarHeight) }
         .overlay(alignment: .bottomLeading) {
             if accountMenuOpen {
@@ -111,9 +122,7 @@ struct RXMacSidebar: View {
                         .ignoresSafeArea()
                         // swiftlint:disable:next db_on_tap_gesture - the dismiss scrim of the menu, not an action
                         .onTapGesture { accountMenuOpen = false }
-                    AccountMenuPanel(
-                        newVault: { accountMenuOpen = false; creatingVault = true },
-                        close: { accountMenuOpen = false })
+                    AccountMenuPanel(close: { accountMenuOpen = false })
                         .padding(.bottom, RX.Space.xxl * 2)
                         .padding(.horizontal, RX.Space.s)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -122,7 +131,43 @@ struct RXMacSidebar: View {
             }
         }
         .dbAnimation(.snappy, value: accountMenuOpen)
+        .onChange(of: model.showSettings) { was, now in
+            if was, !now { settingsFocused = true }
+        }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("rx.mac.sidebar")
+    }
+
+    // MARK: - Keyboard
+
+    /// The rows the arrows go through, top to bottom as shown (Réglages is no page: left out).
+    private func destinations(_ counts: ItemCounts) -> [Sidebar.Destination] {
+        var rows: [Sidebar.Destination] = [
+            .page(.home), .filter(.all), .filter(.favorites), .filter(.passkeys), .page(.watchtower),
+        ]
+        if duplicateGroups > 0 || model.page == .duplicates { rows.append(.page(.duplicates)) }
+        rows += [.page(.crypto), .page(.developer), .filter(.nearby)]
+        rows += session.vaults.map { .filter(.vault($0.id)) }
+        rows += Self.sortedTags(counts).map { .filter(.tag($0)) }
+        return rows + [.filter(.archive), .filter(.trash)]
+    }
+
+    /// Up or down one row, which opens it: the selection is the cursor.
+    private func move(_ step: Int, _ counts: ItemCounts) -> KeyPress.Result {
+        let rows = destinations(counts)
+        let shown: Sidebar.Destination = model.page == .items ? .filter(model.selection) : .page(model.page)
+        showsFocus = true
+        let start = rows.firstIndex(of: shown) ?? (step > 0 ? -1 : rows.count)
+        guard rows.indices.contains(start + step) else { return .handled }
+        switch rows[start + step] {
+        case .filter(let filter): model.perform(.showItems(filter))
+        case .page(let page): model.perform(.page(page))
+        }
+        return .handled
+    }
+
+    private static func sortedTags(_ counts: ItemCounts) -> [String] {
+        counts.byTag.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
     // MARK: - Parts
@@ -131,7 +176,7 @@ struct RXMacSidebar: View {
         HStack(spacing: RX.Space.m) {
             Image(systemName: "circle.grid.3x3.fill")
                 .font(RX.Glyph.font(RX.Glyph.macBrand, weight: .bold))
-                .foregroundStyle(RX.Palette.accent.color)
+                .foregroundStyle(Theme.controlTint)
                 .frame(width: RX.Metrics.macRowGlyph)
             // swiftlint:disable:next db_unlocalized_string - app name, the same in every language
             Text(verbatim: "Cléon")
@@ -150,11 +195,12 @@ struct RXMacSidebar: View {
             Button { creatingVault = true } label: {
                 Image(systemName: "plus")
                     .font(RX.Glyph.font(RX.Glyph.macSmall, weight: .semibold))
-                    .frame(width: RX.Metrics.macAddButton, height: RX.Metrics.macAddButton)
+                    .frame(width: RX.Metrics.minTapTarget, height: RX.Metrics.minTapTarget)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(RX.Palette.textTertiary.color)
+            .foregroundStyle(RX.Palette.textSecondary.color)
+            .contentShape(.focusEffect, Circle())
             .help("Nouveau coffre")
             .accessibilityLabel(Text("Nouveau coffre"))
             .accessibilityIdentifier("sidebar.vaults.new")
@@ -163,11 +209,7 @@ struct RXMacSidebar: View {
         ForEach(session.vaults, id: \.id) { vault in
             let filter = ItemFilter.vault(vault.id)
             rowButton(selected: isSelected(filter), id: "sidebar.vaults.\(vault.id)", action: { model.perform(.showItems(filter)) }) {
-                Text(String(vault.meta.name.prefix(1)).uppercased())
-                    .font(RX.Glyph.font(RX.Glyph.macInitial, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: RX.Metrics.macRowGlyph, height: RX.Metrics.macRowGlyph)
-                    .background(VaultBadge.color(named: vault.meta.color), in: Circle())
+                VaultIconTile(icon: vault.meta.icon, colorName: vault.meta.color, size: RX.Metrics.macRowGlyph)
                     .accessibilityHidden(true)
                 Text(vault.meta.name)
                 count(counts.byVault[vault.id])
@@ -179,7 +221,7 @@ struct RXMacSidebar: View {
     }
 
     @ViewBuilder private func tags(_ counts: ItemCounts) -> some View {
-        let tags = counts.byTag.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let tags = Self.sortedTags(counts)
         if !tags.isEmpty {
             HStack(alignment: .lastTextBaseline) {
                 header(Text("Tags"))
@@ -282,10 +324,7 @@ struct RXMacSidebar: View {
         }
     }
 
-    /// The footer cards' fill: the page colour, or a light glass tint on the "Verre liquide" panel.
-    private var footerCardFill: Color {
-        macGlass ? Color.white.opacity(0.07) : RX.Palette.pageBackground.color
-    }
+    private var footerCardFill: Color { Color.primary.opacity(0.06) }
 
     /// The cards the native sidebar shows over its footer (travel, AutoFill, Safari, sync).
     private var footerCards: some View {
@@ -293,18 +332,18 @@ struct RXMacSidebar: View {
             if model.travel.showsCard {
                 TravelSuggestionCard(compact: true)
                     .padding(RX.Space.m)
-                    .background(footerCardFill, in: RoundedRectangle(cornerRadius: RX.Radius.tile, style: .continuous))
+                    .background(footerCardFill, in: MacGlass.card)
             }
             if model.showsAutoFillTip {
                 AutoFillTipCard(compact: true)
                     .padding(.horizontal, RX.Space.m)
                     .padding(.vertical, RX.Space.s)
-                    .background(footerCardFill, in: RoundedRectangle(cornerRadius: RX.Radius.tile, style: .continuous))
+                    .background(footerCardFill, in: MacGlass.card)
             }
             if model.showsSafariSetupCard {
                 SafariSetupCard()
                     .padding(RX.Space.m)
-                    .background(footerCardFill, in: RoundedRectangle(cornerRadius: RX.Radius.tile, style: .continuous))
+                    .background(footerCardFill, in: MacGlass.card)
             }
             if case .accountChanged = model.syncStatus {
                 AccountChangedCard(compact: true)
@@ -315,7 +354,8 @@ struct RXMacSidebar: View {
         .padding(.horizontal, RX.Space.m)
     }
 
-    /// The account at the bottom: avatar, name, the kind of device; it opens the account panel.
+    /// The account at the bottom: avatar, name, and a shared device said as such; it opens the account
+    /// panel.
     private var accountRow: some View {
         let _ = model.settingsRevision
         let name = model.settings.displayName.isEmpty ? String(localized: "app.myAccount") : model.settings.displayName
@@ -327,20 +367,24 @@ struct RXMacSidebar: View {
                         .rxFont(.calloutMedium)
                         .foregroundStyle(RX.Palette.textPrimary.color)
                         .dbText(maxLines: 2)
-                    Text(model.settings.deviceMode == .shared
-                         ? String(localized: "Appareil partagé") : String(localized: "Appareil personnel"))
-                        .rxFont(.footnote)
-                        .foregroundStyle(RX.Palette.textSecondary.color)
-                        .dbText(maxLines: 2)
+                    // Said only when it changes what the person can do here.
+                    if model.settings.deviceMode == .shared {
+                        Text("Appareil partagé")
+                            .rxFont(.footnote)
+                            .foregroundStyle(RX.Palette.textSecondary.color)
+                            .dbText(maxLines: 2)
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(RX.Glyph.font(RX.Glyph.macSmall, weight: .semibold))
-                    .foregroundStyle(RX.Palette.textTertiary.color)
+                    .foregroundStyle(RX.Palette.textSecondary.color)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, RX.Space.l)
             .frame(minHeight: RX.Metrics.macAccountRowHeight)
             .contentShape(Rectangle())
+            .contentShape(.focusEffect, MacGlass.row)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
@@ -352,9 +396,8 @@ struct RXMacSidebar: View {
 
     private func header(_ title: Text) -> some View {
         title
-            .rxFont(.caption)
-            .textCase(.uppercase)
-            .foregroundStyle(RX.Palette.textTertiary.color)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(RX.Palette.textSecondary.color)
             .padding(.horizontal, RX.Space.s)
             .padding(.top, RX.Space.l)
             .padding(.bottom, RX.Space.xs)
@@ -387,7 +430,7 @@ struct RXMacSidebar: View {
 
     private func glyph(_ symbol: String) -> some View {
         Image(systemName: symbol)
-            .font(RX.Glyph.font(RX.Glyph.macRow, weight: .semibold))
+            .font(RX.Glyph.font(RX.Glyph.macRow, weight: .medium))
             .frame(width: RX.Metrics.macRowGlyph, height: RX.Metrics.macRowGlyph)
             .accessibilityHidden(true)
     }
@@ -398,7 +441,7 @@ struct RXMacSidebar: View {
             Text(value, format: .number)
                 .rxFont(.footnote)
                 .monospacedDigit()
-                .foregroundStyle(RX.Palette.textTertiary.color)
+                .foregroundStyle(RX.Palette.textSecondary.color)
         }
     }
 
@@ -406,22 +449,33 @@ struct RXMacSidebar: View {
     private func rowButton<Content: View>(
         selected: Bool, id: String, action: @escaping () -> Void, @ViewBuilder content: () -> Content
     ) -> some View {
-        Button(action: action) {
+        Button {
+            // The arrows then go on from the row just clicked.
+            rowsFocused = true
+            showsFocus = false
+            action()
+        } label: {
             HStack(spacing: RX.Space.m) { content() }
-                // One line per row, as in Finder and Mail: a long French name ("Supprimés
-                // récemment") ends in an ellipsis instead of doubling its row.
-                .lineLimit(1)
-                .rxFont(selected ? .calloutMedium : .callout)
-                .foregroundStyle(selected ? RX.Palette.accentText.color : RX.Palette.textPrimary.color)
+                .symbolVariant(selected ? .fill : .none)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .font(.body.weight(selected ? .semibold : .regular))
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(selected && scheme == .light ? RX.Palette.accentText.color : RX.Palette.textPrimary.color)
                 .padding(.horizontal, RX.Space.s)
                 .frame(minHeight: RX.Metrics.macRowHeight)
                 .background {
                     if selected {
-                        RoundedRectangle(cornerRadius: RX.Radius.macRow, style: .continuous)
-                            .fill(RX.Palette.accentSoft.color)
+                        MacGlass.row.fill(RX.Palette.accentSoft.color)
+                    }
+                }
+                .overlay {
+                    if selected, rowsFocused, showsFocus {
+                        MacGlass.row.strokeBorder(RX.Palette.accentText.color, lineWidth: 2)
                     }
                 }
                 .contentShape(Rectangle())
+                .contentShape(.focusEffect, MacGlass.row)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

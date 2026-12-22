@@ -24,6 +24,9 @@ import AppKit
 /// a phone, on a lock of the app, or when the owner unlocks for real. The screens going to sleep do
 /// not end it (a panel answer needs Touch ID during a window). A relaunch starts locked (nothing is
 /// persisted but `C`).
+///
+/// While the screen is locked and the vault still open behind it (`DeveloperHosts.suspended`), a
+/// locked request is refused at once.
 @MainActor
 @Observable
 public final class RemoteUnlockCoordinator {
@@ -358,6 +361,9 @@ public final class RemoteUnlockCoordinator {
     public func handleLockedRequest(client: FfiMcpClient) async -> Bool {
         // Revoked, suspended or stopped from the phone while locked: refused before any unlock.
         if agentControl.blocks(client.id) { return false }
+        // The vault is open behind a locked screen, for its owner only: refused, and no phone is asked
+        // (it could open nothing). Once the vault closes, the phone is asked as before.
+        if hosts.suspended, vault.state == .unlocked { return false }
         if vault.state == .unlocked || vault.agentSession != nil { return true }
         let task: Task<Bool, Never>
         if let pending {

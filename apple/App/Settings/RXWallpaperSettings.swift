@@ -10,36 +10,33 @@ import AppKit
 import SwiftUI
 
 #if os(iOS) || os(macOS)
-/// The wallpaper behind the Accueil hero: the default art (Soma Brume, which follows the
+/// The wallpaper behind the Accueil hero: the default art (Alpine, which follows the
 /// appearance), one of the bundled pictures (`Assets.xcassets/Wallpapers`) or a photo the user
 /// imported (picked on iPhone and iPad). The choice is one string in the browse defaults, so every
 /// stored name stays valid across releases: "auto", "upload" and "wp-<theme>-<n>[-noir|-clair]".
-/// It syncs across the user's devices (`HomeWallpaperSync`, OP-33). The Mac shows Lava 3 while
-/// nothing is stored, and the photo or the default art once another device chose them.
+/// It syncs across the user's devices (`HomeWallpaperSync`, OP-33).
 @MainActor
 enum RXWallpaper {
     static let storageKey = "rx.home.wallpaper"
-    /// The default art, which follows the appearance. Since 2026-11-25 it is Soma Brume
-    /// (`wp-soma-1`): the former near black art (`RXHero.home`) read as too heavy behind the hero.
     static let automatic = "auto"
-    /// What the hero shows when nothing is stored: the default art on iPhone and iPad, Lava 3 (a
-    /// warm one) on the Mac.
-    #if os(macOS)
-    static let platformDefault = "wp-lava-3"
-    #else
     static let platformDefault = automatic
-    #endif
     /// The imported photo, stored in Application Support (`WallpaperPhoto`).
     static let uploaded = "upload"
     /// Whether the wallpaper drifts (`RXLiveWallpaper`), on Accueil and the lock screen. On by default.
     static let liveKey = "rx.home.wallpaper.live"
 
-    /// The picture behind "auto": the first Soma wallpaper.
-    static let automaticArt = "wp-soma-1"
+    static func automaticArt(for scheme: ColorScheme) -> String {
+        scheme == .light ? "wp-landscape-4-clair" : "wp-landscape-4"
+    }
 
-    /// The default wallpaper of the platform, free on every plan; any other one is Pro.
+    /// Keep the former defaults free for people who explicitly picked them.
     static func isDefault(_ name: String) -> Bool {
-        name == automatic || name == automaticArt || name == platformDefault
+        if name == automatic || name == "wp-soma-1" { return true }
+        #if os(macOS)
+        return name == "wp-lava-3"
+        #else
+        return false
+        #endif
     }
 
     /// The tones of a theme: its own colours, a low key one and a high key one (generate.py `tone`).
@@ -129,9 +126,6 @@ enum RXWallpaper {
         if id == uploaded, let photo = WallpaperPhoto.image() {
             return Resolved(image: Image(wallpaper: photo), isLight: WallpaperPhoto.isLight, flows: false)
         }
-        if id == automatic, isBundled(automaticArt) {
-            return Resolved(image: Image(automaticArt), isLight: colorScheme == .light)
-        }
         if id.hasPrefix("wp-"), isBundled(id) {
             // Soma pictures swap with the appearance, so their words do too. A Clair picture is
             // light, a Noir one dark unless its sky stays pale (misty photos).
@@ -145,15 +139,27 @@ enum RXWallpaper {
             }
             return Resolved(image: Image(id), isLight: light, flows: !id.hasPrefix("wp-landscape-"))
         }
-        #if os(macOS)
-        // A photo not received yet or a name no longer bundled: the Mac's own default.
-        if id != platformDefault { return resolve(platformDefault, colorScheme: colorScheme) }
-        #endif
+        // Automatic, or a synced photo that hasn't arrived yet. Photos never use the flow shader.
         let light = colorScheme == .light
+        let art = automaticArt(for: colorScheme)
+        if isBundled(art) {
+            return Resolved(image: Image(art), isLight: light, flows: false)
+        }
         return Resolved(image: Image(light ? RXHero.item : RXHero.home), isLight: light)
     }
 
     static func thumbnail(_ name: String) -> String { name + "-thumb" }
+
+    /// The name of a picture, said by VoiceOver: "Lave 3", "Par défaut", the name of a Soma one.
+    static func title(of name: String) -> Text {
+        if name == automatic { return Text("rx.wallpaper.default") }
+        let base = baseName(name)
+        guard let category = categories.first(where: { $0.names.contains(base) }),
+            let index = category.names.firstIndex(of: base)
+        else { return Text("rx.wallpaper.uploaded") }
+        if category.followsAppearance { return Text(LocalizedStringKey("rx.wallpaper.soma." + String(index + 1))) }
+        return Text("\(Text(category.title)) \(index + 1)")
+    }
 
     /// Whether the asset catalog has a picture of that name.
     static func isBundled(_ name: String) -> Bool {
@@ -269,7 +275,7 @@ struct WallpaperSection: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityValue(Text(verbatim: selection))
+            .accessibilityValue(RXWallpaper.title(of: selection))
             .accessibilityIdentifier("settings.wallpaper")
         }
         .sheet(isPresented: $picking) {
@@ -287,6 +293,7 @@ struct RXWallpaperPicker: View {
     @AppStorage(RXWallpaper.liveKey, store: AppModel.browseDefaults) private var live = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppModel.self) private var model
     @State private var group: RXWallpaper.Group
     /// The theme shown in Dégradés.
@@ -336,7 +343,7 @@ struct RXWallpaperPicker: View {
                 VStack(spacing: RX.Space.xl) {
                     preview
                     VStack(spacing: RX.Space.l) {
-                        Picker(selection: $group.animation(.snappy)) {
+                        Picker(selection: $group) {
                             ForEach(RXWallpaper.Group.allCases) { group in
                                 Text(group.title).tag(group)
                             }
@@ -413,7 +420,7 @@ struct RXWallpaperPicker: View {
                 Capsule().fill(ink).frame(width: width * 0.55, height: RX.Space.s + 2)
                 HStack(spacing: RX.Space.m) {
                     ForEach(0 ..< 3, id: \.self) { _ in
-                        Circle().fill(.ultraThinMaterial).frame(width: RX.Space.l + RX.Space.xs)
+                        Circle().fill(ink.opacity(0.3)).frame(width: RX.Space.l + RX.Space.xs)
                     }
                 }
                 .padding(.top, RX.Space.s)
@@ -445,8 +452,7 @@ struct RXWallpaperPicker: View {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .strokeBorder(RX.Palette.separator.color, lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.12), radius: RX.Space.l, y: RX.Space.s)
-        .animation(.smooth(duration: 0.35), value: selection)
+        .animation(Motion.fade, value: selection)
         .frame(maxWidth: .infinity)
         .accessibilityElement()
         .accessibilityLabel(Text("rx.wallpaper.preview"))
@@ -467,11 +473,8 @@ struct RXWallpaperPicker: View {
     @ViewBuilder private var groupContent: some View {
         switch group {
         case .soma:
-            VStack(alignment: .leading, spacing: RX.Space.s) {
-                card { somaTiles }
-                footer(Text("rx.wallpaper.soma.footer"))
-            }
-            .padding(.horizontal, RX.Space.gutter)
+            card { somaTiles }
+                .padding(.horizontal, RX.Space.gutter)
         case .gradients:
             VStack(spacing: RX.Space.l) {
                 themeChips
@@ -490,7 +493,10 @@ struct RXWallpaperPicker: View {
         case .mine:
             VStack(alignment: .leading, spacing: RX.Space.s) {
                 card { importTiles }
-                footer(Text("rx.wallpaper.import.footer"))
+                #if ONEPASS_CLOUDKIT
+                // `HomeWallpaperSync` sends the photo to the person's other devices.
+                footer(Text("rx.wallpaper.import.cloud"))
+                #endif
             }
             .padding(.horizontal, RX.Space.gutter)
         }
@@ -534,7 +540,7 @@ struct RXWallpaperPicker: View {
                 HStack(spacing: RX.Space.s) {
                     ForEach(RXWallpaper.gradientThemes) { item in
                         Button {
-                            withAnimation(.snappy) { theme = item.id }
+                            theme = item.id
                         } label: {
                             RXChip(Text(item.title), selected: theme == item.id)
                         }
@@ -547,31 +553,27 @@ struct RXWallpaperPicker: View {
             }
             .onAppear { proxy.scrollTo(theme, anchor: .center) }
             .onChange(of: theme) { _, id in
-                withAnimation(.snappy) { proxy.scrollTo(id, anchor: .center) }
+                withAnimation(Motion.control(reduceMotion: reduceMotion)) { proxy.scrollTo(id, anchor: .center) }
             }
         }
     }
 
     // MARK: Tiles
 
-    /// Soma: the default art (Brume, stored as "auto" as before) then the five others. Each
-    /// carries its own light and dark picture, hence no tone control here.
+    /// The adaptive default and the six Soma wallpapers all follow the system appearance.
     @ViewBuilder private var somaTiles: some View {
-        let selected = selection == RXWallpaper.automaticArt ? RXWallpaper.automatic : selection
-        ForEach(Array(RXWallpaper.soma.names.enumerated()), id: \.offset) { index, name in
-            let id = index == 0 ? RXWallpaper.automatic : name
-            tile(id: id, isSelected: selected == id, image: Image(RXWallpaper.thumbnail(name)),
-                 label: Text(LocalizedStringKey("rx.wallpaper.soma." + String(index + 1))), showsCaption: true)
+        tile(id: RXWallpaper.automatic, isSelected: selection == RXWallpaper.automatic,
+             image: Image(RXWallpaper.thumbnail(RXWallpaper.automaticArt(for: colorScheme))), showsCaption: true)
+        ForEach(RXWallpaper.soma.names, id: \.self) { name in
+            tile(id: name, isSelected: selection == name, image: Image(RXWallpaper.thumbnail(name)), showsCaption: true)
         }
     }
 
     @ViewBuilder private func themeTiles(_ category: RXWallpaper.Category?) -> some View {
         if let category {
             let suffix = category.hasTones ? tone.suffix : ""
-            ForEach(Array(category.names.enumerated()), id: \.offset) { index, base in
-                let name = base + suffix
-                tile(id: name, isSelected: selection == name, image: Image(RXWallpaper.thumbnail(name)),
-                     label: Text(category.title) + Text(verbatim: " \(index + 1)"), showsCaption: false)
+            ForEach(category.names.map { $0 + suffix }, id: \.self) { name in
+                tile(id: name, isSelected: selection == name, image: Image(RXWallpaper.thumbnail(name)), showsCaption: false)
             }
         }
     }
@@ -593,7 +595,7 @@ struct RXWallpaperPicker: View {
                         .overlay {
                             Image(systemName: "photo.badge.plus")
                                 .font(.title2)
-                                .foregroundStyle(RX.Palette.accent.color)
+                                .foregroundStyle(Theme.controlTint)
                         }
                 }
                 .overlay {
@@ -611,7 +613,7 @@ struct RXWallpaperPicker: View {
         .accessibilityIdentifier("rx.wallpaper.upload")
         if hasUpload, let photo = WallpaperPhoto.image() {
             tile(id: RXWallpaper.uploaded, isSelected: selection == RXWallpaper.uploaded, image: Image(wallpaper: photo),
-                 label: Text("rx.wallpaper.uploaded"), showsCaption: true)
+                 showsCaption: true)
         }
     }
 
@@ -623,8 +625,9 @@ struct RXWallpaperPicker: View {
             .clipShape(.rect(cornerRadius: Self.tileRadius, style: .continuous))
     }
 
-    private func tile(id: String, isSelected: Bool, image: Image, label: Text, showsCaption: Bool) -> some View {
-        Button {
+    private func tile(id: String, isSelected: Bool, image: Image, showsCaption: Bool) -> some View {
+        let label = RXWallpaper.title(of: id)
+        return Button {
             // Choosing the default back is always free; any other picture is Pro.
             if !RXWallpaper.isDefault(id), !model.unlock(.appearance) { return }
             selection = id
@@ -640,22 +643,11 @@ struct RXWallpaperPicker: View {
                     RoundedRectangle(cornerRadius: Self.tileRadius, style: .continuous)
                         .strokeBorder(RX.Palette.separator.color, lineWidth: 0.5)
                 }
-                .overlay(alignment: .bottomTrailing) {
-                    if isSelected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.title3)
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, RX.Palette.accent.color)
-                            .padding(RX.Space.s)
-                            .transition(.scale.combined(with: .opacity))
-                            .accessibilityHidden(true)
-                    }
-                }
                 // The ring sits outside the picture, its corner the tile's plus the gap.
                 .padding(Self.ringGap)
                 .overlay {
                     RoundedRectangle(cornerRadius: Self.tileRadius + Self.ringGap, style: .continuous)
-                        .strokeBorder(isSelected ? RX.Palette.accent.color : .clear, lineWidth: 2.5)
+                        .strokeBorder(isSelected ? Theme.controlTint : .clear, lineWidth: 2.5)
                 }
                 .padding(-Self.ringGap)
                 if showsCaption {
@@ -665,7 +657,6 @@ struct RXWallpaperPicker: View {
                         .lineLimit(1)
                 }
             }
-            .animation(.snappy, value: isSelected)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -675,14 +666,11 @@ struct RXWallpaperPicker: View {
     }
 
     private var liveCard: some View {
-        Toggle(isOn: $live) {
-            Text("rx.wallpaper.live")
-            Text("rx.wallpaper.live.detail")
-        }
-        .padding(RX.Space.l)
-        .background(RX.Palette.cardBackground.color,
-                    in: RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous))
-        .accessibilityIdentifier("rx.wallpaper.live")
+        NamedToggle("rx.wallpaper.live", isOn: $live)
+            .padding(RX.Space.l)
+            .background(RX.Palette.cardBackground.color,
+                        in: RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous))
+            .accessibilityIdentifier("rx.wallpaper.live")
     }
 
     private func importPhoto(_ item: PhotosPickerItem) async {
@@ -708,6 +696,7 @@ struct RXWallpaperPicker: View {
 /// The themes as small chips that wrap (Soma first), the tone of the themes that have one, then
 /// the theme's pictures as landscape tiles (the hero's shape); a click applies at once.
 struct MacWallpaperSection: View {
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage(RXWallpaper.storageKey, store: AppModel.browseDefaults) private var selection = RXWallpaper.platformDefault
     @Environment(AppModel.self) private var model
     @State private var category: String
@@ -723,7 +712,7 @@ struct MacWallpaperSection: View {
         let stored = AppModel.browseDefaults.string(forKey: RXWallpaper.storageKey) ?? RXWallpaper.platformDefault
         let shown = RXWallpaper.isBundled(stored) ? stored : RXWallpaper.platformDefault
         let owner = RXWallpaper.categories.first { $0.names.contains(RXWallpaper.baseName(shown)) }
-        _category = State(initialValue: owner?.id ?? "lava")
+        _category = State(initialValue: owner?.id ?? RXWallpaper.soma.id)
         _tone = State(initialValue: RXWallpaper.Tone.of(shown))
     }
 
@@ -750,6 +739,7 @@ struct MacWallpaperSection: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.tileSize.width, maximum: 160), spacing: RX.Space.m)],
                       alignment: .leading, spacing: RX.Space.m) {
                 if let theme = currentTheme {
+                    if theme.followsAppearance { tile(RXWallpaper.automatic) }
                     let suffix = theme.hasTones ? tone.suffix : ""
                     ForEach(theme.names.map { $0 + suffix }, id: \.self) { name in
                         tile(name)
@@ -757,11 +747,6 @@ struct MacWallpaperSection: View {
                 }
             }
             .padding(.vertical, RX.Space.xs)
-            if currentTheme?.followsAppearance == true {
-                Text("rx.wallpaper.soma.footer")
-                    .rxFont(.footnote)
-                    .foregroundStyle(RX.Palette.textSecondary.color)
-            }
         } header: {
             HStack(spacing: RX.Space.s) {
                 SettingsHeader("rx.wallpaper.title")
@@ -786,7 +771,7 @@ struct MacWallpaperSection: View {
     private func chip(_ theme: RXWallpaper.Category) -> some View {
         let selected = category == theme.id
         return Button {
-            withAnimation(.snappy) { category = theme.id }
+            category = theme.id
         } label: {
             Text(theme.title)
                 .rxFont(.footnoteBold)
@@ -798,11 +783,14 @@ struct MacWallpaperSection: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        // The Mac does not expose the trait of a plain button.
+        .accessibilityValue(selected ? Text("settings.selected.a11y") : Text(verbatim: ""))
         .accessibilityIdentifier("rx.wallpaper.chip.\(theme.id)")
     }
 
     private func tile(_ name: String) -> some View {
         let selected = selection == name
+        let art = name == RXWallpaper.automatic ? RXWallpaper.automaticArt(for: colorScheme) : name
         let shape = RoundedRectangle(cornerRadius: Self.tileRadius, style: .continuous)
         return Button {
             if !RXWallpaper.isDefault(name), !model.unlock(.appearance) { return }
@@ -811,34 +799,25 @@ struct MacWallpaperSection: View {
             Color.clear
                 .aspectRatio(Self.tileSize.width / Self.tileSize.height, contentMode: .fit)
                 .overlay {
-                    Image(RXWallpaper.thumbnail(name))
+                    Image(RXWallpaper.thumbnail(art))
                         .resizable()
                         .scaledToFill()
                 }
                 .clipShape(shape)
                 .overlay { shape.strokeBorder(RX.Palette.separator.color, lineWidth: 0.5) }
-                .overlay(alignment: .bottomTrailing) {
-                    if selected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.title3)
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, RX.Palette.accent.color)
-                            .padding(RX.Space.xs)
-                            .accessibilityHidden(true)
-                    }
-                }
                 // Same ring as on iPhone: outside the picture, concentric with it.
                 .padding(Self.ringGap)
                 .overlay {
                     RoundedRectangle(cornerRadius: Self.tileRadius + Self.ringGap, style: .continuous)
-                        .strokeBorder(selected ? RX.Palette.accent.color : .clear, lineWidth: 2.5)
+                        .strokeBorder(selected ? Theme.controlTint : .clear, lineWidth: 2.5)
                 }
                 .padding(-Self.ringGap)
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("rx.wallpaper.title"))
+        .accessibilityLabel(RXWallpaper.title(of: name))
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityValue(selected ? Text("settings.selected.a11y") : Text(verbatim: ""))
         .accessibilityIdentifier("rx.wallpaper.\(name)")
     }
 }

@@ -4,7 +4,7 @@
 // remembered as (tab, site origin, provider) for 5 minutes. On the
 // provider's account chooser, the account the user clicks is noted. When
 // the tab is back on the site without a sign-in form and no link existed,
-// the save prompt offers "Enregistrer le lien <site> ↔ <fournisseur>
+// the save prompt offers "Enregistrer le lien <site> avec <fournisseur>
 // (<email>)", then `link_provider`.
 //
 // Records hold no secret (origin, provider, email); kept in memory and in
@@ -124,7 +124,7 @@ export class ProviderFlows {
 
   /**
    * The provider pages of a tracked flow: which site the user is signing in
-   * to (the menu puts "Utilisé pour <site>" on the linked account).
+   * to (the menu puts "Pour <site>" on the linked account).
    */
   async signingInto(tabId: number, origin: string): Promise<{ provider: ProviderId; siteOrigin: string } | null> {
     const f = await this.get(tabId);

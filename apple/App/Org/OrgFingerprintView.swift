@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -10,8 +11,8 @@ struct OrgFingerprintView: View {
     var domain: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 ForEach(Array(words.enumerated()), id: \.offset) { index, group in
                     Text(group.joined(separator: " "))
                         .font(.body.monospaced())
@@ -22,10 +23,14 @@ struct OrgFingerprintView: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("org.join.fingerprint"))
-            Label(sourceLine, systemImage: sourceSymbol)
-                .font(.footnote)
-                .foregroundStyle(confirmed ? Color.secondary : Color.orange)
-                .accessibilityIdentifier("org.fingerprint.source")
+            Group {
+                if confirmed {
+                    Text(sourceLine).font(.footnote).foregroundStyle(.secondaryInk)
+                } else {
+                    StateNote(Text(sourceLine), tone: .warning)
+                }
+            }
+            .accessibilityIdentifier("org.fingerprint.source")
         }
     }
 
@@ -48,15 +53,6 @@ struct OrgFingerprintView: View {
             String(localized: "org.source.tofu")
         case .tofu(verified: true):
             String(localized: "org.source.verified")
-        }
-    }
-
-    private var sourceSymbol: String {
-        switch source {
-        case .mdm: "building.2"
-        case .dns: "globe"
-        case .tofu(verified: false): "exclamationmark.triangle"
-        case .tofu(verified: true): "checkmark.seal"
         }
     }
 }

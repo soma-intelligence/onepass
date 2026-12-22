@@ -137,6 +137,16 @@ struct MonogramStyleTests {
         #expect(Set(fixtureDomains.map { MonogramStyle.colorIndex(seed: $0) }).count >= 10)
     }
 
+    /// The app never picks indigo, purple or slate violet by itself; the other domains keep their
+    /// color.
+    @Test func automaticTilesAvoidIndigoAndPurple() {
+        for domain in fixtureDomains {
+            let index = MonogramStyle.colorIndex(seed: domain), tile = MonogramStyle.tileIndex(seed: domain)
+            #expect(![0, 1, 11].contains(tile), "\(domain)")
+            if ![0, 1, 11].contains(index) { #expect(tile == index, "\(domain)") }
+        }
+    }
+
     @Test func whiteTextContrast() {
         for c in MonogramStyle.paletteRGB {
             #expect(whiteContrast(c.light) >= 3)

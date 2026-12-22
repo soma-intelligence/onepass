@@ -1,8 +1,9 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
-/// A member of the organisation in the Members list: the name (or "You"), the roles as short text,
-/// the state and the number of devices.
+/// A member of the organisation in the Members list: the name (or "You"), the roles it has, and its
+/// state when it is not simply active.
 struct OrgMemberRow: View {
     let member: FfiOrgMember
     let isMe: Bool
@@ -10,29 +11,28 @@ struct OrgMemberRow: View {
     var accessPending = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
             HStack(alignment: .firstTextBaseline) {
                 Text(OrgText.name(of: member, isMe: isMe))
-                    .font(.body.weight(.medium))
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 if accessPending {
                     Image(systemName: "exclamationmark.icloud")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.RX.Palette.warning.color.mix(with: .primary, by: 0.25))
                         .accessibilityLabel(Text("org.access.notUpdated"))
                 }
-                Text(OrgText.state(member.state))
-                    .font(.footnote)
-                    .foregroundStyle(OrgText.stateColor(member.state))
+                if member.state != .active {
+                    Text(OrgText.state(member.state))
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryInk)
+                }
             }
-            HStack(spacing: 6) {
+            if !member.roles.isEmpty {
                 Text(OrgText.roles(member.roles))
-                Text(verbatim: "·")
-                Text("org.member.devices \(member.devices.count)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryInk)
+                    .lineLimit(1)
             }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
@@ -75,15 +75,6 @@ enum OrgText {
         }
     }
 
-    static func stateColor(_ state: FfiMemberState) -> Color {
-        switch state {
-        case .active: .secondary
-        case .invited: .blue
-        case .suspended: .orange
-        case .removed: .red
-        }
-    }
-
     /// The member's name, "You" for this account, else the start of its account id.
     static func name(of member: FfiOrgMember, isMe: Bool) -> String {
         if isMe { return String(localized: "org.member.you") }
@@ -111,7 +102,7 @@ struct OrgDeviceRow: View {
             }
             Text(OrgText.fingerprint(device.fingerprint))
                 .font(.footnote.monospaced())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
                 .textSelection(.enabled)
         }
         .accessibilityElement(children: .combine)

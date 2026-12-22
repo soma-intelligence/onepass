@@ -113,7 +113,7 @@ const openPicker = (r: HTMLElement, clock: Clock) => {
 };
 const opts = (r: HTMLElement) => [...r.querySelectorAll<HTMLElement>(".ov-opt")];
 /** An option, part by part: title, then the account line. */
-const optSays = (el: Element) => [...el.querySelectorAll(".t1, .ov-line2")].map((x) => x.textContent).join(" | ");
+const optSays = (el: Element) => [...el.querySelectorAll(".t1, .ov-email")].map((x) => x.textContent).join(" | ");
 const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
 const typeIn = (input: HTMLInputElement, v: string) => {
   input.value = v;
@@ -274,13 +274,13 @@ describe("overlay", () => {
     await handle.ready;
     openPicker(r, clock);
     const input = r.querySelector<HTMLInputElement>(".ov-search")!;
-    expect(input.placeholder).toBe("Tapez pour trouver un identifiant…");
+    expect(input.placeholder).toBe("Cherche un identifiant");
     expect(input.ownerDocument.activeElement).toBe(input);
     expect(r.querySelector(".ov-picker .mark")).not.toBeNull();
     expect(opts(r).map(optSays)).toEqual([
       "Atlas Cloud | alex@atlas.dev",
-      "Atlas Perso | Google · alex.perso@example.com",
-      "Atlas Perso | Google · alex.pro@example.com",
+      "Atlas Perso | alex.perso@example.com",
+      "Atlas Perso | alex.pro@example.com",
       "Atlas B | b@atlas.dev",
       "Atlas C | c@atlas.dev",
       "Atlas D | d@atlas.dev",
@@ -309,7 +309,7 @@ describe("overlay", () => {
     openPicker(r, clock);
     const input = r.querySelector<HTMLInputElement>(".ov-search")!;
     typeIn(input, "PRO");
-    expect(opts(r).map(optSays)).toEqual(["Atlas Perso | Google · alex.pro@example.com"]);
+    expect(opts(r).map(optSays)).toEqual(["Atlas Perso | alex.pro@example.com"]);
     typeIn(input, "zzz");
     expect(opts(r)).toHaveLength(0);
     expect(r.querySelector(".ov-none")!.textContent).toBe("Aucun identifiant ne correspond");
@@ -472,7 +472,7 @@ describe("overlay", () => {
     expect(worker.sent.at(-1)).toEqual({ type: "overlay_close", token: TOKEN });
   });
 
-  it("the app slow to answer: Connexion à Cleon… after 1.5 s; it fails: the cause and Réessayer", async () => {
+  it("the app slow to answer: Connexion à Cléon… after 1.5 s; it fails: the cause and Réessayer", async () => {
     let seen = "";
     let starts = 0;
     const s: ReturnType<typeof setup> = setup(() => null, null, (m) => {
@@ -486,10 +486,10 @@ describe("overlay", () => {
     await s.handle.ready;
     button(s.r, "Se connecter").click();
     await flush();
-    expect(seen).toContain("Connexion à Cleon…");
+    expect(seen).toContain("Connexion à Cléon…");
     const fail = s.r.querySelector(".ov-line.ov-stop.ov-fail.ov-tone-warn")!;
     expect(fail.getAttribute("data-code")).toBe("host_missing");
-    expect(fail.querySelector(".t1")!.textContent).toBe("App Cleon introuvable");
+    expect(fail.querySelector(".t1")!.textContent).toBe("App Cléon introuvable");
     expect(fail.querySelector(".ov-close")).not.toBeNull();
     s.clock.advance(300);
     button(s.r, "Réessayer").click();
@@ -508,13 +508,13 @@ describe("overlay", () => {
   it("every stop reason, word for word, on one line with its tone", async () => {
     const want: Record<StopReason, string> = {
       domain: "Le domaine a changé : evil.test",
-      captcha: "CAPTCHA détecté, à toi de jouer",
+      captcha: "CAPTCHA détecté, termine-le dans la page",
       push: "Valide la connexion sur ton téléphone",
       otp: "Code reçu par SMS ou email : saisis-le",
       unknown: "Étape inconnue, termine à la main",
       timeout: "Délai de 60 s dépassé",
       user: "Arrêté",
-      locked: "Cleon est verrouillé",
+      locked: "Cléon est verrouillé",
       repeat: "Mot de passe refusé par le site",
       account: "alex.perso@example.com n'est pas proposé par Google",
     };
@@ -598,8 +598,8 @@ describe("overlay", () => {
       button(r, "Se connecter").click();
       await flush();
       // The run line: the account that was clicked, what the user has to do, said to screen readers too.
-      expect(says(runEl(r))).toBe("alex@atlas.dev | Déverrouille Cleon pour continuer");
-      expect(liveStatus(r).textContent).toBe("Déverrouille Cleon pour continuer");
+      expect(says(runEl(r))).toBe("alex@atlas.dev | Déverrouille Cléon pour continuer");
+      expect(liveStatus(r).textContent).toBe("Déverrouille Cléon pour continuer");
       // The wait can be cancelled.
       expect(cancelX(r).getAttribute("aria-label")).toBe("Annuler");
       expect(r.querySelector(".spinner")).not.toBeNull();
@@ -614,7 +614,7 @@ describe("overlay", () => {
       state = { chain: { ...running, itemId: "it_01", provider: undefined, title: "Atlas Cloud", email: "alex@atlas.dev", phase: "signin", steps: [] } as ChainView };
       await handle.poll();
       expect(text(r)).toContain("Connexion…");
-      expect(text(r)).not.toContain("Déverrouille Cleon pour continuer");
+      expect(text(r)).not.toContain("Déverrouille Cléon pour continuer");
       expect(worker.types().filter((t) => t === "overlay_start")).toHaveLength(1);
       void clock;
     });
@@ -631,7 +631,7 @@ describe("overlay", () => {
       await flush();
       state = { chain: null };
       await handle.poll();
-      expect(text(r)).not.toContain("Déverrouille Cleon pour continuer");
+      expect(text(r)).not.toContain("Déverrouille Cléon pour continuer");
       expect(button(r, "Se connecter")).toBeTruthy();
       expect(timers.intervals.size).toBe(0);
     });
@@ -646,12 +646,12 @@ describe("overlay", () => {
       await handle.ready;
       button(r, "Se connecter").click();
       await flush();
-      expect(runEl(r).querySelector(".t2")!.textContent).toBe("Ouverture de Cleon…");
-      expect(liveStatus(r).textContent).toBe("Ouverture de Cleon…");
+      expect(runEl(r).querySelector(".t2")!.textContent).toBe("Ouverture de Cléon…");
+      expect(liveStatus(r).textContent).toBe("Ouverture de Cléon…");
       state = { chain: null, waiting: "locked" };
       await handle.poll();
-      expect(runEl(r).querySelector(".t2")!.textContent).toBe("Déverrouille Cleon pour continuer");
-      expect(liveStatus(r).textContent).toBe("Déverrouille Cleon pour continuer");
+      expect(runEl(r).querySelector(".t2")!.textContent).toBe("Déverrouille Cléon pour continuer");
+      expect(liveStatus(r).textContent).toBe("Déverrouille Cléon pour continuer");
     });
 
     it("Annuler while waiting stops the wait and closes the card", async () => {
@@ -675,7 +675,7 @@ describe("overlay", () => {
       await handle.ready;
       await handle.poll();
       // No dead end "unlock then retry": the unlock was asked, the card waits.
-      expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+      expect(text(r)).toContain("Déverrouille Cléon pour continuer");
       expect(text(r)).not.toContain("puis réessaie");
       expect(runEl(r).querySelector(".t1")!.textContent).toBe("alex.perso@example.com");
       expect(timers.intervals.size).toBe(1);
@@ -686,7 +686,7 @@ describe("overlay", () => {
       // Locked again later, the wait over: the stop, with its retry.
       state = { chain: lockedStop };
       await handle.poll();
-      expect(text(r)).toContain("Cleon est verrouillé");
+      expect(text(r)).toContain("Cléon est verrouillé");
       expect(button(r, "Réessayer")).toBeTruthy();
       expect(timers.intervals.size).toBe(0);
     });
@@ -699,7 +699,7 @@ describe("overlay", () => {
         (m) => (m.type === "overlay_init" ? { ok: { origin: SITE, accounts: [], chain: lockedStop, waiting: "locked" } } : m.type === "overlay_state" ? { ok: state } : null),
       );
       await handle.ready;
-      expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+      expect(text(r)).toContain("Déverrouille Cléon pour continuer");
       expect(runEl(r).querySelector(".t1")!.textContent).toBe("alex.perso@example.com");
       expect(timers.intervals.size).toBe(1);
       await handle.poll();
@@ -710,7 +710,7 @@ describe("overlay", () => {
       const { r, handle } = setup(() => null, null, (m) => (m.type === "overlay_state" ? { ok: { chain: null, waiting: "<b>x</b>" } } : null));
       await handle.ready;
       await handle.poll();
-      expect(text(r)).toContain("Erreur interne de Cleon.");
+      expect(text(r)).toContain("Erreur interne de Cléon.");
     });
   });
 
@@ -723,7 +723,7 @@ describe("overlay", () => {
       const pill = r.querySelector(".ov-pill[data-generic]")!;
       expect(says(pill)).toBe("atlas-cloud.test");
       // Nothing about the lock: the click asks Touch ID and goes on by itself.
-      expect(text(r)).not.toContain("Cleon est verrouillé");
+      expect(text(r)).not.toContain("Cléon est verrouillé");
       expect(text(r)).not.toContain("Atlas Cloud");
       expect(text(r)).not.toContain("alex");
       expect(r.querySelector(".ov-others")).toBeNull();
@@ -742,7 +742,7 @@ describe("overlay", () => {
       unlockBtn(r).click();
       await flush();
       expect(worker.types()).toContain("overlay_unlock");
-      expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+      expect(text(r)).toContain("Déverrouille Cléon pour continuer");
       expect(timers.intervals.size).toBe(1);
       // Still waiting on the locked vault: still no request to the site.
       expect(r.querySelector("img")).toBeNull();
@@ -790,7 +790,7 @@ describe("overlay", () => {
       await handle.ready;
       unlockBtn(r).click();
       await flush();
-      expect(text(r)).toContain("Cleon est verrouillé");
+      expect(text(r)).toContain("Cléon est verrouillé");
     });
 
     it("a generic card that lists an account is refused (nothing of the vault may ride on it)", async () => {
@@ -806,17 +806,17 @@ describe("overlay", () => {
   it("locked and unpaired states", async () => {
     let s = setup(() => null, null, (m) => (m.type === "overlay_init" ? { err: "locked" } : null));
     await s.handle.ready;
-    expect(text(s.r)).toContain("Cleon est verrouillé");
+    expect(text(s.r)).toContain("Cléon est verrouillé");
     s = setup(() => null, null, (m) => (m.type === "overlay_init" ? { err: "unpaired" } : null));
     await s.handle.ready;
-    expect(text(s.r)).toContain("Appairer Cleon depuis la barre d'outils");
+    expect(text(s.r)).toContain("Appairer Cléon depuis la barre d'outils");
   });
 
   it("rejects a malformed chain view", async () => {
     const { r, handle } = setup(() => ({ itemId: "it_01", status: "pwned", steps: [] }) as unknown as ChainView, running);
     await handle.ready;
     await handle.poll();
-    expect(text(r)).toContain("Erreur interne de Cleon.");
+    expect(text(r)).toContain("Erreur interne de Cléon.");
   });
 });
 
@@ -909,11 +909,11 @@ describe("the card that appeared by itself (auto sign-in pill)", () => {
     expect(closes(worker)).toEqual([]);
   });
 
-  it("case 3: \"Create with Cleon\" on a signup page; its click asks the fill, nothing else", async () => {
+  it("case 3: \"Create with Cléon\" on a signup page; its click asks the fill, nothing else", async () => {
     const { r, handle, worker, timers } = setup(() => null, null, autoInit({ accounts: [], auto: "signup" }));
     await handle.ready;
     const pill = r.querySelector(".ov-pill[data-create]")!;
-    expect(says(pill)).toBe("Créer avec Cleon");
+    expect(says(pill)).toBe("Créer avec Cléon");
     expect(pill.querySelector(".t1")!.getAttribute("title")).toBe("Un mot de passe fort pour ce site");
     expect(pill.querySelector(".ov-signin")!.textContent).toBe("Créer");
     expect(text(r)).toContain("Jamais sur ce site");

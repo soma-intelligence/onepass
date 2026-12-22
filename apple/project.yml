@@ -101,6 +101,8 @@ targets:
     sources:
       - path: App
         excludes:
+          # Working folders of coding agents.
+          - "**/.claude"
           - "Support/Info.plist"
           - "Support/*.entitlements"
           # Provenance of the CSCA master list (the .ml next to it ships as a resource).
@@ -203,7 +205,7 @@ targets:
       path: App/Support/Info.plist
       properties:
         CFBundleDisplayName: Cléon
-        CFBundleName: Cleon
+        CFBundleName: Cléon
         CFBundleDevelopmentRegion: en
         LSApplicationCategoryType: public.app-category.productivity
         AppIdentifierPrefix: $(AppIdentifierPrefix)
@@ -234,28 +236,28 @@ targets:
         # The app ships its own cryptography. No ITSAppUsesNonExemptEncryption key: without an
         # export compliance code the store refuses the upload, so each build answers it in App Store
         # Connect until the classification is settled.
-        NSFaceIDUsageDescription: "Cleon utilise Face ID pour déverrouiller ton coffre sans retaper ton mot de passe maître."
-        NSCameraUsageDescription: "Cleon utilise la caméra pour lire le QR code de ton Emergency Kit, celui d'un nouvel appareil ou celui d'un code de vérification."
+        NSFaceIDUsageDescription: "Cléon utilise Face ID pour déverrouiller ton coffre sans retaper ton mot de passe maître."
+        NSCameraUsageDescription: "Cléon utilise la caméra pour lire le QR code de ton Emergency Kit, celui d'un nouvel appareil ou celui d'un code de vérification."
         # Passport chip (NFC documents P1): Core NFC on iPhone (the NFC Tag Reading capability is
         # `com.apple.developer.nfc.readersession.formats` = TAG in the iOS entitlements). P1 selects
         # the eMRTD applet only; the payment card AIDs of spec 5.3 arrive with the cards phase.
         # Translated in App/Support/InfoPlist.xcstrings.
-        NFCReaderUsageDescription: "Cleon lit la puce de tes documents et cartes pour les ranger dans ton coffre. Rien ne quitte ton téléphone sans chiffrement."
+        NFCReaderUsageDescription: "Cléon lit la puce de tes documents et cartes pour les ranger dans ton coffre. Rien ne quitte ton téléphone sans chiffrement."
         com.apple.developer.nfc.readersession.iso7816.select-identifiers: [A0000002471001]
         # Pairing (milestone 2b): the new device publishes a Bonjour service, the approver finds it.
-        NSLocalNetworkUsageDescription: "Cleon utilise le réseau local pour ajouter un appareil à ton compte, sans passer par un serveur."
+        NSLocalNetworkUsageDescription: "Cléon utilise le réseau local pour ajouter un appareil à ton compte, sans passer par un serveur."
         NSBonjourServices: [_onepass-pair._tcp, _onepass-contact._tcp]
         # Asked only on "Utiliser ma position" or when "À proximité" opens. iOS reads
         # NSLocationWhenInUseUsageDescription, macOS reads NSLocationUsageDescription, which also
         # names Wi-Fi automatique (macOS gives the network name only with it). Translated in
         # App/Support/InfoPlist.xcstrings.
-        NSLocationWhenInUseUsageDescription: "Cleon utilise ta position pour placer un lieu sur un élément et pour lister les éléments à proximité. Elle reste sur cet appareil."
-        NSLocationUsageDescription: "Cleon utilise ta position pour placer un lieu sur un élément, pour lister les éléments à proximité et pour lire le nom du réseau Wi-Fi de ce Mac (Wi-Fi automatique). Elle reste sur cet appareil."
+        NSLocationWhenInUseUsageDescription: "Cléon utilise ta position pour placer un lieu sur un élément et pour lister les éléments à proximité. Elle reste sur cet appareil."
+        NSLocationUsageDescription: "Cléon utilise ta position pour placer un lieu sur un élément, pour lister les éléments à proximité et pour lire le nom du réseau Wi-Fi de ce Mac (Wi-Fi automatique). Elle reste sur cet appareil."
         # Travel Mode, phase B: asked only when "Chercher mes vols dans le calendrier" is switched on
         # in Réglages > Travel Mode (read only, 30 days, on this device). macOS also needs the
         # `com.apple.security.personal-information.calendars` sandbox entitlement. Translated in
         # App/Support/InfoPlist.xcstrings.
-        NSCalendarsFullAccessUsageDescription: "Cleon lit tes 30 prochains jours de calendrier pour repérer un vol ou un séjour et te proposer de créer un voyage. Rien n'est écrit dans ton calendrier et la lecture reste sur cet appareil."
+        NSCalendarsFullAccessUsageDescription: "Cléon lit tes 30 prochains jours de calendrier pour repérer un vol ou un séjour et te proposer de créer un voyage. Rien n'est écrit dans ton calendrier et la lecture reste sur cet appareil."
         # The launch screen: the RX page colour and the bare mark tile; RXSplash carries on from it.
         UILaunchScreen:
           UIColorName: LaunchBackground
@@ -345,6 +347,7 @@ targets:
     sources:
       - path: AutoFill
         excludes:
+          - "**/.claude"
           - "Support/Info.plist"
           - "Support/*.entitlements"
     dependencies:
@@ -363,7 +366,7 @@ targets:
         OnePassKeychainGroup: $(ONEPASS_KEYCHAIN_GROUP)
         OnePassMailboxURL: $(ONEPASS_MAILBOX_URL)
         OnePassAppGroup: $(ONEPASS_APP_GROUP)
-        NSFaceIDUsageDescription: "Cleon utilise Face ID pour remplir tes mots de passe sans retaper ton mot de passe maître."
+        NSFaceIDUsageDescription: "Cléon utilise Face ID pour remplir tes mots de passe sans retaper ton mot de passe maître."
         NSExtension:
           NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController
@@ -513,7 +516,7 @@ targets:
         OnePassKeychainGroup: $(ONEPASS_KEYCHAIN_GROUP)
         OnePassMailboxURL: $(ONEPASS_MAILBOX_URL)
         OnePassAppGroup: $(ONEPASS_APP_GROUP)
-        NSFaceIDUsageDescription: "Cleon utilise Face ID pour déverrouiller ton coffre et remplir tes mots de passe dans Safari."
+        NSFaceIDUsageDescription: "Cléon utilise Face ID pour déverrouiller ton coffre et remplir tes mots de passe dans Safari."
         NSExtension:
           NSExtensionPointIdentifier: com.apple.Safari.web-extension
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
@@ -670,6 +673,7 @@ targets:
     sources:
       - path: AppUITests
         excludes:
+          - ".claude"
           - "AutoFillUITests.swift"
           - "SafariAutofillUITests.swift"
           - "OpenAndSignInUITests.swift"

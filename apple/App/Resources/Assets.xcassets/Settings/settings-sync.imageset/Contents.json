@@ -3,6 +3,16 @@
     {
       "filename": "settings-sync.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "settings-sync-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

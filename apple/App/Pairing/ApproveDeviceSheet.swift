@@ -86,7 +86,9 @@ struct ApproveDeviceSheet: View {
             InviteStep(text: text, expiresAt: expiresAt)
         case .connecting, .hosting:
             // `hosting` is the Mac's way in (the code is shown there); this sheet scans.
-            status("Connexion au nouvel appareil...", detail: "Les deux appareils doivent être proches, sur le même Wi-Fi.")
+            PairingStatus(
+                label: "Connexion au nouvel appareil...",
+                action: "Les deux appareils doivent être proches, sur le même Wi-Fi.")
         case .comparing(let sas, let peer, let requestedMode):
             #if os(iOS)
             if requestedMode == .public, picking {
@@ -98,9 +100,11 @@ struct ApproveDeviceSheet: View {
             compare(flow, sas: sas, peer: peer, mode: requestedMode)
             #endif
         case .waitingForPeer:
-            status("En attente du nouvel appareil...", detail: "Confirme que les codes sont identiques sur le nouvel appareil.")
+            PairingStatus(
+                label: "En attente du nouvel appareil...",
+                action: "Confirme que les codes sont identiques sur le nouvel appareil.")
         case .granting:
-            status("Envoi...", detail: nil)
+            PairingStatus(label: "Envoi...")
         case .publicRunning:
             #if os(iOS)
             PublicSessionMonitor(flow: flow)
@@ -108,123 +112,28 @@ struct ApproveDeviceSheet: View {
             EmptyView()
             #endif
         case .done:
-            outcome(
-                symbol: "checkmark.circle.fill", tint: .green,
+            PairingOutcome(
                 title: picking ? "Session terminée" : "Appareil ajouté",
                 message: picking
                     ? String(localized: "pairing.newDeviceNoLonger")
-                    : String(localized: "pairing.itNowAsksFor"))
+                    : String(localized: "pairing.itNowAsksFor"),
+                symbol: "checkmark.circle.fill", tint: Theme.RX.Palette.positive.color, identifier: "approve.outcome")
         case .failed(let failure):
-            outcome(
-                symbol: "exclamationmark.triangle.fill", tint: .red, title: "L'appairage n'a pas abouti",
-                message: failure.message)
+            PairingOutcome(
+                title: "L'appairage n'a pas abouti", message: failure.message,
+                symbol: "exclamationmark.triangle.fill", tint: Theme.RX.Palette.negative.color,
+                identifier: "approve.outcome")
         }
     }
 
     // MARK: - Code comparison
 
     private func compare(_ flow: PairingApproverFlow, sas: String, peer: FfiPeerDevice, mode: FfiDeviceMode) -> some View {
-        Form {
-            Section {
-                HStack(spacing: 14) {
-                    Image(systemName: DeviceKindText.symbol(peer.kind))
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 48, height: 48)
-                        .washBackground(Theme.Wash.accent, flat: Theme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(peer.name).font(.headline)
-                        Text("pairing.asksForAccess \(DeviceKindText.kind(peer.kind)) \(DeviceKindText.mode(mode))")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("approve.peer")
-            } footer: {
-                Text(modeFooter(mode))
-            }
-            Section {
-                PairingCodeView(code: sas)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-            } header: {
-                Text("Code de vérification")
-            } footer: {
-                Text("pairing.sameCodeMustShow")
-            }
-            if flow.approvalError != nil {
-                Section {
-                    SecureField("Mot de passe maître", text: $password)
-                        .privacySensitive()
-                        .onSubmit {
-                            // Return twice must not start a second approval (L1).
-                            guard !approving, !password.isEmpty else { return }
-                            Task { await approve(flow, mode: mode) }
-                        }
-                        .accessibilityIdentifier("approve.password")
-                } footer: {
-                    if let error = flow.approvalError, error != .passwordRequired {
-                        Text(error.localizedMessage).foregroundStyle(.red)
-                    } else {
-                        Text("pairing.confirmWithMasterPassword")
-                    }
-                }
-            }
-            #if os(macOS)
-            if mode == .public {
-                Section {
-                    Label(
-                        "Une session invitée s'approuve depuis ton iPhone ou ton iPad.",
-                        systemImage: "iphone")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            #endif
-            // The two answers as real buttons, the same as on the new device: one prominent, one plain,
-            // full width, out of the list's grouped rows.
-            Section {
-                VStack(spacing: 10) {
-                    Button {
-                        Task { await approve(flow, mode: mode) }
-                    } label: {
-                        ZStack {
-                            Text("pairing.codesMatch").font(.headline).opacity(approving ? 0 : 1)
-                            if approving { ProgressView().tint(.white) }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: Platform.isMac ? 28 : 40)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(Platform.isMac ? .large : .regular)
-                    .disabled(approving || (flow.approvalError != nil && password.isEmpty) || (Platform.isMac && mode == .public))
-                    .accessibilityIdentifier("approve.codesMatch")
-                    Button(role: .destructive) {
-                        flow.cancel()
-                    } label: {
-                        Text("pairing.theyreDifferent")
-                            .frame(maxWidth: .infinity)
-                            .frame(height: Platform.isMac ? 28 : 40)
-                    }
-                    .buttonStyle(.glass)
-                    .controlSize(Platform.isMac ? .large : .regular)
-                    .disabled(approving)
-                    .accessibilityIdentifier("approve.codesDiffer")
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            }
-        }
-        .formStyle(.grouped)
-    }
-
-    private func modeFooter(_ mode: FfiDeviceMode) -> LocalizedStringKey {
-        switch mode {
-        case .personal: "Il recevra tout ton compte et ta Secret Key, puis te demandera ton mot de passe maître."
-        case .shared: "Il recevra tout ton compte, sans Face ID, avec les coffres visibles au choix."
-        case .public: "Il recevra seulement les éléments que tu choisis, en lecture seule, pour un temps limité."
-        }
+        PairingCompareForm(
+            prefix: "approve", sas: sas, peer: peer, mode: mode, error: flow.approvalError, password: $password,
+            approving: approving,
+            approve: { Task { await approve(flow, mode: mode) } },
+            reject: { flow.cancel() })
     }
 
     /// Personal or shared: presence then grant. Public: the picker comes first, presence follows it.
@@ -246,37 +155,6 @@ struct ApproveDeviceSheet: View {
             await flow.approve(mode: mode)
         }
     }
-
-    // MARK: - Pieces
-
-    private func status(_ title: LocalizedStringKey, detail: LocalizedStringKey?) -> some View {
-        VStack(spacing: 14) {
-            ProgressView().controlSize(.large)
-            Text(title).font(.headline)
-            if let detail {
-                Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
-        }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func outcome(symbol: String, tint: Color, title: LocalizedStringKey, message: String) -> some View {
-        VStack(spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 52)).foregroundStyle(tint).accessibilityHidden(true)
-            Text(title).font(.title2.bold())
-            Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .accessibilityIdentifier("approve.outcome")
-            Button {
-                close()
-            } label: {
-                Text("OK").font(.headline).frame(minWidth: 140).frame(height: 40)
-            }
-            .buttonStyle(.glassProminent)
-        }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
 }
 
 /// The invite code on the Mac: the new device scans it from "J'ai déjà Cleon sur un autre
@@ -287,23 +165,12 @@ private struct InviteStep: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("pairing.scanCodeWithNew")
-                        .font(.title3.bold())
-                    Text("pairing.onIphoneOrIpad")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                Text("pairing.onIphoneOrIpad")
+                    .fixedSize(horizontal: false, vertical: true)
                 PairingQRView(text: text, expiresAt: expiresAt, renewal: .beforeExpiry)
                     .accessibilityIdentifier("approve.invite")
-                Label("pairing.showCodeOnlyTo", systemImage: "exclamationmark.shield.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.orange)
-                Label("Les deux appareils doivent être proches, sur le même Wi-Fi.", systemImage: "wifi")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                StateNote(Text("pairing.showCodeOnlyTo"), tone: .warning)
             }
             .padding(20)
         }
@@ -317,23 +184,16 @@ private struct ScanStep: View {
     let onText: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Label {
-                Text("pairing.neverScanQrCode")
-                    .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "exclamationmark.shield.fill").foregroundStyle(.orange)
-            }
-            .accessibilityIdentifier("approve.warning")
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            StateNote(Text("pairing.neverScanQrCode"), tone: .warning)
+                .font(.headline)
+                .accessibilityIdentifier("approve.warning")
             Text("pairing.onlyScanQrCode")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             scanner
                 .frame(maxWidth: .infinity)
                 .frame(height: 340)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.RX.Radius.card, style: .continuous))
         }
         .padding(20)
         .frame(maxHeight: .infinity, alignment: .top)

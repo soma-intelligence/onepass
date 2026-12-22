@@ -11,7 +11,7 @@ public struct AppGlyph: View {
 
     public var body: some View {
         ZStack {
-            AppGlyphTile(size: size, shadow: true)
+            AppGlyphTile(size: size)
             Lattice.Dots().fill(Color.white.opacity(0.55))
                 .frame(width: size * 0.6, height: size * 0.6)
             Lattice.Bar().fill(Color.white)
@@ -19,7 +19,7 @@ public struct AppGlyph: View {
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "Cleon"))
+        .accessibilityLabel(Text(verbatim: "Cléon"))
         .accessibilityAddTraits(.isImage)
     }
 
@@ -52,15 +52,13 @@ public struct AppGlyph: View {
     }
 }
 
-/// The indigo tile of the mark without its Lattice: the launch screen's picture (`LaunchMark`,
-/// rendered without the shadow) and the ground the splash assembles the mark on.
+/// The indigo tile of the mark without its Lattice: the launch screen's picture (`LaunchMark`) and
+/// the ground the splash assembles the mark on. Its gradient is the app icon's.
 public struct AppGlyphTile: View {
     private let size: CGFloat
-    private let shadow: Bool
 
-    public init(size: CGFloat, shadow: Bool = false) {
+    public init(size: CGFloat) {
         self.size = size
-        self.shadow = shadow
     }
 
     public var body: some View {
@@ -76,8 +74,6 @@ public struct AppGlyphTile: View {
                     endPoint: UnitPoint(x: 0.67, y: 1)
                 )
             )
-            .shadow(color: Color(red: 0x1B / 255, green: 0x1A / 255, blue: 0x4A / 255).opacity(shadow ? 0.25 : 0),
-                    radius: size * 0.06, y: size * 0.05)
             .frame(width: size, height: size)
     }
 }

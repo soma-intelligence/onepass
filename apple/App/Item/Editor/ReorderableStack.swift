@@ -117,8 +117,7 @@ struct ReorderHandle: View {
 
     var body: some View {
         Image(systemName: "line.3.horizontal")
-            .font(.body.weight(.medium))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
             .frame(width: 28, height: 44)
             .contentShape(.rect)
             #if os(macOS)

@@ -2,7 +2,7 @@
 import DesignKit
 import SwiftUI
 
-/// The first second of a cold launch. It carries on from the launch screen (`LaunchMark`, the bare
+/// The first instant of a cold launch. It carries on from the launch screen (`LaunchMark`, the bare
 /// tile, on `LaunchBackground`, both at the same place): the six dots of the mark land one by one,
 /// the bar draws upward, then the mark travels to the lock screen's dial and shrinks onto its hub
 /// while the splash ground fades, so the mark becomes the hub (one icon on screen, never two).
@@ -96,21 +96,23 @@ struct RXSplash: View {
             finished()
             return
         }
-        await pause(60)
+        // About 0.65 s in all (owner request 2026-12-15, it was 1.24 s): the launch is on the way to
+        // Face ID and the vault, never a show to wait through.
+        await pause(30)
         for count in 1...Self.dots.count {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { dotsShown = count }
-            await pause(45)
+            withAnimation(.spring(duration: 0.22, bounce: 0)) { dotsShown = count }
+            await pause(25)
         }
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) { barShown = true }
-        await pause(320)
+        withAnimation(.spring(duration: 0.24, bounce: 0)) { barShown = true }
+        await pause(170)
         // The mark travels onto the hub; the ground holds until it is nearly there, so the dial's
         // own glyph never shows beside the travelling one.
-        withAnimation(.smooth(duration: 0.34)) { landed = true }
-        withAnimation(.easeIn(duration: 0.2).delay(0.24)) { revealed = true }
-        await pause(440)
+        withAnimation(.smooth(duration: 0.24)) { landed = true }
+        withAnimation(.easeIn(duration: 0.14).delay(0.16)) { revealed = true }
+        await pause(290)
         // On the hub: the mark gives way to the dial's glyph, at the same place and size.
-        withAnimation(.easeOut(duration: 0.14)) { leaving = true }
-        await pause(150)
+        withAnimation(.easeOut(duration: 0.1)) { leaving = true }
+        await pause(100)
         finished()
     }
 

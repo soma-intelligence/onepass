@@ -20,6 +20,7 @@ struct CodesWidget: Widget {
 struct CodesWidgetView: View {
     let entry: GlanceEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         switch entry.state {
@@ -28,7 +29,7 @@ struct CodesWidgetView: View {
         case .stale:
             GlanceMessage.stale
         case .available(let snapshot) where snapshot.codes.isEmpty:
-            GlanceMessage(symbol: "star", text: "codesWidget.addFavoriteWithCode")
+            GlanceMessage("codesWidget.addFavoriteWithCode")
         case .available(let snapshot):
             content(snapshot.codes)
         }
@@ -36,8 +37,8 @@ struct CodesWidgetView: View {
 
     private var capacity: Int {
         switch family {
-        case .systemLarge: 6
-        case .systemMedium: 3
+        case .systemLarge: typeSize.isAccessibilitySize ? 3 : 6
+        case .systemMedium: typeSize.isAccessibilitySize ? 1 : 3
         default: 1
         }
     }
@@ -50,13 +51,13 @@ struct CodesWidgetView: View {
         case .systemSmall:
             if let first = shown.first { CodeSmallView(codes: first, date: entry.date) }
         default:
-            VStack(alignment: .leading, spacing: family == .systemLarge ? 10 : 6) {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(shown) { codes in
                     Link(destination: codes.item.link.url) {
                         CodeRow(codes: codes, date: entry.date)
+                            .frame(minHeight: 40, maxHeight: typeSize.isAccessibilitySize ? nil : 48)
                     }
                 }
-                if family == .systemLarge { Spacer(minLength: 0) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
@@ -89,70 +90,36 @@ struct CodesWidgetView: View {
     }
 }
 
-/// The small "Code" widget, variant B of the approved mockup: the tile and title, the code in
-/// large digits that roll when it changes, then a countdown ring and the time left.
+/// The small widget: the title, the code, the time left.
 struct CodeSmallView: View {
     let codes: GlanceCodes
     let date: Date
-    @Environment(\.isLuminanceReduced) private var luminanceReduced
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                GlanceTile(item: codes.item, size: 22)
-                Text(codes.item.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-                    .privacySensitive()
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(codes.item.title)
+                .font(.subheadline)
+                .lineLimit(1)
+                .privacySensitive()
             Spacer(minLength: 0)
             if let code = codes.code(at: date) {
                 Text(CodeFormat.grouped(code.code))
-                    .font(.system(size: 30, weight: .medium).monospacedDigit())
-                    .tracking(1)
+                    .font(.title.monospacedDigit().weight(.semibold))
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                     .privacySensitive()
-                    .contentTransition(rollsDigits ? .numericText() : .identity)
-                    .animation(rollsDigits ? .spring(duration: 0.45, bounce: 0.3) : nil, value: code.code)
-                Spacer(minLength: 0)
-                HStack(spacing: 8) {
-                    CodeCountdownRing(code: code)
-                    Text(timerInterval: date...code.end, countsDown: true)
-                        .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
+                Text(timerInterval: date...code.end, countsDown: true)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.glanceSecondary)
             } else {
                 Text("widgets.openOnepassToRefresh")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 0)
+                    .font(.footnote)
+                    .foregroundStyle(.glanceSecondary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .invalidatableContent()
         .widgetURL(codes.item.link.url)
-    }
-
-    /// Digits roll between entries, except in Always-On and with Reduce Motion.
-    private var rollsDigits: Bool { !luminanceReduced && !reduceMotion }
-}
-
-/// The 22 pt ring that empties over the code's period, by itself between entries.
-struct CodeCountdownRing: View {
-    let code: GlanceCode
-
-    var body: some View {
-        ProgressView(timerInterval: code.start...code.end, countsDown: true) {
-            EmptyView()
-        } currentValueLabel: {
-            EmptyView()
-        }
-        .progressViewStyle(.circular)
-        .tint(Color(red: 0x58 / 255, green: 0x56 / 255, blue: 0xD6 / 255))
-        .frame(width: 22, height: 22)
-        .accessibilityHidden(true)
     }
 }
 

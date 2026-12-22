@@ -17,7 +17,8 @@ struct OtpScanButton: View {
         Button {
             presented = true
         } label: {
-            Image(systemName: "qrcode.viewfinder")
+            Image(systemName: "qrcode.viewfinder").editorTapTarget()
+                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
         }
         .buttonStyle(.borderless)
         .help("editor.otp.scan")
@@ -44,13 +45,10 @@ private struct OtpImageScanSheet: View {
             Text("editor.otp.scanTitle").font(.headline)
             RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                 .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-                .foregroundStyle(targeted ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(targeted ? AnyShapeStyle(Theme.controlTint) : AnyShapeStyle(Theme.RX.Palette.separator.color))
                 .frame(height: 150)
                 .overlay {
-                    VStack(spacing: Theme.Space.s) {
-                        Image(systemName: "qrcode").font(.system(size: 34)).foregroundStyle(.secondary)
-                        Text("editor.otp.dropImage").font(.callout).foregroundStyle(.secondary)
-                    }
+                    Text("editor.otp.dropImage").font(.callout).foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 }
                 .onDrop(of: [.image, .fileURL], isTargeted: $targeted) { providers in
                     load(providers)
@@ -59,7 +57,7 @@ private struct OtpImageScanSheet: View {
             if let problem {
                 Label(problem, systemImage: "exclamationmark.circle.fill")
                     .font(.footnote)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Theme.RX.Palette.negative.color)
                     .accessibilityIdentifier("editor.otp.problem")
             }
             HStack {

@@ -548,7 +548,8 @@ fn locked_vault_returns_locked() {
     let v = h.call(json!({"op":"status"}));
     assert_eq!(
         ok(&v),
-        &json!({"locked":true,"account":"alex@atlas.dev","vaults":2})
+        &json!({"locked":true,"account":"alex@atlas.dev","vaults":2,
+                "capabilities":["account_hints"]})
     );
     assert_eq!(err(&h.call(list(ATLAS))), "locked");
     assert_eq!(err(&h.call(fill(atlas, ATLAS))), "locked");
@@ -965,11 +966,12 @@ fn writes_count_in_the_rate_limit() {
     assert_eq!(err(&v), "rate_limited");
 }
 
-/// Twelve Logins of mixed quality, title case, favorite and date: the order of
-/// `list_for_origin` is best match first, then lowercase title. Frozen from the
-/// ranker before it went through `fill_plan::order`.
+/// Twelve Logins of mixed quality, favorite and date: with nothing known of
+/// the site, `list_for_origin` gives the best match first, then the favorites,
+/// then the most recently updated, as `plan_fill` ranks them (spec 2026-12-21,
+/// 3.2: one ranking).
 #[test]
-fn list_for_origin_order_is_frozen() {
+fn list_for_origin_ranks_as_the_plan_does() {
     use onepass_core::model::{ItemType, ItemUrl, new_item};
 
     let (mut vault, _) = FakeVault::new();
@@ -1039,9 +1041,10 @@ fn list_for_origin_order_is_frozen() {
             false,
         ),
     ];
-    for (title, u, rule, favorite) in rows {
+    for (n, (title, u, rule, favorite)) in rows.into_iter().enumerate() {
         let mut i = new_item(ItemType::Login, v, title);
         i.favorite = favorite;
+        i.updated_at = time::OffsetDateTime::from_unix_timestamp(1_700_000_000 + n as i64).unwrap();
         i.urls.push(ItemUrl {
             label: String::new(),
             url: u.into(),
@@ -1050,21 +1053,28 @@ fn list_for_origin_order_is_frozen() {
         });
         vault.items.push(i);
     }
-    let mut svc = Service::new(vault, Box::new(MemoryAudit::new()));
-    let out = svc.handle(
-        json!({"id":1,"op":"list_for_origin","ctx":"menu","origin":"https://shop.example.test"})
-            .to_string()
-            .as_bytes(),
-        NOW,
-    );
-    let v: Value = serde_json::from_slice(&out).unwrap();
+    let ids: std::collections::HashMap<String, String> = vault
+        .items
+        .iter()
+        .map(|i| (id(i.id), i.title.clone()))
+        .collect();
+    let mut h = H::new();
+    h.svc = Service::new(vault, Box::new(MemoryAudit::new()));
+    const SHOP: &str = "https://shop.example.test";
+    let order = titles(&h.call(list(SHOP)));
     assert_eq!(
-        titles(&v),
+        order,
         [
-            "Alpha", "alpha2", "Beta", "mango", "zeta", "apple", "banana", "Cherry", "Yankee",
-            "Zulu"
+            "Beta", "zeta", "mango", "alpha2", "Alpha", "Cherry", "apple", "banana", "Zulu",
+            "Yankee"
         ]
     );
+    let v = h.call(plan_req(SHOP, page(SHOP, None)));
+    let plan = &ok(&v)["plan"];
+    let mut planned = vec![plan["groups"][0]["item_id"].clone()];
+    planned.extend(plan["alternatives"].as_array().unwrap().iter().cloned());
+    let planned: Vec<&String> = planned.iter().map(|i| &ids[i.as_str().unwrap()]).collect();
+    assert_eq!(planned, order.iter().take(6).collect::<Vec<_>>());
 }
 
 // Smart fill: fill_salt, plan_fill, note_fill, forget_site.
@@ -2011,7 +2021,7 @@ mod passkeys {
         req["algs"] = json!([-8, -35, -7]);
         let r = ok(&h.call(req)).clone();
         assert_eq!(r["public_key_algorithm"], -35);
-        // P-384 SubjectPublicKeyInfo: 24-byte header, then the 97-byte point.
+        // P-384 SubjectPublicKeyInfo: 23-byte header, then the 97-byte point.
         let spki = unb64(&r["public_key"]);
         assert_eq!(spki.len(), 120);
         let point = &spki[23..];
@@ -3472,7 +3482,6 @@ mod agent {
             json!({"op":"totp","ctx":"agent","item_id":id(atlas),"origin":ATLAS}),
             json!({"op":"reveal","ctx":"agent","item_id":id(atlas),"field":"password"}),
             json!({"op":"vaults"}),
-            json!({"op":"client_info","browser":"chrome"}),
             json!({"op":"take_sign_in","origin":ATLAS,"top_origin":ATLAS}),
         ] {
             assert_eq!(err(&h.call(req.clone())), "not_allowed", "{req}");
@@ -5776,7 +5785,6 @@ mod desktop {
             json!({"op":"vaults"}),
             json!({"op":"vaults","origin":ATLAS}),
             json!({"op":"agent_wait"}),
-            json!({"op":"client_info","browser":"chrome"}),
             json!({"op":"take_sign_in","origin":ATLAS,"top_origin":ATLAS}),
         ] {
             assert_eq!(err(&h.call(req.clone())), "not_allowed", "{req}");
@@ -5877,4 +5885,485 @@ fn status_names_a_failed_read_never_locked() {
     h.svc.vault_mut().fail_status = None;
     h.svc.vault_mut().locked = true;
     assert_eq!(ok(&h.call(json!({"op":"status"})))["locked"], json!(true));
+}
+
+/// The account hints (spec 2026-12-21, sections 2 and 3): the vault set for
+/// the browser profile, the account and the domain a page shows, the
+/// environment of the profile. They order the logins and nothing else.
+mod account_hints {
+    use super::*;
+    use onepass_core::autofill_history::{AutofillAction, BrowserKind, EventSource};
+
+    const NEW: &str = "https://new-site.test";
+
+    fn hashed(h: &mut H, text: &str) -> String {
+        let salt = salt(h);
+        data_encoding::HEXLOWER.encode(&sha256(&[&salt, text.as_bytes()]))
+    }
+
+    fn info(profile: &str, vault: Option<&str>) -> Value {
+        let mut v = json!({"op":"client_info","browser":"chrome","profile_id":profile});
+        if let Some(id) = vault {
+            v["preferred_vault"] = json!(id);
+        }
+        v
+    }
+
+    fn plan_of(h: &mut H, context: Value) -> Value {
+        let o = context["origin"].as_str().unwrap().to_owned();
+        ok(&h.call(plan_req(&o, context)))["plan"].clone()
+    }
+
+    fn first(plan: &Value) -> Value {
+        plan["groups"][0]["item_id"].clone()
+    }
+
+    /// Two equal logins on `NEW`: the personal account and the work one. The
+    /// personal one is saved last, so it leads when nothing else speaks.
+    fn two(h: &mut H) -> (Id, Id) {
+        let (perso, pro) = (h.ids.perso, h.ids.pro);
+        let v = h.svc.vault_mut();
+        let work = v.add_login_in(pro, "Work", "alex@atlas.dev", NEW, MatchRule::Domain);
+        let home = v.add_login_in(perso, "Home", "alex@example.com", NEW, MatchRule::Domain);
+        (home, work)
+    }
+
+    /// The list, the plan and the pill's plan agree: `want` first, and the
+    /// same logins as without a hint.
+    fn leads(h: &mut H, context: Value, want: &str) {
+        let v = h.call(list(NEW));
+        let mut all = titles(&v);
+        assert_eq!(all[0], want);
+        let top = ok(&v)["items"][0]["item_id"].clone();
+        all.sort();
+        assert_eq!(all, ["Home", "Work"]);
+        let plan = plan_of(h, context);
+        assert_eq!(first(&plan), top, "{plan}");
+        assert_eq!(plan["alternatives"].as_array().unwrap().len(), 1);
+        // Two logins that match alike: the menu, whatever the hint says.
+        assert_eq!(plan["confidence"], "low", "{plan}");
+        assert_eq!(plan["action"], "show_menu", "{plan}");
+    }
+
+    #[test]
+    fn status_states_the_capability() {
+        let mut h = H::new();
+        let v = h.call(json!({"op":"status"}));
+        assert_eq!(ok(&v)["capabilities"], json!(["account_hints"]));
+    }
+
+    #[test]
+    fn the_preferred_vault_comes_first_and_only_orders() {
+        let mut h = H::new();
+        two(&mut h);
+        let pro = id(h.ids.pro);
+        leads(&mut h, page(NEW, None), "Home");
+        assert_eq!(ok(&h.call(info("p", Some(&pro)))), &json!({}));
+        leads(&mut h, page(NEW, None), "Work");
+        // Left out: "Auto" again.
+        ok(&h.call(info("p", None)));
+        leads(&mut h, page(NEW, None), "Home");
+    }
+
+    #[test]
+    fn an_unknown_preferred_vault_is_ignored() {
+        let mut h = H::new();
+        two(&mut h);
+        for other in [
+            id(Id::new()),
+            "not-an-id".to_owned(),
+            String::new(),
+            "x".repeat(4096),
+        ] {
+            assert_eq!(ok(&h.call(info("p", Some(&other)))), &json!({}));
+            leads(&mut h, page(NEW, None), "Home");
+        }
+        // A vault closed since (locked account, Travel Mode): its logins are
+        // not there, nothing else changes.
+        let pro = h.ids.pro;
+        ok(&h.call(info("p", Some(&id(pro)))));
+        let v = h.svc.vault_mut();
+        v.vaults.retain(|x| x.id != pro);
+        v.items.retain(|i| i.vault_id != pro);
+        assert_eq!(titles(&h.call(list(NEW))), ["Home"]);
+    }
+
+    #[test]
+    fn client_info_is_kept_while_locked_and_reads_nothing() {
+        let mut h = H::new();
+        two(&mut h);
+        h.svc.vault_mut().locked = true;
+        let pro = id(h.ids.pro);
+        assert_eq!(ok(&h.call(info("p", Some(&pro)))), &json!({}));
+        assert_eq!(err(&h.call(list(NEW))), "locked");
+        h.svc.vault_mut().locked = false;
+        leads(&mut h, page(NEW, None), "Work");
+    }
+
+    #[test]
+    fn the_announced_domain_comes_first() {
+        let mut h = H::new();
+        let (_, work) = two(&mut h);
+        let domain = hashed(&mut h, "atlas.dev");
+        let mut context = page(NEW, None);
+        context["account_domain_hash"] = json!(domain);
+        let plan = plan_of(&mut h, context.clone());
+        assert_eq!(first(&plan), json!(id(work)));
+        assert_eq!(plan["action"], "show_menu", "{plan}");
+        // A domain nobody has: as without it.
+        context["account_domain_hash"] = json!(hashed(&mut h, "nobody.test"));
+        let plan = plan_of(&mut h, context.clone());
+        assert_ne!(first(&plan), json!(id(work)));
+        // Below the vault set by hand.
+        context["account_domain_hash"] = json!(domain);
+        let perso = id(h.ids.perso);
+        ok(&h.call(info("p", Some(&perso))));
+        let plan = plan_of(&mut h, context.clone());
+        assert_ne!(first(&plan), json!(id(work)));
+        // Not a hash: refused like any malformed context.
+        for bad in ["atlas.dev", "", "zz"] {
+            context["account_domain_hash"] = json!(bad);
+            assert_eq!(err(&h.call(plan_req(NEW, context.clone()))), "invalid");
+        }
+    }
+
+    /// The page chooses what it shows: it may move an account of its own
+    /// site to the top, never have it filled and sent on one click.
+    #[test]
+    fn the_account_a_page_shows_orders_and_never_sends() {
+        let mut h = H::new();
+        let (home, work) = two(&mut h);
+        for (address, first_id) in [("alex@atlas.dev", work), ("alex@example.com", home)] {
+            let hash = hashed(&mut h, address);
+            let mut context = page(NEW, None);
+            context["shown_username_hash"] = json!(hash);
+            let plan = plan_of(&mut h, context);
+            assert_eq!(first(&plan), json!(id(first_id)));
+            assert_eq!(plan["confidence"], "low", "{plan}");
+            assert_eq!(plan["action"], "show_menu", "{plan}");
+            // The same address, typed by the user: trusted.
+            let typed = data_encoding::HEXLOWER.decode(hash.as_bytes()).unwrap();
+            let plan = plan_of(&mut h, page(NEW, Some(typed)));
+            assert_eq!(first(&plan), json!(id(first_id)));
+            assert_eq!(plan["confidence"], "high", "{plan}");
+        }
+        for bad in ["alex@atlas.dev", "", "zz"] {
+            let mut context = page(NEW, None);
+            context["shown_username_hash"] = json!(bad);
+            assert_eq!(err(&h.call(plan_req(NEW, context))), "invalid");
+        }
+    }
+
+    #[test]
+    fn the_account_shown_on_the_page_leads_the_list() {
+        let mut h = H::new();
+        two(&mut h);
+        // Set against it: the vault of the other account.
+        let perso = id(h.ids.perso);
+        ok(&h.call(info("p", Some(&perso))));
+        let hash = hashed(&mut h, "alex@atlas.dev");
+        let mut req = list(NEW);
+        req["typed_username_hash"] = json!(hash);
+        assert_eq!(titles(&h.call(req.clone())), ["Work", "Home"]);
+        // The plan of the same page agrees.
+        let typed = data_encoding::HEXLOWER.decode(hash.as_bytes()).unwrap();
+        let plan = plan_of(&mut h, page(NEW, Some(typed)));
+        let v = h.call(req.clone());
+        assert_eq!(first(&plan), ok(&v)["items"][0]["item_id"]);
+        // An address no login has adds nothing and hides nothing.
+        req["typed_username_hash"] = json!(hashed(&mut h, "nobody@atlas.dev"));
+        assert_eq!(titles(&h.call(req.clone())), ["Home", "Work"]);
+        for bad in ["", "alex@atlas.dev", "zz"] {
+            req["typed_username_hash"] = json!(bad);
+            assert_eq!(err(&h.call(req.clone())), "invalid", "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_profile_offers_its_usual_account_on_a_new_site() {
+        let mut h = H::new();
+        two(&mut h);
+        let (atlas, google) = (h.ids.atlas, h.ids.google_perso);
+        // Work profile: the work address, on another site.
+        ok(&h.call(info("work", None)));
+        let pick = |item: Id, origin: &str| {
+            json!({"op":"note_autofill","ctx":"menu","origin":origin,"action":"picked",
+                   "item_id":id(item),"shown":[]})
+        };
+        ok(&h.call(pick(atlas, ATLAS)));
+        leads(&mut h, page(NEW, None), "Work");
+        // Another profile of the same browser knows nothing of it.
+        ok(&h.call(info("home", None)));
+        leads(&mut h, page(NEW, None), "Home");
+        ok(&h.call(pick(google, "https://accounts.google.com")));
+        leads(&mut h, page(NEW, None), "Home");
+        // No profile id: no environment.
+        ok(&h.call(json!({"op":"client_info","browser":"chrome"})));
+        ok(&h.call(pick(atlas, ATLAS)));
+        leads(&mut h, page(NEW, None), "Home");
+        // The site forgotten, the environment forgets it too.
+        ok(&h.call(info("work", None)));
+        leads(&mut h, page(NEW, None), "Work");
+        ok(&h.call(json!({"op":"forget_site","ctx":"popup","site":ATLAS})));
+        leads(&mut h, page(NEW, None), "Home");
+    }
+
+    #[test]
+    fn an_account_picked_in_another_profile_does_not_lead_here() {
+        let mut h = H::new();
+        let (home, work) = two(&mut h);
+        let pro = id(h.ids.pro);
+        let first_title = |h: &mut H, now: u64| titles(&h.call_at(list(NEW), now))[0].clone();
+        // Signed in with the personal account, in the personal profile.
+        ok(&h.call(info("home", None)));
+        ok(&h.call(note(home, NEW)));
+        assert_eq!(first_title(&mut h, NOW + 60), "Home");
+        // A minute later, in the profile set to the work vault: the work
+        // account, on the list and on the plan.
+        ok(&h.call(info("work", Some(&pro))));
+        assert_eq!(first_title(&mut h, NOW + 60), "Work");
+        let v = h.call_at(plan_req(NEW, page(NEW, None)), NOW + 60);
+        assert_eq!(first(&ok(&v)["plan"]), json!(id(work)));
+        // The account picked in this profile keeps the next step, over the
+        // vault set by hand, and the other profile keeps its own.
+        ok(&h.call_at(note(home, NEW), NOW + 90));
+        assert_eq!(first_title(&mut h, NOW + 120), "Home");
+        ok(&h.call(info("home", None)));
+        ok(&h.call_at(note(work, NEW), NOW + 150));
+        ok(&h.call(info("work", None)));
+        assert_eq!(first_title(&mut h, NOW + 180), "Home");
+        ok(&h.call(info("home", None)));
+        assert_eq!(first_title(&mut h, NOW + 180), "Work");
+    }
+
+    #[test]
+    fn without_a_history_the_last_use_still_leads_the_next_step() {
+        let mut h = H::new();
+        let (home, _) = two(&mut h);
+        let pro = id(h.ids.pro);
+        h.svc.vault_mut().history_off = true;
+        ok(&h.call(info("work", Some(&pro))));
+        ok(&h.call(note(home, NEW)));
+        assert_eq!(titles(&h.call_at(list(NEW), NOW + 60))[0], "Home");
+        assert_eq!(titles(&h.call_at(list(NEW), NOW + 7200))[0], "Work");
+    }
+
+    #[test]
+    fn a_hint_never_makes_a_plan_surer() {
+        let mut h = H::new();
+        let (perso, pro) = (h.ids.perso, h.ids.pro);
+        const SUB: &str = "https://app.sure.test";
+        let v = h.svc.vault_mut();
+        let exact = v.add_login_in(perso, "Exact", "a@example.com", SUB, MatchRule::ExactHost);
+        let domain = v.add_login_in(
+            pro,
+            "Domain",
+            "b@atlas.dev",
+            "https://sure.test",
+            MatchRule::Domain,
+        );
+        // The sole exact host: trusted, sent on its own.
+        let plan = plan_of(&mut h, page(SUB, None));
+        assert_eq!(first(&plan), json!(id(exact)));
+        assert_eq!(plan["confidence"], "high", "{plan}");
+        // The other vault set by hand: its login first, no longer sent.
+        ok(&h.call(info("p", Some(&id(pro)))));
+        let plan = plan_of(&mut h, page(SUB, None));
+        assert_eq!(first(&plan), json!(id(domain)));
+        assert_eq!(plan["confidence"], "medium", "{plan}");
+        assert_eq!(plan["action"], "fill", "{plan}");
+        assert_eq!(titles(&h.call(list(SUB))), ["Domain", "Exact"]);
+        // Nothing of another site joins, whatever its vault or address.
+        assert_eq!(plan["alternatives"], json!([id(exact)]), "{plan}");
+    }
+
+    #[test]
+    fn the_list_after_a_plan_ranks_with_the_same_form() {
+        let mut h = H::new();
+        let (a, b) = twins(&mut h);
+        // Both used here, `a` last; `b` on the very form of the page.
+        let mut other = note(a, TWIN);
+        other["roles"] = json!(["email"]);
+        ok(&h.call(note(b, TWIN)));
+        ok(&h.call_at(other, NOW + 1));
+        let later = NOW + 86_400;
+        for _ in 0..2 {
+            let v = h.call_at(plan_req(TWIN, page(TWIN, None)), later);
+            let plan = ok(&v)["plan"].clone();
+            let v = h.call_at(list(TWIN), later);
+            assert_eq!(first(&plan), ok(&v)["items"][0]["item_id"]);
+        }
+    }
+
+    #[test]
+    fn an_associated_login_never_passes_one_of_the_site_on_a_guess() {
+        const HERE: &str = "https://my.hosting.com";
+        let mut h = H::new();
+        let (perso, pro) = (h.ids.perso, h.ids.pro);
+        let v = h.svc.vault_mut();
+        // Two domains that share their logins.
+        let own = v.add_login_in(perso, "Own", "a@example.com", HERE, MatchRule::Domain);
+        v.add_login_in(
+            pro,
+            "Associated",
+            "b@atlas.dev",
+            "https://www.a2hosting.com",
+            MatchRule::Domain,
+        );
+        ok(&h.call(info("p", Some(&id(pro)))));
+        assert_eq!(titles(&h.call(list(HERE))), ["Own", "Associated"]);
+        let plan = plan_of(&mut h, page(HERE, None));
+        assert_eq!(first(&plan), json!(id(own)));
+        assert_eq!(plan["confidence"], "high", "{plan}");
+    }
+
+    // The Mac fill helper.
+
+    const APP: &str = "com.example.Chat";
+
+    fn helper() -> H {
+        H::as_client(ClientKind::FillHelper)
+    }
+
+    fn desktop(vault: Option<Id>) -> Value {
+        let mut v = json!({"op":"client_info","browser":"desktop_app"});
+        if let Some(i) = vault {
+            v["preferred_vault"] = json!(id(i));
+        }
+        v
+    }
+
+    fn app_list() -> Value {
+        json!({"op":"list_for_app","ctx":"desktop","bundle_id":APP,"window_title":"Chat"})
+    }
+
+    fn app_fill(item: Id, field: &str, bundle: &str) -> Value {
+        json!({"op":"fill_for_app","ctx":"desktop","item_id":id(item),"bundle_id":bundle,
+               "fields":[field],"remember":false,"app_name":"Chat"})
+    }
+
+    /// Two logins whose title names the app, one per vault.
+    fn chats(h: &mut H) -> (Id, Id) {
+        let (perso, pro) = (h.ids.perso, h.ids.pro);
+        let v = h.svc.vault_mut();
+        let u = "https://chat.test";
+        let work = v.add_login_in(pro, "Chat work", "alex@atlas.dev", u, MatchRule::Domain);
+        let home = v.add_login_in(perso, "Chat home", "alex@example.com", u, MatchRule::Domain);
+        (home, work)
+    }
+
+    #[test]
+    fn only_the_helper_works_outside_a_browser() {
+        let mut h = H::new();
+        assert_eq!(err(&h.call(desktop(None))), "invalid");
+        let mut h = helper();
+        assert_eq!(ok(&h.call(desktop(None))), &json!({}));
+        assert_eq!(ok(&h.call(info("work", None))), &json!({}));
+        assert_eq!(
+            err(&h.call(json!({"op":"client_info","browser":"system_auto_fill"}))),
+            "invalid"
+        );
+        // The salt in its own context, to hash the address it reads.
+        let v = h.call(json!({"op":"fill_salt","ctx":"desktop"}));
+        assert_eq!(ok(&v)["salt"].as_str().unwrap().len(), 64);
+        assert_eq!(
+            err(&h.call(json!({"op":"fill_salt","ctx":"menu"}))),
+            "not_allowed"
+        );
+        let mut h = H::new();
+        assert_eq!(
+            err(&h.call(json!({"op":"fill_salt","ctx":"desktop"}))),
+            "not_allowed"
+        );
+    }
+
+    #[test]
+    fn the_app_list_ranks_like_a_page() {
+        let mut h = helper();
+        let (_, work) = chats(&mut h);
+        ok(&h.call(desktop(None)));
+        assert_eq!(titles(&h.call(app_list())), ["Chat home", "Chat work"]);
+        let pro = h.ids.pro;
+        ok(&h.call(desktop(Some(pro))));
+        assert_eq!(titles(&h.call(app_list())), ["Chat work", "Chat home"]);
+        // The address next to the field wins over the vault.
+        let v = h.call(json!({"op":"fill_salt","ctx":"desktop"}));
+        let salt = data_encoding::HEXLOWER
+            .decode(ok(&v)["salt"].as_str().unwrap().as_bytes())
+            .unwrap();
+        let hash = data_encoding::HEXLOWER.encode(&sha256(&[&salt, b"alex@example.com"]));
+        let mut req = app_list();
+        req["typed_username_hash"] = json!(hash);
+        assert_eq!(titles(&h.call(req.clone())), ["Chat home", "Chat work"]);
+        req["typed_username_hash"] = json!("alex@example.com");
+        assert_eq!(err(&h.call(req)), "invalid");
+        // A pick is remembered for the app, under its site key.
+        ok(&h.call(desktop(None)));
+        ok(&h.call(app_fill(work, "username", APP)));
+        assert_eq!(titles(&h.call(app_list())), ["Chat work", "Chat home"]);
+    }
+
+    #[test]
+    fn a_sign_in_in_an_app_is_one_choice_of_the_history() {
+        let mut h = helper();
+        let (home, work) = chats(&mut h);
+        ok(&h.call(desktop(None)));
+        ok(&h.call(app_fill(work, "username", APP)));
+        ok(&h.call_at(app_fill(work, "password", APP), NOW + 20));
+        let hist = &h.vault().history;
+        assert_eq!(hist.len(), 1);
+        let e = &hist[0];
+        assert_eq!(e.site, "macapp://com.example.chat");
+        assert_eq!(e.item_id, Some(work));
+        assert_eq!(e.action, AutofillAction::Picked);
+        assert_eq!(e.source, EventSource::App);
+        assert_eq!(e.client.browser, BrowserKind::DesktopApp);
+        // The next step keeps the account picked, over the vault set by hand.
+        let perso = h.ids.perso;
+        ok(&h.call(desktop(Some(perso))));
+        assert_eq!(titles(&h.call(app_list())), ["Chat work", "Chat home"]);
+        // An hour later the vault leads again.
+        let v = h.call_at(app_list(), NOW + 2 * 3600);
+        assert_eq!(titles(&v), ["Chat home", "Chat work"]);
+        // Another account, or the same one later, is another choice.
+        ok(&h.call_at(app_fill(home, "password", APP), NOW + 30));
+        ok(&h.call_at(app_fill(home, "password", APP), NOW + 300));
+        assert_eq!(h.vault().history.len(), 3);
+        // A browser is no app: its next page is another site.
+        ok(&h.call_at(app_fill(home, "password", "com.google.Chrome"), NOW + 900));
+        assert_eq!(h.vault().history.len(), 3);
+    }
+
+    #[test]
+    fn a_page_filled_by_the_helper_is_a_choice_of_its_profile() {
+        let mut h = helper();
+        let atlas = h.ids.atlas;
+        ok(&h.call(info("work", None)));
+        let req = |field: &str| {
+            json!({"op":"fill_login","ctx":"desktop","item_id":id(atlas),"origin":ATLAS,
+                   "fields":[field],"app_name":"Arc"})
+        };
+        ok(&h.call(req("username")));
+        ok(&h.call(req("password")));
+        let hist = &h.vault().history;
+        assert_eq!(hist.len(), 1);
+        assert_eq!(hist[0].site, "atlas-cloud.test");
+        assert_eq!(hist[0].client.profile_id.as_deref(), Some("work"));
+        // A refused fill is no choice.
+        let evil = json!({"op":"fill_login","ctx":"desktop","item_id":id(atlas),
+                          "origin":"https://evil.test","fields":["password"]});
+        assert_eq!(err(&h.call(evil)), "origin_mismatch");
+        assert_eq!(h.vault().history.len(), 1);
+    }
+
+    #[test]
+    fn a_locked_vault_serves_no_list_and_keeps_no_choice() {
+        let mut h = helper();
+        let (home, _) = chats(&mut h);
+        h.svc.vault_mut().locked = true;
+        assert_eq!(err(&h.call(app_list())), "locked");
+        assert_eq!(err(&h.call(app_fill(home, "password", APP))), "locked");
+        assert!(h.vault().history.is_empty());
+        assert!(h.vault().served.is_empty());
+    }
 }

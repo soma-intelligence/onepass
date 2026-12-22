@@ -1,4 +1,5 @@
 #if os(macOS)
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -13,22 +14,52 @@ struct BrowserPairingSheet: View {
     @State private var working = false
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "puzzlepiece.extension")
-                .font(.system(size: 34))
-                .foregroundStyle(.tint)
+        VStack(spacing: Theme.Space.l) {
             Text("settings.pairBrowser")
                 .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
             Text("settings.inAsksForAccess \(request.extensionName) \(request.browser)")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             Text(request.code)
-                .font(.system(size: 34, weight: .semibold, design: .monospaced))
+                .font(.largeTitle.monospaced().weight(.semibold))
                 .accessibilityLabel(Text("settings.code \(request.code)"))
                 .accessibilityIdentifier("bridge.pairing.code")
             Text("settings.approveOnlyIfExtension")
                 .font(.callout)
                 .multilineTextAlignment(.center)
+            if bridge.approvesWithMacPassword {
+                // No usable Touch ID: the same check, answered with the Mac password.
+                Text("settings.macPasswordRequiredToApprove")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("bridge.pairing.macPassword")
+            } else if bridge.canApprove {
+                Text("settings.touchIdRequiredWithout")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                // Said before the tap: approving without Touch ID can only be refused.
+                VStack(spacing: Theme.Space.s) {
+                    StateNote(Text("settings.touchIdOffIn"), tone: .warning)
+                        .font(.callout.weight(.semibold))
+                    Text("settings.toApproveBrowserOnepass")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button("settings.turnOnTouchId") {
+                        if !model.openSettingsInWindow(.security, bringWindow: true) {
+                            model.settingsPageRequest = .security
+                            openSettings()
+                        }
+                    }
+                    .accessibilityIdentifier("bridge.pairing.enableTouchID")
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("bridge.pairing.touchIDOff")
+            }
             HStack {
                 Button("app.refuse", role: .cancel) { bridge.refuse(request.id) }
                     .keyboardShortcut(.cancelAction)
@@ -44,42 +75,8 @@ struct BrowserPairingSheet: View {
                 .disabled(working || !bridge.canApprove)
                 .accessibilityIdentifier("bridge.pairing.approve")
             }
-            if bridge.approvesWithMacPassword {
-                // No usable Touch ID: the same check, answered with the Mac password.
-                Text("settings.macPasswordRequiredToApprove")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("bridge.pairing.macPassword")
-            } else if bridge.canApprove {
-                Text("settings.touchIdRequiredWithout")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            } else {
-                // Said before the tap: approving without Touch ID can only be refused.
-                VStack(spacing: 8) {
-                    Label("settings.touchIdOffIn", systemImage: "touchid")
-                        .font(.callout.weight(.semibold))
-                    Text("settings.toApproveBrowserOnepass")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                    Button("settings.turnOnTouchId") {
-                        if !model.openSettingsInWindow(.security, bringWindow: true) {
-                            model.settingsPageRequest = .security
-                            openSettings()
-                        }
-                    }
-                    .accessibilityIdentifier("bridge.pairing.enableTouchID")
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity)
-                .background(.orange.opacity(0.12), in: .rect(cornerRadius: 10))
-                .accessibilityIdentifier("bridge.pairing.touchIDOff")
-            }
         }
-        .padding(28)
+        .padding(Theme.Space.xl)
         .frame(width: 380)
         .interactiveDismissDisabled()
     }

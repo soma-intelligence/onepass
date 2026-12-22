@@ -12,20 +12,20 @@ struct SignInRow: View {
         if let current = editor.draft.item.signInProvider {
             HStack(spacing: Theme.Space.m) {
                 Menu {
-                    Button("item.changeAccount", systemImage: "arrow.triangle.2.circlepath") {
+                    Button("item.changeAccount") {
                         choosing = LoginProvider(rawValue: current.provider)
                     }
                     .accessibilityIdentifier("editor.signIn.account")
                 } label: {
                     HStack(spacing: Theme.Space.m) {
                         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                            EditorLabel(String(localized: "editor.signInWith"))
+                            EditorLabel(String(localized: "item.signInWith").detailLabelCase)
                             SignInAccountLine(provider: current.provider, accountItemID: current.accountItemID)
                         }
-                        Spacer(minLength: 8)
+                        Spacer(minLength: Theme.Space.s)
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     }
                     .contentShape(.rect)
                 }

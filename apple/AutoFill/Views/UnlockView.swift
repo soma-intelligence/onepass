@@ -3,19 +3,21 @@ import LocalAuthentication
 import SwiftUI
 import VaultKit
 
-/// "Déverrouille Cleon", in the design of the app's lock screen: glyph, title, the site asking,
-/// the account, ONE master password field (show or hide button, accent focus ring) and below it the
-/// main action: "Déverrouiller avec Face ID" (Touch ID, Optic ID) while the field is empty and
-/// biometric unlock is on, otherwise "Déverrouiller". Return unlocks. The Secret Key is never asked:
-/// it stays in the keychain. The model tries Face ID / Touch ID once when this screen shows up
-/// (ruling A2); the field takes the focus only when no such attempt runs, or once it failed or was
-/// cancelled. Like the app's lock screen, the field has no password content type, so the system
-/// never offers to save it.
+/// "Déverrouille Cléon": the site asking, the account when the device has several, ONE master
+/// password field (show or hide button, accent focus outline) and below it the main action:
+/// "Déverrouiller avec Face ID" (Touch ID, Optic ID) while the field is empty and biometric unlock
+/// is on, otherwise "Déverrouiller". Return unlocks. The Secret Key is never asked: it stays in the
+/// keychain. The model tries Face ID / Touch ID once when this screen shows up (ruling A2); the
+/// field takes the focus only when no such attempt runs, or once it failed or was cancelled. Like
+/// the app's lock screen, the field has no password content type, so the system never offers to
+/// save it.
 struct UnlockView: View {
     let model: AutoFillModel
     let session: VaultSession
     /// The site or app asking ("exemple.fr").
     var site: String?
+    /// The account to unlock ("Perso"), nil when the device has only one.
+    var account: String?
 
     @State private var password = ""
     @State private var revealed = false
@@ -23,50 +25,54 @@ struct UnlockView: View {
     @State private var message: String?
     @State private var lockoutRefresh = 0
     @FocusState private var fieldFocused: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Grows with the text.
+    @ScaledMetric(relativeTo: .body) private var fieldHeight = UnlockView.baseFieldHeight
 
     private var unlocking: Bool { busy || session.state == .unlocking }
     private var settings: VaultSettings { session.environment.settings }
     private var biometrics: Bool { session.canUseBiometrics }
 
     #if os(macOS)
-    private static let fieldHeight: CGFloat = 40
-    private static let corner: CGFloat = 10
+    private static let baseFieldHeight: CGFloat = 40
     #else
-    private static let fieldHeight: CGFloat = 50
-    private static let corner: CGFloat = 14
+    private static let baseFieldHeight: CGFloat = 50
     #endif
 
     var body: some View {
         AutoFillScaffold(title: Text(verbatim: ""), model: model) {
             ScrollView {
                 VStack(spacing: 0) {
-                    AppGlyph(size: 72)
                     Text("views.unlockOnepass")
                         .font(.title2.weight(.semibold))
                         .multilineTextAlignment(.center)
-                        .padding(.top, 16)
                         .accessibilityAddTraits(.isHeader)
                     if let site {
                         Text("views.toFill \(site)")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryInk)
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .padding(.top, 4)
                     }
-                    account
-                        .padding(.top, 12)
+                    if let account {
+                        Text("views.accountMenu \(account)")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondaryInk)
+                            .padding(.top, 4)
+                    }
                     passwordField
-                        .padding(.top, 22)
+                        .padding(.top, 24)
                     status
                     actions
-                        .padding(.top, 14)
+                        .padding(.top, 16)
                 }
-                .animation(.smooth(duration: 0.2), value: password.isEmpty)
-                .animation(.smooth(duration: 0.2), value: message)
+                .animation(AutoFillMotion.layout(reduceMotion: reduceMotion), value: password.isEmpty)
+                .animation(AutoFillMotion.layout(reduceMotion: reduceMotion), value: message)
                 .frame(maxWidth: 340)
                 .padding(.horizontal, 24)
-                .padding(.vertical, 28)
+                .padding(.vertical, 24)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -87,40 +93,8 @@ struct UnlockView: View {
         }
     }
 
-    /// The account in a capsule, as on the app's lock screen.
-    @ViewBuilder private var account: some View {
-        let name = settings.displayName
-        let initials = name.split(whereSeparator: { $0.isWhitespace || $0 == "-" })
-            .prefix(2).compactMap { $0.first.map { String($0).uppercased() } }.joined()
-        HStack(spacing: 8) {
-            Color.clear
-                .frame(width: 24, height: 24)
-                .washBackground(Theme.Wash.accent, flat: Theme.accent, in: Circle())
-                .overlay {
-                    if initials.isEmpty {
-                        Image(systemName: "person.fill").font(.system(size: 11)).foregroundStyle(.white)
-                    } else {
-                        Text(verbatim: initials).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white)
-                    }
-                }
-            Group {
-                if name.isEmpty { Text("views.onepassAccount") } else { Text(verbatim: name) }
-            }
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-        }
-        .padding(.leading, 4)
-        .padding(.trailing, 12)
-        .padding(.vertical, 4)
-        .background(Capsule().fill(Color.primary.opacity(0.06)))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(name.isEmpty ? Text("views.onepassAccount") : Text(verbatim: name))
-    }
-
     private var passwordField: some View {
-        let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
-        let ring: Color = message != nil ? .red : (fieldFocused ? Theme.accent : .clear)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
         return HStack(spacing: 4) {
             Group {
                 if revealed {
@@ -135,7 +109,7 @@ struct UnlockView: View {
             }
             .labelsHidden()
             .textFieldStyle(.plain)
-            .font(.system(size: 17))
+            .font(.body)
             .focused($fieldFocused)
             #if os(macOS)
             .focusEffectDisabled()
@@ -150,42 +124,30 @@ struct UnlockView: View {
                 fieldFocused = true
             } label: {
                 Image(systemName: revealed ? "eye.slash" : "eye")
-                    .font(.system(size: 17))
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(.secondaryInk)
                     #if os(iOS)
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 44, height: Self.fieldHeight)
+                    .frame(width: 44, height: fieldHeight)
                     #else
-                    .frame(width: 32, height: Self.fieldHeight)
+                    .frame(width: 32, height: fieldHeight)
                     #endif
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(revealed ? Text("views.hidePassword") : Text("views.showPassword"))
             .accessibilityIdentifier("autofill.reveal")
-            #if os(iOS)
-            submitButton
-            #endif
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 6)
-        .frame(height: Self.fieldHeight)
+        .padding(.leading, 16)
+        .padding(.trailing, 4)
+        .frame(minHeight: fieldHeight)
         .background {
             #if os(iOS)
-            shape.fill(Color(uiColor: .secondarySystemGroupedBackground))
+            shape.fill(Theme.card)
             #else
-            shape.fill(.background.opacity(0.8))
+            shape.fill(Theme.RX.Palette.field.color)
             #endif
         }
-        .overlay { shape.strokeBorder(Color.primary.opacity(ring == .clear ? 0.12 : 0), lineWidth: 1) }
-        .overlay {
-            // Focus (accent) or error (red) ring, drawn just outside the field.
-            RoundedRectangle(cornerRadius: Self.corner + 3, style: .continuous)
-                .strokeBorder(ring.opacity(0.35), lineWidth: 3.5)
-                .padding(-3.5)
-                .allowsHitTesting(false)
-        }
-        .overlay { shape.strokeBorder(ring, lineWidth: ring == .clear ? 0 : 1).allowsHitTesting(false) }
+        .overlay { shape.strokeBorder(outline, lineWidth: 2).allowsHitTesting(false) }
         .animation(.smooth(duration: 0.15), value: fieldFocused)
         #if os(iOS)
         // A refused password: the error haptic lands with the message under the field.
@@ -193,15 +155,19 @@ struct UnlockView: View {
         #endif
     }
 
+    /// Red after a refusal, the accent with the focus; at rest the field's own surface is enough,
+    /// unless Increase Contrast is on.
+    private var outline: Color {
+        if message != nil { return .red }
+        if fieldFocused { return Theme.accent }
+        return contrast == .increased ? .secondaryInk : .clear
+    }
+
     @ViewBuilder private var status: some View {
         if let message {
-            Text(message)
-                .font(.footnote)
-                .foregroundStyle(.red)
-                .multilineTextAlignment(.center)
+            AutoFillErrorText(message)
                 .padding(.top, 8)
                 .transition(.opacity)
-                .accessibilityIdentifier("autofill.error")
         }
 
         if let until = lockoutUntil {
@@ -211,46 +177,18 @@ struct UnlockView: View {
                      ? String(localized: "views.tooManyAttemptsTry \(Self.duration(remaining))")
                      : String(localized: "views.canTryAgain"))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondaryInk)
                     .multilineTextAlignment(.center)
             }
             .padding(.top, 8)
         }
     }
 
-    #if os(iOS)
-    /// iPhone: the unlock action sits at the end of the field, an arrow lit once something is
-    /// typed. Return submits too.
-    private var submitButton: some View {
-        let enabled = !password.isEmpty && !unlocking && !lockedOut
-        return Button {
-            Task { await unlockWithPassword() }
-        } label: {
-            Group {
-                if unlocking, !password.isEmpty {
-                    ProgressView()
-                } else {
-                    Image(systemName: "arrow.right.circle.fill")
-                        .font(.system(size: 28))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, enabled ? Theme.accent : Color.secondary.opacity(0.35))
-                }
-            }
-            .frame(width: 44, height: Self.fieldHeight)
-            .contentShape(Rectangle())
-            .animation(.easeOut(duration: 0.15), value: enabled)
-        }
-        .buttonStyle(PressableButtonStyle(scale: 0.9))
-        .disabled(!enabled)
-        .accessibilityLabel(Text("common.unlock"))
-        .accessibilityIdentifier("autofill.unlock")
-    }
-    #endif
-
     /// Empty field with biometrics on: the biometric button leads. Something typed: "Déverrouiller"
-    /// leads (on iPhone, the arrow in the field) and biometrics stay one tap away.
+    /// leads and biometrics stay one tap away.
     @ViewBuilder private var actions: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             if biometrics, password.isEmpty {
                 AutoFillPrimaryButton {
                     Task { await unlockWithBiometrics() }
@@ -265,8 +203,6 @@ struct UnlockView: View {
                 .accessibilityLabel(Text("views.unlockWith \(Self.biometryName)"))
                 .accessibilityIdentifier("autofill.biometrics")
             } else {
-                #if !os(iOS)
-                // iPhone: the arrow inside the field (`submitButton`) unlocks.
                 AutoFillPrimaryButton {
                     Task { await unlockWithPassword() }
                 } label: {
@@ -274,18 +210,19 @@ struct UnlockView: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(password.isEmpty || unlocking || lockedOut)
+                .accessibilityLabel(Text("common.unlock"))
                 .accessibilityIdentifier("autofill.unlock")
-                #endif
                 if biometrics {
                     Button {
                         Task { await unlockWithBiometrics() }
                     } label: {
-                        Label("views.use \(Self.biometryName)", systemImage: Self.biometrySymbol)
+                        Text("views.use \(Self.biometryName)")
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(Theme.accent)
-                            .padding(.vertical, 4)
+                            .foregroundStyle(.actionInk)
                             #if os(iOS)
                             .frame(minHeight: 44)
+                            #else
+                            .frame(minHeight: 28)
                             #endif
                             .contentShape(Rectangle())
                     }

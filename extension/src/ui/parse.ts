@@ -35,6 +35,7 @@ import {
   type PendingSave,
   type PopupStatus,
   type PopupSuggestions,
+  type ProfileVaults,
   type ProviderChoice,
   type SaveInit,
   type SignInChoice,
@@ -369,6 +370,20 @@ export const parseStatus = (v: unknown): PopupStatus | null =>
     return s;
   });
 
+export const parseProfileVaults = (v: unknown): ProfileVaults | null =>
+  guard(() => {
+    const o = obj(v);
+    return {
+      vaults: list(o.vaults, (x) => {
+        const vv = obj(x);
+        const out: ProfileVaults["vaults"][number] = { id: str(vv.id, 128), name: str(vv.name, 256) };
+        if (vv.account !== undefined) out.account = str(vv.account, 320);
+        return out;
+      }),
+      preferred: o.preferred === null ? null : str(o.preferred, 128),
+    };
+  });
+
 export const parsePaired = (v: unknown): { paired: boolean } | null => guard(() => ({ paired: bool(obj(v).paired) }));
 
 export const parseSas = (v: unknown): { sas: string } | null =>
@@ -493,6 +508,7 @@ export const parseGhostInit = (v: unknown): (SuggestionPreview & { metrics: Ghos
         paddingRight: metric(m.paddingRight),
         textAlign: oneOf<GhostMetrics["textAlign"]>(m.textAlign, TEXT_ALIGNS),
         fontFamily: m.fontFamily === null ? null : str(m.fontFamily, 256),
+        onDark: bool(m.onDark),
         box: { x: metric(b.x, -MAX_METRIC), y: metric(b.y, -MAX_METRIC), width: metric(b.width), height: metric(b.height) },
       },
     };

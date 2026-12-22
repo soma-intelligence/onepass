@@ -20,44 +20,33 @@ struct CryptoWalletWatchCard: View {
         let info = watch.wallets.first { $0.itemId == item.id }
         let addresses = info?.addresses.count ?? 0
         let hasXpub = info?.xpub != nil
-        VStack(alignment: .leading, spacing: 6) {
-            Text("crypto.item.header")
-                .font(.caption.weight(.bold))
-                .tracking(0.6)
-                .foregroundStyle(.secondary)
-                .padding(.leading, 16)
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            CardTitle("crypto.item.header")
             EditorCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
                     if addresses > 0 || hasXpub {
-                        HStack {
-                            Label {
-                                Text("crypto.item.watched \(addresses)")
-                            } icon: {
-                                Image(systemName: "eye")
-                            }
-                            if hasXpub { Text(verbatim: "· xpub").foregroundStyle(.secondary) }
-                            Spacer()
-                            if let value = walletValue {
-                                Text(verbatim: value).font(.body.weight(.semibold)).monospacedDigit()
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: Theme.Space.m) { watched(addresses, hasXpub: hasXpub, spread: true) }
+                            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                                watched(addresses, hasXpub: hasXpub, spread: false)
                             }
                         }
                         #if os(iOS)
                         NavigationLink(value: PhoneRoute.crypto) {
-                            Label("crypto.item.open", systemImage: "chart.line.uptrend.xyaxis")
+                            Text("crypto.item.open").foregroundStyle(.accentInk)
                         }
                         .accessibilityIdentifier("item.crypto.open")
                         #endif
                     } else {
                         Text("crypto.item.none")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryInk)
                     }
                     if let bad = info?.invalidEntries, !bad.isEmpty {
                         Label {
                             Text("crypto.item.invalid \(bad.count)")
                         } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.secondaryInk)
                         }
                         .font(.subheadline)
                     }
@@ -65,7 +54,7 @@ struct CryptoWalletWatchCard: View {
                         Label {
                             Text("crypto.item.xpubInvalid")
                         } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.secondaryInk)
                         }
                         .font(.subheadline)
                     }
@@ -73,13 +62,13 @@ struct CryptoWalletWatchCard: View {
                         Button {
                             confirmDerive = true
                         } label: {
-                            Label("crypto.item.derive", systemImage: "key.viewfinder")
+                            Text("crypto.item.derive")
                         }
                         .disabled(deriving || item.trashedAt != nil)
                         .accessibilityIdentifier("item.crypto.derive")
                     }
                     if let error {
-                        Text(verbatim: error).font(.footnote).foregroundStyle(.red)
+                        Text(verbatim: error).font(.footnote).foregroundStyle(Theme.RX.Palette.negative.color)
                     }
                 }
                 .editorRowPadding()
@@ -93,6 +82,17 @@ struct CryptoWalletWatchCard: View {
             Button("common.cancel", role: .cancel) {}
         } message: {
             Text("crypto.item.derive.body")
+        }
+    }
+
+    /// How many addresses, the extended key, and what they hold.
+    @ViewBuilder private func watched(_ addresses: Int, hasXpub: Bool, spread: Bool) -> some View {
+        Text("crypto.item.watched \(addresses)")
+        // swiftlint:disable:next db_unlocalized_string - the name of a key format
+        if hasXpub { Text(verbatim: "xpub").foregroundStyle(.secondaryInk) }
+        if spread { Spacer(minLength: 0) }
+        if let value = walletValue {
+            Text(verbatim: value).font(.body.weight(.semibold)).monospacedDigit()
         }
     }
 

@@ -29,12 +29,30 @@ struct RXTokensTests {
     @Test func resolvesPerScheme() {
         let page = RX.Palette.pageBackground
         #expect(page.tone(for: .light) == RX.Tone(css: "#F2F2F7"))
+        #if os(macOS)
+        #expect(page.tone(for: .dark) == RX.Tone(css: "#1C1C1E"))
+        #else
         #expect(page.tone(for: .dark) == RX.Tone(css: "#000000"))
+        #endif
         #expect(RX.Palette.accentText.tone(for: .dark) == RX.Tone(css: "#A3A2E8"))
     }
 
+    /// The values the code owns since the interface rules of 2026-12-21 (contrast): Penpot keeps
+    /// its own until its file follows.
+    private let codeOwned: Set<String> = {
+        var names: Set<String> = [
+            "text.secondary light", "text.tertiary light", "text.tertiary dark", "positive light", "negative light",
+            "warning light",
+        ]
+        #if os(macOS)
+        names.formUnion(["bg.page dark", "bg.card dark", "negative dark"])
+        #endif
+        return names
+    }()
+
     /// Every colour token of the Penpot file (the generated manifest) has exactly one entry in
-    /// `Palette.all`, and its light and dark values are the Penpot values, one by one.
+    /// `Palette.all`, and its light and dark values are the Penpot values, one by one, except the
+    /// code-owned ones.
     @Test func paletteMatchesPenpot() throws {
         let colours = RXPenpot.manifest.filter { $0.type == "color" }
         let names = RX.Palette.all.map(\.name)
@@ -44,7 +62,8 @@ struct RXTokensTests {
             let token = try #require(RX.Palette.all.first { $0.name == entry.name }?.token, "\(entry.name) missing")
             for (mode, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
                 let css = try #require(entry.values[mode])
-                #expect(token.tone(for: scheme) == RX.Tone(css: css), "\(entry.name) \(mode): \(css)")
+                let same = token.tone(for: scheme) == RX.Tone(css: css)
+                #expect(same != codeOwned.contains("\(entry.name) \(mode)"), "\(entry.name) \(mode): \(css)")
             }
         }
     }
@@ -55,8 +74,10 @@ struct RXTokensTests {
         let api: [String: CGFloat] = [
             "space.xs": RX.Space.xs, "space.sm": RX.Space.s, "space.md": RX.Space.m, "space.lg": RX.Space.l,
             "space.xl": RX.Space.xl, "space.2xl": RX.Space.xxl,
-            "radius.chip": RX.Radius.chip, "radius.tile": RX.Radius.tile, "radius.card": RX.Radius.card,
-            "radius.sheet": RX.Radius.sheet, "radius.pill": RX.Radius.pill,
+            "radius.chip": RX.Radius.chip, "radius.tile": RX.Radius.tile,
+            // The card (20) and sheet (28) radii are code-owned: the manifest keeps the Penpot values.
+            "radius.card": RXPenpot.Radius.radiusCard,
+            "radius.sheet": RXPenpot.Radius.radiusSheet, "radius.pill": RX.Radius.pill,
         ]
         let dims = RXPenpot.manifest.filter { $0.type == "dimension" }
         #expect(Set(dims.map(\.name)) == Set(api.keys))
@@ -117,8 +138,12 @@ struct RXTokensTests {
     }
 
     @Test func spacingAndRadius() {
-        #expect([RX.Space.xs, RX.Space.s, RX.Space.m, RX.Space.l, RX.Space.xl, RX.Space.xxl] == [4, 8, 12, 16, 24, 32])
-        #expect([RX.Radius.chip, RX.Radius.tile, RX.Radius.card, RX.Radius.sheet] == [12, 16, 24, 36])
+        #expect(
+            [RX.Space.xs, RX.Space.s, RX.Space.m, RX.Space.l, RX.Space.lx, RX.Space.xl, RX.Space.xxl, RX.Space.xxxl]
+                == [4, 8, 12, 16, 20, 24, 32, 48])
+        #expect([RX.Radius.chip, RX.Radius.card, RX.Radius.sheet] == [12, 20, 28])
+        #expect(RX.Radius.tile == Theme.Radius.nested(outer: RX.Radius.sheet, padding: RX.Space.m))
+        #expect([RX.Radius.pageSheet, RX.Radius.perk, RX.Radius.macRow] == [28, 20, 12])
         #expect(RX.Metrics.glassButton == 44)
         #expect(RX.Metrics.actionDisc == 48)
         #expect(RX.Metrics.itemPitch == 64)
@@ -161,14 +186,21 @@ struct RXTokensTests {
         let text = "çœéñ€àèìòù¿¡’« »"
         var glyphs = [CGGlyph](repeating: 0, count: text.utf16.count)
         #expect(CTFontGetGlyphsForCharacters(font, Array(text.utf16), &glyphs, glyphs.count))
-        // Every typography resolves to Inter at its weight, the code included (tabular digits).
-        let context = EnvironmentValues().fontResolutionContext
-        let headline = RX.Typography.headline.font(size: 17).resolve(in: context).ctFont
-        #expect(CTFontCopyFamilyName(headline) as String == "Inter")
-        let code = RX.Typography.monoCode.font(size: 30).resolve(in: context).ctFont
-        #expect(CTFontCopyFamilyName(code) as String == "Inter")
         let licence = try #require(RX.Inter.licenceURL)
         #expect(try String(contentsOf: licence, encoding: .utf8).contains("SIL OPEN FONT LICENSE Version 1.1"))
+    }
+
+    /// Every typography draws the system face at its size, the code included.
+    @Test func typographiesTakeTheSystemFace() {
+        let context = EnvironmentValues().fontResolutionContext
+        let system = CTFontCopyFamilyName(Font.system(size: 17).resolve(in: context).ctFont) as String
+        for typography in RX.Typography.allCases {
+            let font = typography.font(size: typography.spec.size).resolve(in: context).ctFont
+            #expect(CTFontCopyFamilyName(font) as String == system, "\(typography)")
+            #expect(CTFontGetSize(font) == typography.spec.size, "\(typography)")
+            #expect(typography.spec.size >= 11, "\(typography)")
+            #expect(typography.spec.weight >= 400, "\(typography)")
+        }
     }
 
     @Test func cssWeights() {

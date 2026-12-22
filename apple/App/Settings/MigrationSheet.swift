@@ -18,10 +18,9 @@ struct MigrationSheet: View {
                 }
                 if running {
                     Section {
-                        HStack {
-                            ProgressView().controlSize(.small)
-                            Text("settings.sync.migrate.uploading")
-                        }
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityLabel(Text("settings.sync.migrate.uploading"))
                     }
                 }
                 if let result {

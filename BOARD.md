@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:56 -->
+<!-- board v1 prefix:OP next:69 -->
 
 ## Roadmap
 
@@ -53,11 +53,21 @@
 - OP-50 P2 Accueil : mise en page 2, page Récents, synchro du fond d'écran `since:2026-12-11`
   Reste : Commits sous l'ancien ID OP-33 (clone land). Fusionné dans main le 2026-12-11, la recherche de OP-38 gardée. Synchro du fond d'écran jamais testée sur un vrai compte iCloud ; E1 contraste titre et avatar ; M2 police, F2 rayons, F6 mots à trancher ; UI tests à relancer.
 - OP-52 P1 Cléon iPhone : déverrouillage Face ID lent, retour à l'accueil au changement d'app, mauvais compte en AutoFill `since:2026-12-15`
-  Reste : Non commité. Codé et vérifié en tests/simulateur : verrouillage auto par défaut jamais, place gardée, porte ~0,45 s, Face ID 200 ms, splash 0,65 s, liste AutoFill (compte choisi dans l'heure en tête), code 2FA copié après remplissage (réglage), copie code/mot de passe par balayage et appui long. Install iPhone en échec : téléphone indisponible (CoreDeviceError 4016). Reste : install, essai de Quentin, cause QuickType non reproduite, commit.
+  Reste : Partie commitée dans 9387c2483 (OP-58, OP-52, OP-67), reste non commité dans le checkout (à trier, ne pas mêler aux commits de design). Codé et vérifié en tests/simulateur : verrouillage auto par défaut jamais, place gardée, porte ~0,45 s, Face ID 200 ms, splash 0,65 s, liste AutoFill (compte choisi dans l'heure en tête), code 2FA copié après remplissage (réglage), copie code/mot de passe par balayage et appui long. Grâce de verrouillage fixée à 5 min (choix de Quentin, session 2026-12-19). Install iPhone en échec : téléphone indisponible (CoreDeviceError 4016). Reste : install, essai de Quentin, cause QuickType non reproduite, commit du reste.
 - OP-54 P1 Issue #47 : retirer les usages classiques seuls (scellement privacy, packs signés, Guarded Kit) `since:2026-12-18`
-  Reste : PR #49 poussée sur fix/op-54-pq-hybrid, réponse postée sur #47. Profil privacy en ML-KEM-1024 + X25519 (ancien format refusé), realm en OPGRQ02/OPGRS02, cible fuzz de vérif de signature de pack ajoutée, tests Rust, FFI et Swift verts. Restent : clés de prod à créer par Quentin (nouvelle clé PRIVACY_AGENT_SEAL_KEY 3200 octets avant d'activer le mode B ; clé hybride du pack de sites : pack_sign keygen, secret SITE_PACK_SIGNING_KEY, variable SITE_PACK_PUBLIC_KEY, SitePackStore.publicKey). `rng_guard` à vérifier pour le nouvel encapsulate(). Relecture de PR #49 en attente. Suites SSH et passkeys déplacées vers OP-55.
-- OP-55 P1 Clés SSH ML-DSA composites et passkeys ES384 (issue #50) `since:2026-12-18`
-  Reste : PR #51 ouverte (base fix/op-54-pq-hybrid), réponse postée sur #50. SSH (ssh-mldsa44-ed25519, ssh-mldsa87-p384) et passkeys ES384 codés et testés. Build Mac OK. Clippy : échec dû au WIP non commité de fill_plan/score.rs, à relancer sans ce WIP. Reste : relecture de #51, puis la recibler sur main une fois #49 fusionnée. ML-DSA WebAuthn (COSE -48 à -50) hors périmètre.
+  Reste : PR #49 fusionnée dans origin/main (a0d3afcd3). Reste seulement deux clés de production à créer par Quentin : PRIVACY_AGENT_SEAL_KEY (3200 octets, avant d'activer le mode B) et la clé hybride du pack de sites (pack_sign keygen, secret SITE_PACK_SIGNING_KEY, variable SITE_PACK_PUBLIC_KEY, SitePackStore.publicKey). Pas bloquant pour l'installation Mac (OP-60) : Watchtower garde les données du pack embarquées dans l'app ; mises à jour en ligne désactivées tant que la clé n'existe pas.
+- OP-56 P2 Banc UX Cleon : test utilisateur et design qui créent les issues (sim Cleon, Mac, extension) `since:2026-12-19`
+  Reste : Dry run Mac et extension fait (317cf2c2a). Relire les 62 brouillons de 2026-12-20-1 puis publier; 6 faux positifs sécurité (Crypto, pairing, Secrets on Disk) à trancher; PR feat/ux-bench
+- OP-57 P2 Mac verre liquide : pages dans le panneau de contenu `since:2026-12-19`
+  Reste : Revue et merge de fix/mac-glass-pages
+- OP-59 P2 Nouvelles directions d'icône Cléon (3 styles, modèles image Azure) `since:2026-12-19`
+  Reste : direction choisie par Quentin (style verre indigo, voir OP-58). 44 icônes générées sur Azure et placées dans l'app (clair et sombre) ; commit b85a82967 (OP-59). Revue sur appareil à faire.
+- OP-60 P1 Installer le nouveau Cleon sur le Mac et réparer la mise à jour nocturne `since:2026-12-21`
+  Reste : PR #49 (OP-54) et #51 (OP-55) fusionnées dans origin/main (1d78b08c5), fait. Main local encore à f72db9511, en retard : fast-forward avant le merge du design. Merge du design dans main après build Mac signé et revue OK, puis installation ; pas de push du design sans accord. Avant d'installer : vérifier l'effet de la clé de prod OP-54 pas encore créée et le format du coffre. L'app en place est encore le build du 9 décembre. Mise à jour nocturne : la tâche de 04 h démarre encore, mais macOS bloque la lecture de ~/Desktop (Operation not permitted, journal vide depuis le 15 déc). La réparer demande le choix de Quentin : accès complet au disque pour la tâche, ou sortir la tâche de ~/Desktop. Sandbox : pas de quit ni d'ouverture d'app, donc Quentin lance la commande finale.
+- OP-58 P1 Passe finale : détection du compte partout, reprise de page, icônes verre indigo, finition UI Mac/iPhone/extension `since:2026-12-21`
+  Reste : 5 commits signés sur feat/op-58-premium-pass (a45c59d31, 7d47c7381, 9387c2483, b85a82967, 96b7bfa94), pas mergés dans main, pas installés. Build Mac signé et revue lecture seule des commits en cours en fin de session, résultat inconnu ; le build du 05:12 est antérieur aux derniers correctifs. Tests : Rust slices 1, 2, 4, 5, 6 sur 6 OK (slice 3 non confirmée), extension 3 035 OK (6 tests navigateur non confirmés). UI tests non lancés : SafariAutofillUITests, OpenAndSignInUITests, AutoFillUITests, NoSaveSheetUITests, MacSettingsUITests, FillAnywhereUITests. Merge dans main après build et revue OK. Décisions attendues de Quentin : voir le bilan du fil OP-58.
+- OP-63 P1 Dépendances Rust : avis de sécurité du 21 décembre (serde_json, url, curve25519-dalek) `since:2026-12-21`
+  Reste : cargo deny échoue (avis publiés depuis le dernier passage, même résultat sans OP-58) : serde_json 1.0.154 vers >= 1.0.157 (pile saturée par un JSON hostile), url 2.5.8 vers >= 2.5.9, curve25519-dalek vers >= 5.1.0 (AVX-512 seulement, à relire car crypto), versions retirées ecdsa, pin-project-lite, serde ; chrono non maintenu : remplacer ou exception datée.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -79,20 +89,37 @@
   Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
   Bloqué : recherche INPI, EUIPO et WIPO à faire à la main ou par un conseil (USPTO propre en classes 9/42/45, marques CLEO proches) ; rapport docs/naming/2026-12-04-cleon-name-check.md. Renommage store et dépôt suspendu d'ici là
+- OP-66 P2 Terme unique du mot de passe maître (extension « Mot de passe principal », apps « Mot de passe maître ») `since:2026-12-22`
+  Bloqué : quel terme garder partout, « Mot de passe maître » ou « Mot de passe principal » ? Choix à faire avant de changer l'extension, les apps et les chaînes FR, EN, ES, IT dans le même commit.
+  Reste : Commit 7d47c7381 (OP-58, OP-66) : l'extension dit « Mot de passe maître » comme les apps (extension/src/shared/l10n/fr.json). À fermer quand Quentin tranche le terme et que les chaînes FR, EN, ES, IT sont alignées.
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
   visionOS 1.0.3 attend la publication ; créer ensuite la version 1.0.5 avec le build 202611261512 et soumettre.
 - OP-16 P2 CI rouge sur main
   Les tests du core bloquent 4 à 6 h et l'émulateur Android adb est instable ; trouver et corriger.
+  Reste : run macOS du 21/12 rouge, cassé pendant le build de la doc ; le run du 19/12 passait sur le même code (4 730 tests, 0 échec). Doctest macOS : `E0463 can't find crate for onepass_core` sur onepass_bridge, cause inconnue (le workspace n'a pas de doctest exécutable). Run Ubuntu : `core/onepass-mcp/tests/secrets.rs:192` (`session_grant_is_bound_to_the_program_and_its_files`) échoue sur main depuis le 2026-12-12 ; les tests Ubuntu suivants ne tournent pas. Test à corriger, pas le code de session.
 - OP-30 P2 VaultKit : comparer les 144 échecs de tests à main
   Reste : suite complète 1231 tests, 144 échecs (sync, unlock distant, délais), lancés pendant le build Mac, pas comparés à main. Test éditeur `preparedForSaveDropsEmptyAndRel...` échoué une fois, à revérifier isolé.
 - OP-51 P2 Page Statistiques : même disposition qu'Aujourd'hui, mieux agencée
   Reste : Demande de Quentin notée le 2026-12-03 sous l'ancien ID OP-34 (clone land) ; pas commencée.
+- OP-61 P2 DesignKit : test d'image instable (échec une fois, puis réussite sans changement) `since:2026-12-21`
+  Reste : Cause probable : ordre des étapes du test (session 2026-12-21). Relancé séparément, résultat inconnu. Vérifier l'ordre, relancer le test isolé plusieurs fois, puis corriger.
+- OP-62 P2 Page qui explique le calcul du score sur 100 `since:2026-12-21`
+  Le widget de score ne garde que la note sur 100 ; l'app n'explique nulle part comment elle est calculée. Ajouter une page d'explication.
+- OP-64 P2 Passe design iPhone : 6 tests en échec (textes anglais, contraste des placeholders) `since:2026-12-22`
+  Passe de tests design sur le simulateur Cleon : 14 lancés, 6 en échec, aucun défaut d'app. 4 tests cherchent des textes anglais dans une app en français : utiliser les chaînes françaises ou les clés sémantiques. 2 tests échouent sur l'audit de contraste, qui mesure des lignes de placeholder : les exclure de l'audit ou corriger la mesure.
+  Reste : Réglé dans le working tree d'OP-58 : passe du 22/12 à 07:40, 12 sur 12 en clair et en sombre. Les commits OP-58 (a45c59d31 à 96b7bfa94) ne citent pas OP-64 : vérifier qu'ils contiennent ce correctif avant de fermer.
+- OP-67 P1 Audit iPhone, deuxième partie : 17 défauts à corriger après le commit d'OP-58
+  Reste : 16 défauts sur 17 restent. Page du plan corrigée dans le commit 9387c2483 (OP-58, OP-52, OP-67). Liste et fichiers : build/op58/iphone2/report.md. Les autres attendent l'installation. Non couverts : iPad, paysage, VoiceOver, autres langues, widgets, Watch.
 
 ## Later
+- OP-68 P3 Tests instables sur Mac chargé : concurrentTriesMigrateOnce, retryAfterHonoured, auto_request_without_a_voucher
 
 ## Done
+- OP-65 P2 Test multi-ouverture du store : `DatabaseBusy` au lancement (échec création de compte) `since:2026-12-22` `done:2026-12-22`
+  Corrigé dans 96b7bfa94 (OP-58, OP-65) : open_wal dans core/onepass-core/src/store/sqlite.rs, réessai pendant 5 s sur base neuve ; le test à 6 ouvertures simultanées passe. Suite Rust et noyau de livraison refaits le 22/12.
+- OP-55 P1 Clés SSH ML-DSA composites et passkeys ES384 (issue #50) `since:2026-12-18` `done:2026-12-21`
 - OP-12 P1 MCP : le relais survit au verrouillage et se reconnecte `since:2026-11-27` `done:2026-12-04`
   Le relais quitte sans rien dire quand l'app est verrouillée ; l'app doit envoyer une ligne que le relais affiche sur stderr.
 - OP-9 P0 Clé de signature du pack de sites et licence CC-BY-4.0 `done:2026-12-04`

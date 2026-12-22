@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the square "Score" and "Ton plan" widgets show, written by the app next to the codes
+/// What the square "Score" and "Étapes" widgets show, written by the app next to the codes
 /// snapshot (`insights.json`). Counts and fixed step titles only: no item, site or vault name.
 public struct GlanceInsights: Codable, Sendable, Hashable {
     /// The last Watchtower score over 100.

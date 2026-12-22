@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -13,22 +14,18 @@ struct PrivacyEntryCard: View {
             showing = true
         } label: {
             EditorCard {
-                HStack(spacing: 12) {
-                    Image(systemName: "hand.raised.fill")
-                        .font(.title3)
-                        .foregroundStyle(.tint)
+                HStack(spacing: Theme.Space.m) {
+                    Text("privacy.entry.title")
+                    Spacer(minLength: Theme.Space.s)
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondaryInk)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("privacy.entry.title").font(.body.weight(.medium))
-                        Text("privacy.entry.detail").font(.footnote).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.forward").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .multilineTextAlignment(.leading)
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.vertical, Theme.Space.m)
+                .frame(minHeight: Platform.isMac ? 28 : 44)
+                .contentShape(Rectangle())
             }
         }
         .buttonStyle(.plain)

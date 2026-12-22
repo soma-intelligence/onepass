@@ -13,7 +13,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, test as plain, type Page } from "@playwright/test";
 import QRCode from "qrcode";
-import { END_SHOWN_MS } from "../src/background/chain/driver";
 import { type Ext, expect, paired } from "./fixtures";
 import { FX } from "./server";
 
@@ -27,6 +26,15 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function shot(page: Page, name: string, scheme: string): Promise<void> {
   await page.screenshot({ path: join(OUT ?? "", `onepass-social-${name}-${scheme}.png`) });
+}
+
+/** The card offers itself once per site and tab: the next picture of an offer needs a tab of its own. */
+async function freshTab(ext: Ext, old: Page, scheme: "dark" | "light"): Promise<Page> {
+  const page = await ext.context.newPage();
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.setViewportSize({ width: 900, height: 620 });
+  await old.close();
+  return page;
 }
 
 async function chainEnded(ext: Ext, reason?: string): Promise<void> {
@@ -76,9 +84,9 @@ for (const scheme of ["dark", "light"] as const) {
     await popup.emulateMedia({ colorScheme: scheme });
     await popup.setViewportSize({ width: 780, height: 600 });
     await popup.goto(`chrome-extension://${ext.id}/popup.html`);
-    await expect(popup.getByPlaceholder("Rechercher dans Cleon")).toBeVisible();
+    await expect(popup.getByPlaceholder("Rechercher dans Cléon")).toBeVisible();
     // Opened as a tab, the popup has no site of its own: search instead.
-    await popup.getByPlaceholder("Rechercher dans Cleon").fill("Atlas");
+    await popup.getByPlaceholder("Rechercher dans Cléon").fill("Atlas");
     const first = popup.locator(".pp-list button.row").first();
     await first.click();
     await expect(popup.locator(".pp-detail")).toBeVisible();
@@ -88,7 +96,7 @@ for (const scheme of ["dark", "light"] as const) {
   });
 
   paired(`shots_social_menu_${scheme}`, async ({ ext }) => {
-    const { page } = ext;
+    let { page } = ext;
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width: 900, height: 620 });
 
@@ -131,7 +139,7 @@ for (const scheme of ["dark", "light"] as const) {
     await expect.poll(async () => (await ext.chainState())?.status).toBe("stopped");
 
     // On the provider's chooser, picking the account (the next page waits too).
-    await wait(END_SHOWN_MS + 500);
+    page = await freshTab(ext, page, scheme);
     await page.goto(`${DOCS}/login`);
     await page.route(/accounts\.google\.com\/signin\/identifier/, (route) => route.fulfill({ status: 204 }), { times: 1 });
     await ext.overlayStart(page, "Atlas Docs via Google");
@@ -142,7 +150,7 @@ for (const scheme of ["dark", "light"] as const) {
     await expect.poll(async () => (await ext.chainState())?.status).toBe("stopped");
 
     // The whole chain, back on the site, signed in.
-    await wait(END_SHOWN_MS + 500);
+    page = await freshTab(ext, page, scheme);
     await page.goto(`${DOCS}/login`);
     await ext.overlayStart(page, "Atlas Docs via Google");
     await expect(page).toHaveURL(/^https:\/\/atlas-cloud\.test\/oauth\/callback/, { timeout: 30_000 });
@@ -152,31 +160,30 @@ for (const scheme of ["dark", "light"] as const) {
   });
 
   paired(`shots_social_stops_${scheme}`, async ({ ext }) => {
-    const { page } = ext;
+    let { page } = ext;
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width: 900, height: 620 });
 
     await page.goto(`${ATLAS}/captcha`);
     await ext.overlayStart(page, "Atlas Cloud");
     await chainEnded(ext, "captcha");
-    await overlayText(ext, page, "CAPTCHA détecté, à toi de jouer");
+    await overlayText(ext, page, "CAPTCHA détecté, termine-le dans la page");
     await shot(page, "stop-captcha", scheme);
-    // A fresh offer shows once the last outcome is old enough.
-    await wait(END_SHOWN_MS + 500);
+    page = await freshTab(ext, page, scheme);
 
     await page.goto(`${ATLAS}/sso-login`);
     await ext.overlayStart(page, "Atlas Cloud");
     await chainEnded(ext, "domain");
     await overlayText(ext, page, "Le domaine a changé : sso.evil.test");
     await shot(page, "stop-domain", scheme);
-    await wait(END_SHOWN_MS + 500);
+    page = await freshTab(ext, page, scheme);
 
     await page.goto(`${ATLAS}/multistep`);
     await ext.overlayStart(page, "Atlas Cloud (multi)");
     await chainEnded(ext, "otp");
     await overlayText(ext, page, "Code reçu par SMS ou email : saisis-le");
     await shot(page, "stop-otp", scheme);
-    await wait(END_SHOWN_MS + 500);
+    page = await freshTab(ext, page, scheme);
 
     // The provider's chooser does not list the account the site uses.
     await page.route(/accounts\.google\.com\/o\/oauth2\/auth/, (route) =>
@@ -214,7 +221,7 @@ for (const scheme of ["dark", "light"] as const) {
     await page.locator("#next").click();
     await expect(page).toHaveURL(/^https:\/\/atlas-cloud\.test\/oauth\/callback/);
     const save = await ext.extFrame(page, "save");
-    await expect(save.getByText(`atlas-cloud.test ↔ Google`)).toBeVisible();
+    await expect(save.getByText("atlas-cloud.test avec Google")).toBeVisible();
     await ext.settle();
     await shot(page, "save-link", scheme);
   });
@@ -278,7 +285,7 @@ async function setupPage(): Promise<string> {
     h1 { font-size: 24px; margin: 0 0 8px; } p { opacity: .7; margin: 0 0 24px; }
     img { display: block; border-radius: 8px; background: #fff; }
     label { display: block; margin: 24px 0 6px; } input { font: inherit; padding: 8px 10px; width: 160px; }
-    iframe { position: fixed; top: 16px; right: 16px; width: 340px; height: 120px; border: 0; border-radius: 12px; color-scheme: normal;
+    iframe { position: fixed; top: 16px; right: 16px; width: 340px; height: 120px; border: 0; border-radius: 20px; color-scheme: normal;
       box-shadow: 0 0 0 .5px rgba(0,0,0,.16), 0 6px 20px rgba(0,0,0,.16); }
   </style></head><body><main>
     <h1>Two-factor authentication</h1><p>Scan this code with your authenticator app, then enter the 6-digit code.</p>

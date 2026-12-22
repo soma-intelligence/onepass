@@ -9,7 +9,7 @@ enum FillDefaults {
     enum Key {
         /// Bool, default false: the user turned the helper on (the login item is registered).
         static let enabled = "fill.enabled"
-        /// Bool, default true: the pill shows next to password fields.
+        /// Bool, default true: the pill shows in sign-in and code fields.
         static let pill = "fill.pill"
         /// Bool, default true: the shortcut opens the picker.
         static let hotkey = "fill.hotkey"
@@ -27,6 +27,10 @@ enum FillDefaults {
         /// JSON of FillKit's `[AllowedApp]`, written by the app only: the apps besides Claude
         /// allowed to drive agent fills (by bundle id and signing team).
         static let agentAllowedApps = "agentAllowedApps"
+        /// JSON of FillKit's `WebAppAnswers`: the apps that are no browser and whose web pages are
+        /// offered their logins, or not (by bundle id and signing team). Written by the helper (the
+        /// answer given in the picker) and by the app (an answer taken back).
+        static let webApps = "fill.webApps"
     }
 
     static let enabled = false

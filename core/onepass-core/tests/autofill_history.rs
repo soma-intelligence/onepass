@@ -7,11 +7,12 @@ mod common;
 
 use common::*;
 use onepass_core::autofill_history::{
-    AutofillAction, AutofillEvent, BrowserKind, ClientContext, EventSource, MAX_PER_SITE,
-    RETENTION_DAYS,
+    AutofillAction, AutofillEvent, BrowserKind, ClientContext, EventSource, MAX_CHOICES,
+    MAX_PER_SITE, RETENTION_DAYS,
 };
+use onepass_core::fill_plan::learned::just_picked;
 use onepass_core::fill_plan::score::{
-    Candidate, CandidateKind, MatchQuality, Tiebreak, UsageSignal, order,
+    Candidate, CandidateKind, MatchQuality, Tiebreak, UsageSignal, order, settle_pick,
 };
 
 fn client(profile: &str) -> ClientContext {
@@ -48,6 +49,7 @@ fn cand(item: Id, usage: Option<UsageSignal>, affinity: i64) -> Candidate {
         usage,
         has_totp: false,
         affinity,
+        hint: 0,
         private_vault: true,
     }
 }
@@ -94,6 +96,12 @@ fn work_profile_learns_its_account_and_rows_are_sealed() {
             cand(home_acct, last, get(home_acct)),
             cand(work_acct, None, get(work_acct)),
         ];
+        let history = dev.repo().autofill_history_records().unwrap();
+        let choices = dev.repo().autofill_choices(c, now).unwrap();
+        let picked = just_picked(choices, "example.com", c, now);
+        for c in &mut v {
+            settle_pick(c, picked, history, T0 + 20);
+        }
         order(&mut v, None, T0 + 20, Tiebreak::Title);
         v[0].item_id
     };
@@ -134,8 +142,10 @@ fn switch_off_erases_and_stops_recording() {
         .record_autofill_event(event(item, AutofillAction::Picked, &c, T0))
         .unwrap();
     assert_eq!(dev.repo().autofill_history_count().unwrap(), 1);
+    assert!(dev.repo().autofill_history_records().unwrap());
     dev.repo().set_autofill_history_enabled(false).unwrap();
     assert!(!dev.repo().autofill_history_enabled().unwrap());
+    assert!(!dev.repo().autofill_history_records().unwrap());
     assert_eq!(dev.repo().autofill_history_count().unwrap(), 0);
     assert!(
         !dev.repo()
@@ -275,4 +285,140 @@ fn rows_of_another_keyset_are_dropped() {
     }
     assert_eq!(b.repo().prune_autofill_history(at(T0)).unwrap(), 1);
     assert!(rows(&b).is_empty());
+}
+
+fn on_site(mut e: AutofillEvent, site: &str) -> AutofillEvent {
+    e.site = site.into();
+    e
+}
+
+/// The items of `autofill_choices`, newest first.
+fn choices(dev: &mut Device, c: &ClientContext, when: i64) -> Vec<Id> {
+    dev.repo()
+        .autofill_choices(c, at(when))
+        .unwrap()
+        .iter()
+        .map(|e| e.item_id.unwrap())
+        .collect()
+}
+
+#[test]
+fn choices_of_a_profile_span_every_site() {
+    let (mut dev, _sk) = Device::create();
+    let (work, home) = (client("work"), client("home"));
+    let (a, b, c) = (Id::new(), Id::new(), Id::new());
+    let pick = |i, c: &ClientContext, t| event(i, AutofillAction::Picked, c, t);
+    let r = dev.repo();
+    r.record_autofill_event(pick(a, &work, T0)).unwrap();
+    r.record_autofill_event(on_site(pick(b, &work, T0 + 1), "other.org"))
+        .unwrap();
+    r.record_autofill_event(on_site(pick(b, &work, T0 + 2), "macapp://com.a.App"))
+        .unwrap();
+    r.record_autofill_event(pick(c, &home, T0 + 3)).unwrap();
+    // A list shown is no choice.
+    r.record_autofill_event(event(c, AutofillAction::Shown, &work, T0 + 4))
+        .unwrap();
+    assert_eq!(choices(&mut dev, &work, T0 + 5), [b, b, a]);
+    assert_eq!(choices(&mut dev, &home, T0 + 5), [c]);
+    assert!(choices(&mut dev, &client("new"), T0 + 5).is_empty());
+    // Past the retention: not read.
+    let late = T0 + (RETENTION_DAYS + 1) * 86_400;
+    dev.lock();
+    dev.unlock(&_sk);
+    assert!(choices(&mut dev, &work, late).is_empty());
+}
+
+#[test]
+fn the_cached_choices_follow_the_history() {
+    let (mut dev, _sk) = Device::create();
+    let c = client("p");
+    let (a, b) = (Id::new(), Id::new());
+    let pick = |i, t| event(i, AutofillAction::Picked, &c, t);
+    dev.repo().record_autofill_event(pick(a, T0)).unwrap();
+    assert_eq!(choices(&mut dev, &c, T0), [a]);
+    // A choice recorded.
+    dev.repo()
+        .record_autofill_event(on_site(pick(b, T0 + 1), "other.org"))
+        .unwrap();
+    assert_eq!(choices(&mut dev, &c, T0 + 1), [b, a]);
+    // A list shown changes nothing, and the cache stays right after it.
+    dev.repo()
+        .record_autofill_event(event(a, AutofillAction::Shown, &c, T0 + 2))
+        .unwrap();
+    assert_eq!(choices(&mut dev, &c, T0 + 2), [b, a]);
+    // A site forgotten.
+    dev.repo().forget_site_usage("other.org").unwrap();
+    assert_eq!(choices(&mut dev, &c, T0 + 3), [a]);
+    // Another process wrote to the file: a row less is seen too.
+    dev.repo().record_autofill_event(pick(b, T0 + 4)).unwrap();
+    assert_eq!(choices(&mut dev, &c, T0 + 4), [b, a]);
+    let conn = rusqlite::Connection::open(&dev.path).unwrap();
+    conn.execute(
+        "DELETE FROM autofill_events WHERE seq = (SELECT MAX(seq) FROM autofill_events)",
+        [],
+    )
+    .unwrap();
+    drop(conn);
+    assert_eq!(choices(&mut dev, &c, T0 + 5), [a]);
+    // The history cleared, then off.
+    dev.repo().clear_autofill_history().unwrap();
+    assert!(choices(&mut dev, &c, T0 + 6).is_empty());
+    dev.repo().record_autofill_event(pick(a, T0 + 7)).unwrap();
+    assert_eq!(choices(&mut dev, &c, T0 + 7), [a]);
+    dev.repo().set_autofill_history_enabled(false).unwrap();
+    assert!(choices(&mut dev, &c, T0 + 8).is_empty());
+}
+
+#[test]
+fn the_choices_are_bounded_and_the_newest() {
+    let (mut dev, _sk) = Device::create();
+    let c = client("p");
+    let ids: Vec<Id> = (0..MAX_CHOICES + 20).map(|_| Id::new()).collect();
+    for (n, i) in ids.iter().enumerate() {
+        let t = T0 + n as i64;
+        let e = on_site(
+            event(*i, AutofillAction::Picked, &c, t),
+            &format!("s{}.com", n % 9),
+        );
+        dev.repo().record_autofill_event(e).unwrap();
+        // A list shown between two choices, as in a browser.
+        if n % 2 == 0 {
+            dev.repo()
+                .record_autofill_event(event(*i, AutofillAction::Shown, &c, t))
+                .unwrap();
+        }
+    }
+    let got = choices(&mut dev, &c, T0 + 1000);
+    let newest: Vec<Id> = ids.iter().rev().take(MAX_CHOICES).copied().collect();
+    assert_eq!(got, newest);
+}
+
+#[test]
+fn an_app_is_a_site_of_its_own_and_can_be_forgotten() {
+    let (mut dev, _sk) = Device::create();
+    let c = ClientContext {
+        browser: BrowserKind::DesktopApp,
+        profile_id: None,
+        profile_name: None,
+    };
+    let item = Id::new();
+    let app = "macapp://com.tinyspeck.slackmacgap";
+    let mut e = on_site(event(item, AutofillAction::Picked, &c, T0), app);
+    e.source = EventSource::App;
+    assert!(dev.repo().record_autofill_event(e).unwrap());
+    let aff = dev.repo().autofill_affinity(app, &c, at(T0)).unwrap();
+    assert!(aff[&item] > 0);
+    // Choices without a profile are read too (the last pick on a site); no
+    // environment is learned from them.
+    assert_eq!(choices(&mut dev, &c, T0), [item]);
+    // Listed for the user, unless its item is in a vault they hide.
+    let sites = |dev: &mut Device, known: bool| {
+        let s = dev.repo().autofill_history_sites(|i| known && i == item);
+        s.unwrap().into_iter().collect::<Vec<_>>()
+    };
+    assert_eq!(sites(&mut dev, true), [app]);
+    assert!(sites(&mut dev, false).is_empty());
+    dev.repo().forget_site_usage(app).unwrap();
+    assert!(sites(&mut dev, true).is_empty());
+    assert!(choices(&mut dev, &c, T0).is_empty());
 }

@@ -55,7 +55,6 @@ struct PrivacyMandateSheet: View {
                 }
                 Section {
                     Text("privacy.mandate.covered \(covered.count) \(privacy.brokers.count - covered.count)")
-                        .font(.footnote)
                     Text(verbatim: text).font(.footnote).textSelection(.enabled)
                 } header: {
                     Text("privacy.mandate.textHeader")
@@ -66,7 +65,7 @@ struct PrivacyMandateSheet: View {
                         .disabled(!canSign)
                         .accessibilityIdentifier("privacy.mandate.sign")
                     if busy { ProgressView() }
-                    if let message { Text(message).font(.footnote).foregroundStyle(.orange) }
+                    if let message { StateNote(Text(message)) }
                 } footer: {
                     Text("privacy.mandate.signFooter")
                 }

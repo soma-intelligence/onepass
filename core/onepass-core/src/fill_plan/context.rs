@@ -216,8 +216,23 @@ pub struct PageContext {
     pub top_origin: String,
     pub frame_kind: FrameKind,
     pub forms: Vec<FormContext>,
-    /// Hash of a username the user typed on this page, never the text.
+    /// Hash of a username the user typed on this page, or of the one the
+    /// page shows when the user just clicked Cléon's button in it, never the
+    /// text. It can make a plan sure of the account: without a click, an
+    /// address the page shows goes to `shown_username_hash` instead.
     pub typed_username_hash: Option<[u8; 32]>,
+    /// The account the page itself names on a password step (a marked
+    /// identifier, its URL, the address next to the field) in a context
+    /// nobody clicked for, hashed like `account_domain_hash`. The page
+    /// chooses it: it orders the logins, nothing else. An older client leaves it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown_username_hash: Option<String>,
+    /// The e-mail domain the page announces for the account (`hd`), never
+    /// in clear: 64 hex digits, `SHA-256(salt || lowercase(trim(domain)))`
+    /// with the session's salt, as a username. Orders the logins, nothing
+    /// else. An older client leaves it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_domain_hash: Option<String>,
 }
 
 /// Why a page context was refused. Never carries data from the page.
@@ -229,6 +244,7 @@ pub enum ContextError {
     DuplicateRef,
     BadConfidence,
     BadRef,
+    BadHash,
 }
 
 impl fmt::Display for ContextError {
@@ -240,6 +256,7 @@ impl fmt::Display for ContextError {
             Self::DuplicateRef => "duplicate form or field reference",
             Self::BadConfidence => "confidence is not a number between 0 and 1",
             Self::BadRef => "reference must be 1 to 64 bytes",
+            Self::BadHash => "hash must be 64 hex digits",
         };
         f.write_str(s)
     }
@@ -254,9 +271,44 @@ fn check_ref(r: &str) -> Result<(), ContextError> {
     Ok(())
 }
 
+/// A salted hash as a client sends it in a string: 64 hex digits.
+pub fn hash_from_hex(s: &str) -> Option<[u8; 32]> {
+    let digit = |b: u8| {
+        char::from(b)
+            .to_digit(16)
+            .and_then(|d| u8::try_from(d).ok())
+    };
+    let mut out = [0u8; 32];
+    if s.len() != 2 * out.len() {
+        return None;
+    }
+    for (o, [high, low]) in out.iter_mut().zip(s.as_bytes().as_chunks::<2>().0) {
+        *o = digit(*high)? << 4 | digit(*low)?;
+    }
+    Some(out)
+}
+
 impl PageContext {
-    /// Bounds, finite confidences, unique refs across the page.
+    /// `account_domain_hash`, decoded (none when it is absent or not a
+    /// hash, which `validate` refuses).
+    pub fn domain_hash(&self) -> Option<[u8; 32]> {
+        self.account_domain_hash.as_deref().and_then(hash_from_hex)
+    }
+
+    /// `shown_username_hash`, decoded, as `domain_hash`.
+    pub fn shown_hash(&self) -> Option<[u8; 32]> {
+        self.shown_username_hash.as_deref().and_then(hash_from_hex)
+    }
+
+    /// Bounds, finite confidences, unique refs across the page, well formed
+    /// hashes.
     pub fn validate(&self) -> Result<(), ContextError> {
+        if self.account_domain_hash.is_some() && self.domain_hash().is_none() {
+            return Err(ContextError::BadHash);
+        }
+        if self.shown_username_hash.is_some() && self.shown_hash().is_none() {
+            return Err(ContextError::BadHash);
+        }
         if self.forms.len() > MAX_FORMS {
             return Err(ContextError::TooManyForms);
         }
@@ -331,6 +383,8 @@ mod tests {
             frame_kind: FrameKind::Top,
             forms,
             typed_username_hash: None,
+            shown_username_hash: None,
+            account_domain_hash: None,
         }
     }
 
@@ -438,6 +492,45 @@ mod tests {
         let json = r#"{"origin":"https://a.b","top_origin":"https://a.b","frame_kind":"top",
             "forms":[],"typed_username_hash":null,"extra":1}"#;
         assert!(serde_json::from_str::<PageContext>(json).is_err());
+    }
+
+    #[test]
+    fn page_hashes_are_optional_and_64_hex_digits() {
+        // A context from before the field.
+        let old = r#"{"origin":"https://a.b","top_origin":"https://a.b","frame_kind":"top",
+            "forms":[],"typed_username_hash":null}"#;
+        let mut p: PageContext = serde_json::from_str(old).unwrap();
+        assert_eq!(p.account_domain_hash, None);
+        assert_eq!(p.shown_username_hash, None);
+        assert_eq!(p.validate(), Ok(()));
+        // And none goes out for one without it: an older app refuses it.
+        let out = serde_json::to_string(&p).unwrap();
+        assert!(!out.contains("account_domain_hash"));
+        assert!(!out.contains("shown_username_hash"));
+        let hex = "00ff".to_owned() + &"a7".repeat(30);
+        p.account_domain_hash = Some(hex.clone());
+        p.shown_username_hash = Some(hex);
+        assert_eq!(p.validate(), Ok(()));
+        let h = p.domain_hash().unwrap();
+        assert_eq!((h[0], h[1], h[2], h[31]), (0, 0xff, 0xa7, 0xa7));
+        assert_eq!(p.shown_hash(), Some(h));
+        for bad in [
+            String::new(),
+            "a7".repeat(31),
+            "a7".repeat(33),
+            "g7".repeat(32),
+            "+7".repeat(32),
+            "é".repeat(32),
+        ] {
+            p.account_domain_hash = Some(bad.clone());
+            p.shown_username_hash = None;
+            assert_eq!(p.validate(), Err(ContextError::BadHash));
+            assert_eq!(p.domain_hash(), None);
+            p.account_domain_hash = None;
+            p.shown_username_hash = Some(bad);
+            assert_eq!(p.validate(), Err(ContextError::BadHash));
+            assert_eq!(p.shown_hash(), None);
+        }
     }
 
     /// The forms roles (spec 2026-11-06 section 10.1), in enum order.

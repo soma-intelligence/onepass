@@ -5,13 +5,14 @@ import VaultKit
 
 /// "Crypto" (spec 2026-11-02-crypto-watch, section 6): watch-only balances of the crypto wallet
 /// items. The total in the user's currency with its change over the period and a full-width line
-/// chart on an indigo wash, four round actions (Recevoir, Ouvrir dans…, Actualiser, Plus), then the
+/// chart, two actions (Recevoir, Ouvrir dans…; the rest is in the bar's menu), then the
 /// cards the user orders: holdings per wallet, Bitcoin and Ether tiles, movers among the holdings,
 /// the market. Read only: nothing here signs, sends or swaps; "Ouvrir dans…" opens the user's
 /// wallet app. Balances are fetched when the screen opens and on pull to refresh, never otherwise.
 struct CryptoPortfolioView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selection: Date?
     @State private var showReceive = false
     @State private var showSettings = false
@@ -24,27 +25,28 @@ struct CryptoPortfolioView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 18) {
+            VStack(spacing: Theme.Space.l) {
                 if !watch.isEnabled {
                     CryptoOffCard { showSettings = true }
-                        .padding(.top, 40)
+                        .padding(.top, Theme.Space.xxl)
                 } else if watch.targets.isEmpty {
                     CryptoEmptyCard()
-                        .padding(.top, 40)
+                        .padding(.top, Theme.Space.xxl)
                 } else if let portfolio = watch.portfolio() {
                     header(portfolio)
                     actions
                     ForEach(watch.settings.visibleSections, id: \.self) { section in
                         sectionView(section, portfolio)
                     }
-                    customizeButton
                     footer
                 } else {
-                    ProgressView().padding(.top, 120)
+                    ProgressView().padding(.top, Theme.Space.xxxl)
                 }
             }
             .padding(.bottom, Theme.Space.xxl)
             .frame(maxWidth: 640)
+            // Same side margins as the other pages: on the Mac the rounded pane hides the first points.
+            .padding(.horizontal, Platform.isMac ? Theme.Space.l : 0)
             .frame(maxWidth: .infinity)
         }
         .background { CryptoBackdrop() }
@@ -54,8 +56,21 @@ struct CryptoPortfolioView: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("crypto.settings.title", systemImage: "gearshape") { showSettings = true }
-                    .accessibilityIdentifier("crypto.settings")
+                Menu("crypto.action.more", systemImage: "ellipsis") {
+                    if watch.isEnabled, !watch.targets.isEmpty {
+                        Button("crypto.action.refresh", systemImage: "arrow.clockwise") {
+                            Task { await watch.refresh() }
+                        }
+                        .disabled(watch.phase == .refreshing)
+                        .accessibilityIdentifier("crypto.refresh")
+                        Button("crypto.customize", systemImage: "rectangle.3.group") { showCustomize = true }
+                            .accessibilityIdentifier("crypto.customize")
+                    }
+                    Button("crypto.settings.title", systemImage: "gearshape") { showSettings = true }
+                        .accessibilityIdentifier("crypto.settings")
+                }
+                .tint(.primary)
+                .accessibilityIdentifier("crypto.more")
             }
         }
         .vaultRefresh { await watch.refresh() }
@@ -85,84 +100,86 @@ struct CryptoPortfolioView: View {
         let point = selection.flatMap { s in p.history.min { abs($0.date.timeIntervalSince(s)) < abs($1.date.timeIntervalSince(s)) } }
         let shown = point.map { Decimal($0.value) } ?? p.total
         let (whole, rest) = CryptoFormat.split(CryptoFormat.money(shown, currency: p.currency))
-        return VStack(spacing: 6) {
+        return VStack(spacing: Theme.Space.xs) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(verbatim: whole)
-                    .font(.system(size: 54, weight: .bold, design: .rounded))
-                Text(verbatim: rest)
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                Text(verbatim: whole).rxFont(.display)
+                Text(verbatim: rest).rxFont(.title)
             }
             .monospacedDigit()
-            .minimumScaleFactor(0.5)
+            .minimumScaleFactor(0.4)
             .lineLimit(1)
-            .contentTransition(.numericText())
+            .padding(.horizontal, Theme.Space.l)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("crypto.total \(CryptoFormat.money(shown, currency: p.currency))"))
             .accessibilityIdentifier("crypto.total")
-            HStack(spacing: 10) {
+            HStack(spacing: Theme.Space.s) {
                 if let point, let first = p.history.first {
                     Text(verbatim: point.date.formatted(date: .abbreviated, time: .shortened))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryInk)
                     ChangeLabel(change: first.value > 0 ? (point.value - first.value) / first.value * 100 : nil)
                 } else {
                     if let v = p.changeValue {
                         Text(verbatim: (v >= 0 ? "+" : "") + CryptoFormat.money(v, currency: p.currency))
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryInk)
                     }
                     ChangeLabel(change: p.changePercent)
                 }
             }
-            .font(.subheadline.weight(.medium))
-            .frame(minHeight: 20)
+            .font(.subheadline)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, Theme.Space.l)
             if p.history.count > 1 {
-                CryptoLineChart(points: p.history, color: chartColor, lineWidth: 2.5, selection: $selection)
+                CryptoLineChart(points: p.history, selection: $selection)
                     .frame(height: 210)
-                    .padding(.top, 18)
-            } else {
-                Color.clear.frame(height: 60)
+                    // Edge to edge on the iPhone; on the Mac as wide as the cards of the page.
+                    .padding(.horizontal, Platform.isMac ? Theme.Space.l : 0)
+                    .padding(.top, Theme.Space.l)
             }
             PeriodPicker(period: Binding(
                 get: { watch.settings.period },
                 set: { p in watch.update { $0.period = p } }))
-                .padding(.horizontal, Theme.Space.xl)
-                .padding(.top, 6)
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.top, Theme.Space.s)
         }
-        .padding(.top, 28)
-    }
-
-    /// White over the deep indigo of dark mode, the accent's dark shade over the light wash.
-    private var chartColor: Color {
-        colorScheme == .dark ? .white : Color(red: 0.20, green: 0.18, blue: 0.55)
+        .padding(.top, Theme.Space.xl)
     }
 
     // MARK: Actions
 
+    /// Receiving shows an address; anything that moves money happens in the wallet app, and the line
+    /// under the buttons says so.
     private var actions: some View {
-        HStack(alignment: .top, spacing: 0) {
-            CryptoActionButton(title: "crypto.action.receive", systemImage: "arrow.down") { showReceive = true }
-                .accessibilityIdentifier("crypto.receive")
-            WalletHandoffMenu(address: ReceiveAddress.all(watch).first) {
-                CryptoActionLabel(title: "crypto.action.openIn", systemImage: "arrow.up.forward.app")
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Theme.Space.s)) : AnyLayout(HStackLayout(spacing: Theme.Space.s))
+        return VStack(spacing: Theme.Space.s) {
+            layout {
+                Button { showReceive = true } label: { Self.actionLabel("crypto.action.receive") }
+                    .accessibilityIdentifier("crypto.receive")
+                WalletHandoffMenu(address: ReceiveAddress.all(watch).first) { Self.actionLabel("crypto.action.openIn") }
+                    .accessibilityIdentifier("crypto.openIn")
             }
-            .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("crypto.openIn")
-            CryptoActionButton(title: "crypto.action.refresh", systemImage: "arrow.clockwise") {
-                Task { await watch.refresh() }
-            }
-            .disabled(watch.phase == .refreshing)
-            .accessibilityIdentifier("crypto.refresh")
-            Menu {
-                Button("crypto.settings.title", systemImage: "gearshape") { showSettings = true }
-                Button("crypto.customize", systemImage: "rectangle.3.group") { showCustomize = true }
-            } label: {
-                CryptoActionLabel(title: "crypto.action.more", systemImage: "ellipsis")
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("crypto.more")
+            .buttonStyle(.plain)
+            Text("crypto.readOnly.notice")
+                .font(.footnote)
+                .foregroundStyle(.secondaryInk)
+                .multilineTextAlignment(.center)
         }
-        .padding(.horizontal, Theme.Space.m)
-        .padding(.top, Theme.Space.s)
+        .padding(.horizontal, Theme.Space.l)
+    }
+
+    /// Solid: inside a Menu's label, glass spreads over the title too.
+    static func actionLabel(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.body.weight(.medium))
+            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.s)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Theme.RX.Palette.cardBackground.color, in: .capsule)
+            .contentShape(.capsule)
     }
 
     // MARK: Sections
@@ -171,7 +188,7 @@ struct CryptoPortfolioView: View {
         switch section {
         case .holdings:
             ForEach(p.wallets) { wallet in
-                walletCard(wallet, currency: p.currency)
+                walletCard(wallet, currency: p.currency, showsValue: p.wallets.count > 1)
             }
         case .tiles:
             tiles(p)
@@ -182,60 +199,57 @@ struct CryptoPortfolioView: View {
         }
     }
 
-    private func walletCard(_ w: CryptoWalletTotal, currency: String) -> some View {
+    /// `showsValue`: with one wallet, its value is the total above.
+    private func walletCard(_ w: CryptoWalletTotal, currency: String, showsValue: Bool) -> some View {
         let open = !collapsed.contains(w.itemID)
         return CryptoCard {
             Button {
-                withAnimation(.snappy) {
+                withAnimation(Motion.fold(reduceMotion: reduceMotion)) {
                     if open { collapsed.insert(w.itemID) } else { collapsed.remove(w.itemID) }
                 }
             } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "wallet.bifold")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Theme.readableAccent)
-                        .frame(width: 42, height: 42)
-                        .background(Theme.accent.opacity(0.14), in: .circle)
+                HStack(spacing: Theme.Space.m) {
                     VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                        Text(verbatim: w.title).font(.body.weight(.semibold)).foregroundStyle(.primary)
-                        HStack(spacing: 6) {
-                            Text(verbatim: CryptoFormat.money(w.value, currency: currency))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                            ChangeLabel(change: w.change)
+                        Text(verbatim: w.title).font(.headline).foregroundStyle(.primary)
+                        if showsValue {
+                            HStack(spacing: Theme.Space.s) {
+                                Text(verbatim: CryptoFormat.money(w.value, currency: currency))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondaryInk)
+                                ChangeLabel(change: w.change)
+                            }
+                            .font(.subheadline)
                         }
-                        .font(.subheadline)
                     }
-                    Spacer()
-                    Image(systemName: "chevron.up")
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.down")
                         .font(.footnote.weight(.bold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(open ? 0 : 180))
+                        .foregroundStyle(.secondaryInk)
+                        .rotationEffect(.degrees(open ? 0 : -90))
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 14)
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.vertical, Theme.Space.m)
+                .frame(minHeight: 44)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(.isHeader)
             .accessibilityValue(open ? Text("crypto.expanded") : Text("crypto.collapsed"))
             if open {
-                if w.holdings.isEmpty {
-                    Text("crypto.wallet.empty")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, Theme.Space.l)
-                } else {
-                    VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if w.holdings.isEmpty {
+                        Text("crypto.wallet.empty")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondaryInk)
+                            .padding(.horizontal, Theme.Space.l)
+                    } else {
                         ForEach(w.holdings) { h in
                             coinLink(h.coin) { HoldingRow(holding: h, currency: currency) }
                         }
                     }
-                    .padding(.vertical, 6)
-                    .background(Color.primary.opacity(colorScheme == .dark ? 0.04 : 0.025),
-                                in: .rect(cornerRadius: 22, style: .continuous))
-                    .padding([.horizontal, .bottom], 6)
                 }
+                .padding(.bottom, Theme.Space.s)
             }
         }
         .padding(.horizontal, Theme.Space.l)
@@ -255,7 +269,9 @@ struct CryptoPortfolioView: View {
     private func tiles(_ p: CryptoPortfolio) -> some View {
         let held = p.holdings.filter { watch.snapshot?.charts[$0.coin]?[watch.settings.period] != nil }.map(\.coin)
         let coins = Array((held + ["bitcoin", "ethereum"]).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.prefix(2))
-        return HStack(spacing: Theme.Space.m) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Theme.Space.m)) : AnyLayout(HStackLayout(spacing: Theme.Space.m))
+        return layout {
             ForEach(coins, id: \.self) { coin in
                 coinLink(coin) { PriceTile(coin: coin, currency: p.currency) }
             }
@@ -277,28 +293,32 @@ struct CryptoPortfolioView: View {
                 Text("crypto.movers")
             }
             .pickerStyle(.segmented)
-            .padding(.horizontal, 18)
+            .padding(.horizontal, Theme.Space.l)
             .padding(.vertical, Theme.Space.s)
             if ranked.isEmpty {
                 Text(moversUp ? "crypto.movers.noneUp" : "crypto.movers.noneDown")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 18)
+                    .foregroundStyle(.secondaryInk)
+                    .padding(.horizontal, Theme.Space.l)
+                    .padding(.bottom, Theme.Space.l)
             } else {
-                HStack(alignment: .top, spacing: 0) {
+                VStack(spacing: 0) {
                     ForEach(Array(ranked)) { h in
                         coinLink(h.coin) {
-                            VStack(spacing: 6) {
-                                CoinIcon(coin: h.coin, symbol: h.symbol, size: 52)
-                                Text(verbatim: h.symbol).font(.footnote.weight(.semibold))
-                                ChangeLabel(change: h.change, font: .footnote)
+                            HStack(spacing: Theme.Space.m) {
+                                CoinIcon(coin: h.coin, symbol: h.symbol, size: 32)
+                                Text(verbatim: h.name).font(.body).frame(maxWidth: .infinity, alignment: .leading)
+                                ChangeLabel(change: h.change)
                             }
-                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, Theme.Space.l)
+                            .padding(.vertical, Theme.Space.s)
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
+                            .accessibilityElement(children: .combine)
                         }
                     }
                 }
-                .padding(.vertical, 14)
+                .padding(.bottom, Theme.Space.s)
             }
         }
         .padding(.horizontal, Theme.Space.l)
@@ -309,51 +329,33 @@ struct CryptoPortfolioView: View {
         return CryptoCard {
             CryptoCardTitle(title: "crypto.market")
             ForEach(shown) { c in
-                HStack(spacing: 14) {
-                    CoinIcon(coin: c.id, symbol: c.symbol, size: 42)
-                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                        Text(verbatim: c.name).font(.body.weight(.medium)).lineLimit(1)
-                        Text(verbatim: c.symbol).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: Theme.Space.xxs) {
-                        Text(verbatim: CryptoFormat.money(c.price, currency: currency))
-                            .font(.body.weight(.medium))
-                            .monospacedDigit()
-                        ChangeLabel(change: c.change24h)
-                    }
+                CryptoAmountRow(coin: c.id, symbol: c.symbol, name: c.name) {
+                    Text(verbatim: CryptoFormat.money(c.price, currency: currency))
+                        .font(.body)
+                        .monospacedDigit()
+                    ChangeLabel(change: c.change24h)
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
-                .accessibilityElement(children: .combine)
             }
             if market.count > 5 {
-                Button(marketExpanded ? "crypto.market.less" : "crypto.market.all") {
-                    withAnimation(.snappy) { marketExpanded.toggle() }
+                Button {
+                    withAnimation(Motion.layout(reduceMotion: reduceMotion)) { marketExpanded.toggle() }
+                } label: {
+                    Text(marketExpanded ? "crypto.market.less" : "crypto.market.all")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.accentInk)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, Theme.Space.l)
+                        .contentShape(.rect)
                 }
-                .font(.body.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
+                .buttonStyle(.plain)
             }
             Text("crypto.market.note")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-                .padding(.horizontal, 18)
-                .padding(.bottom, 14)
+                .font(.footnote)
+                .foregroundStyle(.secondaryInk)
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.vertical, Theme.Space.m)
         }
         .padding(.horizontal, Theme.Space.l)
-    }
-
-    private var customizeButton: some View {
-        Button { showCustomize = true } label: {
-            Label("crypto.customize", systemImage: "plus")
-                .font(.body.weight(.semibold))
-                .padding(.horizontal, 10)
-                .frame(minHeight: 40)
-        }
-        .buttonStyle(.glass)
-        .padding(.top, 6)
-        .accessibilityIdentifier("crypto.customize")
     }
 
     private var footer: some View {
@@ -365,103 +367,37 @@ struct CryptoPortfolioView: View {
                     } icon: {
                         Image(systemName: "wifi.slash")
                     }
-                    .foregroundStyle(.orange)
-                } else if watch.phase == .refreshing {
-                    HStack(spacing: 6) {
-                        ProgressView().controlSize(.small)
-                        Text("crypto.refreshing")
-                    }
                 } else {
-                    Text("crypto.asOf \(snap.fetchedAt.formatted(date: .omitted, time: .shortened))")
+                    HStack(spacing: Theme.Space.s) {
+                        Text("crypto.asOf \(snap.fetchedAt.formatted(date: .omitted, time: .shortened))")
+                        if watch.phase == .refreshing {
+                            ProgressView().controlSize(.small).accessibilityLabel(Text("crypto.refreshing"))
+                        }
+                    }
                 }
                 if snap.wallets.contains(where: { !$0.failed.isEmpty }), watch.phase != .offline {
-                    Text("crypto.partial").foregroundStyle(.orange)
+                    Text("crypto.partial")
                 }
             }
             Text("crypto.privacy.notice")
-            Text("crypto.readOnly.notice")
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.secondaryInk)
         .multilineTextAlignment(.center)
-        .padding(.horizontal, 28)
+        .padding(.horizontal, Theme.Space.xl)
         .padding(.top, Theme.Space.xs)
     }
 }
 
-/// The indigo wash behind the header: deep in dark mode, pale in light mode, fading into the page.
+/// The neutral page under the Crypto screens.
 struct CryptoBackdrop: View {
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
-        let top = scheme == .dark ? Color(red: 0.20, green: 0.17, blue: 0.48) : Theme.accent.opacity(0.30)
-        let mid = scheme == .dark ? Color(red: 0.11, green: 0.09, blue: 0.24) : Theme.accent.opacity(0.10)
-        // The wash fades into the page color, which fills the whole screen below it.
-        ZStack(alignment: .top) {
-            PageBackground()
-            LinearGradient(stops: [
-                .init(color: top, location: 0),
-                .init(color: mid, location: 0.55),
-                .init(color: .clear, location: 1),
-            ], startPoint: .top, endPoint: .bottom)
-            .frame(height: 720)
-            .frame(maxWidth: .infinity)
-        }
-        .ignoresSafeArea()
-    }
-}
-
-/// The grouped page color under the wash.
-private struct PageBackground: View {
-    var body: some View {
-        #if os(macOS)
-        Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
-        #else
-        Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-        #endif
-    }
-}
-
-/// A round glass action with its label under it.
-struct CryptoActionButton: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            CryptoActionLabel(title: title, systemImage: systemImage)
-        }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
-    }
-}
-
-struct CryptoActionLabel: View {
-    @Environment(\.isEnabled) private var enabled
-    let title: LocalizedStringKey
-    let systemImage: String
-
-    var body: some View {
-        VStack(spacing: Theme.Space.s) {
-            Image(systemName: systemImage)
-                .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(.primary)
-                .frame(width: 56, height: 56)
-                .glassEffect(.regular.interactive(), in: .circle)
-            Text(title)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .opacity(enabled ? 1 : 0.5)
-        .contentShape(.rect)
+        Theme.RX.Palette.pageBackground.color.ignoresSafeArea()
     }
 }
 
 /// A coin's price tile: ticker, mark, price, change, sparkline over the period with a dotted line at
-/// the open and a soft fill.
+/// the open.
 struct PriceTile: View {
     @Environment(CryptoWatch.self) private var watch
     let coin: String
@@ -477,31 +413,29 @@ struct PriceTile: View {
         }()
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             HStack {
-                Text(verbatim: asset?.symbol ?? coin.uppercased())
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                Text(verbatim: asset?.symbol ?? coin)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryInk)
                 Spacer()
                 CoinIcon(coin: coin, symbol: asset?.symbol ?? "", size: 26)
             }
             if let price {
                 Text(verbatim: CryptoFormat.money(price.price, currency: currency))
-                    .font(.title3.weight(.bold))
+                    .font(.headline)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
             ChangeLabel(change: change, font: .footnote)
             if points.count > 1 {
-                CryptoLineChart(points: points, color: CryptoFormat.color(change), lineWidth: 1.6,
-                                baseline: true, fill: true)
+                CryptoLineChart(points: points, lineWidth: 1.6, baseline: true)
                     .frame(height: 70)
-                    .padding(.top, 6)
+                    .padding(.top, Theme.Space.s)
             }
         }
         .padding(Theme.Space.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: .rect(cornerRadius: 26, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.primary.opacity(0.06)) }
+        .background(Theme.RX.Palette.cardBackground.color, in: .rect(cornerRadius: Theme.RX.Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -511,21 +445,16 @@ struct CryptoOffCard: View {
     let turnOn: () -> Void
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "chart.line.uptrend.xyaxis")
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(Theme.readableAccent)
-                .frame(width: 72, height: 72)
-                .background(Theme.accent.opacity(0.14), in: .circle)
+        VStack(spacing: Theme.Space.m) {
             Text("crypto.off.title").font(.title2.weight(.bold)).multilineTextAlignment(.center)
             Text("crypto.off.body")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
                 .multilineTextAlignment(.center)
             Button(action: turnOn) {
-                Text("crypto.off.action").font(.headline).padding(.horizontal, 8).frame(minHeight: 34)
+                Text("crypto.off.action").font(.headline).padding(.horizontal, Theme.Space.s).frame(minHeight: 34)
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.glassProminent).tint(Theme.accent)
             .accessibilityIdentifier("crypto.turnOn")
         }
         .padding(.horizontal, Theme.Space.xxl)
@@ -534,23 +463,25 @@ struct CryptoOffCard: View {
 
 /// On, but no wallet has a public address or an xpub yet.
 struct CryptoEmptyCard: View {
+    #if os(macOS)
+    @Environment(AppModel.self) private var model
+    #endif
+
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "wallet.bifold")
-                .font(.system(size: 32, weight: .semibold))
-                .foregroundStyle(Theme.readableAccent)
-                .frame(width: 72, height: 72)
-                .background(Theme.accent.opacity(0.14), in: .circle)
+        VStack(spacing: Theme.Space.m) {
             Text("crypto.empty.title").font(.title2.weight(.bold)).multilineTextAlignment(.center)
             Text("crypto.empty.body")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
                 .multilineTextAlignment(.center)
             #if os(iOS)
             NavigationLink(value: PhoneRoute.list(.category(.cryptoWallet))) {
-                Text("crypto.empty.action").font(.headline).padding(.horizontal, 8).frame(minHeight: 34)
+                Text("crypto.empty.action").font(.headline).padding(.horizontal, Theme.Space.s).frame(minHeight: 34)
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.glassProminent).tint(Theme.accent)
+            #elseif os(macOS)
+            Button("crypto.empty.action") { model.showItems(.category(.cryptoWallet)) }
+                .buttonStyle(.glassProminent).controlSize(.large).tint(Theme.accent)
             #endif
         }
         .padding(.horizontal, Theme.Space.xxl)
@@ -571,12 +502,10 @@ struct CryptoCustomizeSheet: View {
                             get: { !watch.settings.hiddenSections.contains(s) },
                             set: { on in watch.update { if on { $0.hiddenSections.remove(s) } else { $0.hiddenSections.insert(s) } } }
                         )) {
-                            Label(Self.title(s), systemImage: Self.symbol(s))
+                            Text(Self.title(s))
                         }
                     }
                     .onMove { from, to in watch.update { $0.sections.move(fromOffsets: from, toOffset: to) } }
-                } footer: {
-                    Text("crypto.customize.footer")
                 }
             }
             #if os(iOS)
@@ -597,15 +526,6 @@ struct CryptoCustomizeSheet: View {
         case .tiles: "crypto.section.tiles"
         case .movers: "crypto.movers"
         case .market: "crypto.market"
-        }
-    }
-
-    static func symbol(_ s: CryptoSection) -> String {
-        switch s {
-        case .holdings: "wallet.bifold"
-        case .tiles: "square.grid.2x2"
-        case .movers: "arrow.up.arrow.down"
-        case .market: "chart.bar"
         }
     }
 }

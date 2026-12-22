@@ -9,6 +9,7 @@ mod zone;
 
 pub use memory::MemoryStore;
 pub use sqlite::SqliteStore;
+pub(crate) use sqlite::open_wal;
 pub use zone::Zone;
 
 use crate::chain::ChainState;
@@ -618,6 +619,24 @@ pub trait RecordStore {
     fn autofill_rows(&self, site_tag: Option<&[u8; 32]>) -> Result<Vec<AutofillRow>> {
         let _ = site_tag;
         Err(autofill_unsupported())
+    }
+
+    /// At most `limit` autofill history rows with a `seq` below `before`,
+    /// newest first: every site's, one page at a time.
+    fn autofill_rows_before(&self, before: i64, limit: usize) -> Result<Vec<AutofillRow>> {
+        let mut rows = self.autofill_rows(None)?;
+        rows.retain(|(seq, _, _)| *seq < before);
+        rows.reverse();
+        rows.truncate(limit);
+        Ok(rows)
+    }
+
+    /// The highest `seq` and the number of autofill history rows. A `seq`
+    /// is never given twice, so any write, by this process or another,
+    /// changes one of the two.
+    fn autofill_mark(&self) -> Result<(i64, usize)> {
+        let rows = self.autofill_rows(None)?;
+        Ok((rows.last().map_or(0, |(seq, _, _)| *seq), rows.len()))
     }
 
     /// Remove the autofill history rows of these `seq`s.

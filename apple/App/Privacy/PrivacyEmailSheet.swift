@@ -20,14 +20,14 @@ struct PrivacyEmailSheet: View {
             Form {
                 Section {
                     Text(verbatim: email).font(.headline)
-                    Text("privacy.verify.explain").font(.footnote).foregroundStyle(.secondary)
+                    Text("privacy.verify.explain")
                 }
                 switch step {
                 case .start:
                     Section {
-                        Button("privacy.verify.alreadyVerified") { run { try await privacy.check(email) } }
                         Button("privacy.verify.sendCode") { run(next: .code) { try await privacy.sendCode(email) } }
                             .accessibilityIdentifier("privacy.verify.sendCode")
+                        Button("privacy.verify.alreadyVerified") { run { try await privacy.check(email) } }
                     }
                 case .code:
                     Section {
@@ -46,7 +46,10 @@ struct PrivacyEmailSheet: View {
                     }
                 case .done:
                     if let result = privacy.results[email] {
-                        Section { PrivacyBreachSummary(result: result) }
+                        Section {
+                            PrivacyBreachSummary(result: result)
+                            Link(destination: PrivacyPage.hibpURL) { Text("privacy.breach.attribution") }
+                        }
                     }
                     Section {
                         Button("privacy.verify.forget", role: .destructive) {
@@ -60,12 +63,7 @@ struct PrivacyEmailSheet: View {
                     }
                 }
                 if busy { ProgressView() }
-                if let message {
-                    Text(message).font(.footnote).foregroundStyle(.orange)
-                }
-                Section {
-                    Link(destination: PrivacyPage.hibpURL) { Text("privacy.breach.attribution") }
-                }
+                if let message { StateNote(Text(message)) }
             }
             .formStyle(.grouped)
             .navigationTitle(Text("privacy.verify.title"))

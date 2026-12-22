@@ -81,12 +81,9 @@ struct RXSnapshotTests {
         snapshotMatrix(of: { variant in
             page {
                 HStack(alignment: .top, spacing: RX.Space.m) {
-                    RXStatTile(value: 3, label: Text(verbatim: variant.locale.text("Weak")),
-                               systemImage: "lock.fill", color: RX.Hue.orange)
-                    RXStatTile(value: 12, label: Text(verbatim: variant.locale.text("Reused")),
-                               systemImage: "square.on.square.fill", color: RX.Hue.violet)
-                    RXStatTile(value: 1, label: Text(verbatim: variant.locale.text("Two-factor")),
-                               systemImage: "checkmark.shield.fill", color: RX.Hue.teal)
+                    RXStatTile(value: 3, label: Text(verbatim: variant.locale.text("Weak")))
+                    RXStatTile(value: 12, label: Text(verbatim: variant.locale.text("Reused")))
+                    RXStatTile(value: 1, label: Text(verbatim: variant.locale.text("Two-factor")))
                 }
             }
         }, name: "statTiles", matrix: .smoke)
@@ -138,11 +135,7 @@ struct RXSnapshotTests {
     @Test func planCardReduceTransparency() {
         snapshotMatrix(of: { variant in
             page {
-                PlanCard(
-                    title: Text(verbatim: "Plus"),
-                    subtitle: Text(verbatim: variant.locale.text("No subscription. View the benefits")),
-                    art: Self.photo,
-                    perks: ["key.fill", "person.3.fill", "airplane", "chevron.right"])
+                PlanCard(title: Text(verbatim: "Plus"))
             }
             .environment(\._accessibilityReduceTransparency, true)
         }, name: "planCard-reduceTransparency", matrix: Self.narrow)

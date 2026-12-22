@@ -6,7 +6,9 @@ use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 use onepass_bridge::origin::parse_parts;
 use onepass_core::Id;
-use onepass_core::autofill_history::{AutofillAction, AutofillEvent, ClientContext, EventSource};
+use onepass_core::autofill_history::{
+    AutofillAction, AutofillEvent, ClientContext, EventSource, is_app_site,
+};
 use onepass_core::fill_plan::intent::Intent;
 use onepass_core::fill_plan::origin::{self as rules, UrlMatch, UrlParts};
 use onepass_core::fill_plan::score::{
@@ -512,6 +514,7 @@ pub(crate) fn to_candidate(item: &Item, q: PlanQuality) -> Candidate {
         usage: None,
         has_totp: filled(item, "totp"),
         affinity: 0,
+        hint: 0,
         // The plan says when it knows the vault (`autofill_service_plan`).
         private_vault: false,
     }
@@ -974,15 +977,19 @@ impl Session {
         self.with(|repo| Ok(u32::try_from(repo.clear_autofill_history()?).unwrap_or(u32::MAX)))
     }
 
-    /// The sites the items of the vaults not excluded remember (registrable
-    /// domains, sorted), for "forget the choices for a site".
+    /// The sites the items of the vaults not excluded remember, or that this
+    /// device's history has a choice of theirs for (registrable domains, and
+    /// `macapp://` keys for the Mac apps), sorted, for "forget the choices
+    /// for a site".
     pub fn known_usage_sites(
         &self,
         excluded_vault_ids: Vec<String>,
     ) -> Result<Vec<String>, OnePassError> {
         let excluded = parse_ids(&excluded_vault_ids)?;
         self.with(|repo| {
-            let sites: BTreeSet<String> = visible_items(repo, &excluded)?
+            let items = visible_items(repo, &excluded)?;
+            let ids: HashSet<Id> = items.iter().map(|i| i.id).collect();
+            let mut sites: BTreeSet<String> = items
                 .into_iter()
                 .flat_map(|i| i.usage.into_iter().map(|u| u.site))
                 // A pick through an associated domain belongs to its site's
@@ -990,12 +997,13 @@ impl Session {
                 // uses inside the app are no site.
                 .filter(|s| associated_pick_host(s).is_none() && s != APP_USE_KEY)
                 .collect();
+            sites.extend(repo.autofill_history_sites(|id| ids.contains(&id))?);
             Ok(sites.into_iter().collect())
         })
     }
 
-    /// Forget `site` (a domain or a URL, reduced to its registrable domain)
-    /// in every item of the vaults not excluded, as the bridge's
+    /// Forget `site` (a domain or a URL, reduced to its registrable domain,
+    /// or the `macapp://` key of an app) in every item of the vaults not excluded, as the bridge's
     /// `forget_site` does (`Repository::forget_site_usage_in`, best effort).
     /// Returns how many items were rewritten; an error when any vault could
     /// not be read or written (the others were still rewritten).
@@ -1005,9 +1013,13 @@ impl Session {
         excluded_vault_ids: Vec<String>,
     ) -> Result<u32, OnePassError> {
         let excluded = parse_ids(&excluded_vault_ids)?;
-        let key = self::site(&site)
-            .map(|s| usage_site(&s))
-            .ok_or_else(|| invalid("site"))?;
+        let key = if is_app_site(&site) {
+            site
+        } else {
+            self::site(&site)
+                .map(|s| usage_site(&s))
+                .ok_or_else(|| invalid("site"))?
+        };
         self.with(|repo| {
             let n = repo.forget_site_usage_in(&key, |v| !excluded.contains(&v.id))?;
             Ok(u32::try_from(n).unwrap_or(u32::MAX))

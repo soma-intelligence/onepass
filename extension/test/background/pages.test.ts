@@ -578,7 +578,8 @@ describe("overlay", () => {
     const token = await bg.overlays.open(top);
     const ui = uiSender(`overlay.html#${token}`, 7);
     const init = (await ext.send({ type: "overlay_init", token }, ui)) as { ok: Record<string, unknown> };
-    expect(client.requests).toEqual([
+    // Its first account is asked of the page's plan, with the session's salt.
+    expect(client.requests.filter((r) => r.op !== "fill_salt")).toEqual([
       { op: "list_for_origin", ctx: "overlay", origin: SITE },
       { op: "provider_accounts", ctx: "overlay", provider: "google", origin: SITE },
     ]);
@@ -886,7 +887,7 @@ describe("overlay", () => {
     });
   });
 
-  it("the card's first account is the one the page's plan would sign in with (used last on this site)", async () => {
+  it("the card's first account is the one the page's plan puts first, as in the menu", async () => {
     const { ext, bg, top } = await setup();
     planFor = { intent: "login", action: "open_chain", confidence: "high", alternatives: ["it_01"], reasons: ["last_on_site"], groups: [{ form_ref: "f1", kind: "login", item_id: "it_03", fields: [{ field_ref: "f1e0", role: "username" }, { field_ref: "f1e1", role: "current_password" }] }] };
     ext.tabReply = (_tab, m) =>
@@ -896,11 +897,17 @@ describe("overlay", () => {
     const token = await bg.overlays.open(top);
     const init = (await ext.send({ type: "overlay_init", token }, uiSender(`overlay.html#${token}`, 7))) as { ok: { accounts: { itemId: string }[] } };
     expect(init.ok.accounts.map((a) => a.itemId)).toEqual(["it_03", "it_01", "it_02"]);
-    // A plan that cannot choose (the menu), or none: the order of the list as it is.
-    planFor = { ...planFor, action: "show_menu", confidence: "low", reasons: ["tie"] };
-    const again = await bg.overlays.open(top);
-    const init2 = (await ext.send({ type: "overlay_init", token: again }, uiSender(`overlay.html#${again}`, 7))) as { ok: { accounts: { itemId: string }[] } };
-    expect(init2.ok.accounts.map((a) => a.itemId)).toEqual(["it_01", "it_02", "it_03"]);
+    const listed = async () => {
+      const again = await bg.overlays.open(top);
+      const r = (await ext.send({ type: "overlay_init", token: again }, uiSender(`overlay.html#${again}`, 7))) as { ok: { accounts: { itemId: string }[] } };
+      return r.ok.accounts.map((a) => a.itemId);
+    };
+    // A plan that cannot choose opens the menu with its best guess on top: the card shows the same one.
+    planFor = { ...planFor, action: "show_menu", confidence: "low", alternatives: ["it_03", "it_01"], reasons: ["tie"], groups: [] };
+    expect(await listed()).toEqual(["it_03", "it_01", "it_02"]);
+    // Its page does not answer: no plan, the order of the list as it is.
+    ext.tabReply = () => undefined;
+    expect(await listed()).toEqual(["it_01", "it_02", "it_03"]);
   });
 
   it("contract with the Mac app: a card's cold launch sends `unlock` once when the app answers, even already unlocked", async () => {
@@ -946,6 +953,17 @@ describe("overlay", () => {
     chain.view = { itemId: "it_01", status: "running", steps: [] };
     expect(await open()).toEqual({ err: "not_allowed" });
     expect(await bg.overlays.tokens.hasTab(7)).toBe(true);
+  });
+
+  it("the menu a click asked for never waits behind the tab's own work", async () => {
+    const { ext, bg, top, chain } = await setup();
+    await bg.overlays.open(top);
+    // The tab's queue is held (a page being read, a form being filled).
+    chain.state = () => new Promise(() => {});
+    Object.assign(chain, { closed: () => new Promise<void>(() => {}), holdsPage: async () => false });
+    const r = await ext.send({ type: "open_menu", fieldRef: "e1", formRef: "f1", formKind: "login" }, csSender(`${SITE}/login`, 7, 0, { documentId: "doc-1" }));
+    expect(r).toEqual({ ok: { url: expect.stringContaining("menu.html#") } });
+    expect(await bg.overlays.tokens.hasTab(7)).toBe(false);
   });
 
   it("a click into an empty field opens the menu only when it has something to offer", async () => {
@@ -1099,7 +1117,7 @@ describe("save prompt", () => {
     expect(client.requests.at(-1)).toMatchObject({ op: "save_login", password: "Gen-Pass-123" });
   });
 
-  it("tags only Cleon sets are dropped from the prompt's edits", async () => {
+  it("tags only Cléon sets are dropped from the prompt's edits", async () => {
     const { ext, bg, client } = await setup();
     const token = await bg.saves.open(pending);
     const ui = uiSender(`save.html#${token}`, 7);
@@ -1465,7 +1483,7 @@ describe("save prompt", () => {
     expect(held).not.toContain("alex");
   });
 
-  it("IOSSAF-10: a login saved meanwhile (iOS's own sheet through Cleon) is not saved twice", async () => {
+  it("IOSSAF-10: a login saved meanwhile (iOS's own sheet through Cléon) is not saved twice", async () => {
     const { ext, bg, client } = await setup();
     const token = await bg.saves.open(pending);
     checkAnswer = { status: "same", item_id: "it_01" };
@@ -1544,7 +1562,7 @@ describe("save prompt", () => {
       expect(client.requests.at(-1)).toEqual({ op: "save_identity", ctx: "save_prompt", origin: SITE, vault_id: "v2", title: "", ...identity });
     });
 
-    it("a card Cleon already holds but did not fill here: shown, Save writes nothing and says so", async () => {
+    it("a card Cléon already holds but did not fill here: shown, Save writes nothing and says so", async () => {
       const { ext, bg, client } = await setup();
       const token = await bg.saves.open({ ...cardPending, known: true });
       const n = client.requests.length;

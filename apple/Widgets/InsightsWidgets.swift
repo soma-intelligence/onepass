@@ -2,9 +2,8 @@ import GlanceKit
 import SwiftUI
 import WidgetKit
 
-/// The square "Score" and "Ton plan" widgets (mockup motion-onboarding/cleon, Widget A and C).
-/// They read `insights.json`, which the app rewrites after a Watchtower run or a plan step, then
-/// reloads these kinds so the change animates.
+/// The square "Score" and "Étapes" widgets. They read `insights.json`, which the app rewrites
+/// after a Watchtower run or a plan step, then reloads these kinds.
 
 struct InsightsEntry: TimelineEntry {
     let date: Date
@@ -48,32 +47,6 @@ extension GlancePlan {
         done: 0)
 }
 
-/// Numbers roll between entries, glyphs swap; nothing moves with Reduce Motion or in Always-On.
-private struct WidgetMotion: ViewModifier {
-    let value: Double
-    @Environment(\.isLuminanceReduced) private var luminanceReduced
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        if luminanceReduced || reduceMotion {
-            content.contentTransition(.identity)
-        } else {
-            content
-                .contentTransition(.numericText(value: value))
-                .animation(.spring(duration: 0.45, bounce: 0.3), value: value)
-        }
-    }
-}
-
-extension View {
-    func widgetNumber(_ value: Double) -> some View { modifier(WidgetMotion(value: value)) }
-
-    /// A fade only under Reduce Motion, a blur swap otherwise (well under 2 s).
-    func widgetSwap(reduceMotion: Bool) -> some View {
-        transition(reduceMotion ? AnyTransition.opacity : AnyTransition(.blurReplace))
-    }
-}
-
 // MARK: - Score
 
 struct ScoreWidget: Widget {
@@ -90,22 +63,8 @@ struct ScoreWidget: Widget {
     }
 }
 
-/// Colours of Watchtower's gauge (`ScoreGauge.color`): red, orange, yellow, green.
-enum ScoreColor {
-    static func of(_ score: Int) -> Color {
-        switch score {
-        case ..<40: Color(red: 1, green: 0x3B / 255, blue: 0x30 / 255)
-        case ..<60: Color(red: 1, green: 0x95 / 255, blue: 0)
-        case ..<80: Color(red: 1, green: 0xCC / 255, blue: 0)
-        default: Color(red: 0x34 / 255, green: 0xC7 / 255, blue: 0x59 / 255)
-        }
-    }
-}
-
 struct ScoreWidgetView: View {
     let score: Int?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.isLuminanceReduced) private var luminanceReduced
 
     var body: some View {
         if let score {
@@ -116,54 +75,30 @@ struct ScoreWidgetView: View {
     }
 
     private func content(_ score: Int) -> some View {
-        let tint = ScoreColor.of(score)
-        let headline = GlanceInsights.Headline(score: score)
-        return VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Image(systemName: "checkmark.shield.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .accessibilityHidden(true)
-                Text("scoreWidget.name")
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer(minLength: 0)
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            Text("scoreWidget.name")
+                .font(.subheadline)
             Spacer(minLength: 0)
-            ZStack {
-                Circle().stroke(.primary.opacity(0.07), lineWidth: 8)
-                Circle()
-                    .trim(from: 0, to: Double(score) / 100)
-                    .stroke(tint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(luminanceReduced || reduceMotion ? nil : .smooth(duration: 1.2), value: score)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(verbatim: "\(score)")
-                    .font(.system(size: 28, weight: .bold))
-                    .tracking(-0.8)
-                    .monospacedDigit()
-                    .widgetNumber(Double(score))
+                    .font(.largeTitle.monospacedDigit().weight(.semibold))
+                Text(verbatim: "/100")
+                    .font(.footnote)
+                    .foregroundStyle(.glanceSecondary)
             }
-            .frame(width: 76, height: 76)
-            Spacer(minLength: 0)
-            Text(headline.text)
-                .font(.system(size: 15, weight: .bold))
-                .tracking(-0.2)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .id(headline)
-                .widgetSwap(reduceMotion: reduceMotion)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("scoreWidget.value.a11y \(score)"))
+            if GlanceInsights.Headline(score: score) == .attention {
+                Text("scoreWidget.attention")
+                    .font(.footnote)
+                    .lineLimit(1)
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .invalidatableContent()
         .accessibilityElement(children: .combine)
-    }
-}
-
-extension GlanceInsights.Headline {
-    var text: LocalizedStringKey {
-        switch self {
-        case .attention: "scoreWidget.attention"
-        case .almost: "scoreWidget.almost"
-        case .good: "scoreWidget.good"
-        }
     }
 }
 
@@ -185,11 +120,6 @@ struct PlanWidget: Widget {
 
 struct PlanWidgetView: View {
     let plan: GlancePlan?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.isLuminanceReduced) private var luminanceReduced
-
-    /// `--pos` of the mockup.
-    private static let done = Color(red: 0x11 / 255, green: 0xA8 / 255, blue: 0x66 / 255)
 
     var body: some View {
         if let plan, !plan.steps.isEmpty {
@@ -201,66 +131,30 @@ struct PlanWidgetView: View {
 
     private func content(_ plan: GlancePlan) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 Text("planWidget.name")
-                Spacer(minLength: 4)
-                Text(verbatim: "\(plan.done)/\(plan.steps.count)")
-                    .monospacedDigit()
-                    .widgetNumber(Double(plan.done))
-            }
-            .font(.system(size: 13, weight: .semibold))
-            HStack(spacing: 3) {
-                ForEach(Array(plan.steps.enumerated()), id: \.element.id) { index, _ in
-                    Capsule()
-                        .fill(.primary.opacity(0.08))
-                        .overlay(alignment: .leading) {
-                            Capsule()
-                                .fill(Self.done)
-                                .scaleEffect(x: index < plan.done ? 1 : 0, anchor: .leading)
-                        }
-                        .frame(height: 6)
-                        .animation(motion(index), value: plan.done)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if plan.next != nil {
+                    Text(verbatim: "\(plan.done)/\(plan.steps.count)")
+                        .monospacedDigit()
                 }
             }
-            .padding(.top, 10)
-            Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: 8) {
-                tile(plan)
-                    .id(plan.done)
-                    .widgetSwap(reduceMotion: reduceMotion)
-                Group {
-                    if let next = plan.next {
-                        Text(verbatim: next.title)
-                    } else {
-                        Text("planWidget.done")
-                    }
+            .font(.subheadline)
+            Spacer(minLength: 8)
+            Group {
+                if let next = plan.next {
+                    Text(verbatim: next.title)
+                } else {
+                    Text("planWidget.done")
                 }
-                .font(.system(size: 15, weight: .semibold))
-                .tracking(-0.2)
-                .lineLimit(3)
-                .frame(height: 54, alignment: .topLeading)
-                .id(plan.done)
-                .widgetSwap(reduceMotion: reduceMotion)
             }
+            .font(.headline)
+            .lineLimit(3)
+            .minimumScaleFactor(0.8)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .invalidatableContent()
-    }
-
-    /// The segments fill one after the other, all within 2 s.
-    private func motion(_ index: Int) -> Animation? {
-        guard !reduceMotion, !luminanceReduced else { return nil }
-        return .spring(duration: 0.5, bounce: 0.3).delay(Double(index) * 0.055)
-    }
-
-    @ViewBuilder private func tile(_ plan: GlancePlan) -> some View {
-        let symbol = plan.next?.symbol ?? "checkmark"
-        let color = plan.next?.tint.color ?? Self.done
-        Image(systemName: symbol)
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: 30, height: 30)
-            .background(color.gradient, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .accessibilityHidden(true)
     }
 }
 
@@ -275,7 +169,7 @@ struct PlanWidgetView: View {
     InsightsEntry(date: .now, insights: GlanceInsights(score: 94, updatedAt: .now))
 }
 
-#Preview("Ton plan", as: .systemSmall) {
+#Preview("Étapes", as: .systemSmall) {
     PlanWidget()
 } timeline: {
     InsightsEntry(date: .now, insights: GlanceInsights(plan: GlancePlan(steps: GlancePlan.preview.steps, done: 0), updatedAt: .now))

@@ -16,17 +16,17 @@ struct SafeExitActions: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text("root.toGetOutOf")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             Button {
                 sheet = .export
             } label: {
                 Label("root.exportEncryptedBackup", systemImage: "square.and.arrow.down.on.square")
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.glassProminent).tint(Theme.accent)
             .controlSize(.large)
             .accessibilityIdentifier("safeExit.export")
             Button {
@@ -34,7 +34,7 @@ struct SafeExitActions: View {
             } label: {
                 Label("Garder la version de cet appareil", systemImage: "checkmark.shield")
             }
-            .buttonStyle(.glass)
+            .neutralGlass()
             .controlSize(.large)
             .accessibilityIdentifier("safeExit.keep")
             Button(role: .destructive) {
@@ -42,8 +42,7 @@ struct SafeExitActions: View {
             } label: {
                 Label("Prendre la version d'iCloud", systemImage: "icloud.and.arrow.down")
             }
-            .buttonStyle(.glass)
-            .tint(.red)
+            .neutralGlass(Theme.RX.Palette.negative.color)
             .controlSize(.large)
             .accessibilityIdentifier("safeExit.take")
         }
@@ -66,11 +65,11 @@ struct SafeExitChooserSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: Theme.Space.l) {
                     IntegrityBanner(kind: kind)
                     SafeExitActions()
                 }
-                .padding(24)
+                .padding(Theme.Space.xl)
             }
             .navigationTitle("Données refusées")
             #if os(iOS) || os(visionOS)
@@ -137,7 +136,7 @@ struct SafeExitConfirmSheet: View {
                     }
                     if let errorMessage {
                         Section {
-                            Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                            Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.RX.Palette.negative.color)
                         }
                     }
                 }
@@ -185,7 +184,7 @@ struct SafeExitConfirmSheet: View {
     private var lossSection: some View {
         Section {
             Label("root.changesMadeOnDevice", systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.RX.Palette.warning.color)
             Button("root.exportFirst", action: exportFirst)
                 .accessibilityIdentifier("safeExit.exportFirst")
             Toggle("root.iUnderstandChangesNot", isOn: $lossAccepted)
@@ -198,17 +197,17 @@ struct SafeExitConfirmSheet: View {
         Section {
             if model.safeExitSettled {
                 Label("root.fixedIcloudServesSame", systemImage: "checkmark.icloud")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Theme.RX.Palette.positive.color)
                     .accessibilityIdentifier("safeExit.settled")
             } else {
-                HStack(spacing: 10) {
+                HStack(spacing: Theme.Space.s) {
                     ProgressView().controlSize(.small)
                     Text("root.waitingForIcloud")
                 }
                 .accessibilityIdentifier("safeExit.waiting")
                 Text("root.syncContinuesInBackground")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryInk)
             }
         }
     }
@@ -273,7 +272,7 @@ struct ExportBackupSheet: View {
                 }
                 if let errorMessage {
                     Section {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.RX.Palette.negative.color)
                     }
                 }
             }
@@ -343,7 +342,7 @@ struct ExportBackupSheet: View {
                 .accessibilityIdentifier("safeExit.export.confirmation")
         } footer: {
             if !confirmation.isEmpty, passphrase != confirmation {
-                Text("root.twoPassphrasesDontMatch").foregroundStyle(.red)
+                Text("root.twoPassphrasesDontMatch").foregroundStyle(Theme.RX.Palette.negative.color)
             } else {
                 Text("root.chooseLongPassphraseDont")
             }
@@ -353,10 +352,10 @@ struct ExportBackupSheet: View {
     @ViewBuilder private var ready: some View {
         Section {
             Label(saved ? LocalizedStringKey("root.backupSaved") : "Sauvegarde prête.", systemImage: "checkmark.seal")
-                .foregroundStyle(.green)
+                .foregroundStyle(Theme.RX.Palette.positive.color)
             Text(verbatim: fileName)
-                .font(.footnote.monospaced())
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(.secondaryInk)
         }
         Section {
             Button("app.saveFile") { saveWarning = true }

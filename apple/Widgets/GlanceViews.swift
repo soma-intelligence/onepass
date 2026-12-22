@@ -2,55 +2,36 @@ import GlanceKit
 import SwiftUI
 import WidgetKit
 
-extension GlanceTint {
-    var color: Color { Color(red: red, green: green, blue: blue) }
+extension ShapeStyle where Self == Color {
+    /// The second line of a widget. The system's `.secondary` stays under 4.5:1 on a light widget.
+    static var glanceSecondary: Color { .primary.opacity(0.65) }
+
+    /// `Theme.accent`: DesignKit is not linked in this extension.
+    static var glanceAccent: Color { Color(red: 0x58 / 255, green: 0x56 / 255, blue: 0xD6 / 255) }
 }
 
 /// A neutral state: no title, no code (locked device, stale or empty snapshot).
 struct GlanceMessage: View {
-    let symbol: String
     let text: LocalizedStringKey
     @Environment(\.widgetFamily) private var family
 
+    init(_ text: LocalizedStringKey) { self.text = text }
+
     var body: some View {
         if family == .accessoryRectangular {
-            HStack(spacing: 6) {
-                Image(systemName: symbol).accessibilityHidden(true)
-                Text(text).font(.caption).lineLimit(2)
-                Spacer(minLength: 0)
-            }
+            Text(text)
+                .font(.caption)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            VStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                Text(text)
-                    .font(.footnote.weight(.medium))
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Text(text)
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
-    static let locked = GlanceMessage(symbol: "lock.fill", text: "glanceViews.unlockIphone")
-    static let stale = GlanceMessage(symbol: "arrow.clockwise", text: "widgets.openOnepassToRefresh")
-}
-
-/// The category tile of an item (symbol on its category color).
-struct GlanceTile: View {
-    let item: GlanceItem
-    var size: CGFloat = 22
-
-    var body: some View {
-        Image(systemName: item.symbol)
-            .font(.system(size: size * 0.5, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(item.tint.color.gradient, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
-            .accessibilityHidden(true)
-    }
+    static let locked = GlanceMessage("glanceViews.unlockIphone")
+    static let stale = GlanceMessage("widgets.openOnepassToRefresh")
 }
 
 enum CodeFormat {
@@ -67,51 +48,65 @@ enum CodeFormat {
 struct CodeRow: View {
     let codes: GlanceCodes
     let date: Date
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 10) {
-            GlanceTile(item: codes.item)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(codes.item.title)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .privacySensitive()
-                if let code = codes.code(at: date) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            Text(codes.item.title)
+                .font(.subheadline)
+                .lineLimit(1)
+                .privacySensitive()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let code = codes.code(at: date) {
+                HStack(spacing: 8) {
                     Text(CodeFormat.grouped(code.code))
                         .font(.title3.monospacedDigit().weight(.semibold))
+                        .lineLimit(1)
                         .privacySensitive()
-                } else {
-                    Text("widgets.openOnepassToRefresh")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    Text(timerInterval: date...code.end, countsDown: true)
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(.glanceSecondary)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 40, alignment: .trailing)
                 }
-            }
-            Spacer(minLength: 4)
-            if let code = codes.code(at: date) {
-                Text(timerInterval: date...code.end, countsDown: true)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 40, alignment: .trailing)
+            } else {
+                Text("widgets.openOnepassToRefresh")
+                    .font(.footnote)
+                    .foregroundStyle(.glanceSecondary)
             }
         }
+        .contentShape(Rectangle())
     }
 }
 
-/// One favorite: tile and title.
+/// One favorite: its category and title.
 struct FavoriteRow: View {
     let item: GlanceItem
 
     var body: some View {
         HStack(spacing: 8) {
-            GlanceTile(item: item)
+            GlanceSymbol(item: item)
+                .font(.subheadline)
+                .frame(width: 24)
             Text(item.title)
-                .font(.subheadline.weight(.medium))
+                .font(.subheadline)
                 .lineLimit(1)
                 .privacySensitive()
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// The category of an item.
+struct GlanceSymbol: View {
+    let item: GlanceItem
+
+    var body: some View {
+        Image(systemName: item.symbol)
+            .foregroundStyle(.glanceSecondary)
+            .accessibilityHidden(true)
     }
 }

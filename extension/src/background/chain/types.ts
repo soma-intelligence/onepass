@@ -35,6 +35,11 @@ export interface ChainDriver {
    * live overlay already showed there is not shown again on another document.
    */
   state(tabId: number, opening?: boolean, documentId?: string): Promise<ChainView | null>;
+  /**
+   * A chain shows its progress in this tab right now. Answered at once, never behind the work the
+   * tab has queued: a surface that opens on a click asks this. Absent: read from `state`.
+   */
+  holdsPage?(tabId: number): Promise<boolean>;
   /** The user closed the overlay of this top document: not offered again there. */
   closed?(tabId: number, origin: string, documentId?: string): Promise<void>;
   /**

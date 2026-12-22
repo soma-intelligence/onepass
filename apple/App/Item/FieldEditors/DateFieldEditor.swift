@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -77,20 +78,18 @@ struct DateFieldEditor: View {
                     .environment(\.locale, FieldDates.french)
                     .environment(\.calendar, FieldDates.calendar)
                     .environment(\.timeZone, FieldDates.calendar.timeZone)
+                    .editorFieldName(field.displayLabel)
                     .accessibilityIdentifier("editor.field.\(field.id)")
                 Spacer()
                 Button("app.erase", systemImage: "xmark.circle.fill") { value = .empty }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
             }
         } else {
-            Button {
-                value = .date(value: FieldDates.ffiDate(Date()))
-            } label: {
-                Label("item.addDate", systemImage: "calendar.badge.plus")
-            }
-            .buttonStyle(.borderless)
+            Button("item.addDate") { value = .date(value: FieldDates.ffiDate(Date())) }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Theme.RX.Palette.textPrimary.color)
             .accessibilityIdentifier("editor.field.\(field.id)")
         }
     }
@@ -122,6 +121,7 @@ struct MonthYearEditor: View {
                     }
                 }
                 .labelsHidden()
+                .accessibilityLabel(Text("item.month"))
                 .accessibilityIdentifier("editor.field.\(field.id)")
                 Picker("item.year", selection: Binding(
                     get: { current.year },
@@ -132,17 +132,20 @@ struct MonthYearEditor: View {
                     }
                 }
                 .labelsHidden()
+                .accessibilityLabel(Text("item.year"))
                 Spacer()
                 Button("app.erase", systemImage: "xmark.circle.fill") { value = .empty }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
             }
         } else {
             Button("item.chooseMonthAndYear") {
                 let c = FieldDates.calendar.dateComponents([.year, .month], from: Date())
                 value = .monthYear(year: UInt16(c.year ?? 2026), month: UInt8(c.month ?? 1))
             }
+            .buttonStyle(.borderless)
+            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
             .accessibilityIdentifier("editor.field.\(field.id)")
         }
     }

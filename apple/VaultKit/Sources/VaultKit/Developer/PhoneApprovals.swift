@@ -125,12 +125,14 @@ public final class PhoneApprovals {
     /// no phone listed it still runs, so the panel says "iPhone indisponible : approuve ici" (spec
     /// 5.3). The Mac's approval keys join the signed list once a phone exists to trust them.
     private func wire() async {
-        guard let coordinator, approveOnPhone, vault.state == .unlocked else {
+        guard let coordinator, approveOnPhone, vault.state == .unlocked, !hosts.suspended else {
             hosts.useRemoteApprover(nil)
             return
         }
         do {
-            hosts.useRemoteApprover(try await coordinator.makeApprover(register: !phones.isEmpty))
+            let approver = try await coordinator.makeApprover(register: !phones.isEmpty)
+            // The vault or the screen locked meanwhile: no request leaves this Mac.
+            hosts.useRemoteApprover(vault.state == .unlocked && !hosts.suspended ? approver : nil)
         } catch {
             hosts.useRemoteApprover(nil)
             Self.log.error("iPhone approver not set")

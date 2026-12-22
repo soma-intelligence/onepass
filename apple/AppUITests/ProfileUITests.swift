@@ -62,7 +62,6 @@ final class ProfileUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: Self.uiTimeout), "account panel without its account row")
         row.tap()
         XCTAssertTrue(element("profile.account").waitForExistence(timeout: Self.uiTimeout), "Profil not opened")
-        XCTAssertTrue(element("profile.deviceBadge").exists)
         XCTAssertTrue(element("profile.account.sync").exists)
         XCTAssertTrue(reveal("profile.security.watchtower").exists)
         XCTAssertTrue(reveal("profile.security.passkeys").exists)
@@ -73,7 +72,7 @@ final class ProfileUITests: XCTestCase {
         element("account.current").tap()
         XCTAssertTrue(element("profile.account").waitForExistence(timeout: Self.uiTimeout))
 
-        // Mot de passe principal: the change sheet.
+        // Mot de passe maître: the change sheet.
         reveal("profile.security.password").tap()
         let current = element("settings.changePassword.current")
         XCTAssertTrue(current.waitForExistence(timeout: Self.uiTimeout), "change password sheet not shown")

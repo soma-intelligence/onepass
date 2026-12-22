@@ -21,6 +21,9 @@ import os
 /// each added account the user made available in browsers, with its session while it is unlocked
 /// and none while it is locked. The lock state the browsers see is the primary account's; a locked
 /// added account gives nothing and asks nothing.
+///
+/// While the Mac's screen is locked (`screenLocked`) every client hears "locked" for every account,
+/// even one that stays open behind it for a few minutes.
 @MainActor
 @Observable
 public final class BrowserBridge {
@@ -77,6 +80,11 @@ public final class BrowserBridge {
     /// Set by the app around the lock screen's biometric check of the primary account: an unlock of
     /// it that lands meanwhile is the biometric one (`BridgeUnlockCredit`), any other is not.
     @ObservationIgnored public var biometricUnlockRunning = false
+
+    /// Set by the app while the Mac's screen is locked: no account is served.
+    public var screenLocked = false {
+        didSet { if screenLocked != oldValue { publish() } }
+    }
 
     /// One account as last told to the bridge (no session, no key: tests and diagnosis).
     struct Published: Equatable, Sendable {
@@ -203,7 +211,7 @@ public final class BrowserBridge {
     /// False when "Approuver" would be refused: the vault is locked, or this Mac has Touch ID and it
     /// is off in Cleon. The pairing sheet says so before the user tries.
     public var canApprove: Bool {
-        session.state == .unlocked && (session.canUseBiometrics || session.ownerCheckWithoutBiometry)
+        session.state == .unlocked && !screenLocked && (session.canUseBiometrics || session.ownerCheckWithoutBiometry)
     }
 
     /// A Mac with no Touch ID (nor Watch): "Approuver" asks the Mac password instead.
@@ -221,7 +229,7 @@ public final class BrowserBridge {
         let prompt = String(
             localized: "bridge.pairWithOnepass \(request.browser)", bundle: VaultKitStrings.bundle)
         let ok = await session.confirmOwnerPresence(prompt: prompt)
-        if !ok, session.state != .unlocked {
+        if screenLocked || (!ok && session.state != .unlocked) {
             // A lock during the check (sleep, the idle delay) is not the user's refusal.
             BridgeLog.note("pairing approval interrupted by a lock")
             return
@@ -322,7 +330,7 @@ public final class BrowserBridge {
         var told: [Published] = []
         for account in roster {
             if let vault = account.vault { follow(vault, slot: account.slot) }
-            let core = account.vault?.coreSession
+            let core = screenLocked ? nil : account.vault?.coreSession
             // First seen unlocked (it was before the bridge started): its window starts here.
             if core != nil, present[account.slot] == nil, let vault = account.vault {
                 present[account.slot] = vault.environment.clock.now
@@ -385,7 +393,7 @@ public final class BrowserBridge {
     /// requests, agent fills), or a page could hold a vault open. And only for `fillWindow` after the
     /// account was unlocked or the user was last in the app: past that, the delay runs out.
     func fillServed(account slot: String = AccountDirectoryStore.primarySlot) {
-        guard let vault = vault(slot), vault.state == .unlocked, let since = present[slot] else { return }
+        guard !screenLocked, let vault = vault(slot), vault.state == .unlocked, let since = present[slot] else { return }
         guard vault.environment.clock.now.timeIntervalSince(since) <= Self.fillWindow else { return }
         vault.noteBrowserFill()
     }
@@ -446,7 +454,7 @@ public final class BrowserBridge {
     /// session, for the paired client `pairing` and the page on `host` (nil: the extension's own
     /// window). An account that is locked, or unknown here, refuses.
     func confirmReprompt(slot: String, pairing: String, host: String?) async -> Bool {
-        guard let vault = vault(slot) else { return false }
+        guard !screenLocked, let vault = vault(slot) else { return false }
         // The Touch ID that just unlocked the primary vault for this browser and this site answers
         // once, for an item of that account only.
         if slot == Self.primarySlot, vault.state == .unlocked,
@@ -457,7 +465,8 @@ public final class BrowserBridge {
             return true
         }
         let prompt = String(localized: "bridge.fillProtectedItem", bundle: VaultKitStrings.bundle)
-        return await vault.confirmUserPresence(prompt: prompt)
+        // The screen may lock under the prompt.
+        return await vault.confirmUserPresence(prompt: prompt) && !screenLocked
     }
 
     /// Called on Rust bridge threads; every UI step hops to the main actor.

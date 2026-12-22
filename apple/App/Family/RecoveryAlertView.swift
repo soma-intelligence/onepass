@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -10,16 +11,17 @@ struct RecoveryAlertBanner: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
             Label {
                 Text(VaultSession.recoveryAlertMessage(alert))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("recovery.alert.message")
             } icon: {
-                Image(systemName: "exclamationmark.shield.fill").foregroundStyle(.orange)
+                Image(systemName: "exclamationmark.shield.fill").foregroundStyle(StateNote.Tone.warning.color)
             }
             if let keys = model.deviceKeys {
-                Button("recovery.alert.cancel", role: .destructive) {
+                // Not destructive: it stops someone else, and nothing in the account is lost.
+                Button {
                     Task {
                         do {
                             try await model.session.cancelRecovery(alert.enrollmentId, keys: keys)
@@ -27,14 +29,22 @@ struct RecoveryAlertBanner: View {
                             errorMessage = VaultError(error).localizedMessage
                         }
                     }
+                } label: {
+                    Text("recovery.alert.cancel")
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity, minHeight: Platform.isMac ? 20 : 30)
                 }
+                .buttonStyle(.bordered)
+                .tint(.primary)
                 .accessibilityIdentifier("recovery.alert.cancel")
             }
-            if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(.red) }
+            if let errorMessage { StateNote(Text(errorMessage)) }
         }
-        .padding(14)
+        .padding(Theme.Space.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(
+            Theme.RX.Palette.warning.color.opacity(0.12),
+            in: RoundedRectangle(cornerRadius: Theme.RX.Radius.card, style: .continuous))
         // A container: the identifier must not replace the message's and the button's own.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("recovery.alert")

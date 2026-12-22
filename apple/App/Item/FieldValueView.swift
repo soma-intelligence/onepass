@@ -58,14 +58,11 @@ struct FieldValueView: View {
                 .privacySensitive()
         case .password(let value):
             row(value, secret: true, monospaced: true) {
-                StrengthBadge(bits: PasswordStrength.estimatedBits(value))
+                WeakPasswordNote(bits: PasswordStrength.estimatedBits(value))
             }
         case .concealed(let value) where itemType == .creditCard && field.id == "number":
-            // The network is read from the number's prefix; the badge itself shows no digit.
-            row(value, secret: true, monospaced: true, hiddenText: CardMask.text(forNumber: value)) {
-                CardNetworkBadge(network: .detect(number: value))
-                    .accessibilityLabel(Text(CardNetworkBadge.CardNetwork.detect(number: value).name))
-            }
+            // The card's face in the header already shows the network.
+            row(value, secret: true, monospaced: true, hiddenText: CardMask.text(forNumber: value)) { EmptyView() }
         case .concealed(let value), .mnemonic(let value):
             row(value, secret: true, monospaced: true)
         case .url(let value):
@@ -78,9 +75,9 @@ struct FieldValueView: View {
         case .date(let d):
             row(FieldDates.long(d), secret: false, monospaced: false)
         case .monthYear(let year, let month):
-            row(FieldDates.monthYear(year: year, month: month), secret: false, monospaced: true)
+            row(FieldDates.monthYear(year: year, month: month), secret: false, monospaced: false)
         case .number(let n):
-            row(String(n), secret: false, monospaced: true)
+            row(String(n), secret: false, monospaced: false)
         case .money(let minor, let currency):
             row(Money.formatted(minorUnits: minor, currency: currency), secret: false, monospaced: false)
         case .address(let a):
@@ -140,6 +137,7 @@ struct FieldValueView: View {
             },
             onReveal: onReveal,
             accessory: accessory)
+            .copyShortcut(field.kind == .password && field.id == "password" ? "⌘C" : nil)
             .privacySensitive(secret)
     }
 
@@ -184,7 +182,7 @@ struct FieldValueView: View {
             label: label, copyIdentifier: "field.copy.\(field.id)", onCopy: { copy(url, concealed: false) },
             showsMenu: target != nil
         ) {
-            Text(url).lineLimit(1).truncationMode(.middle).foregroundStyle(Theme.readableAccent)
+            Text(url).lineLimit(1).truncationMode(.middle)
         } accessory: {
             EmptyView()
         } menu: {
@@ -217,12 +215,12 @@ struct FieldValueView: View {
                     model.editing = false
                     model.selectedItem = ItemRef(vaultID: linked.vaultId, itemID: linked.id)
                 } label: {
-                    Label(linked.title, systemImage: "link").foregroundStyle(Theme.readableAccent)
+                    Label(linked.title, systemImage: "link").foregroundStyle(Theme.RX.Palette.textPrimary.color)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("field.link.\(field.id)")
             } else {
-                Text("Élément introuvable").foregroundStyle(.secondary)
+                Text("Élément introuvable").foregroundStyle(Theme.RX.Palette.textSecondary.color)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -232,7 +230,38 @@ struct FieldValueView: View {
 
 // MARK: - Rows
 
+/// Says that a password is weak, in one word. A good password says nothing.
+struct WeakPasswordNote: View {
+    let bits: Double
+
+    static func isWeak(_ bits: Double) -> Bool { StrengthMeter.level(forBits: bits) < 2 }
+
+    /// The core's word, alone on its line: a capital first.
+    static func word(_ bits: Double) -> String {
+        let word = StrengthMeter.label(forBits: bits)
+        return word.prefix(1).uppercased() + word.dropFirst()
+    }
+
+    var body: some View {
+        if Self.isWeak(bits) {
+            let word = Self.word(bits)
+            Text(verbatim: word)
+                .font(.callout)
+                .foregroundStyle(Theme.RX.Palette.warning.color)
+                .accessibilityLabel(Text("onboarding.passwordStrength"))
+                .accessibilityValue(Text(verbatim: word))
+        }
+    }
+}
+
 extension DetailRow {
+    /// See `valueNamesItself`.
+    func namingValue(_ on: Bool = true) -> DetailRow {
+        var row = self
+        row.valueNamesItself = on
+        return row
+    }
+
     /// See `centersOnValue`.
     func centeredOnValue(_ on: Bool = true) -> DetailRow {
         var row = self
@@ -250,16 +279,26 @@ extension VerticalAlignment {
     static let detailValue = VerticalAlignment(DetailValue.self)
 }
 
-/// A read-only row of a detail card: small accent label above the value, an optional accessory on the
-/// right (strength, countdown). Clicking the row copies. On the Mac a hover highlights the row and
-/// shows "Copier" and the menu of the other actions; elsewhere the menu (with Copier) stays visible.
-/// Mac keyboard and VoiceOver: Tab reaches the same two controls (shown while one has the focus),
-/// and the row carries Copier and the menu's actions (Révéler, Afficher en grand) as named actions.
+/// The eye of a secret row: shows or masks its value.
+struct RowReveal {
+    let shown: Bool
+    var identifier: String?
+    let toggle: () -> Void
+}
+
+/// A read-only row of a detail card: small quiet label above the value, an optional accessory on the
+/// right (strength, countdown), then its controls: the eye of a secret, a menu when there is more to
+/// do, and Copier, always in the trailing column. Clicking the row copies.
+/// Every control is a button named after its field ("Copy password"), reachable with Tab and
+/// VoiceOver; on the Mac the row also carries them as named actions.
 struct DetailRow<Value: View, Accessory: View, MenuItems: View>: View {
     let label: String
     let copyIdentifier: String?
     let copyLabel: Text
+    /// The menu bar command that does the same ("⌘C"), told by the Mac tooltip.
+    let copyShortcut: String?
     let onCopy: (() -> Void)?
+    let reveal: RowReveal?
     let showsMenu: Bool
     let value: Value
     let accessory: Accessory
@@ -267,13 +306,16 @@ struct DetailRow<Value: View, Accessory: View, MenuItems: View>: View {
     /// The accessory and the actions centred on the value line instead of the whole row (the RX
     /// verification code: the menu sits on the digits' row, not between label and code).
     var centersOnValue = false
+    /// The value carries the field's name for VoiceOver: the label above it is not read twice.
+    var valueNamesItself = false
     @State private var hovered = false
     #if os(macOS)
+    @Environment(\.rxCards) private var rxCards
     /// The control of the actions that has the keyboard focus (full keyboard access).
     @FocusState private var focusedAction: ActionFocus?
 
     private enum ActionFocus: Hashable {
-        case copy, menu
+        case reveal, menu, copy
     }
 
     /// Copier and the menu show under the pointer or while one of them has the keyboard focus;
@@ -285,100 +327,163 @@ struct DetailRow<Value: View, Accessory: View, MenuItems: View>: View {
     #endif
     #if os(iOS)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Copies made from this row; each one plays the haptic and restarts the "copied" hold.
     @State private var copies = 0
-    /// The row shows it was copied: accent tint and a check where the actions glyph sits.
+    /// The row shows it was copied: "Copié" by its label and a check in place of the copy glyph.
     @State private var showsCopied = false
     #endif
 
     init(
-        label: String, copyIdentifier: String? = nil, copyLabel: Text = Text("Copier"),
-        onCopy: (() -> Void)?, showsMenu: Bool,
+        label: String, copyIdentifier: String? = nil, copyLabel: Text? = nil, copyShortcut: String? = nil,
+        onCopy: (() -> Void)?, reveal: RowReveal? = nil, showsMenu: Bool,
         @ViewBuilder value: () -> Value, @ViewBuilder accessory: () -> Accessory,
         @ViewBuilder menu: () -> MenuItems
     ) {
         self.label = label
         self.copyIdentifier = copyIdentifier
-        self.copyLabel = copyLabel
+        self.copyLabel = copyLabel ?? Text("field.action.copy \(label)")
+        self.copyShortcut = copyShortcut
         self.onCopy = onCopy
+        self.reveal = reveal
         self.showsMenu = showsMenu
         self.value = value()
         self.accessory = accessory()
         self.menu = menu()
     }
 
-    var body: some View {
-        HStack(alignment: centersOnValue ? .detailValue : .center, spacing: Theme.Space.m) {
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                EditorLabel(label)
-                value.frame(maxWidth: .infinity, alignment: .leading)
-                    .alignmentGuide(.detailValue) { $0[VerticalAlignment.center] }
+    /// The label over the value, and on iPhone "Copié" beside it for a moment.
+    private var labelledValue: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            #if os(iOS)
+            HStack(spacing: Theme.Space.s) {
+                EditorLabel(label).accessibilityHidden(valueNamesItself)
+                if showsCopied {
+                    Text("common.copied")
+                        .font(.footnote.bold())
+                        .foregroundStyle(Theme.RX.Palette.positive.color)
+                        .accessibilityIdentifier("field.copied")
+                }
             }
-            #if os(macOS)
-            // Same slot at the trailing edge: the accessory gives way to Copier and the menu on hover,
-            // so nothing reflows and the accessory sits flush right.
+            #else
+            EditorLabel(label).accessibilityHidden(valueNamesItself)
+            #endif
+            value.frame(maxWidth: .infinity, alignment: .leading)
+                .alignmentGuide(.detailValue) { $0[VerticalAlignment.center] }
+        }
+        #if os(iOS)
+        .contentShape(.rect)
+        .onTapGesture { copy() }
+        #endif
+    }
+
+    /// Accessibility text sizes: the accessory and the controls under the value, which keeps the
+    /// full width (beside it, "Excellent" and two buttons left the password three dots).
+    private var stacked: Bool {
+        #if os(iOS)
+        dynamicTypeSize.isAccessibilitySize
+        #else
+        false
+        #endif
+    }
+
+    @ViewBuilder private var trailing: some View {
+        #if os(macOS)
+        if rxCards {
+            // Keep the countdown and the weak password note visible when copying.
+            accessory
+            actions
+        } else {
             ZStack(alignment: .trailing) {
                 accessory.opacity(actionsShown ? 0 : 1)
                 actions
             }
-            #else
-            accessory
-            actions
-            #endif
+        }
+        #else
+        accessory
+        if stacked { Spacer(minLength: 0) }
+        actions
+        #endif
+    }
+
+    var body: some View {
+        Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    labelledValue
+                    HStack(spacing: Theme.Space.m) { trailing }
+                }
+            } else {
+                HStack(alignment: centersOnValue ? .detailValue : .center, spacing: Theme.Space.m) {
+                    labelledValue
+                    trailing
+                }
+            }
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.vertical, Theme.Space.s)
         .frame(minHeight: 56)
+        #if !os(iOS)
         .background {
-            #if os(iOS)
-            RoundedRectangle(cornerRadius: Theme.Radius.control)
-                .fill(Theme.accent.opacity(showsCopied ? 0.12 : 0))
+            RoundedRectangle(
+                cornerRadius: Theme.Radius.nested(outer: Theme.Radius.card, padding: Theme.Space.xs), style: .continuous)
+                .fill(actionsShown ? AnyShapeStyle(.fill.quaternary) : AnyShapeStyle(.clear))
                 .padding(Theme.Space.xs)
-            #else
-            RoundedRectangle(cornerRadius: 10)
-                .fill(Theme.accent.opacity(actionsShown ? 0.18 : 0))
-                .padding(4)
-            #endif
         }
+        #endif
         .contentShape(.rect)
         #if os(iOS)
-        .onTapGesture { copy() }
         .dbHaptic(.success, trigger: copies)
         .task(id: copies) {
             guard copies > 0 else { return }
             try? await Task.sleep(for: Motion.copiedHold)
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.3)) { showsCopied = false }
+            withAnimation(Motion.fade) { showsCopied = false }
         }
         #else
         .onTapGesture { onCopy?() }
         #endif
         #if os(macOS)
-        .onHover { inside in
-            withAnimation(.easeOut(duration: 0.12)) { hovered = inside }
-        }
+        .onHover { hovered = $0 }
         #endif
         .accessibilityElement(children: .contain)
         #if os(macOS)
         .modifier(CopyAccessibilityAction(onCopy: onCopy, label: copyLabel))
-        // The menu's actions (Révéler / Masquer, Afficher en grand) without the hover.
+        // The eye and the menu's actions (Afficher en grand) on the row itself.
         .accessibilityActions {
+            if let reveal { Button(action: reveal.toggle) { revealLabel(reveal) } }
             if showsMenu { menu }
         }
         #endif
     }
 
+    private func revealLabel(_ reveal: RowReveal) -> Text {
+        reveal.shown ? Text("field.action.hide \(label)") : Text("field.action.reveal \(label)")
+    }
+
+    #if os(macOS)
+    /// "Copy password (⌘C)".
+    private var copyHelp: Text {
+        guard let copyShortcut else { return copyLabel }
+        return Text("\(copyLabel) (\(Text(verbatim: copyShortcut)))")
+    }
+    #endif
+
     @ViewBuilder private var actions: some View {
         #if os(macOS)
-        HStack(spacing: 4) {
-            if let onCopy {
-                Button(action: onCopy) {
-                    Text("Copier").font(.callout.weight(.medium)).foregroundStyle(Theme.readableAccent)
+        HStack(spacing: Theme.Space.xs) {
+            if let reveal {
+                Button(action: reveal.toggle) {
+                    Image(systemName: reveal.shown ? "eye.slash" : "eye")
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                        .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)
-                .focused($focusedAction, equals: .copy)
-                .accessibilityLabel(copyLabel)
-                .accessibilityIdentifier(copyIdentifier ?? "")
+                .focused($focusedAction, equals: .reveal)
+                .help(revealLabel(reveal))
+                .accessibilityLabel(revealLabel(reveal))
+                .accessibilityIdentifier(reveal.identifier ?? "")
             }
             if showsMenu {
                 Menu {
@@ -386,58 +491,99 @@ struct DetailRow<Value: View, Accessory: View, MenuItems: View>: View {
                 } label: {
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 22, height: 22)
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                        .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
                         .contentShape(.rect)
                 }
                 .menuStyle(.button)
                 .buttonStyle(.borderless)
                 .menuIndicator(.hidden)
+                // The Mac draws a menu's label with the tint, not its own style.
+                .tint(Theme.RX.Palette.textSecondary.color)
                 .fixedSize()
                 .focused($focusedAction, equals: .menu)
                 .accessibilityLabel(Text("app.actionsFor \(label)"))
             }
+            if let onCopy {
+                Button(action: onCopy) {
+                    if rxCards {
+                        Image(systemName: "doc.on.doc")
+                            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                            .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
+                            .contentShape(.rect)
+                    } else {
+                        Text("Copier").font(.callout.weight(.medium)).foregroundStyle(Theme.RX.Palette.textPrimary.color)
+                    }
+                }
+                .buttonStyle(.borderless)
+                .focused($focusedAction, equals: .copy)
+                .help(copyHelp)
+                .accessibilityLabel(copyLabel)
+                .accessibilityIdentifier(copyIdentifier ?? "")
+            }
         }
         // Hidden at rest but still in the keyboard loop: focusing a control shows both. VoiceOver
         // reads the row's named actions instead (`CopyAccessibilityAction`, `accessibilityActions`).
-        .opacity(actionsShown ? 1 : 0)
-        .allowsHitTesting(actionsShown)
-        .accessibilityHidden(!actionsShown)
+        .opacity(rxCards || actionsShown ? 1 : 0)
+        .allowsHitTesting(rxCards || actionsShown)
+        .accessibilityHidden(!rxCards && !actionsShown)
         #elseif os(iOS)
-        if onCopy != nil || showsMenu {
-            Menu {
-                if onCopy != nil {
-                    Button(action: copy) { Label { copyLabel } icon: { Image(systemName: "doc.on.doc") } }
-                        .accessibilityIdentifier(copyIdentifier ?? "")
+        if onCopy != nil || showsMenu || reveal != nil {
+            // At the accessibility sizes the glyphs fill their 44 pt: they need a gap, and the
+            // card's own margin.
+            HStack(spacing: stacked ? Theme.Space.m : 0) {
+                if let reveal {
+                    Button(action: reveal.toggle) {
+                        Image(systemName: reveal.shown ? "eye.slash" : "eye")
+                            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                            .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .accessibilityLabel(revealLabel(reveal))
+                    .accessibilityIdentifier(reveal.identifier ?? "")
                 }
-                if showsMenu { menu }
-            } label: {
-                // Right after a copy the glyph turns into a check for a moment, then back.
-                // A quiet glyph, not an accent ring on every row; the check after a copy keeps the accent.
-                Image(systemName: showsCopied ? "checkmark.circle.fill" : "ellipsis")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(showsCopied ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.tertiary))
-                    .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
-                    .frame(width: 44, height: 44)
-                    .contentShape(.rect)
-                    .accessibilityLabel(Text("app.actionsFor \(label)"))
+                if showsMenu {
+                    Menu { menu } label: {
+                        Image(systemName: "ellipsis")
+                            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(.rect)
+                            .accessibilityLabel(Text("app.actionsFor \(label)"))
+                    }
+                    .menuStyle(.button)
+                }
+                if onCopy != nil {
+                    Button(action: copy) {
+                        Image(systemName: showsCopied ? "checkmark" : "doc.on.doc")
+                            .foregroundStyle(showsCopied ? Theme.RX.Palette.positive.color : Theme.RX.Palette.textSecondary.color)
+                            .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .accessibilityLabel(copyLabel)
+                    .accessibilityIdentifier(copyIdentifier ?? "")
+                }
             }
-            .menuStyle(.button)
             .buttonStyle(.borderless)
             .fixedSize()
-            .padding(.vertical, -10)
-            .padding(.trailing, -10)
+            .padding(.trailing, stacked ? 0 : -10)
         }
         #else
-        if onCopy != nil || showsMenu {
+        if onCopy != nil || showsMenu || reveal != nil {
             Menu {
+                if let reveal {
+                    Button(action: reveal.toggle) {
+                        Label { revealLabel(reveal) } icon: { Image(systemName: reveal.shown ? "eye.slash" : "eye") }
+                    }
+                }
                 if let onCopy {
                     Button(action: onCopy) { Label { copyLabel } icon: { Image(systemName: "doc.on.doc") } }
                         .accessibilityIdentifier(copyIdentifier ?? "")
                 }
                 if showsMenu { menu }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(systemName: "ellipsis")
                     .accessibilityLabel(Text("app.actionsFor \(label)"))
             }
             .menuStyle(.button)
@@ -448,13 +594,13 @@ struct DetailRow<Value: View, Accessory: View, MenuItems: View>: View {
     }
 
     #if os(iOS)
-    /// Copies, then says so where the finger is: a success haptic, the row tinted and its glyph
-    /// turned into a check for a moment (the toast at the bottom carries the text).
+    /// Copies, then says so where the finger is: a success haptic and the glyph turned into a check
+    /// for a moment (the toast at the bottom says when the clipboard is cleared).
     private func copy() {
         guard let onCopy else { return }
         onCopy()
         copies += 1
-        withAnimation(.easeOut(duration: 0.12)) { showsCopied = true }
+        withAnimation(Motion.fade) { showsCopied = true }
     }
     #endif
 }
@@ -473,7 +619,7 @@ private struct CopyAccessibilityAction: ViewModifier {
     }
 }
 
-/// A text value in a detail card, masked when secret. Menu: Révéler / Masquer, Afficher en grand.
+/// A text value in a detail card, masked when secret: the eye shows it, the menu shows it large.
 /// A revealed secret is masked again after 30 s, when the row goes away, and whenever `concealToken`
 /// changes (the session bumps it on lock and when the scene leaves the foreground). While `captured`
 /// (screen recording, mirroring, AirPlay) a secret is drawn as bullets, and a revealed one is masked again.
@@ -491,11 +637,14 @@ struct ValueRow<Accessory: View>: View {
     let accessory: Accessory
     /// Drawn instead of the bullets while hidden (a card number shows "•••• 4242").
     let hiddenText: String?
+    /// See `DetailRow.copyShortcut`.
+    var copyShortcut: String?
 
     private let autoHideAfter: TimeInterval = 30
     @State private var revealed = false
     @State private var revealedAt: Date?
     @State private var large = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS)
     /// Shown while a finger holds the value (released: masked again at once).
     @State private var held = false
@@ -541,6 +690,23 @@ struct ValueRow<Accessory: View>: View {
     }
     #endif
 
+    private var reveal: RowReveal? {
+        guard isSecret else { return nil }
+        // Beside its copy button's own identifier: "field.reveal.password".
+        let id = copyIdentifier.map { $0.replacingOccurrences(of: ".copy.", with: ".reveal.") }
+        return RowReveal(shown: revealed, identifier: id) { setRevealed(!revealed) }
+    }
+
+    /// "Afficher en grand". On iPhone it joins the row once the secret shows: three buttons beside
+    /// a masked password left it no width.
+    private var showsMenu: Bool {
+        #if os(iOS)
+        allowsLarge && (revealed || !isSecret)
+        #else
+        allowsLarge
+        #endif
+    }
+
     private var hidden: Bool {
         #if os(iOS)
         isSecret && ((!revealed && !held) || captured)
@@ -560,12 +726,13 @@ struct ValueRow<Accessory: View>: View {
 
     var body: some View {
         DetailRow(
-            label: label, copyIdentifier: copyIdentifier, onCopy: onCopy, showsMenu: isSecret || allowsLarge
+            label: label, copyIdentifier: copyIdentifier, copyShortcut: copyShortcut, onCopy: onCopy,
+            reveal: reveal, showsMenu: showsMenu
         ) {
             Text(hidden ? (hiddenText ?? FieldRow.mask) : value)
                 .font(enlarged ? .system(.title, design: .monospaced).weight(.semibold)
                     : monospaced ? .body.monospaced() : .body)
-                .animation(.spring(duration: 0.3, bounce: 0.2), value: enlarged)
+                .animation(Motion.control(reduceMotion: reduceMotion), value: enlarged)
                 // The mask stays on one line in a narrow column (the unfolded iPhone's detail
                 // half): its bullets shrink a little instead of wrapping.
                 .lineLimit(hidden ? 1 : nil)
@@ -581,17 +748,18 @@ struct ValueRow<Accessory: View>: View {
                 .accessibilityLabel(Text(label))
                 .accessibilityValue(hidden ? Text("item.hidden2") : Text(verbatim: value))
         } accessory: {
+            #if os(iOS)
+            // A shown password needs the width more than its rating.
+            if !revealed { accessory }
+            #else
             accessory
+            #endif
         } menu: {
-            if isSecret {
-                Button(revealed ? "Masquer" : "Révéler", systemImage: revealed ? "eye.slash" : "eye") {
-                    setRevealed(!revealed)
-                }
-            }
             if allowsLarge {
                 Button("item.showLarge", systemImage: "arrow.up.left.and.arrow.down.right") { showLarge() }
             }
         }
+        .namingValue()
         .task(id: revealedAt) {
             guard let at = revealedAt else { return }
             try? await Task.sleep(for: .seconds(autoHideAfter))
@@ -629,6 +797,12 @@ struct ValueRow<Accessory: View>: View {
         }
     }
 
+    func copyShortcut(_ keys: String?) -> ValueRow {
+        var row = self
+        row.copyShortcut = keys
+        return row
+    }
+
     private func setRevealed(_ on: Bool) {
         guard isSecret else { return }
         revealed = on
@@ -644,36 +818,27 @@ struct ValueRow<Accessory: View>: View {
     }
 }
 
-/// A passkey of a Login (spec 6): the site it signs in to, the account name and the creation date.
-/// Nothing secret: the private key never leaves the core.
+/// A passkey of a Login (spec 6): the site it signs in to and the account name. Its date is in the
+/// item's history. Nothing secret: the private key never leaves the core.
 private struct PasskeyRow: View {
     let field: FfiField
     let passkey: FfiPasskey
 
     var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                EditorLabel(field.displayLabel.detailLabelCase)
-                Text(passkey.rpId.isEmpty ? String(localized: "item.unknownWebsite") : passkey.rpId)
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            EditorLabel(field.displayLabel.detailLabelCase)
+            Text(passkey.rpId.isEmpty ? String(localized: "item.unknownWebsite") : passkey.rpId)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            if !passkey.userName.isEmpty {
+                Text(passkey.userName)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                if !passkey.userName.isEmpty {
-                    Text(passkey.userName)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-                Text("item.created \(FieldDates.day(passkey.createdAt))")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
             }
-            Spacer(minLength: 0)
-            Image(systemName: "person.badge.key.fill")
-                .font(.title3)
-                .foregroundStyle(Theme.readableAccent)
-                .accessibilityHidden(true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .editorRowPadding()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("field.passkey.\(field.id)")
@@ -693,49 +858,59 @@ private struct LocationRow: View {
         VStack(alignment: .leading, spacing: 0) {
             DetailRow(
                 label: field.displayLabel.detailLabelCase, copyIdentifier: "field.copy.\(field.id)", onCopy: onCopy,
-                showsMenu: point.isPlaced
+                showsMenu: false
             ) {
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     if !location.label.isEmpty { Text(location.label) }
                     if let address = location.address, !address.isEmpty {
                         Text(address)
-                            .foregroundStyle(location.label.isEmpty ? .primary : .secondary)
+                            .foregroundStyle(location.label.isEmpty
+                                ? Theme.RX.Palette.textPrimary.color : Theme.RX.Palette.textSecondary.color)
                             .font(location.label.isEmpty ? .body : .callout)
                     }
                     // A placed location shows its map below, never raw coordinates.
                     if location.label.isEmpty, location.address?.isEmpty ?? true {
                         Text(point.isPlaced ? String(localized: "item.placeOnMap") : LocationEditor.coordinates(location))
-                            .foregroundStyle(point.isPlaced ? .secondary : .primary)
+                            .foregroundStyle(point.isPlaced
+                                ? Theme.RX.Palette.textSecondary.color : Theme.RX.Palette.textPrimary.color)
                     }
                 }
             } accessory: {
                 EmptyView()
             } menu: {
-                Button("item.openInMaps", systemImage: "map") { location.openInMaps() }
+                EmptyView()
             }
             if point.isPlaced {
                 LocationMap(point: point, title: location.label)
                     .frame(height: 140)
                     .padding(.horizontal, Theme.Space.l)
                     .accessibilityIdentifier("field.location.map.\(field.id)")
-                Button {
-                    location.openInMaps()
-                } label: {
-                    Label("item.openInMaps", systemImage: "map")
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(Theme.readableAccent)
-                }
-                .buttonStyle(.borderless)
-                .padding(.horizontal, Theme.Space.l)
-                .padding(.top, Theme.Space.s)
-                .padding(.bottom, Theme.Space.m)
-                .accessibilityIdentifier("field.location.open.\(field.id)")
+                OpenInMapsButton(location: location)
+                    .accessibilityIdentifier("field.location.open.\(field.id)")
             }
         }
     }
 }
 
-/// Barcode: value as text, format, "Afficher en grand" with the generated image.
+/// "Ouvrir dans Plans" under a map.
+struct OpenInMapsButton: View {
+    let location: FfiLocation
+
+    var body: some View {
+        Button { location.openInMaps() } label: {
+            Text("item.openInMaps")
+                .font(.callout.weight(.medium))
+                .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+                .frame(minHeight: Theme.RX.Metrics.minTapTarget)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.vertical, Theme.Space.xs)
+    }
+}
+
+/// Barcode: value as text, "Afficher en grand" with the generated image and its format.
 private struct BarcodeRow: View {
     let field: FfiField
     let value: String
@@ -748,10 +923,7 @@ private struct BarcodeRow: View {
             label: field.displayLabel.detailLabelCase, copyIdentifier: "field.copy.\(field.id)", onCopy: onCopy,
             showsMenu: true
         ) {
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(value).font(.body.monospaced())
-                Text(BarcodeRenderer.name(format)).font(.caption).foregroundStyle(.secondary)
-            }
+            Text(value).font(.body.monospaced())
         } accessory: {
             EmptyView()
         } menu: {
@@ -768,6 +940,7 @@ private struct BarcodeRow: View {
 /// (`signInItemID`), a tap opens the site and signs in (`OpenAndSignIn`, "Ouvrir et se
 /// connecter"); the row's menu also has a plain "Ouvrir" and "Copier".
 struct WebsiteRow: View {
+    @Environment(\.rxCards) private var rxCards
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @Environment(\.itemUseRef) private var itemUseRef
@@ -778,16 +951,22 @@ struct WebsiteRow: View {
     /// Shows a toast (copied, or the iPhone hint about the Safari extension).
     let onCopied: (String) -> Void
     @State private var hovered = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #if os(iOS)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copies = 0
     @State private var showsCopied = false
     #endif
 
+    private var label: String {
+        url.label.isEmpty ? String(localized: "app.website").detailLabelCase : url.label.detailLabelCase
+    }
+    private var copyLabel: Text { Text("field.action.copy \(label)") }
+
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                EditorLabel(url.label.isEmpty ? String(localized: "app.website") : url.label.detailLabelCase)
+                EditorLabel(label)
                 if let target = FieldValueView.openable(url.url) {
                     Button {
                         if let signInItemID {
@@ -798,11 +977,19 @@ struct WebsiteRow: View {
                         }
                         if let itemUseRef { model.noteItemUse(itemUseRef, action: nil, field: "") }
                     } label: {
-                        Text(url.url)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .foregroundStyle(Theme.readableAccent)
-                            .underline(hovered)
+                        HStack(spacing: Theme.Space.xs) {
+                            Text(url.url)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+                                .truncationMode(.middle)
+                                .underline(hovered)
+                            // Says it opens, without the accent.
+                            Image(systemName: "arrow.up.right")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                                .accessibilityHidden(true)
+                        }
+                        .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+                        .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     #if os(macOS)
@@ -817,9 +1004,17 @@ struct WebsiteRow: View {
             Spacer(minLength: 0)
             Button(action: copy) {
                 #if os(macOS)
-                Text("Copier").font(.callout.weight(.medium)).foregroundStyle(Theme.readableAccent)
+                if rxCards {
+                    Image(systemName: "doc.on.doc")
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                        .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
+                        .contentShape(.rect)
+                } else {
+                    Text("Copier").font(.callout.weight(.medium)).foregroundStyle(Theme.RX.Palette.textPrimary.color)
+                }
                 #elseif os(iOS)
                 Image(systemName: showsCopied ? "checkmark" : "doc.on.doc")
+                    .foregroundStyle(showsCopied ? Theme.RX.Palette.positive.color : Theme.RX.Palette.textSecondary.color)
                     .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
@@ -829,7 +1024,8 @@ struct WebsiteRow: View {
             }
             .buttonStyle(.borderless)
             #if os(macOS)
-            .opacity(hovered ? 1 : 0)
+            .opacity(rxCards || hovered ? 1 : 0)
+            .help(copyLabel)
             #elseif os(iOS)
             .padding(.vertical, -10)
             .padding(.trailing, -10)
@@ -841,7 +1037,7 @@ struct WebsiteRow: View {
                 showsCopied = false
             }
             #endif
-            .accessibilityLabel(Text("Copier"))
+            .accessibilityLabel(copyLabel)
             .accessibilityIdentifier("item.url.copy.\(index)")
         }
         .padding(.horizontal, Theme.Space.l)
@@ -865,9 +1061,7 @@ struct WebsiteRow: View {
             Button("Copier", systemImage: "doc.on.doc", action: copy)
         }
         #if os(macOS)
-        .onHover { inside in
-            withAnimation(.easeOut(duration: 0.12)) { hovered = inside }
-        }
+        .onHover { hovered = $0 }
         #endif
     }
 
@@ -923,9 +1117,9 @@ private struct FieldDragOut: ViewModifier {
                 provider.suggestedName = label
                 return provider
             } preview: {
-                Label(label, systemImage: "text.alignleft")
+                Text(label)
                     .padding(Theme.Space.m)
-                    .background(.regularMaterial, in: Capsule())
+                    .background(Theme.RX.Palette.raisedBackground.color, in: Capsule())
             }
         } else {
             content

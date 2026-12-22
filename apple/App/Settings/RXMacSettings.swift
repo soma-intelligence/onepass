@@ -36,7 +36,8 @@ struct RXMacSettingsDepth {
 
 /// Hosts Réglages of the RX look on the Mac as a popup inside the main window: while
 /// `AppModel.showSettings` is on, the window dims (no blur) under a centred panel. The window's
-/// toolbar hides meanwhile, so nothing stays bright above the dimmed backdrop.
+/// toolbar hides meanwhile, so nothing stays bright above the dimmed backdrop, and the page behind
+/// is inert: neither the pointer nor VoiceOver reaches it.
 struct RXMacSettingsPopupHost: ViewModifier {
     @Environment(AppModel.self) private var model
     @AppStorage(RXDesign.storageKey, store: AppModel.browseDefaults) private var rxDesign = RXDesign.launchDefault
@@ -46,13 +47,29 @@ struct RXMacSettingsPopupHost: ViewModifier {
         let shown = rxDesign && model.showSettings && model.session.state == .unlocked
         content
             .toolbar(shown ? .hidden : .automatic, for: .windowToolbar)
+            .allowsHitTesting(!shown)
+            .accessibilityHidden(shown)
             .overlay {
                 if shown {
+                    // A fade alone: a scale leaves the scroll views inside a few points down, with
+                    // the first row cut.
                     RXMacSettingsPopup { model.showSettings = false }
-                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.97)))
+                        .transition(.opacity)
                 }
             }
-            .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.25), value: shown)
+            .animation(Motion.layout(reduceMotion: reduceMotion), value: shown)
+            // Another page reached while it is up (a menu command, a link, assistive access) takes the
+            // place. A page restored by the unlock that opens Réglages does not.
+            .onChange(of: Place(page: model.page, list: model.selection, settings: shown)) { old, new in
+                guard old.settings, new.settings else { return }
+                // The list behind falls back to "all" when its vault leaves: nobody went anywhere.
+                if old.page == new.page, case .vault(let id) = old.list,
+                    !model.session.vaults.contains(where: { $0.id == id })
+                {
+                    return
+                }
+                model.showSettings = false
+            }
             #if DEBUG
             // Captures: `-OnePassDemoSettings YES [-OnePassDemoSettingsPage developer]` opens the
             // popup once the demo account is unlocked, as the iPhone opens its sheet (DemoData).
@@ -65,6 +82,12 @@ struct RXMacSettingsPopupHost: ViewModifier {
             #endif
     }
 
+    private struct Place: Equatable {
+        let page: BrowsePage
+        let list: ItemFilter
+        let settings: Bool
+    }
+
     #if DEBUG
     /// The demo popup opens once per launch, so closing it sticks.
     @MainActor private static var demoShown = false
@@ -72,7 +95,7 @@ struct RXMacSettingsPopupHost: ViewModifier {
 }
 
 /// Réglages on the Mac in the RX look: a popup inside the main window (never a separate window).
-/// The window dims, the page still visible behind; in the middle, one rounded RX panel, 860 x 620 at most and smaller
+/// The window dims, the page still visible behind; in the middle, one rounded RX panel, `panelSize` at most and smaller
 /// with the window. On its left the categories (Profil, then the pages in three groups,
 /// Verrouiller at the bottom), the selected one on a soft accent pill; on its right the selected
 /// page under its title, its sections drawn as RX cards (`RXMacFormStyle`). It opens on Général.
@@ -91,8 +114,10 @@ struct RXMacSettingsPopup: View {
     /// The widest the cards get inside the panel.
     static let readableWidth: CGFloat = 600
     /// The categories column.
-    static let columnWidth: CGFloat = 220
-    static let panelSize = CGSize(width: 860, height: 620)
+    static let columnWidth: CGFloat = 248
+    static let panelSize = CGSize(width: 900, height: 640)
+    /// The panel under the cards.
+    static let surface = Theme.page
 
     private static var initialSelection: RXMacSettingsSelection {
         #if DEBUG
@@ -122,6 +147,10 @@ struct RXMacSettingsPopup: View {
             model.session.noteActivity()
             stackID &+= 1
         }
+        .background { CancelKeyReader(action: close) }
+        // A container: without it the identifier replaces those of the close button and the column.
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
         .accessibilityIdentifier("rx.settings")
     }
 
@@ -136,39 +165,25 @@ struct RXMacSettingsPopup: View {
     }
 
     private var panel: some View {
-        let shape = RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous)
+        let shape = MacGlass.panel
         return HStack(spacing: 0) {
             RXMacSettingsColumn(selection: $selection)
                 .frame(width: Self.columnWidth)
                 .background(RX.Palette.cardBackground.color)
-            Rectangle()
-                .fill(RX.Palette.separator.color)
-                .frame(width: 1)
-                .accessibilityHidden(true)
+            Divider()
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(RX.Palette.pageBackground.color)
+        .background(Self.surface)
         .clipShape(shape)
         .overlay(shape.strokeBorder(RX.Palette.separator.color, lineWidth: 1))
-        .shadow(color: .black.opacity(0.35), radius: 30, y: 12)
         .environment(\.rxCards, true)
         .environment(\.rxMacSettingsSelect) { selection = $0 }
         .overlay(alignment: .topTrailing) {
-            Button(action: close) {
-                Image(systemName: "xmark")
-                    .font(RX.Glyph.font(RX.Glyph.macSmall, weight: .bold))
-                    .foregroundStyle(RX.Palette.textPrimary.color)
-                    .frame(width: 30, height: 30)
-                    .glassEffect(.regular.interactive(), in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.cancelAction)
-            .help(Text("Fermer"))
-            .accessibilityLabel(Text("Fermer"))
-            .accessibilityIdentifier("rx.settings.close")
-            .padding(RX.Space.m)
+            GlassButton(Text("Fermer"), systemImage: "xmark", diameter: RX.Metrics.minTapTarget, action: close)
+                .help(Text("Fermer"))
+                .accessibilityIdentifier("rx.settings.close")
+                .padding(RX.Space.m)
         }
     }
 
@@ -213,9 +228,9 @@ struct RXMacSettingsPopup: View {
         .frame(maxWidth: Self.readableWidth, alignment: .leading)
         .padding(.horizontal, RX.Space.xl)
         .padding(.top, RX.Space.l)
-        .padding(.bottom, RX.Space.xs)
+        .padding(.bottom, RX.Space.s)
         .frame(maxWidth: .infinity)
-        .background(RX.Palette.pageBackground.color)
+        .background(Self.surface)
     }
 
     /// A page asked by another screen (Profil, Développeur, the browser pairing).
@@ -224,6 +239,52 @@ struct RXMacSettingsPopup: View {
         selection = .page(request)
         model.settingsPageRequest = nil
     }
+}
+
+/// Escape and ⌘. close the popup whatever holds the keyboard. A `.cancelAction` button is not
+/// enough: a list or a search field of the page behind takes the key first.
+private struct CancelKeyReader: NSViewRepresentable {
+    let action: () -> Void
+
+    func makeNSView(context: Context) -> Reader { Reader() }
+    func updateNSView(_ view: Reader, context: Context) { view.action = action }
+
+    final class Reader: NSView {
+        var action: () -> Void = {}
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            guard let window else { return }
+            // The page behind keeps the focus otherwise, and what is typed goes there.
+            window.makeFirstResponder(nil)
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                let taken = MainActor.assumeIsolated { self?.take(event) ?? false }
+                return taken ? nil : event
+            }
+        }
+
+        /// A sheet or a popover over the panel keeps its own Escape, and so do a composed character
+        /// and the shortcut recorder of Remplir partout.
+        private func take(_ event: NSEvent) -> Bool {
+            guard let window, event.window === window, window.attachedSheet == nil, !HotkeyRecording.isActive,
+                (window.firstResponder as? NSTextView)?.hasMarkedText() != true
+            else { return false }
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            let escape = event.keyCode == 53 && modifiers.isEmpty
+            guard escape || (modifiers == .command && event.charactersIgnoringModifiers == ".") else { return false }
+            action()
+            return true
+        }
+    }
+}
+
+/// True while Remplir partout records a shortcut: Escape cancels the recording then.
+@MainActor
+enum HotkeyRecording {
+    static var isActive = false
 }
 
 /// The back button of a page pushed inside the Réglages popup, above its cards on the
@@ -242,22 +303,21 @@ struct RXMacSettingsBackBar: View {
         .frame(maxWidth: RXMacSettingsPopup.readableWidth, alignment: .leading)
         .padding(.horizontal, RX.Space.xl)
         .padding(.top, RX.Space.l)
-        .padding(.bottom, RX.Space.xs)
+        .padding(.bottom, RX.Space.s)
         .frame(maxWidth: .infinity)
-        .background(RX.Palette.pageBackground.color)
+        .background(RXMacSettingsPopup.surface)
     }
 }
 
-/// The left pane of Réglages: Profil (the account's photo and name), the categories, then
-/// Verrouiller. Rows as the RX sidebar's: a 20 pt glyph, Callout, 34 pt high, the selected one in
+/// The left pane of Réglages: Profil (the account's photo and name), then the categories. Rows as the RX sidebar's: a 20 pt glyph, Callout, 34 pt high, the selected one in
 /// the accent on a soft pill.
 ///
 /// The same groups, order, names and glyphs as the iPhone's frosted Réglages (`RXSettingsHome`),
 /// so a person who knows one finds the other: the app's own settings; then what the account holds
 /// and the places it reaches (Appareils with them, as on the iPhone; Développeur in the slot of
 /// the iPhone's Apple Watch and Agents, the Mac side of the same agents); then À propos and
-/// Suggérer une fonctionnalité; Verrouiller apart at the bottom. The iPhone's Personnaliser
-/// l'accueil, Apple Watch and Agents have no Mac page. Coffres and Appareils show their count, as
+/// Suggérer une idée. No Verrouiller here: the account menu, the menu bar and Sécurité have it.
+/// The iPhone's Personnaliser l'accueil, Apple Watch and Agents have no Mac page. Coffres and Appareils show their count, as
 /// on the iPhone.
 private struct RXMacSettingsColumn: View {
     @Environment(AppModel.self) private var model
@@ -290,24 +350,21 @@ private struct RXMacSettingsColumn: View {
                 #if DEBUG
                 pageRow(.iconCheck)
                 #endif
-                // The account menu's words; through `perform`, which asks first when an edit is
-                // not saved. Apart, as its own card on the iPhone.
-                separator
-                row(Text("Verrouiller"), selected: false, id: "rx.settings.lock") {
-                    #if os(macOS)
-                    // The confirmation lives in the main window: it comes forward.
-                    model.lockFromMenuBar()
-                    #else
-                    model.perform(.lock)
-                    #endif
-                } glyph: {
-                    symbol("lock.fill")
-                }
             }
             .padding(.horizontal, RX.Space.m)
-            .padding(.vertical, RX.Space.l)
+            .padding(.top, RX.Space.l)
+            .padding(.bottom, RX.Space.xl)
         }
         .scrollIndicators(.never)
+        // Rows that go on below fade out instead of being cut sharp, as in the sidebar.
+        .mask {
+            VStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: RX.Space.xl)
+            }
+            .ignoresSafeArea(.container, edges: .top)
+        }
         .accessibilityIdentifier("rx.settings.categories")
         .sheet(isPresented: $showsFeatureRequest) { FeatureRequestSheet() }
     }
@@ -320,7 +377,7 @@ private struct RXMacSettingsColumn: View {
             row(plan.title, selected: false, id: "settings.plan") {
                 model.paywall = PaywallRequest(feature: nil)
             } glyph: {
-                symbol("sparkles")
+                symbol(Self.planSymbol)
             }
         } else if plan.managedByStore {
             ManageSubscriptionButton {
@@ -334,9 +391,11 @@ private struct RXMacSettingsColumn: View {
         }
     }
 
+    private static let planSymbol = "creditcard.fill"
+
     private func planRowLabel(_ title: Text) -> some View {
         HStack(spacing: RX.Space.m) {
-            symbol("sparkles")
+            symbol(Self.planSymbol)
                 .frame(width: RX.Metrics.macRowGlyph, height: RX.Metrics.macRowGlyph)
                 .accessibilityHidden(true)
             title.dbText(maxLines: 2)
@@ -397,7 +456,7 @@ private struct RXMacSettingsColumn: View {
                 glyph()
                     .frame(width: RX.Metrics.macRowGlyph, height: RX.Metrics.macRowGlyph)
                     .accessibilityHidden(true)
-                // Two lines: "Remplissage automatique" does not fit the column on one, and was cut.
+                // Two lines at the larger text sizes and in the longer languages, never cut.
                 title
                     .dbText(maxLines: 2)
                 Spacer(minLength: 0)
@@ -414,14 +473,15 @@ private struct RXMacSettingsColumn: View {
             .frame(minHeight: RX.Metrics.macRowHeight)
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: RX.Radius.macRow, style: .continuous)
-                        .fill(RX.Palette.accentSoft.color)
+                    MacGlass.row.fill(RX.Palette.accentSoft.color)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        // The Mac does not expose the trait of a plain button.
+        .accessibilityValue(selected ? Text("settings.selected.a11y") : Text(verbatim: ""))
         .accessibilityIdentifier(id)
     }
 }
@@ -464,7 +524,7 @@ struct RXMacFormStyle: FormStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: RX.Space.l) {
+            VStack(alignment: .leading, spacing: RX.Space.xl) {
                 Group(sections: configuration.content) { sections in
                     ForEach(sections) { section in
                         RXMacFormSection(section: section)
@@ -473,16 +533,16 @@ struct RXMacFormStyle: FormStyle {
             }
             .frame(maxWidth: RXMacSettingsPopup.readableWidth, alignment: .leading)
             .padding(.horizontal, RX.Space.xl)
-            .padding(.top, RX.Space.s)
+            .padding(.top, RX.Space.m)
             .padding(.bottom, RX.Space.xxl)
             .frame(maxWidth: .infinity)
         }
         // A sheet that uses a settings form sizes to this (a page gets the pane's size).
         .frame(minWidth: 380, idealWidth: 600, minHeight: 260, idealHeight: 560)
-        .background(RX.Palette.pageBackground.color)
+        .background(RXMacSettingsPopup.surface)
         .rxFont(.callout)
         .foregroundStyle(RX.Palette.textPrimary.color)
-        .tint(RX.Palette.accent.color)
+        .tint(Theme.controlTint)
         .toggleStyle(RXMacSwitchStyle())
         .labeledContentStyle(RXMacLabeledContentStyle())
         .buttonStyle(RXMacPillButtonStyle())
@@ -502,7 +562,6 @@ private struct RXMacFormSection: View {
                     .rxFont(.headline)
                     .foregroundStyle(RX.Palette.textPrimary.color)
                     .textCase(nil)
-                    .padding(.horizontal, RX.Space.xs)
                     .accessibilityAddTraits(.isHeader)
             }
             if !section.content.isEmpty {
@@ -513,7 +572,7 @@ private struct RXMacFormSection: View {
                             Rectangle()
                                 .fill(RX.Palette.separator.color)
                                 .frame(height: 1)
-                                .padding(.leading, RX.Space.l)
+                                .padding(.horizontal, RX.Space.l)
                                 .accessibilityHidden(true)
                         }
                         row
@@ -524,8 +583,7 @@ private struct RXMacFormSection: View {
                     }
                 }
                 .padding(.vertical, RX.Space.xxs)
-                .background(RX.Palette.cardBackground.color,
-                            in: RoundedRectangle(cornerRadius: RX.Radius.tile, style: .continuous))
+                .background(RX.Palette.cardBackground.color, in: MacGlass.card)
             }
             if !section.footer.isEmpty {
                 section.footer
@@ -533,18 +591,19 @@ private struct RXMacFormSection: View {
                     .foregroundStyle(RX.Palette.textSecondary.color)
                     .textCase(nil)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, RX.Space.xs)
             }
         }
     }
 }
 
-/// A switch on the trailing edge, the label (which may hold a subtitle) taking the rest.
+/// A switch on the trailing edge, the label taking the rest. The switch itself carries the name, so
+/// the label beside it is not read a second time.
 private struct RXMacSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: Theme.RX.Space.m) {
             configuration.label
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
             Toggle(isOn: configuration.$isOn) { configuration.label }
                 .toggleStyle(.switch)
                 .labelsHidden()
@@ -553,7 +612,8 @@ private struct RXMacSwitchStyle: ToggleStyle {
     }
 }
 
-/// A label on the leading edge, its value (secondary) or control on the trailing edge.
+/// A label on the leading edge, its value (secondary) or control on the trailing edge. A menu there
+/// takes the ink back with `settingsMenu()`.
 private struct RXMacLabeledContentStyle: LabeledContentStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: Theme.RX.Space.m) {
@@ -580,9 +640,8 @@ struct RXMacPillButtonStyle: ButtonStyle {
             .labelStyle(RXMacPillLabelStyle())
             .padding(.horizontal, RX.Space.m)
             .frame(minHeight: 30)
-            .background(RX.Palette.field.color.opacity(configuration.isPressed ? 0.6 : 1),
-                        in: RoundedRectangle(cornerRadius: RX.Radius.macRow, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: RX.Radius.macRow, style: .continuous))
+            .background(RX.Palette.field.color.opacity(configuration.isPressed ? 0.6 : 1), in: MacGlass.row)
+            .contentShape(MacGlass.row)
             .opacity(isEnabled ? 1 : 0.45)
     }
 }

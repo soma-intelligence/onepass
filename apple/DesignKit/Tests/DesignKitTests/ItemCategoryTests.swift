@@ -53,7 +53,7 @@ import VaultKit
         #expect(a.monogramColor(dark: false) != nil)
         #expect(a.monogramColor(dark: false) == b.monogramColor(dark: false))
         #expect(a.monogramColor(dark: true) == b.monogramColor(dark: true))
-        let index = MonogramStyle.colorIndex(seed: "atlas-cloud.example")
+        let index = MonogramStyle.tileIndex(seed: "atlas-cloud.example")
         #expect(a.monogramColor(dark: false) == MonogramStyle.palette[index].light)
         #expect(a.monogramColor(dark: true) == MonogramStyle.palette[index].dark)
     }
@@ -61,7 +61,7 @@ import VaultKit
     /// No domain: the title is the seed. The item's own color wins over the palette.
     @MainActor @Test func monogramColorFallsBackToTitleAndTint() {
         let byTitle = ItemIcon(type: .login, title: "Atlas", siteIcon: nil)
-        #expect(byTitle.monogramColor(dark: false) == MonogramStyle.palette[MonogramStyle.colorIndex(seed: "Atlas")].light)
+        #expect(byTitle.monogramColor(dark: false) == MonogramStyle.palette[MonogramStyle.tileIndex(seed: "Atlas")].light)
         let tinted = ItemIcon(type: .login, title: "Atlas", siteIcon: nil, tint: .orange, domain: "atlas.example")
         #expect(tinted.monogramColor(dark: false) == .orange)
         // No letter anywhere: the category artwork, no monogram tile.

@@ -59,6 +59,7 @@ private struct InPersonContent: View {
                 }
             }
         }
+        .formStyle(.grouped)
         #if os(iOS)
         .sheet(isPresented: $scanning) {
             SecretKeyScanner(onKey: { text in
@@ -92,7 +93,7 @@ private struct FlowStateView: View {
         case .showingQR(let text):
             Section {
                 if let image = PairingQRView.image(text, side: 600) {
-                    Image(decorative: image, scale: 1)
+                    Image(image, scale: 1, label: Text("pairing.pairingQrCode"))
                         .interpolation(.none)
                         .resizable()
                         .aspectRatio(1, contentMode: .fit)
@@ -103,30 +104,24 @@ private struct FlowStateView: View {
             }
         case .comparing(let sas):
             Section {
-                Text(sas)
-                    .font(.system(size: 34, weight: .bold, design: .monospaced))
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("sharing.verify.sas")
-            } footer: {
-                Text("sharing.verify.compare")
+                CodeToCompare(code: sas, prompt: "sharing.verify.compare")
             }
             Section {
-                Button("sharing.verify.same") { flow.confirm() }
-                    .accessibilityIdentifier("sharing.verify.same")
-                Button("sharing.verify.different", role: .destructive) { flow.reject() }
-                    .accessibilityIdentifier("sharing.verify.different")
+                PairingAnswers(prefix: "sharing.verify") {
+                    flow.confirm()
+                } differ: {
+                    flow.reject()
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             }
         case .done(let contact):
             Section {
-                Label {
-                    Text(contact.nameLocal)
-                } icon: {
-                    Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
-                }
+                LabeledContent(contact.nameLocal) { Text("sharing.contact.verified") }
             }
         case .failed(let failure):
             Section {
-                Label(failure.message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                StateNote(Text(failure.message))
             }
         }
     }
@@ -157,6 +152,7 @@ private struct InviteByLinkContent: View {
                 }
             }
         }
+        .formStyle(.grouped)
     }
 
     @MainActor final class InviteHolder: ObservableObject {
@@ -170,12 +166,12 @@ private struct InviteStateView: View {
     var body: some View {
         switch flow.state {
         case .idle, .waitingForUnlock, .waitingForAnswer:
-            Section { Label("sharing.invite.waiting", systemImage: "hourglass") }
+            Section { Text("sharing.invite.waiting") }
         case .sharing(let link, _):
             Section {
                 ShareLink(item: link) { Label("sharing.invite.share", systemImage: "square.and.arrow.up") }
                     .accessibilityIdentifier("sharing.invite.share")
-                Label("sharing.invite.waiting", systemImage: "hourglass").foregroundStyle(.secondary)
+                Text("sharing.invite.waiting").foregroundStyle(.secondaryInk)
             }
         case .done(let contact):
             Section {
@@ -187,7 +183,7 @@ private struct InviteStateView: View {
             }
         case .failed(let message):
             Section {
-                Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                StateNote(Text(message))
             }
         }
     }

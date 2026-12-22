@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 #if os(macOS) && !ONEPASS_APP_STORE
 import UpdateKit
@@ -45,9 +46,9 @@ struct AboutSettings: View {
             #endif
             Section {
                 LabeledContent("settings.about.postQuantum") {
-                    Text(verbatim: "ML-KEM-1024 · ML-DSA-87 · SLH-DSA")
+                    Text(verbatim: "ML-KEM-1024, ML-DSA-87, SLH-DSA")
                 }
-                    .accessibilityIdentifier("settings.about.crypto")
+                .accessibilityIdentifier("settings.about.crypto")
                 // Site pack licences (2FA Directory MIT, 2factorauth/passkeys CC BY 4.0), as in NOTICE.
                 Text("settings.about.dataSources")
                     .accessibilityIdentifier("settings.about.dataSources")
@@ -74,7 +75,7 @@ private struct UpdatesSection: View {
 
     var body: some View {
         Section {
-            Toggle("settings.about.updates.automatic", isOn: $updater.automaticallyChecksForUpdates)
+            NamedToggle("settings.about.updates.automatic", isOn: $updater.automaticallyChecksForUpdates)
                 .accessibilityIdentifier("settings.about.updates.automatic")
             LabeledContent {
                 Button("settings.about.updates.checkNow") { updater.checkForUpdates() }

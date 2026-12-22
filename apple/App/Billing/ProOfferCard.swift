@@ -64,7 +64,7 @@ struct ProOfferCard<Frame: View>: View {
                 ProOfferCardBody(
                     content: .notice(stopped),
                     open: { model.paywall = PaywallRequest(feature: nil) },
-                    close: { withAnimation(.snappy) { noticeText = "" } }))
+                    close: { withAnimation(.easeOut(duration: 0.2)) { noticeText = "" } }))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("pro.notice")
         } else if !model.onboardingInProgress,
@@ -76,7 +76,7 @@ struct ProOfferCard<Frame: View>: View {
                 ProOfferCardBody(
                     content: .offer,
                     open: { model.paywall = PaywallRequest(feature: nil) },
-                    close: { withAnimation(.snappy) { dismissed = true } }))
+                    close: { withAnimation(.easeOut(duration: 0.2)) { dismissed = true } }))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("pro.offer")
         }
@@ -100,38 +100,39 @@ struct ProOfferCardBody: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: isNotice ? "info.circle" : "sparkles")
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            HStack(spacing: Theme.Space.s) {
                 Text(isNotice ? LocalizedStringKey("pro.notice.title") : LocalizedStringKey("pro.offer.title"))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button(action: close) {
                     Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(.secondaryInk)
+                        .frame(width: Self.target, height: Self.target, alignment: .trailing)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(Text("Fermer"))
                 .accessibilityIdentifier(isNotice ? "pro.notice.dismiss" : "pro.offer.dismiss")
             }
             Text(bodyText)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier(isNotice ? "pro.notice.body" : "pro.offer.body")
             Button(action: open) {
                 Text(isNotice ? LocalizedStringKey("pro.notice.cta") : LocalizedStringKey("pro.offer.cta"))
-                    .font(.footnote.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: Platform.isMac ? 20 : 30)
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.small)
+            .neutralGlass()
+            .padding(.top, Theme.Space.s)
             .accessibilityIdentifier(isNotice ? "pro.notice.open" : "pro.offer.open")
         }
     }
+
+    private static let target: CGFloat = Platform.isMac ? 28 : 44
 
     private var bodyText: String {
         switch content {

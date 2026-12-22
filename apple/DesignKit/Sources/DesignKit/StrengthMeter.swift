@@ -24,15 +24,6 @@ public struct StrengthMeter: View {
 
     public nonisolated static func label(forBits bits: Double) -> String { labels[level(forBits: bits)] }
 
-    /// Red up to "faible", orange for "moyen", green from "bon".
-    public nonisolated static func tint(forBits bits: Double) -> Color {
-        switch level(forBits: bits) {
-        case 0, 1: .red
-        case 2: .orange
-        default: .green
-        }
-    }
-
     /// Per segment fill: every lit segment takes the wash scale color of the meter's level (so a
     /// full meter reads green, never a rainbow), nil for an unlit one.
     nonisolated static func segmentColors(forBits bits: Double) -> [Color?] {
@@ -52,11 +43,20 @@ public struct StrengthMeter: View {
                 }
             }
             .accessibilityHidden(true)
-            Text(Self.label(forBits: bits)).font(.caption).foregroundStyle(.secondary)
+            Text(Self.label(forBits: bits)).font(.caption).foregroundStyle(Theme.RX.Palette.textSecondary.color)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("strengthMeter.passwordStrength", bundle: DesignKitStrings.bundle))
-        .accessibilityValue(Text(Self.label(forBits: bits)))
+        .strengthAccessibility(Self.label(forBits: bits))
+    }
+}
+
+extension View {
+    /// "Password strength, excellent". As a text: with no role at all, the Mac exposed an unknown
+    /// element without a value.
+    fileprivate func strengthAccessibility(_ word: String) -> some View {
+        accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityLabel(Text("strengthMeter.passwordStrength", bundle: DesignKitStrings.bundle))
+            .accessibilityValue(Text(verbatim: word))
     }
 }
 
@@ -68,12 +68,12 @@ public struct StrengthBadge: View {
 
     public var body: some View {
         let level = StrengthMeter.level(forBits: bits)
-        let tint = StrengthMeter.tint(forBits: bits)
         let word = StrengthMeter.label(forBits: bits)
-        HStack(spacing: 7) {
+        HStack(spacing: Theme.Space.s) {
             Text(word.prefix(1).uppercased() + word.dropFirst())
                 .font(.callout.weight(.medium))
-                .foregroundStyle(tint)
+                // Ink, not the scale's color: the ring carries the color.
+                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
             ZStack {
                 Circle().stroke(Color.secondary.opacity(0.25), lineWidth: 2.5)
                 Circle()
@@ -88,9 +88,7 @@ public struct StrengthBadge: View {
             .frame(width: 16, height: 16)
             .accessibilityHidden(true)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("strengthMeter.passwordStrength", bundle: DesignKitStrings.bundle))
-        .accessibilityValue(Text(word))
+        .strengthAccessibility(word)
     }
 }
 

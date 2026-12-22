@@ -24,12 +24,10 @@ struct AddAccountSheet: View {
             }
         }
 
-        var subtitle: LocalizedStringKey {
-            switch self {
-            case .personal: "accounts.add.kind.personal.subtitle"
-            case .business: "accounts.add.kind.business.subtitle"
-            case .managed: "accounts.add.kind.managed.subtitle"
-            }
+        /// Who runs the account, when it is not the person: what tells an organization account from a
+        /// business one.
+        var gloss: LocalizedStringKey? {
+            self == .managed ? "accounts.add.kind.managed.gloss" : nil
         }
 
         var core: FfiAccountKind {
@@ -48,8 +46,6 @@ struct AddAccountSheet: View {
                     ForEach(Kind.allCases, id: \.self) { option in
                         kindRow(option)
                     }
-                } header: {
-                    Text("accounts.add.kind")
                 } footer: {
                     Text("accounts.add.kind.footer")
                 }
@@ -57,8 +53,6 @@ struct AddAccountSheet: View {
                     TextField("accounts.detail.name", text: $label)
                         .accessibilityIdentifier("accounts.add.name")
                     AccountColorPicker(color: $color)
-                } header: {
-                    Text("accounts.add.look")
                 }
                 if kind == .managed {
                     Section {
@@ -91,8 +85,6 @@ struct AddAccountSheet: View {
                             Label("accounts.add.signIn", systemImage: "doc.text.viewfinder")
                         }
                         .accessibilityIdentifier("accounts.add.signIn")
-                    } footer: {
-                        Text("accounts.add.footer")
                     }
                 }
             }
@@ -120,25 +112,21 @@ struct AddAccountSheet: View {
             }
             kind = option
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: AccountProfile.symbol(for: option.core))
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
-                    .background(
-                        AccountStyle.color(AccountProfile.defaultColor(for: option.core)).gradient,
-                        in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: Theme.Space.m) {
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text(option.title).foregroundStyle(.primary)
-                    Text(option.subtitle)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    if let gloss = option.gloss {
+                        Text(gloss)
+                            .font(.footnote)
+                            .foregroundStyle(.secondaryInk)
+                    }
                 }
                 Spacer(minLength: 0)
                 if kind == option {
                     Image(systemName: "checkmark")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.controlTint)
+                        .accessibilityHidden(true)
                 }
             }
             .contentShape(.rect)

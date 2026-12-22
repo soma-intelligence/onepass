@@ -187,7 +187,7 @@ final class MacWifiMonitor: NSObject, CWEventDelegate, CLLocationManagerDelegate
     private func installNotificationCategory() {
         let center = UNUserNotificationCenter.current()
         Task {
-            let undo = UNNotificationAction(identifier: Self.undoAction, title: "Annuler", options: [])
+            let undo = UNNotificationAction(identifier: Self.undoAction, title: String(localized: "wifi.saved.undo"), options: [])
             let category = UNNotificationCategory(identifier: Self.category, actions: [undo], intentIdentifiers: [])
             var all = await center.notificationCategories().filter { $0.identifier != Self.category }
             all.insert(category)
@@ -203,7 +203,7 @@ final class MacWifiMonitor: NSObject, CWEventDelegate, CLLocationManagerDelegate
         Task {
             _ = try? await center.requestAuthorization(options: [.alert, .provisional])
             let content = UNMutableNotificationContent()
-            content.body = "Wi-Fi « \(ssid) » enregistré dans Cleon"
+            content.body = String(localized: "wifi.saved.body \(ssid)")
             content.categoryIdentifier = Self.category
             content.userInfo = ["itemID": itemID, "vaultID": vaultID]
             content.interruptionLevel = .passive

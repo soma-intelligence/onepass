@@ -74,14 +74,14 @@ struct VaultToolbarMenu: View {
                 }
                 if !targets.isEmpty {
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.tertiary)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 }
             }
             .font(.body.weight(.medium))
-            .foregroundStyle(hovering || open ? .primary : .secondary)
+            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
             .padding(.horizontal, Theme.Space.m)
-            .padding(.vertical, 5)
+            .frame(minHeight: Theme.RX.Metrics.minTapTarget)
             .background(hovering || open ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear), in: Capsule())
             .contentShape(Capsule())
         }
@@ -89,13 +89,13 @@ struct VaultToolbarMenu: View {
         .onHover { hovering = $0 }
         .disabled(targets.isEmpty)
         .popover(isPresented: $open, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("term.vault")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text("item.moveTo")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     .padding(.horizontal, Theme.Space.s)
-                    .padding(.top, 4)
-                    .padding(.bottom, 2)
+                    .padding(.top, Theme.Space.xs)
+                    .padding(.bottom, Theme.Space.xxs)
                 ForEach(model.session.vaults, id: \.id) { vault in
                     VaultPickRow(vault: vault, isCurrent: vault.id == currentVaultID) {
                         open = false
@@ -141,8 +141,8 @@ struct VaultToolbarMenu: View {
 }
 
 #if os(macOS)
-/// A vault in the move panel: its mark, its name, a check on the current one; accent under the
-/// pointer.
+/// A vault in the move panel: its mark, its name, a check on the current one; a neutral fill under
+/// the pointer.
 private struct VaultPickRow: View {
     let vault: FfiVault
     let isCurrent: Bool
@@ -154,19 +154,17 @@ private struct VaultPickRow: View {
             HStack(spacing: Theme.Space.m) {
                 VaultIconTile(icon: vault.meta.icon, colorName: vault.meta.color, size: 22)
                 Text(vault.meta.name).lineLimit(1)
-                Spacer(minLength: 8)
+                Spacer(minLength: Theme.Space.s)
                 if isCurrent {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(hovering ? AnyShapeStyle(.white) : AnyShapeStyle(Theme.accent))
+                    Image(systemName: "checkmark").font(.footnote.weight(.semibold))
                 }
             }
-            .foregroundStyle(hovering ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .padding(.horizontal, 8)
+            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+            .padding(.horizontal, Theme.Space.s)
             .padding(.vertical, Theme.Space.s)
-            .background(hovering ? AnyShapeStyle(Theme.accent.opacity(0.9)) : AnyShapeStyle(.clear),
-                in: .rect(cornerRadius: 9, style: .continuous))
-            .contentShape(.rect(cornerRadius: 9, style: .continuous))
+            .background(hovering ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear),
+                in: .rect(cornerRadius: Theme.Radius.chip, style: .continuous))
+            .contentShape(.rect(cornerRadius: Theme.Radius.chip, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

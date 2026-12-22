@@ -21,6 +21,7 @@ import {
   accountNotes,
   autosize,
   call,
+  displayName,
   errorText,
   h,
   icon,
@@ -133,8 +134,8 @@ export function mountSetup(root: HTMLElement, deps: FrameDeps): SetupHandle {
 
   const candidate = (): SetupCandidate | undefined => (newLogin ? undefined : st?.candidates.find((c) => c.itemId === sel));
   /** The name of the login the code goes to (a new login: the site that issued the code). */
-  const itemName = () => candidate()?.title ?? st?.issuer ?? "";
-  const fromLine = (s: SetupCardState) => (s.account !== "" ? t("setup.from", { issuer: s.issuer, account: s.account }) : s.issuer);
+  const itemName = () => displayName(candidate()?.title ?? st?.issuer ?? "");
+  const fromLine = (s: SetupCardState) => (s.account !== "" ? t("setup.from", { issuer: displayName(s.issuer), account: displayName(s.account) }) : displayName(s.issuer));
 
   // ---- the confirmation ----
 
@@ -154,7 +155,12 @@ export function mountSetup(root: HTMLElement, deps: FrameDeps): SetupHandle {
     h(
       "button",
       { class: "sc-vault sc-pick", attrs: { type: "button", role: "option", "aria-selected": String(selected) }, on: { click: guard.wrap(onClick) } },
-      h("span", { class: "stack" }, h("span", { class: "t1" }, title), sub !== null ? h("span", { class: "t2" }, sub, ...notes) : null),
+      h(
+        "span",
+        { class: "stack" },
+        h("span", { class: "t1" }, displayName(title)),
+        sub !== null ? h("span", { class: "line2" }, h("span", { class: "t2" }, displayName(sub)), ...notes) : null,
+      ),
       selected ? icon("check", 11) : null,
     );
 
@@ -204,7 +210,7 @@ export function mountSetup(root: HTMLElement, deps: FrameDeps): SetupHandle {
         head(title, fromLine(s), !several && s.candidates.length === 1),
         menu,
         list,
-        mismatch && c ? h("p", { class: "sc-note sc-warn" }, t("setup.mismatch", { account: s.account, username: c.username })) : null,
+        mismatch && c ? h("p", { class: "sc-note sc-warn" }, t("setup.mismatch", { account: displayName(s.account), username: displayName(c.username) })) : null,
         field ? h("div", { class: "sc-ask" }, field) : null,
         foot(cancel, add),
         err,
@@ -374,11 +380,11 @@ export function mountSetup(root: HTMLElement, deps: FrameDeps): SetupHandle {
     stopTimers();
     const err = errLine();
     const c = s.candidates.find((x) => x.itemId === s.selected);
-    const title = tn("setup.codesTitle", s.codeCount ?? 0, { item: c?.title ?? s.issuer });
+    const title = tn("setup.codesTitle", s.codeCount ?? 0, { item: displayName(c?.title ?? s.issuer) });
     const cancel = btn(t("setup.cancel"), "btn-text sc-quiet", close);
     const saveBtn = btn(t("setup.codesSave"), "btn-text sc-primary", () => void saveCodes(err));
     saveBtn.disabled = (s.codeCount ?? 0) === 0;
-    show(card(t("setup.recoveryLabel"), head(title, c?.username ?? null), foot(cancel, saveBtn), err));
+    show(card(t("setup.recoveryLabel"), head(title, c ? displayName(c.username) : null), foot(cancel, saveBtn), err));
     focus(saveBtn);
   }
 

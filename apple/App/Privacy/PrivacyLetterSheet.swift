@@ -66,26 +66,21 @@ struct PrivacyLetterSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let broker {
+                if let broker, broker.url != nil || broker.requiresId || broker.emailIsRegistryContact {
                     Section {
-                        if broker.url != nil {
-                            Text("privacy.letter.formFirst").font(.footnote)
+                        if broker.requiresId {
+                            StateNote(Text("privacy.letter.requiresId"), tone: .warning)
                         }
                         if broker.emailIsRegistryContact {
-                            Text("privacy.letter.registryContact").font(.footnote).foregroundStyle(.secondary)
-                        }
-                        if broker.requiresId {
-                            Text("privacy.letter.requiresId").font(.footnote).foregroundStyle(.orange)
+                            Text("privacy.letter.registryContact")
                         }
                         if let url = broker.url.flatMap(URL.init(string:)) {
                             Button {
                                 openURL(url)
                             } label: {
-                                Label("privacy.letter.openForm", systemImage: "safari")
+                                Label("privacy.letter.openForm", systemImage: "arrow.up.right.square")
                             }
                         }
-                    } header: {
-                        Text(verbatim: broker.name)
                     }
                 }
                 Section {
@@ -130,7 +125,7 @@ struct PrivacyLetterSheet: View {
                         .accessibilityIdentifier("privacy.letter.sent")
                     }
                     if failure {
-                        Text("privacy.letter.failed").font(.footnote).foregroundStyle(.red)
+                        StateNote(Text("privacy.letter.failed"))
                     }
                 }
             }

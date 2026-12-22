@@ -13,15 +13,14 @@ enum OnboardingStep: Hashable, Sendable {
     /// "Ouvrir mon coffre iCloud": the account is in iCloud and its Secret Key in iCloud Keychain,
     /// only the master password is asked (spec 2026-11-25).
     case iCloudJoin
-    /// Onboarding v2 (iPhone and iPad, a new personal account): the first name, the four
-    /// questions and the reuse habit, the import before the vault, the wow, the plan, the
-    /// commitment and the founder letter (mockup motion-onboarding/cleon, v2).
-    case name, askSources, askGoals, askReuse, askDevices, askPeople, importItems, wow, plan, commit, letter
+    /// Onboarding v2 (iPhone and iPad, a new personal account): the first name, three questions
+    /// that each change "Étapes", the import before the vault, "Étapes" and the founder letter.
+    case name, askGoals, askDevices, askPeople, importItems, plan, letter
 
-    /// The steps of onboarding v2 that ask a question (the plan echoes them).
+    /// The steps of onboarding v2 that ask a question.
     var isPersonalQuestion: Bool {
         switch self {
-        case .name, .askSources, .askGoals, .askReuse, .askDevices, .askPeople: true
+        case .name, .askGoals, .askDevices, .askPeople: true
         default: false
         }
     }
@@ -59,13 +58,6 @@ enum OnboardingErrorAction: Sendable {
         case .restore: String(localized: "J'ai mon Emergency Kit")
         }
     }
-}
-
-/// One rule of the master password, shown as a checkmark that turns green once met.
-struct PasswordRule: Identifiable, Sendable {
-    let id: String
-    let label: String
-    let met: Bool
 }
 
 /// The onboarding state machine (spec 7): create an account, or restore one with the Emergency Kit.
@@ -151,7 +143,7 @@ final class OnboardingModel {
     /// The welcome's search for an account already in iCloud.
     private(set) var iCloudVault: ICloudVaultState = .unknown
     /// The first name stored with the Secret Key in iCloud Keychain: the account the first screen
-    /// proposes. Nil: unknown (an older copy), the screen says "Ton coffre Cleon".
+    /// proposes. Nil: unknown (an older copy), the screen says "Coffre Cléon".
     private(set) var iCloudOwner: String?
     /// Every account whose Secret Key copy is in iCloud Keychain and that this device does not hold
     /// yet (spec 2026-12-05): listed on the welcome when there are several.
@@ -218,13 +210,14 @@ final class OnboardingModel {
 
     /// Onboarding v2: answers, export, findings, plan (`PersonalizeState`).
     let personal = PersonalizeState()
-    /// "J'ai déjà un coffre" on the v2 welcome: restore, pair or a shared device.
-    var showExistingChoices = false
+    /// The new vault syncs with a server the last step cannot name (an organisation's, or the one a
+    /// restore found): it says nothing rather than "Dans iCloud".
+    private var syncsElsewhere = false
 
-    /// The v2 welcome and steps: iPhone and iPad, a first personal account on this device. A Mac,
+    /// The v2 steps: iPhone and iPad, a first personal account on this device. A Mac,
     /// a Vision Pro, an organisation account or a second account keep the classic steps. UI tests
     /// keep them too unless they ask for v2 (`-OnePassOnboardingV2 YES`); demo data always has v2.
-    var personalizesWelcome: Bool {
+    var personalizesFirstAccount: Bool {
         #if os(iOS)
         guard !restoreOnly, model.managedOnboarding == nil, model.addingAccount == nil else { return false }
         let defaults = UserDefaults.standard
@@ -239,10 +232,7 @@ final class OnboardingModel {
     }
 
     /// The create path runs the v2 steps (a shared device keeps the classic ones).
-    var personalizes: Bool { personalizesWelcome && path == .create && mode == .personal && !asksDeviceKind }
-
-    /// The v2 welcome shows (not when iCloud holds an account whose key this device lacks).
-    var showsHeroWelcome: Bool { personalizesWelcome && iCloudVault != .needsKey && iCloudVault != .joinable }
+    var personalizes: Bool { personalizesFirstAccount && path == .create && mode == .personal && !asksDeviceKind }
 
     /// The AutoFill step is among the steps: the provider was not known to be on when this
     /// onboarding began (decided once, so the steps never move under the user). Passed over on
@@ -322,6 +312,30 @@ final class OnboardingModel {
     /// Whether the Cleon server row is offered (not in a store build on the free plan).
     var offersCleonServer: Bool { model.entitlement.allows(.cleonServerSync) }
     var mailboxSignupEnabled: Bool { model.mailboxSignupEnabled }
+
+    /// Where the encrypted vault syncs, on the last step. Nil: not known here.
+    var vaultPlace: String? {
+        if syncsElsewhere { return nil }
+        if path == .iCloud, let chosenAccount { return chosenAccount.onboardingDetail }
+        if path == .create {
+            switch effectiveSyncChoice {
+            case .hosted: return String(localized: "onboarding.found.onCleonServer")
+            case .selfHost(let url, _): return String(localized: "onboarding.found.onServer \(url.host() ?? url.absoluteString)")
+            case .iCloud: break
+            }
+        }
+        return cloudKitEnabled
+            ? String(localized: "onboarding.found.inICloud") : String(localized: "onboarding.done.onlyThisDevice")
+    }
+
+    /// The name of the sync choice, beside the row that changes it.
+    var syncChoiceName: String {
+        switch effectiveSyncChoice {
+        case .hosted: MailboxEndpoints.hostedName
+        case .iCloud: "iCloud"
+        case .selfHost(let url, _): url.host() ?? url.absoluteString
+        }
+    }
     /// The server line of a self-host kit (scanned), or typed in "Mon serveur".
     var restoreServer: URL?
     var cloudKitEnabled: Bool { model.cloudKitEnabled }
@@ -333,7 +347,7 @@ final class OnboardingModel {
     var biometricsOffered: Bool { mode.biometricsAllowed && session.environment.biometrics.isAvailable }
 
     /// The steps of the current path. Face ID (Touch ID) and AutoFill are rows of the last step,
-    /// "C'est prêt", each with its own button (spec 2026-11-25: fewer screens).
+    /// "Coffre prêt", each with its own button (spec 2026-11-25: fewer screens).
     var steps: [OnboardingStep] {
         if path == .pair {
             // From the Emergency Kit screen of an account the sync brought: back leads there.
@@ -347,13 +361,14 @@ final class OnboardingModel {
         // The found account is the first screen: nothing before it (spec 2026-11-25, rev. 2).
         if path == .iCloud { return [.iCloudJoin, .done] }
         if personalizes {
-            var steps: [OnboardingStep] = [
-                .welcome, .name, .askSources, .askGoals, .askReuse, .askDevices, .askPeople, .importItems, .password,
-            ]
+            let skipped = personal.skippedFrom != nil
+            var steps: [OnboardingStep] = [.welcome, .name]
+            if !skipped { steps += [.askGoals, .askDevices, .askPeople] }
+            steps += [.importItems, .password]
             // The Emergency Kit waits when the key went to iCloud Keychain (Réglages offers it again).
             if !kitBackedUpInICloud { steps.append(.secretKey) }
-            if personal.hasImport { steps.append(.wow) }
-            steps += [.plan, .commit, .letter]
+            // "Étapes" and the letter answer the questions: none without them.
+            if !skipped { steps += [.plan, .letter] }
             return steps
         }
         var steps: [OnboardingStep] = restoreOnly ? [] : [.welcome]
@@ -372,7 +387,7 @@ final class OnboardingModel {
         switch step {
         case .device, .pairMode: return true
         case .password: return !personal.vaultCreated
-        case .name, .askSources, .askGoals, .askReuse, .askDevices, .askPeople: return true
+        case .name, .askGoals, .askDevices, .askPeople: return true
         case .importItems: return personal.importPhase != .reading
         case .restore: return !restoreOnly
         // Several accounts found: back to the list.
@@ -413,6 +428,12 @@ final class OnboardingModel {
             step = .restore
             return
         }
+        // The questions were left with "Passer les questions": back to the one left.
+        if let left = personal.skippedFrom, steps[index - 1] == .name {
+            personal.skippedFrom = nil
+            step = left
+            return
+        }
         step = steps[index - 1]
     }
 
@@ -424,7 +445,19 @@ final class OnboardingModel {
         if next < all.count {
             movingForward = true
             step = all[next]
+        } else if personalizes {
+            finish()
         }
+    }
+
+    /// "Passer les questions": straight to the vault, without the plan built from the answers.
+    private func skipQuestions() {
+        displayName = personal.answers.firstName
+        errorMessage = nil
+        personal.skippedFrom = step
+        movingForward = true
+        let all = steps
+        if let name = all.firstIndex(of: .name) { step = all[name + 1] }
     }
 
     func choose(_ path: OnboardingPath) {
@@ -605,7 +638,7 @@ final class OnboardingModel {
         return here != entry.accountID
     }
 
-    /// "C'est prêt": the other accounts found in iCloud Keychain, not on this device yet.
+    /// "Coffre prêt": the other accounts found in iCloud Keychain, not on this device yet.
     var otherFoundAccounts: [SyncedSecretKeyEntry] {
         let onDevice = model.accountIDsOnDevice
         return model.otherFoundAccounts.filter {
@@ -613,7 +646,7 @@ final class OnboardingModel {
         }
     }
 
-    /// One of them picked on "C'est prêt": this onboarding ends, that account's password comes next.
+    /// One of them picked on "Coffre prêt": this onboarding ends, that account's password comes next.
     func openFoundAccountNext(_ entry: SyncedSecretKeyEntry) async {
         model.queuedFoundAccount = entry
         await primary()
@@ -639,40 +672,29 @@ final class OnboardingModel {
     /// The Secret Key in display form, decoded on each read (never stored as a `String`).
     var secretKey: String? { credentials.secretKey?.string() }
 
-    var confirmationMismatch: Bool { !confirmation.isEmpty && confirmation != password }
-    var confirmationMatches: Bool { !confirmation.isEmpty && confirmation == password }
+    /// The confirmation already differs. Its first characters, typed right, are not an error.
+    var confirmationMismatch: Bool { !password.hasPrefix(confirmation) }
 
     /// At least this many characters, on top of the strength gate.
     static let masterPasswordMinimumLength = 12
 
-    /// The rules shown under the fields, in order; all must be met.
-    var passwordRules: [PasswordRule] {
-        [
-            PasswordRule(
-                id: "length",
-                label: String(localized: "onboarding.atLeastCharacters \(Self.masterPasswordMinimumLength)"),
-                met: password.count >= Self.masterPasswordMinimumLength),
-            PasswordRule(
-                id: "strength",
-                label: String(localized: "onboarding.strongEnoughForVault"),
-                met: PasswordStrength.acceptsMasterPassword(password)),
-            PasswordRule(
-                id: "match",
-                label: String(localized: "onboarding.confirmedBothMatch"),
-                met: confirmationMatches),
-        ]
-    }
-
     /// "Continuer" once every rule holds: the length, the master password gate (five random words
-    /// pass, `PasswordStrength.masterPasswordMinimumBits`) and both fields matching.
-    var passwordAccepted: Bool { passwordRules.allSatisfy(\.met) }
+    /// pass, `PasswordStrength.masterPasswordMinimumBits`) and both fields matching. `primaryHint`
+    /// says the first one missing.
+    var passwordAccepted: Bool {
+        password.count >= Self.masterPasswordMinimumLength
+            && PasswordStrength.acceptsMasterPassword(password)
+            && confirmation == password
+    }
 
     /// Why the primary button is off, said next to it.
     var primaryHint: String? {
         guard !busy, !primaryEnabled, primaryLabel != nil else { return nil }
         switch step {
         case .password:
-            if password.isEmpty { return String(localized: "onboarding.choosePasswordOrTap") }
+            if password.isEmpty {
+                return String(localized: "onboarding.atLeastCharacters \(Self.masterPasswordMinimumLength)")
+            }
             let missing = Self.masterPasswordMinimumLength - password.count
             if missing > 0 {
                 return missing == 1 ? String(localized: "onboarding.n1MoreCharacter") : String(localized: "onboarding.moreCharacters \(missing)")
@@ -680,8 +702,8 @@ final class OnboardingModel {
             if !PasswordStrength.acceptsMasterPassword(password) {
                 return String(localized: "onboarding.notStrongEnoughYet")
             }
-            if confirmation.isEmpty { return String(localized: "onboarding.confirmPassword") }
-            return String(localized: "onboarding.bothEntriesMustMatch")
+            // Two different entries are said under the second field.
+            return confirmationMismatch ? nil : String(localized: "onboarding.confirmPassword")
         case .secretKey:
             return String(localized: "onboarding.checkBoxOnceSecret")
         case .iCloudJoin:
@@ -722,19 +744,15 @@ final class OnboardingModel {
         generated = nil
     }
 
+    /// The vault exists and nothing follows: the button opens the app.
+    private var opensAppNext: Bool { personalizes && personal.vaultCreated && step == steps.last }
+
     var primaryLabel: String? {
         switch step {
-        case .welcome:
-            showsHeroWelcome && !lookingInICloudFirst ? String(localized: "onboarding.v2.start") : nil
-        case .importItems:
-            personal.hasImport
-                ? String(localized: "onboarding.v2.import.protect \(personal.itemCount)")
-                : String(localized: "onboarding.v2.import.action")
-        case .password where personalizes:
-            personal.vaultCreated ? String(localized: "common.continue") : String(localized: "onboarding.v2.password.create")
-        case .plan: String(localized: "onboarding.v2.plan.go")
-        case .commit: nil
-        case .letter: personal.letterDone ? String(localized: "onboarding.v2.letter.open") : nil
+        case _ where opensAppNext: String(localized: "app.openOnepass")
+        case .welcome: nil
+        case .importItems where !personal.hasImport && !personal.startsByHand: String(localized: "onboarding.v2.import.action")
+        case .password where personalizes && !personal.vaultCreated: String(localized: "onboarding.v2.password.create")
         case .pairMode:
             switch effectivePairMethod {
             case .scan: String(localized: "onboarding.scanQrCode")
@@ -760,12 +778,10 @@ final class OnboardingModel {
         switch step {
         case .password: return personal.vaultCreated || passwordAccepted
         case .name: return !personal.answers.firstName.isEmpty
-        case .askSources: return !personal.answers.sources.isEmpty
         case .askGoals: return !personal.answers.goals.isEmpty
-        case .askReuse: return personal.answers.reuse != nil
         case .askPeople: return !personal.answers.people.isEmpty
         case .importItems: return personal.importPhase != .reading
-        case .wow: return wowReady
+        case .plan: return !personal.hasImport || analysisReady
         case .secretKey: return kitStoredOffline
         case .iCloudJoin: return !restorePassword.isEmpty
         case .restore: return !restoreKey.trimmingCharacters(in: .whitespaces).isEmpty && !restorePassword.isEmpty
@@ -785,37 +801,33 @@ final class OnboardingModel {
         switch step {
         // "Plus tard": the key is in iCloud Keychain; Réglages > Sécurité offers the kit again.
         case .secretKey: return kitBackedUpInICloud && !kitStoredOffline
-        case .importItems: return personal.importPhase != .reading
-        case .welcome: return showsHeroWelcome && !lookingInICloudFirst
+        case .importItems: return personal.importPhase != .reading && !personal.startsByHand
+        case .name, .askGoals, .askDevices, .askPeople: return true
         default: return false
         }
     }
 
-    /// The words of the second button: "J'ai déjà un coffre" on the v2 welcome, else "Plus tard".
+    /// The words of the second button: "Passer les questions" on each of them, else "Plus tard".
     var skipLabel: String {
-        step == .welcome ? String(localized: "onboarding.v2.haveVault") : String(localized: "app.later")
+        step.isPersonalQuestion ? String(localized: "onboarding.v2.skipQuestions") : String(localized: "app.later")
     }
 
     func primary() async {
         guard primaryEnabled else { return }
         switch step {
-        case .welcome: if showsHeroWelcome { choose(.create) }
+        case .welcome: break
         case .device: advance()
         case .name:
             displayName = personal.answers.firstName
             advance()
-        case .askSources, .askGoals, .askReuse, .askDevices, .askPeople: advance()
+        case .askGoals, .askDevices, .askPeople: advance()
         case .importItems:
-            if personal.hasImport { advance() } else { personal.picking = true }
+            if personal.hasImport || personal.startsByHand { advance() } else { personal.picking = true }
         case .password where personal.vaultCreated: leaveVaultReady()
         case .password: await createAccount()
-        case .wow:
-            personal.buildPlan()
-            advance()
         case .plan:
-            personal.buildPlan()
+            personal.buildPlan(autoFillOn: autoFillEnabled)
             advance()
-        case .commit: advance()
         case .letter: finish()
         case .secretKey: advance()
         case .visibleVaults: advance()
@@ -843,8 +855,8 @@ final class OnboardingModel {
     /// "Plus tard" on the Emergency Kit step.
     func skip() {
         switch step {
-        case .welcome:
-            showExistingChoices = true
+        case .name, .askGoals, .askDevices, .askPeople:
+            skipQuestions()
         case .importItems:
             // "Plus tard": straight to the master password, nothing read stays.
             personal.reset()
@@ -863,26 +875,29 @@ final class OnboardingModel {
         advance()
     }
 
-    /// The wow can give way: Watchtower has a first report (or failed: the plan goes on without it).
-    var wowReady: Bool {
+    /// "Étapes" can give way: Watchtower has a first report (or failed: the steps go on without it).
+    var analysisReady: Bool {
         if case .failed = model.watchtower.phase { return true }
         return model.watchtower.report != nil && model.watchtower.phase != .analyzing
     }
 
-    /// The watchtower of this onboarding's account (the wow runs it on the vault just filled).
+    /// The watchtower of this onboarding's account ("Étapes" runs it on the vault just filled).
     var watchtower: WatchtowerModel { model.watchtower }
 
-    /// Starts the wow's analysis on the new vault.
-    func startWow() {
+    /// Runs Watchtower on the items just imported: "Étapes" lists what it finds.
+    func analyzeImport() {
+        guard personal.hasImport else { return }
         model.watchtower.refresh(session)
     }
 
-    /// The wow's findings: kept for the plan once the step is left.
-    func wowFindingsChanged() {
+    /// The steps "Étapes" shows, while the analysis runs and after.
+    var planSoFar: OnboardingPlan { personal.planSoFar(autoFillOn: autoFillEnabled) }
+
+    /// What Watchtower found so far, for the steps shown and kept.
+    func analysisChanged() {
         guard let report = model.watchtower.report else { return }
         personal.findings = OnboardingFindings(report: report)
     }
-
 
     /// The button under an inline error.
     func performErrorAction() async {
@@ -952,6 +967,7 @@ final class OnboardingModel {
                 // signed with the password just typed as the presence check (R31), wiped after.
                 let copy = bytes.withData { SecretBytes(copying: $0) }
                 let password = typed.withData { SecretBytes(copying: $0) }
+                syncsElsewhere = true
                 Task {
                     await model.finishManagedOnboarding(secretKey: copy, password: password)
                     copy.wipe()
@@ -1238,6 +1254,7 @@ final class OnboardingModel {
             errorMessage = VaultError(error).restoreMessage
             return
         }
+        syncsElsewhere = true
         credentials.restored(password: typedPassword, keepPasswordForBiometrics: biometricsOffered)
         if !restoreOnly { session.setDeviceMode(mode) }
         advance()
@@ -1358,6 +1375,12 @@ final class OnboardingModel {
         clearGeneratedPassword()
         errorMessage = nil
         model.onboardingInProgress = false
+    }
+
+    /// Mac, "Importer depuis un autre gestionnaire" on the last step: the app opens on the import.
+    func finishAndImport() {
+        finish()
+        model.showImport = true
     }
 
     private func finish() {
@@ -1520,61 +1543,48 @@ final class OnboardingModel {
         }
     }
 
-    static func railLabel(_ step: OnboardingStep) -> String {
+    #if os(macOS)
+    /// The step's name in the rail. Nil: not listed (the first screen, and the steps of the iPhone).
+    static func railLabel(_ step: OnboardingStep) -> String? {
         switch step {
-        case .welcome: String(localized: "onboarding.welcome")
-        case .device: String(localized: "onboarding.deviceType")
+        case .device: String(localized: "Mode de l'appareil")
         case .password: String(localized: "Mot de passe maître")
         case .secretKey: "Secret Key"
         case .iCloudJoin: String(localized: "onboarding.iCloudJoin.rail")
         case .visibleVaults: String(localized: "Coffres visibles")
         case .restore: "Emergency Kit"
         case .done: String(localized: "common.done")
-        case .pairMode: String(localized: "onboarding.deviceType")
+        case .pairMode: String(localized: "Mode de l'appareil")
         case .pairing: String(localized: "onboarding.pairing")
-        case .name, .askSources, .askGoals, .askReuse, .askDevices, .askPeople, .importItems, .wow, .plan, .commit, .letter:
-            String(localized: "onboarding.welcome")
+        case .welcome, .name, .askGoals, .askDevices, .askPeople, .importItems, .plan, .letter: nil
         }
     }
+    #endif
 }
 
 /// Full-window onboarding: one step per screen with a thin progress line on iPhone and iPad, a
-/// step rail in a native sidebar on Mac (mockups `PhoneOnboarding` and `Onboarding`).
+/// step rail in a native sidebar on Mac (mockups `PhoneOnboarding` and `Onboarding`). It opens on the
+/// first choice, or on the vault found in iCloud: no tour before it.
 struct OnboardingFlow: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: OnboardingModel?
-    /// The feature tour before the welcome screen, on a first launch only.
-    @State private var showIntro = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
             if let model {
                 #if os(macOS)
-                if showIntro {
-                    OnboardingIntro(finish: finishIntro).transition(.opacity)
-                } else {
-                    MacOnboardingLayout(model: model).transition(.opacity)
-                }
+                MacOnboardingLayout(model: model)
                 #elseif os(visionOS)
                 // A floating glass card in the window.
-                Group {
-                    if showIntro {
-                        OnboardingIntro(finish: finishIntro).transition(.opacity)
-                    } else {
-                        PhoneOnboardingLayout(model: model).transition(.opacity)
-                    }
-                }
-                .padding(.vertical, 20)
-                .frame(maxWidth: 640)
-                .glassBackgroundEffect()
-                .padding(32)
+                PhoneOnboardingLayout(model: model)
+                    .padding(.vertical, Theme.Space.lx)
+                    .frame(maxWidth: 640)
+                    .glassBackgroundEffect()
+                    .padding(Theme.Space.xxl)
                 #else
-                if showIntro {
-                    OnboardingIntro(finish: finishIntro).transition(.opacity)
-                } else if model.step == .welcome {
-                    // The sign-in screen: full bleed, one action, the other ways in a sheet.
+                if model.step == .welcome {
+                    // The first choice: full bleed, one action, the other ways in a sheet.
                     WelcomeScreen(model: model).transition(.opacity)
                 } else {
                     PhoneOnboardingLayout(model: model).transition(.opacity)
@@ -1585,34 +1595,22 @@ struct OnboardingFlow: View {
                 Color.clear
             }
         }
+        // Plain and glass buttons write their label in the tint; the filled ones set their own.
+        .tint(.accentInk)
         .onAppear {
             app.onboardingInProgress = true
             // Restore only when the store holds an account whose Secret Key this device lacks,
             // whatever the reason the onboarding is on screen.
             let restoreOnly = app.session.needsSecretKey && app.session.state != .noAccount
             if model == nil {
-                // Before the model: its init consumes `onboardingStart`.
-                let intro = OnboardingIntro.shouldShow(for: app, restoreOnly: restoreOnly)
                 let created = OnboardingModel(model: app, restoreOnly: restoreOnly)
                 model = created
-                // The v2 welcome says what Cleon does in one look: the tour would repeat it.
-                if intro, created.personalizesWelcome {
-                    OnboardingIntro.markSeen()
-                    showIntro = false
-                } else {
-                    showIntro = intro
-                }
+                // Nothing is new to someone who installs this version now.
+                if !restoreOnly, app.addingAccount == nil { WhatsNew.markSeen() }
                 // An account in iCloud with its key in iCloud Keychain: proposed at once, from launch
-                // (spec 2026-11-25, rev. 2), during the intro too.
+                // (spec 2026-11-25, rev. 2).
                 Task { await created.detectICloudVault() }
             }
-        }
-        // A vault found in iCloud is the first screen (spec 2026-11-25, rev. 2): the tour gives way
-        // at once, wherever it was. Not marked as toured, so "Quoi de neuf" shows after the unlock.
-        .onChange(of: model?.iCloudVault) { _, state in
-            guard state == .joinable, showIntro else { return }
-            OnboardingIntro.markSeen(toured: false)
-            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.35)) { showIntro = false }
         }
         .onChange(of: app.session.needsSecretKey) { _, needed in
             // "Créer un nouveau coffre": the restore-only flow gives way to the full onboarding.
@@ -1634,11 +1632,6 @@ struct OnboardingFlow: View {
         }
         #endif
     }
-
-    private func finishIntro() {
-        OnboardingIntro.markSeen()
-        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.35)) { showIntro = false }
-    }
 }
 
 // MARK: - iPhone and iPad
@@ -1651,18 +1644,6 @@ struct OnboardingFlow: View {
 private struct PhoneOnboardingLayout: View {
     @Bindable var model: OnboardingModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var onboardingNamespace
-
-    /// The v2 steps whose content spreads over the page (a centered welcome, the hold button at the
-    /// bottom, the envelope in the middle).
-    private var fillsHeight: Bool {
-        switch model.step {
-        case .welcome: model.showsHeroWelcome
-        case .commit, .letter: true
-        case .importItems: model.personal.hasImport
-        default: false
-        }
-    }
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var centersSteps: Bool { sizeClass == .regular }
@@ -1673,7 +1654,7 @@ private struct PhoneOnboardingLayout: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.Space.l)
                 .frame(height: 52)
             ZStack {
                 // On iPad (regular width) a short step sits in the middle of the screen, not glued to
@@ -1682,13 +1663,11 @@ private struct PhoneOnboardingLayout: View {
                     ScrollView {
                         OnboardingStepContent(model: model)
                             .frame(maxWidth: 520, alignment: .leading)
-                            .padding(.horizontal, 24)
-                            .padding(.top, 20)
-                            .padding(.bottom, 32)
+                            .padding(.horizontal, Theme.Space.xl)
+                            .padding(.top, Theme.Space.lx)
+                            .padding(.bottom, Theme.Space.xxl)
                             .frame(maxWidth: .infinity)
-                            .frame(
-                                minHeight: centersSteps || fillsHeight ? proxy.size.height : nil,
-                                alignment: centersSteps && !fillsHeight ? .center : .top)
+                            .frame(minHeight: centersSteps ? proxy.size.height : nil, alignment: centersSteps ? .center : .top)
                     }
                 #if os(iOS)
                 .scrollDismissesKeyboard(.interactively)
@@ -1702,25 +1681,15 @@ private struct PhoneOnboardingLayout: View {
             .clipped()
             bottomBar
                 .frame(maxWidth: 520)
-                .padding(.horizontal, 24)
-                .padding(.top, 8)
-                .padding(.bottom, 12)
+                .padding(.horizontal, Theme.Space.xl)
+                .padding(.top, Theme.Space.s)
+                .padding(.bottom, Theme.Space.m)
         }
-        .animation(stepAnimation, value: model.step)
-        .background {
-            #if os(iOS)
-            if model.personalizesWelcome { PersonalLook.page.ignoresSafeArea() }
-            #endif
-        }
+        .animation(Motion.layout(reduceMotion: reduceMotion), value: model.step)
+        .background { Theme.page.ignoresSafeArea() }
         #if os(iOS)
-        .environment(\.onboardingNamespace, onboardingNamespace)
-        #endif
-        #if os(iOS)
-        .dbHaptic(.commit, trigger: model.step)
-        .dbHaptic(.selection, trigger: model.mode)
         .dbHaptic(.success, trigger: model.successPulse)
         .dbHaptic(.error, trigger: model.errorPulse)
-        .dbHaptic(trigger: model.kitStoredOffline) { _, stored in stored ? .success : .selection }
         #endif
     }
 
@@ -1730,10 +1699,6 @@ private struct PhoneOnboardingLayout: View {
         return .asymmetric(
             insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
             removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity))
-    }
-
-    private var stepAnimation: Animation {
-        reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0)
     }
 
     private var topBar: some View {
@@ -1746,7 +1711,7 @@ private struct PhoneOnboardingLayout: View {
                         .font(.body.weight(.semibold))
                         .frame(width: 28, height: 28)
                 }
-                .buttonStyle(.glass)
+                .neutralGlass()
                 .buttonBorderShape(.circle)
                 .accessibilityLabel(Text("common.back"))
                 .accessibilityIdentifier("onboarding.back")
@@ -1757,21 +1722,21 @@ private struct PhoneOnboardingLayout: View {
         .frame(height: 44)
         // Centered between the edges, clear of the back button.
         .overlay { OnboardingProgressLine(model: model) }
-        .animation(.smooth(duration: 0.25), value: model.canGoBack)
+        .animation(Motion.fade, value: model.canGoBack)
     }
 
     @ViewBuilder private var bottomBar: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Theme.Space.m) {
             // The error in the fixed zone, right above the primary button and the keyboard: under
             // the fields it was hidden by the keyboard.
             if let error = model.errorMessage {
                 OnboardingErrorCard(message: error, model: model)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .transition(.opacity)
             }
             if let hint = model.primaryHint {
                 Text(hint)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryInk)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .transition(.opacity)
@@ -1782,23 +1747,19 @@ private struct PhoneOnboardingLayout: View {
                 Button {
                     Task { await model.primary() }
                 } label: {
-                    HStack(spacing: 10) {
-                        if model.busy {
-                            ProgressView().tint(.white)
-                            Text(model.busyMessage ?? label)
-                        } else {
-                            Text(label)
-                        }
-                    }
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    // The busy label replaces the title at once (a crossfade mixed both words).
-                    .transaction { $0.animation = nil }
+                    // The title keeps its place under the spinner: the button never changes size.
+                    Text(label)
+                        .font(.headline)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .opacity(model.busy ? 0 : 1)
+                        .overlay { if model.busy { ProgressView().tint(.white) } }
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 52)
                 }
+                .accessibilityLabel(Text(verbatim: model.busyMessage ?? label))
                 .buttonStyle(.glassProminent)
+                .tint(Theme.accent)
                 .buttonBorderShape(.capsule)
                 // Busy keeps the prominent look (the spinner speaks), only taps are off.
                 .disabled(!model.primaryEnabled && !model.busy)
@@ -1808,26 +1769,25 @@ private struct PhoneOnboardingLayout: View {
             if model.canSkip {
                 Button(model.skipLabel) { model.skip() }
                     .font(.body.weight(.medium))
-                    .frame(height: 40)
+                    .foregroundStyle(.secondaryInk)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
                     .accessibilityIdentifier("onboarding.skip")
             }
             #if os(iOS)
-            if model.step == .letter, model.personal.letterDone {
+            if model.step == .letter {
                 // DRAFT: Quentin rewrites this text
                 Link(destination: FounderLetter.replyURL) {
                     Text("onboarding.v2.letter.reply")
                         .font(.body.weight(.medium))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 40)
+                        .frame(maxWidth: .infinity, minHeight: Theme.RX.Metrics.minTapTarget)
                 }
                 .accessibilityIdentifier("onboarding.v2.letter.reply")
-                .transition(.opacity)
             }
             #endif
         }
-        .animation(.smooth(duration: 0.3), value: model.personal.letterDone)
-        .animation(.smooth(duration: 0.25), value: model.primaryHint)
-        .animation(.smooth(duration: 0.3), value: model.errorMessage)
+        .animation(Motion.fade, value: model.primaryHint)
+        .animation(Motion.fade, value: model.errorMessage)
         #if os(iOS)
         // A failed creation the user can run again (fields kept): the keyboard goes, so the error,
         // the fields and "Réessayer" all show. A refused password keeps the keyboard to type it again.
@@ -1843,6 +1803,7 @@ private struct PhoneOnboardingLayout: View {
 /// the first and the last screens.
 private struct OnboardingProgressLine: View {
     let model: OnboardingModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if model.personalizes {
@@ -1856,7 +1817,7 @@ private struct OnboardingProgressLine: View {
     private var segments: some View {
         let steps = Array(model.steps.dropFirst())
         let current = steps.firstIndex(of: model.step) ?? -1
-        return HStack(spacing: 4) {
+        return HStack(spacing: Theme.Space.xs) {
             ForEach(Array(steps.enumerated()), id: \.offset) { index, _ in
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
@@ -1871,7 +1832,7 @@ private struct OnboardingProgressLine: View {
         .padding(.leading, 52)
         .padding(.trailing, 10)
         .opacity(model.step == .welcome ? 0 : 1)
-        .animation(.spring(duration: 0.42, bounce: 0), value: current)
+        .animation(Motion.layout(reduceMotion: reduceMotion), value: current)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("onboarding.progress"))
         .accessibilityValue(Text("onboarding.stepOf \(max(current + 1, 0)) \(steps.count)"))
@@ -1895,8 +1856,8 @@ private struct OnboardingProgressLine: View {
         .frame(height: 3)
         .frame(maxWidth: 160)
         .opacity(shown ? 1 : 0)
-        .animation(.spring(duration: 0.5, bounce: 0), value: fraction)
-        .animation(.easeOut(duration: 0.2), value: shown)
+        .animation(Motion.layout(reduceMotion: reduceMotion), value: fraction)
+        .animation(Motion.fade, value: shown)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("onboarding.progress"))
         .accessibilityValue(Text("onboarding.stepOf \(model.stepIndex) \(total)"))
@@ -1911,6 +1872,7 @@ private struct OnboardingProgressLine: View {
 #if os(macOS)
 private struct MacOnboardingLayout: View {
     @Bindable var model: OnboardingModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationSplitView {
@@ -1923,24 +1885,24 @@ private struct MacOnboardingLayout: View {
                 ScrollView {
                     OnboardingStepContent(model: model)
                         .frame(maxWidth: 560, alignment: .leading)
-                        .padding(.horizontal, 56)
-                        .padding(.top, 64)
-                        .padding(.bottom, 24)
+                        .padding(.horizontal, Theme.Space.xxxl)
+                        .padding(.top, Theme.Space.xxxl)
+                        .padding(.bottom, Theme.Space.xl)
                         .frame(maxWidth: .infinity)
                 }
                 Divider()
                 bottomBar
-                    .padding(.horizontal, 32)
+                    .padding(.horizontal, Theme.Space.xxl)
                     .frame(height: 68)
             }
-            .animation(.smooth(duration: 0.25), value: model.step)
+            .animation(Motion.layout(reduceMotion: reduceMotion), value: model.step)
             .toolbar(removing: .title)
         }
         .navigationSplitViewStyle(.balanced)
     }
 
     private var bottomBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Theme.Space.m) {
             if model.canGoBack {
                 Button("common.back") { model.back() }
                     .controlSize(.large)
@@ -1950,20 +1912,24 @@ private struct MacOnboardingLayout: View {
             if let hint = model.primaryHint {
                 Text(hint)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryInk)
                     .lineLimit(2)
                     .accessibilityIdentifier("onboarding.hint")
             }
             if model.step != .welcome, model.step != .done {
-                if model.busy { ProgressView().controlSize(.small) }
+                if model.busy {
+                    ProgressView().controlSize(.small)
+                        .accessibilityLabel(Text(verbatim: model.busyMessage ?? ""))
+                }
                 if model.canSkip {
-                    Button("app.later") { model.skip() }
+                    Button(model.skipLabel) { model.skip() }
                         .controlSize(.large)
                         .accessibilityIdentifier("onboarding.skip")
                 }
                 if let label = model.primaryLabel {
                     Button(label) { Task { await model.primary() } }
                         .buttonStyle(.glassProminent)
+                        .tint(Theme.accent)
                         .controlSize(.large)
                         .keyboardShortcut(.defaultAction)
                         .disabled(!model.primaryEnabled)
@@ -1974,67 +1940,40 @@ private struct MacOnboardingLayout: View {
     }
 }
 
-/// Step list of the mockup's left rail: number disc, check once done, current step in bold.
-/// Plain colours, not the sidebar's vibrant styles: those also draw in the app's own window
-/// renders (`Snapshot`), where dark vibrancy comes out black.
+/// The steps by name, the current one selected. Plain colors, not the sidebar's vibrant styles:
+/// those also draw in the app's own window renders (`Snapshot`), where dark vibrancy comes out black.
 private struct StepRail: View {
     let model: OnboardingModel
-    @Environment(\.colorScheme) private var scheme
-
-    private var label: Color { scheme == .dark ? Color.white.opacity(0.85) : Color.black.opacity(0.85) }
-    private var secondaryLabel: Color { scheme == .dark ? Color.white.opacity(0.55) : Color.black.opacity(0.5) }
-    private var currentRow: Color { scheme == .dark ? Color.white.opacity(0.1) : Color.white }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
+        let steps = model.steps.compactMap { step in OnboardingModel.railLabel(step).map { (step: step, label: $0) } }
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            HStack(spacing: Theme.Space.s) {
                 AppGlyph(size: 34).accessibilityHidden(true)
-                Text("Cleon").font(.title3.bold()).foregroundStyle(label)
+                Text(verbatim: "Cléon").font(.title3.bold())
             }
-            .padding(.horizontal, 6)
-            .padding(.bottom, 22)
-
-            let steps = model.steps
-            let current = model.stepIndex
-            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                HStack(spacing: 12) {
-                    ZStack {
-                        if index <= current {
-                            Circle().fill(Theme.accent)
-                        } else {
-                            Circle().strokeBorder(secondaryLabel.opacity(0.7), lineWidth: 1.5)
-                        }
-                        if index < current {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.white)
-                        } else {
-                            Text("\(index + 1)")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(index == current ? Color.white : secondaryLabel)
+            .padding(.horizontal, Theme.Space.s)
+            .padding(.bottom, Theme.Space.lx)
+            ForEach(Array(steps.enumerated()), id: \.offset) { _, item in
+                let current = item.step == model.step
+                Text(item.label)
+                    .fontWeight(current ? .semibold : .regular)
+                    .foregroundStyle(current ? Theme.RX.Palette.textPrimary.color : .secondaryInk)
+                    .lineLimit(1)
+                    .padding(.horizontal, Theme.Space.s)
+                    .frame(maxWidth: .infinity, minHeight: Theme.RX.Metrics.macRowHeight, alignment: .leading)
+                    .background {
+                        if current {
+                            RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                                .fill(Theme.RX.Palette.accentSoft.color)
                         }
                     }
-                    .frame(width: 22, height: 22)
-                    Text(OnboardingModel.railLabel(step))
-                        .font(.system(size: 13.5, weight: index == current ? .bold : .medium))
-                        .foregroundStyle(index > current ? secondaryLabel : label)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 8)
-                .frame(height: 36)
-                .background {
-                    if index == current {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(currentRow)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(index == current ? .isSelected : [])
+                    .accessibilityAddTraits(current ? .isSelected : [])
             }
             Spacer()
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 8)
+        .padding(.horizontal, Theme.Space.s)
+        .padding(.top, Theme.Space.s)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 }

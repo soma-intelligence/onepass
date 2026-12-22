@@ -31,20 +31,23 @@ struct AuditLogView: View {
                 Table(report.entries) {
                     TableColumn("Date") { e in Text(Self.date(e.time)) }
                         .width(min: 120, ideal: 140)
-                    TableColumn("Service") { e in Text(e.surface.uppercased()) }
+                    TableColumn("Service") { e in Text(verbatim: Self.service(e.surface)) }
                         .width(52)
                     TableColumn("Client", value: \.client)
                     TableColumn("Action", value: \.action)
                     TableColumn("Cible") { e in Text([e.vault, e.item, e.field].compactMap { $0 }.joined(separator: " › ")) }
                     TableColumn("Décision") { e in
-                        Text(e.outcome == "ok" ? e.decision : "\(e.decision) · \(e.outcome)")
-                            .foregroundStyle(e.decision == "denied" || e.outcome != "ok" ? Color.orange : Color.primary)
+                        Text(verbatim: e.outcome == "ok" ? e.decision : "\(e.decision), \(e.outcome)")
+                            .foregroundStyle(e.decision == "denied" || e.outcome != "ok"
+                                ? Theme.RX.Palette.warning.color : Color.primary)
                     }
                     // Where the answer was given: this Mac or an iPhone, empty for older lines.
                     TableColumn("Origine") { e in Text(model.developer.originLabel(e.approvedOn)) }
                         .width(min: 80, ideal: 130)
                 }
                 .accessibilityIdentifier("audit.table")
+            } else if let errorMessage {
+                ContentUnavailableView(errorMessage, systemImage: "exclamationmark.triangle")
             } else {
                 ProgressView()
             }
@@ -56,9 +59,9 @@ struct AuditLogView: View {
         }
         .safeAreaInset(edge: .bottom) {
             if let report, report.unsealedTail {
-                Label("developer.lastLinesNotSealed", systemImage: "info.circle")
+                Text("developer.lastLinesNotSealed")
                     .font(.footnote)
-                    .padding(8)
+                    .padding(Theme.Space.s)
             }
         }
         .task(id: model.developer.revision) { await load() }
@@ -67,6 +70,7 @@ struct AuditLogView: View {
     private func load() async {
         do {
             report = try await model.session.auditReport(dataDirectory: model.developer.dataDirectory)
+            errorMessage = nil
         } catch {
             errorMessage = VaultError(error).localizedMessage
         }
@@ -75,6 +79,15 @@ struct AuditLogView: View {
     private func rotate() async {
         try? await model.session.rotateAuditLog(dataDirectory: model.developer.dataDirectory)
         await load()
+    }
+
+    /// The two servers write their names in lower case.
+    private static func service(_ surface: String) -> String {
+        switch surface {
+        case "ssh": "SSH"
+        case "mcp": "MCP"
+        default: surface
+        }
     }
 
     private static func date(_ rfc3339: String) -> String {

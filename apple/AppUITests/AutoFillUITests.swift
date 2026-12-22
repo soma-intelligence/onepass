@@ -65,7 +65,7 @@ final class AutoFillUITests: XCTestCase {
         // The system settings show Cleon turned on (the proof that the provider is on).
         verifyOnInSystemSettings()
         onePass.activate()
-        let status = onePass.descendants(matching: .any)["autofill.status"].firstMatch
+        let status = autoFillStatus
         require(status, in: onePass, "autofill settings page after activation")
         if !waitForValue(status, "Activé", timeout: Self.uiTimeout) {
             // iOS 27.0 Simulator: `ASCredentialIdentityStore.state()` cannot reach
@@ -212,7 +212,7 @@ final class AutoFillUITests: XCTestCase {
         tap(byID.exists ? byID : (byButton.exists ? byButton : byLabel), in: onePass)
         // A tap that lands while the sheet is still sliding up does not push the page: tap again.
         let row = onePass.descendants(matching: .any)["settings.autofill"].firstMatch
-        let status = onePass.descendants(matching: .any)["autofill.status"].firstMatch
+        let status = autoFillStatus
         var taps = 0
         repeat {
             tap(row, in: onePass)
@@ -220,10 +220,17 @@ final class AutoFillUITests: XCTestCase {
         } while !status.waitForExistence(timeout: 3) && row.exists && taps < 3
     }
 
+    /// The state of the provider: the row "Cléon" ("Activé"), or "Activer Cléon" alone while it is off
+    /// ("Désactivé").
+    private var autoFillStatus: XCUIElement {
+        onePass.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN %@", ["autofill.status", "autofill.enable"])).firstMatch
+    }
+
     /// "Activer Cleon", then the system alert accepted through Springboard. No alert when the
     /// provider is already on for the system (the request answers at once).
     private func activateProvider() {
-        let status = onePass.descendants(matching: .any)["autofill.status"].firstMatch
+        let status = autoFillStatus
         require(status, in: onePass, "autofill settings page")
         // Read once the page appears: empty while the state is read.
         _ = waitForValue(status, "Désactivé", timeout: Self.uiTimeout)
@@ -256,7 +263,7 @@ final class AutoFillUITests: XCTestCase {
 
     /// The Cleon switch of Settings > General > AutoFill & Passwords (Settings may reopen there).
     private func systemSwitch() -> XCUIElement {
-        let toggle = preferences.switches.matching(NSPredicate(format: "label CONTAINS 'Cleon'")).firstMatch
+        let toggle = preferences.switches.matching(NSPredicate(format: "label CONTAINS[d] 'Cleon'")).firstMatch
         if toggle.waitForExistence(timeout: 3) { return toggle }
         let general = preferences.descendants(matching: .any).matching(Self.labelPredicate(["General", "Général"])).firstMatch
         tap(general, in: preferences)
@@ -314,8 +321,8 @@ final class AutoFillUITests: XCTestCase {
     /// The AutoFill key of the QuickType bar ("Passwords", or the Cleon suggestion), then Cleon
     /// in the provider chooser when the system shows one.
     private func openOnePassFromKeyboard() {
-        let labels = ["Passwords", "Mots de passe", "Password", "Mot de passe", "Cleon"]
-        let predicate = NSPredicate(format: "label IN %@ OR label CONTAINS 'Cleon' OR identifier CONTAINS[c] 'password'", labels)
+        let labels = ["Passwords", "Mots de passe", "Password", "Mot de passe", "Cléon", "Cleon"]
+        let predicate = NSPredicate(format: "label IN %@ OR label CONTAINS[d] 'Cleon' OR identifier CONTAINS[c] 'password'", labels)
         _ = host.keyboards.firstMatch.waitForExistence(timeout: Self.uiTimeout)
         let deadline = Date().addingTimeInterval(Self.uiTimeout)
         var key: XCUIElement?
@@ -344,7 +351,7 @@ final class AutoFillUITests: XCTestCase {
         if element("autofill.password", type: .secureTextField).waitForExistence(timeout: 3) { return }
         for app in [host, springboard] {
             let onePassChoice = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label == 'Cleon' AND elementType != %d", XCUIElement.ElementType.secureTextField.rawValue))
+                .matching(NSPredicate(format: "label ==[d] 'Cleon' AND elementType != %d", XCUIElement.ElementType.secureTextField.rawValue))
                 .firstMatch
             if onePassChoice.exists, onePassChoice.isHittable {
                 print("Provider chooser: \(onePassChoice)")

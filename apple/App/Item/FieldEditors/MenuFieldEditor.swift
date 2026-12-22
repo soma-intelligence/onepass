@@ -18,6 +18,7 @@ struct MenuFieldEditor: View {
         let options = options
         if options.isEmpty {
             TextField(field.displayLabel(itemType: itemType), text: selection)
+                .editorFieldName(field.displayLabel(itemType: itemType))
                 .accessibilityIdentifier("editor.field.\(field.id)")
         } else {
             Picker(field.displayLabel(itemType: itemType), selection: selection) {
@@ -30,6 +31,7 @@ struct MenuFieldEditor: View {
             }
             .labelsHidden()
             .pickerStyle(.menu)
+            .editorFieldName(field.displayLabel(itemType: itemType))
             .accessibilityIdentifier("editor.field.\(field.id)")
         }
     }

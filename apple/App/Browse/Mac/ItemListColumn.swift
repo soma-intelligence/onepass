@@ -25,6 +25,31 @@ enum SearchFieldFocus {
 #endif
 
 #if os(macOS)
+/// Takes the system's selection block off the table that holds this row: the row draws the
+/// sidebar's pill instead (`selectionPill`). The table keeps its selection, its arrows and its focus.
+private struct PlainTableSelection: NSViewRepresentable {
+    func makeNSView(context: Context) -> RowView { RowView() }
+    func updateNSView(_ view: RowView, context: Context) { view.apply() }
+
+    final class RowView: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+        }
+
+        func apply() {
+            var view: NSView? = superview
+            while let current = view {
+                if let table = current as? NSTableView {
+                    if table.selectionHighlightStyle != .none { table.selectionHighlightStyle = .none }
+                    return
+                }
+                view = current.superview
+            }
+        }
+    }
+}
+
 extension EnvironmentValues {
     /// Mac: the width of the title bar's row above the list and the detail (nil: the window's).
     @Entry var titleBarRoom: CGFloat?
@@ -115,10 +140,11 @@ struct ToolbarRowProbe: NSViewRepresentable {
 #endif
 
 /// Middle column (spec 6.1): items of the sidebar filter, search (⌘F), sort by title or by
-/// modification date (then grouped by month, "OCTOBRE 2026"), "Nouvel élément" (⌘N).
+/// modification date (then grouped by month, "Octobre 2026"), "Nouvel élément" (⌘N).
 struct ItemListColumn: View {
     @Environment(AppModel.self) private var model
-    @State private var query = ""
+    /// Memory only: gone with the page, back after a system lock.
+    @PlaceSearch(\.listSearch) private var query
     @FocusState private var searchFocused: Bool
     /// Not secret: the list order only.
     @AppStorage("onepass.browse.sortByDate", store: AppModel.browseDefaults) private var sortByDate = false
@@ -127,9 +153,7 @@ struct ItemListColumn: View {
     /// "Toutes les catégories" dropdown: one item type within the sidebar filter (nil: every type).
     @State private var categoryFilter: FfiItemType?
     @State private var choosingCategory = false
-    /// Mac: the search field under the header, shown or hidden by its icon (⌘F always shows it).
-    @AppStorage("onepass.browse.searchShown", store: AppModel.browseDefaults) private var searchShown = true
-    /// The RX look (Réglages > Général > Nouveau design): the count and the composition strip head the list.
+    /// The RX look names the current scope above the list.
     @AppStorage(RXDesign.storageKey, store: AppModel.browseDefaults) private var rxDesign = RXDesign.launchDefault
     #if os(macOS)
     /// Mac: two or more rows picked at once (⌘ or ⇧ click, ⌘A). Empty while one item is shown in
@@ -141,8 +165,13 @@ struct ItemListColumn: View {
     /// The title bar's row above the list and the detail, and what its items other than the search
     /// field take (`ToolbarRowProbe`): the search field gets the rest.
     @Environment(\.titleBarRoom) private var titleBarRoom
-    @Environment(\.macGlass) private var macGlass
+    @Environment(\.macSidebarShown) private var sidebarShown
     @State private var rowReserved: CGFloat = 400
+    @Environment(\.openWindow) private var openWindow
+    /// The list holds the keyboard focus. The ring shows once a key brought the focus or moved the
+    /// selection, never after a click.
+    @FocusState private var listFocused: Bool
+    @State private var showsFocus = false
     #endif
 
     private var session: VaultSession { model.session }
@@ -158,6 +187,7 @@ struct ItemListColumn: View {
                 return model.selectedItem.map { [$0] } ?? []
             },
             set: { refs in
+                showsFocus = NSApp.currentEvent?.type == .keyDown
                 if refs.count > 1 {
                     guard !model.isEditing else { return }
                     multiSelection = refs
@@ -226,6 +256,23 @@ struct ItemListColumn: View {
 
     var body: some View {
         let items = listedItems
+        #if os(macOS)
+        ScrollViewReader { proxy in
+            itemList(items)
+                // Home and deep links set the selection before the list appears. Reveal it
+                // once, without recentering the list on every mouse or keyboard selection.
+                .onAppear {
+                    guard rxDesign, let ref = model.selectedItem,
+                          items.contains(where: { $0.id == ref.itemID && $0.vaultId == ref.vaultID }) else { return }
+                    proxy.scrollTo(ref.itemID, anchor: .center)
+                }
+        }
+        #else
+        itemList(items)
+        #endif
+    }
+
+    private func itemList(_ items: [FfiItemSummary]) -> some View {
         List(selection: rowSelection) {
             if sortByDate, !isNearby {
                 ForEach(Self.months(items)) { month in
@@ -238,7 +285,8 @@ struct ItemListColumn: View {
             } else {
                 rows(items)
             }
-            if !items.isEmpty {
+            // The RX look says it once, in its header.
+            if !items.isEmpty, !rxDesign {
                 // The count at the end of the list, centered (not a selectable row).
                 Text(Self.countLabel(items.count))
                     .font(.subheadline)
@@ -253,11 +301,18 @@ struct ItemListColumn: View {
         #if os(macOS)
         // No scroll bar parked on the column's edge: the trackpad or wheel still scrolls.
         .scrollIndicators(.never)
+        .focused($listFocused)
+        .onChange(of: listFocused) { _, focused in
+            showsFocus = focused && NSApp.currentEvent?.type == .keyDown
+        }
+        // The item is on the right already: Return gives it a window of its own, as in Mail.
+        .onKeyPress(.return) {
+            guard let ref = model.selectedItem, !model.isEditing else { return .ignored }
+            openWindow(id: ItemWindow.id, value: "\(ref.vaultID)/\(ref.itemID)")
+            return .handled
+        }
         #endif
-        // RX: the count in rolling digits over the composition strip (All Items v2 signature);
-        // the chosen type stays lit. Above the rows, never over them.
-        // A bar, not an inset: in the "Verre liquide" look it stays see-through and the rows fade
-        // under it with the system's soft edge.
+        // The pinned header must cover rows scrolling beneath it.
         .safeAreaBar(edge: .top, spacing: 0) {
             if rxDesign, !items.isEmpty { rxHeader(count: items.count) }
         }
@@ -290,6 +345,7 @@ struct ItemListColumn: View {
         // Filter, search or remote reload: a selection no longer listed goes away (M2, M3).
         .onChange(of: items.map(\.id), initial: true) { _, ids in
             model.keepSelection(in: Set(ids))
+            model.listIsEmpty = ids.isEmpty
             #if os(macOS)
             let listed = Set(ids)
             multiSelection = multiSelection.filter { listed.contains($0.itemID) }
@@ -313,7 +369,9 @@ struct ItemListColumn: View {
                 // A toolbar item keeps the width it asks for: the search field asks for the row
                 // less what the bar's other items take (`ToolbarRowProbe`).
                 searchField
-                    .frame(width: titleBarRoom.map { max(180, $0 - rowReserved - Self.searchLeadingGap) } ?? 210)
+                    .frame(width: titleBarRoom.map {
+                        min(Self.searchWidest, max(180, $0 - rowReserved - Self.searchLeadingGap))
+                    } ?? 210)
                     // Air between the field and the sidebar button, which sits right against it
                     // once the sidebar is closed.
                     .padding(.leading, Self.searchLeadingGap)
@@ -327,15 +385,13 @@ struct ItemListColumn: View {
                     }
             }
             .sharedBackgroundVisibility(.hidden)
-            ToolbarItem(placement: .primaryAction) {
-                HStack(spacing: 4) {
-                    categoryPill
-                    sortMenu
-                    newItemButton
-                        .padding(.leading, Theme.Space.xs)
-                }
-            }
-            .sharedBackgroundVisibility(.hidden)
+            // One item per control: grouped, the bar gave all three the name of the first.
+            ToolbarItem(placement: .primaryAction) { categoryPill.padding(.leading, Theme.Space.xs) }
+                .sharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .primaryAction) { sortMenu }
+                .sharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .primaryAction) { newItemButton.padding(.leading, Theme.Space.xs) }
+                .sharedBackgroundVisibility(.hidden)
         }
         #else
         .navigationBarTitleDisplayMode(.inline)
@@ -345,10 +401,7 @@ struct ItemListColumn: View {
         // height and came out clipped: every row is two lines, so the table gets that height.
         .environment(\.defaultMinListRowHeight, 52)
         #if os(macOS)
-        .onChange(of: model.searchFocusRequest) {
-            searchShown = true
-            searchFocused = true
-        }
+        .onChange(of: model.searchFocusRequest) { searchFocused = true }
         #else
         .searchable(text: $query, prompt: Text("common.search"))
         .searchFocused($searchFocused)
@@ -384,33 +437,52 @@ struct ItemListColumn: View {
         }
     }
 
-    /// RX: the list's count and its composition by type (one segment per type, most items first).
+    #if os(macOS)
+    /// The sidebar gives the count of the whole list already. Once the list is narrowed, only this
+    /// column knows how many are left.
+    private var sidebarSaysCount: Bool {
+        sidebarShown && query.isEmpty && shownCategory == nil && model.watchtowerFilter == nil && !isNearby
+    }
+
     private func rxHeader(count: Int) -> some View {
-        let segments = presentTypes
-            .sorted { $0.count > $1.count }
-            .map { RXCompositionStrip.Segment(id: NewItemMenu.key($0.type), count: $0.count, color: ItemCategory.of($0.type).color) }
-        return VStack(alignment: .leading, spacing: Theme.RX.Space.s) {
-            Text(Self.countLabel(count))
-                .rxFont(.headline)
-                .foregroundStyle(Theme.RX.Palette.textPrimary.color)
-                .dbRollingNumber(value: Double(count))
-                .accessibilityIdentifier("rx.list.count")
-            if segments.count > 1 {
-                RXCompositionStrip(segments, focus: shownCategory.map(NewItemMenu.key))
+        let scope = model.watchtowerFilter?.title ?? shownCategory.map { ItemCategory.of($0).plural } ?? title
+        return HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+            Text(scope)
+                .font(.title3.weight(.semibold))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(scope)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if !sidebarSaysCount {
+                Text(Self.countLabel(count))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondaryInk)
+                    .fixedSize()
+                    .accessibilityIdentifier("rx.list.count")
             }
         }
+        .padding(.leading, Theme.Space.l + MacGlass.inset)
+        .padding(.trailing, Theme.Space.l)
+        .padding(.vertical, Theme.Space.m)
+        // No rule of ours: the bar draws its own under the header.
+        .background(Color(nsColor: .textBackgroundColor))
+    }
+    #else
+    /// iPad and visionOS: the bar names the list already, only the count sits above the rows.
+    private func rxHeader(count: Int) -> some View {
+        Text(Self.countLabel(count))
+            .rxFont(.headline)
+            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+            .dbRollingNumber(value: Double(count))
+            .accessibilityIdentifier("rx.list.count")
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.RX.Space.l)
         .padding(.top, Theme.RX.Space.s)
         .padding(.bottom, Theme.RX.Space.m)
-        // Opaque: the rows scroll under the bar and must not show through the count. "Verre
-        // liquide": see-through over the glass pane, the soft scroll edge fades the rows instead.
-        #if os(macOS)
-        .background(macGlass ? Color.clear : Color(nsColor: .windowBackgroundColor))
-        #else
         .background(.background)
-        #endif
     }
+    #endif
 
     #if os(macOS)
     /// "Toutes les catégories ⌄": a pill with the current type's tile, filled with the accent once a
@@ -432,13 +504,12 @@ struct ItemListColumn: View {
                 }
             }
             .frame(width: 28, height: 28)
-            .foregroundStyle(.secondary)
             .contentShape(Circle())
         }
         .buttonStyle(QuietIconButtonStyle())
         .help(current?.plural ?? String(localized: "browse.allCategories"))
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(current?.plural ?? String(localized: "browse.allCategories")))
+        .accessibilityLabel(Text("browse.filterByCategory"))
+        .accessibilityValue(Text(current?.plural ?? String(localized: "browse.allCategories")))
         .accessibilityIdentifier("list.title")
         .popover(isPresented: $choosingCategory, arrowEdge: .bottom) {
             CategoryFilterPopover(types: presentTypes, current: shownCategory) { type in
@@ -453,41 +524,30 @@ struct ItemListColumn: View {
         }
     }
 
-    /// The add sheet (common types first, search, every category, import), like ⌘N: the last
-    /// item of the list's one header row, an accent pill "+ Nouvel élément" that folds to an
-    /// accent circle with the bare "+" when the title bar runs short.
-    private var newItemButton: some View {
-        newItemButton(labelled: !newItemCompact)
+    /// The add sheet (common types first, search, every category, import), like ⌘N: the bar's one
+    /// accent button, "+ Nouvel élément", which folds to the bare "+" when the title bar runs short.
+    /// Enregistrer takes the accent while an item is edited: this one is then a plain icon.
+    @ViewBuilder private var newItemButton: some View {
+        let button = Button { model.showNewItemPicker = true } label: {
+            Label("Nouvel élément", systemImage: "plus")
+        }
+        Group {
+            if model.isEditing {
+                button.labelStyle(.iconOnly).buttonStyle(QuietIconButtonStyle())
+            } else if newItemCompact {
+                button.labelStyle(.iconOnly).buttonStyle(AccentCapsuleButtonStyle())
+            } else {
+                button.labelStyle(.titleAndIcon).buttonStyle(AccentCapsuleButtonStyle())
+            }
+        }
+        .fixedSize()
+        .help("browse.newItemN")
+        .accessibilityIdentifier("items.new")
     }
 
     /// Below this row width the pill pushes the bar's last items into its overflow menu:
     /// the label goes and the "+" stays in an accent circle.
     private var newItemCompact: Bool { (titleBarRoom ?? .infinity) < 700 }
-
-    private func newItemButton(labelled: Bool) -> some View {
-        Button {
-            model.showNewItemPicker = true
-        } label: {
-            if labelled {
-                HStack(spacing: 6) {
-                    Image(systemName: "plus").font(.system(size: 13, weight: .bold))
-                    Text("Nouvel élément").lineLimit(1)
-                }
-                .padding(.horizontal, -Theme.Space.xs)
-                .frame(height: 18)
-            } else {
-                Image(systemName: "plus")
-                    .font(.system(size: 13, weight: .bold))
-                    .frame(width: 18, height: 18)
-                    .padding(.horizontal, -10)
-            }
-        }
-        .buttonStyle(AccentCapsuleButtonStyle())
-        .fixedSize()
-        .help("browse.newItemN")
-        .accessibilityLabel(Text("Nouvel élément"))
-        .accessibilityIdentifier("items.new")
-    }
 
     private var sortMenu: some View {
         Menu {
@@ -497,7 +557,7 @@ struct ItemListColumn: View {
             }
             .pickerStyle(.inline)
         } label: {
-            Image(systemName: "arrow.up.arrow.down")
+            Label("browse.sort", systemImage: "arrow.up.arrow.down").labelStyle(.iconOnly)
         }
         .menuStyle(.button)
         .buttonStyle(QuietIconButtonStyle())
@@ -509,6 +569,8 @@ struct ItemListColumn: View {
 
     /// Space before the title bar's search field (the sidebar button or the list's edge).
     private static let searchLeadingGap: CGFloat = 10
+    /// The field over the list, not across the window: the rest of the bar stays free.
+    private static let searchWidest: CGFloat = 340
 
     /// "Rechercher", or "Rechercher dans Logins" once a type is chosen.
     private var searchPrompt: String {
@@ -519,9 +581,12 @@ struct ItemListColumn: View {
     /// The list's own search field (⌘F), above the rows. Escape clears it.
     private var searchField: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("common.search", text: $query, prompt: Text(searchPrompt))
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondaryInk)
+                .accessibilityHidden(true)
+            TextField("common.search", text: $query, prompt: Text(searchPrompt).foregroundStyle(Color.secondaryInk))
                 .textFieldStyle(.plain)
+                .accessibilityLabel(Text(shownCategory == nil ? String(localized: "browse.searchItems") : searchPrompt))
                 .focused($searchFocused)
                 .onExitCommand { query = ""; searchFocused = false }
                 .accessibilityIdentifier("items.search")
@@ -529,10 +594,11 @@ struct ItemListColumn: View {
                 Button {
                     query = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondaryInk)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("browse.clearSearch"))
+                .accessibilityIdentifier("items.search.clear")
             }
         }
         .modifier(SearchFieldChrome(rx: rxDesign, focused: searchFocused, empty: query.isEmpty))
@@ -549,22 +615,24 @@ struct ItemListColumn: View {
 
         func body(content: Content) -> some View {
             if rx {
-                let shape = RoundedRectangle(cornerRadius: RX.Radius.macRow, style: .continuous)
+                // Circular ends: the ring of a continuous capsule draws a tick at each end on a 1x display.
+                let shape = Capsule(style: .circular)
                 HStack(spacing: RX.Space.s) {
                     content
                     if empty, !focused {
                         Text(verbatim: "⌘F")
                             .rxFont(.footnote)
-                            .foregroundStyle(RX.Palette.textTertiary.color)
+                            .foregroundStyle(RX.Palette.textSecondary.color)
+                            .accessibilityHidden(true)
                     }
                 }
                 .rxFont(.callout)
                 .padding(.horizontal, RX.Space.m)
                 .frame(height: 32)
-                // The glass fill (system search fill): `field` matches the window in dark and vanishes.
-                .background(RX.Palette.glass.color, in: shape)
+                // The card fill: the field sits on the frost, not on the pane.
+                .background(RX.Palette.cardBackground.color, in: shape)
                 .overlay {
-                    if focused { shape.strokeBorder(Theme.accent.opacity(0.8), lineWidth: 1.5) }
+                    if focused { shape.strokeBorder(RX.Palette.accentText.color, lineWidth: 2) }
                 }
             } else {
                 content
@@ -575,7 +643,7 @@ struct ItemListColumn: View {
                     .background(.fill.quaternary, in: Capsule())
                     .background(.ultraThinMaterial, in: Capsule())
                     .overlay {
-                        Capsule()
+                        Capsule(style: .circular)
                             .strokeBorder(focused ? AnyShapeStyle(Theme.accent.opacity(0.8)) : AnyShapeStyle(.white.opacity(0.06)))
                     }
             }
@@ -589,6 +657,13 @@ struct ItemListColumn: View {
             WatchtowerSetupRow(itemID: summary.id, check: model.watchtowerFilter?.check) {
                 ItemListRow(summary: summary, vaultName: showVault ? vaultName(summary.vaultId) : nil)
             }
+                #if os(macOS)
+                // The icon stands inside the selection pill, on the line of the list's title.
+                .padding(.leading, Theme.Space.s)
+                .id(summary.id)
+                .background { PlainTableSelection() }
+                .listRowBackground(selectionPill(ItemRef(vaultID: summary.vaultId, itemID: summary.id)))
+                #endif
                 .tag(ItemRef(vaultID: summary.vaultId, itemID: summary.id))
                 .contextMenu { contextMenu(summary) }
                 .visionHoverEffect()
@@ -600,6 +675,24 @@ struct ItemListColumn: View {
                 #endif
         }
     }
+
+    #if os(macOS)
+    /// The sidebar's pill, on the selected rows: one selection style in the window.
+    @ViewBuilder private func selectionPill(_ ref: ItemRef) -> some View {
+        if rowSelection.wrappedValue.contains(ref) {
+            MacGlass.row.fill(Theme.RX.Palette.accentSoft.color)
+                .overlay {
+                    if listFocused, showsFocus {
+                        MacGlass.row.strokeBorder(Theme.RX.Palette.accentText.color, lineWidth: 2)
+                    }
+                }
+                .padding(.leading, Theme.Space.s + MacGlass.inset)
+                .padding(.trailing, Theme.Space.s)
+        } else {
+            Color.clear
+        }
+    }
+    #endif
 
     @ViewBuilder private func contextMenu(_ summary: FfiItemSummary) -> some View {
         #if os(macOS)
@@ -804,9 +897,20 @@ struct ItemListColumn: View {
         if isNearby, query.isEmpty {
             NearbyStatusView(phase: nearby.phase) { Task { await nearby.load(session) } }
         } else {
-            ItemListEmptyState(reason: EmptyListReason(filter: model.selection, query: query)) {
+            ItemListEmptyState(reason: EmptyListReason(filter: model.selection, query: query),
+                               passkeySites: showPasskeySites) {
                 model.showNewItemPicker = true
             }
+        }
+    }
+
+    /// The logins whose site takes a passkey, as Watchtower lists them; nil while it found none.
+    private var showPasskeySites: (() -> Void)? {
+        guard let report = model.watchtower.report,
+            let card = WatchtowerCard.all.first(where: { $0.id == "passkey" }), card.isFlagged(in: report)
+        else { return nil }
+        return {
+            model.showWatchtowerItems(title: card.title, itemIDs: card.itemIDs(in: report), check: card.siteCheck)
         }
     }
 
@@ -818,7 +922,7 @@ struct ItemListColumn: View {
         var items: [FfiItemSummary]
     }
 
-    /// Consecutive months of a list sorted by date, newest first: "OCTOBRE 2026", in the app's language.
+    /// Consecutive months of a list sorted by date, newest first: "Octobre 2026", in the app's language.
     static func months(_ items: [FfiItemSummary], calendar: Calendar = .current) -> [Month] {
         var result: [Month] = []
         for item in items {
@@ -829,7 +933,7 @@ struct ItemListColumn: View {
                 result[result.count - 1].items.append(item)
             } else {
                 let title = date.formatted(.dateTime.month(.wide).year())
-                result.append(Month(id: id, title: title.uppercased(with: .current), items: [item]))
+                result.append(Month(id: id, title: title.prefix(1).localizedCapitalized + title.dropFirst(), items: [item]))
             }
         }
         return result
@@ -839,7 +943,10 @@ struct ItemListColumn: View {
 /// Empty item list: "Aucun élément ne correspond." only for a search; an empty scope says so and,
 /// where items can be created, offers "Nouvel élément" (Mac, iPad and iPhone lists).
 struct ItemListEmptyState: View {
+    @Environment(AppModel.self) private var model
     let reason: EmptyListReason
+    /// Shows the logins whose site takes a passkey; nil where the list cannot, or when there is none.
+    var passkeySites: (() -> Void)?
     let newItem: () -> Void
 
     var body: some View {
@@ -850,11 +957,23 @@ struct ItemListEmptyState: View {
                 message: String(localized: "browse.tryOtherWords"))
             .accessibilityIdentifier("list.empty.search")
         case .emptyLibrary:
-            EmptyState(
-                title: String(localized: "browse.vaultEmpty"), systemImage: "tray",
-                message: String(localized: "browse.createFirstItemLogin"),
-                actionTitle: String(localized: "Nouvel élément"), actionIdentifier: "list.empty.newItem",
-                action: newItem)
+            ContentUnavailableView {
+                Label("browse.vaultEmpty", systemImage: "tray")
+            } actions: {
+                VStack(spacing: Theme.Space.s) {
+                    Button(action: newItem) { Label("Nouvel élément", systemImage: "plus") }
+                        #if os(visionOS)
+                        .buttonStyle(.borderedProminent).tint(Theme.accent)
+                        #else
+                        .buttonStyle(.glassProminent).tint(Theme.accent)
+                        #endif
+                        .accessibilityIdentifier("list.empty.newItem")
+                    Button("browse.importFromAnotherPassword") { model.showImport = true }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("list.empty.import")
+                }
+            }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("list.empty.library")
         case .emptyCategory:
             EmptyState(
@@ -871,9 +990,19 @@ struct ItemListEmptyState: View {
                 title: String(localized: "browse.nothingNearby"), systemImage: "mappin.slash",
                 message: String(localized: "browse.addPlaceToItem"))
         case .noPasskeys:
-            EmptyState(
-                title: String(localized: "browse.noPasskeys"), systemImage: "person.badge.key",
-                message: String(localized: "browse.pickOnepassWhenSite"))
+            ContentUnavailableView {
+                Label("browse.noPasskeys", systemImage: "person.badge.key")
+            } description: {
+                Text("browse.pickOnepassWhenSite")
+            } actions: {
+                if let passkeySites {
+                    // Not filled: the bar above holds the accent button.
+                    Button("browse.passkeys.sites", action: passkeySites)
+                        .neutralGlass()
+                        .accessibilityIdentifier("list.empty.passkeys.sites")
+                }
+            }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("list.empty.passkeys")
         case .noFavorites:
             EmptyState(
@@ -968,8 +1097,8 @@ private struct CategoryFilterRow: View {
             .foregroundStyle(hovering ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .padding(.horizontal, 6)
             .padding(.vertical, 5)
-            .background(hovering ? AnyShapeStyle(Theme.accent.opacity(0.85)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
-            .contentShape(.rect(cornerRadius: 7))
+            .background(hovering ? AnyShapeStyle(Theme.accent.opacity(0.85)) : AnyShapeStyle(.clear), in: MacGlass.row)
+            .contentShape(MacGlass.row)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

@@ -3,6 +3,16 @@
     {
       "filename": "settings-accounts.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "settings-accounts-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

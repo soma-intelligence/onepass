@@ -72,24 +72,19 @@ struct SafariExtensionSection: View {
             LabeledContent("safari.setup.mac.state") {
                 Group {
                     switch model.safariExtensionOn {
-                    case true?: Label("app.on", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    case true?: Text("app.on")
                     case false?: Text("app.off")
                     case nil: Text(verbatim: "")
                     }
                 }
             }
             .accessibilityIdentifier("safari.setup.state")
-            Button("safari.setup.mac.open", systemImage: "safari") { SafariExtensionSetup.openSettings() }
+            Button("safari.setup.mac.open") { SafariExtensionSetup.openSettings() }
                 .accessibilityIdentifier("safari.setup.open")
             #else
-            if model.safariExtensionOn == true {
-                Label("safari.setup.seen", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                    .accessibilityIdentifier("safari.setup.seen")
-            }
             // The three steps and the note on what Cleon can know sit behind the info button
             // (owner feedback 2026-11-16: less text under the cards).
-            Button("safari.setup.openSettings", systemImage: "gear") { SafariExtensionSetup.openSettings() }
+            Button("safari.setup.manage") { SafariExtensionSetup.openSettings() }
                 .accessibilityIdentifier("safari.setup.open")
             #endif
         } header: {
@@ -140,6 +135,7 @@ struct SafariSetupSteps: View {
 /// off (Mac) or has not answered yet (iOS), until closed once (`AppModel.dismissSafariSetupCard`).
 struct SafariSetupCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -152,11 +148,13 @@ struct SafariSetupCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button {
-                    withAnimation(.snappy) { model.dismissSafariSetupCard() }
+                    withAnimation(Motion.layout(reduceMotion: reduceMotion)) { model.dismissSafariSetupCard() }
                 } label: {
                     Image(systemName: "xmark")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.secondary)
+                        .frame(width: Theme.RX.Metrics.minTapTarget, height: Theme.RX.Metrics.minTapTarget)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(Text("Fermer"))
@@ -172,7 +170,7 @@ struct SafariSetupCard: View {
             } label: {
                 Text("safari.setup.mac.open").font(.footnote.weight(.semibold))
             }
-            .buttonStyle(.glassProminent)
+            .cardActionStyle(quiet: true)
             .controlSize(.small)
             .accessibilityIdentifier("safari.setup.card.open")
             #else
@@ -183,7 +181,7 @@ struct SafariSetupCard: View {
             } label: {
                 Text("safari.setup.openSettings").font(.footnote.weight(.semibold))
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.glassProminent).tint(Theme.accent)
             .controlSize(.small)
             .accessibilityIdentifier("safari.setup.card.open")
             #endif

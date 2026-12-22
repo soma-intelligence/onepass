@@ -51,15 +51,14 @@ struct NewItemMenu: View {
     }
 }
 
-/// ⌘N and the "+" button: "Que veux-tu ajouter ?". The six common types as large tiles, every
-/// category behind "Plus de catégories", a search over the types that also offers a login for a
+/// ⌘N and the "+" button: "Nouvel élément". The six common types as large tiles, the
+/// others behind "Autres catégories", a search over the types that also offers a login for a
 /// typed website, and the way in to the import. Return picks the first result.
 struct NewItemSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var showAll = false
-    /// The pointer over "Plus de catégories": its fan of tiles opens a little wider.
     @State private var hoveringMore = false
     @FocusState private var searchFocused: Bool
     /// iPhone: height of the floating header, where the scrolled tiles fade out.
@@ -71,7 +70,7 @@ struct NewItemSheet: View {
 
     init(inPhoneSheet: Bool = false) {
         self.inPhoneSheet = inPhoneSheet
-        // iPhone: the full-height sheet lists every category under the six tiles.
+        // iPhone: the full-height sheet lists the other categories under the six tiles.
         _showAll = State(initialValue: inPhoneSheet)
     }
 
@@ -82,26 +81,24 @@ struct NewItemSheet: View {
 
     #if os(iOS)
     private static let sideInset: CGFloat = 16
-    private static let searchInset: CGFloat = 16
     private static let searchFont = Font.body
-    private static let moreFont = Font.headline
-    private static let fanTile: CGFloat = 28
-    private static let fanStep: CGFloat = 18
     #else
     private static let sideInset: CGFloat = 28
-    private static let searchInset: CGFloat = 60
     private static let searchFont = Font.title3
-    private static let moreFont = Font.title3.weight(.medium)
-    private static let fanTile: CGFloat = 34
-    private static let fanStep: CGFloat = 26
     #endif
 
     static let featured: [FfiItemType] = [.login, .secureNote, .creditCard, .identity, .apiCredential, .document]
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
 
+    /// The types a search finds, or without a search those that have no tile above.
     private var groups: [NewItemMenu.TypeGroup] {
-        guard !trimmed.isEmpty else { return NewItemMenu.groups }
+        guard !trimmed.isEmpty else {
+            return NewItemMenu.groups.compactMap { group in
+                let types = group.types.filter { !Self.featured.contains($0) }
+                return types.isEmpty ? nil : NewItemMenu.TypeGroup(title: group.title, types: types)
+            }
+        }
         return NewItemMenu.groups.compactMap { group in
             let types = group.types.filter {
                 ItemCategory.of($0).singular.localizedStandardContains(trimmed)
@@ -165,53 +162,91 @@ struct NewItemSheet: View {
         .onAppear { if !inPhoneSheet { searchFocused = true } }
     }
 
-    /// The close button, "Que veux-tu ajouter ?" and the search field.
+    /// "Nouvel élément", its buttons and the search field.
     private var header: some View {
         VStack(spacing: 0) {
-            HStack {
-                #if os(iOS)
-                // iPhone: a passport's chip read (NFC documents spec 6.1).
-                if inPhoneSheet, UIDevice.current.userInterfaceIdiom == .phone {
-                    Button {
-                        model.perform(.scanDocument)
-                    } label: {
-                        Label("scan.newItem.scan", systemImage: "viewfinder")
-                            .font(.body.weight(.semibold))
-                            .padding(.horizontal, 4)
-                            .frame(height: 30)
+            if inPhoneSheet {
+                // The title on the line of the buttons, under them when the text is too large.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Theme.Space.s) {
+                        title.lineLimit(1)
+                        Spacer(minLength: 0)
+                        scanButton
+                        closeButton
                     }
-                    .buttonStyle(.glass)
-                    .accessibilityIdentifier("newItem.scan")
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        HStack {
+                            scanButton
+                            Spacer(minLength: 0)
+                            closeButton
+                        }
+                        title.fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                #endif
-                Spacer()
-                Button {
-                    close()
-                } label: {
-                    Image(systemName: "xmark").font(.body.weight(.semibold))
-                        #if os(iOS)
-                        // A 44 pt Liquid Glass circle, like the system close buttons.
-                        .frame(width: 30, height: 30)
-                        #else
-                        .frame(width: 20, height: 20)
-                        #endif
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .keyboardShortcut(.cancelAction)
-                .accessibilityLabel(Text("Fermer"))
-                .accessibilityIdentifier("newItem.close")
-            }
-            .padding([.top, .horizontal], 14)
-
-            Text("browse.whatDoWantTo")
-                .font(.title.weight(.bold))
+                .padding(.horizontal, Self.sideInset)
+                .padding(.top, 14)
                 .padding(.bottom, Theme.Space.l)
+            } else {
+                HStack {
+                    Spacer()
+                    closeButton
+                }
+                .padding([.top, .horizontal], 14)
+                title
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Self.sideInset)
+                    .padding(.bottom, Theme.Space.l)
+            }
 
             searchField
-                .padding(.horizontal, Self.searchInset)
-                .padding(.bottom, 22)
+                .padding(.horizontal, Self.sideInset)
+                .padding(.bottom, Theme.Space.xl)
         }
+    }
+
+    private var title: some View {
+        Text("Nouvel élément")
+            .font(inPhoneSheet ? .title2.weight(.bold) : .title.weight(.bold))
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// iPhone: a passport's chip read (NFC documents spec 6.1).
+    @ViewBuilder private var scanButton: some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            Button {
+                model.perform(.scanDocument)
+            } label: {
+                Label("scan.newItem.scan", systemImage: "viewfinder")
+                    .font(.body.weight(.semibold))
+                    .padding(.horizontal, 4)
+                    .frame(height: 30)
+            }
+            .neutralGlass()
+            .accessibilityIdentifier("newItem.scan")
+        }
+        #endif
+    }
+
+    private var closeButton: some View {
+        Button {
+            close()
+        } label: {
+            Image(systemName: "xmark").font(.body.weight(.semibold))
+                .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+                #if os(iOS)
+                // A 44 pt Liquid Glass circle, like the system close buttons.
+                .frame(width: 30, height: 30)
+                #else
+                .frame(width: 20, height: 20)
+                #endif
+        }
+        .neutralGlass()
+        .buttonBorderShape(.circle)
+        .keyboardShortcut(.cancelAction)
+        .accessibilityLabel(Text("Fermer"))
+        .accessibilityIdentifier("newItem.close")
     }
 
     /// The tiles, the categories, or what the search found.
@@ -224,7 +259,8 @@ struct NewItemSheet: View {
                             BigTypeTile(type: type) { pick(type) }
                         }
                     }
-                    moreCategories
+                    // The iPhone's sheet always lists them, each group under its own title.
+                    if !inPhoneSheet { moreCategories }
                     if showAll {
                         allCategories
                             .transition(revealTransition)
@@ -266,8 +302,11 @@ struct NewItemSheet: View {
 
     private var searchField: some View {
         HStack(spacing: Theme.Space.s) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("browse.searchForSiteOr", text: $query)
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondaryInk)
+                .accessibilityHidden(true)
+            TextField("browse.searchForSiteOr", text: $query,
+                      prompt: Text("browse.searchForSiteOr").font(Self.searchFont).foregroundStyle(Color.secondaryInk))
                 .textFieldStyle(.plain)
                 .font(Self.searchFont)
                 .focused($searchFocused)
@@ -276,60 +315,38 @@ struct NewItemSheet: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .background(.fill.quaternary, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
+        .background(.fill.quaternary, in: .capsule)
         .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                .strokeBorder(searchFocused ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.white.opacity(0.08)),
-                    lineWidth: searchFocused ? 2 : 1)
+            Capsule()
+                .strokeBorder(Color.accentInk, lineWidth: searchFocused ? 2 : 0)
         }
     }
 
-    /// The wide "Plus de catégories" row, with a few other types fanned out on its right.
+    /// "Autres catégories": folds the types that have no tile above.
     private var moreCategories: some View {
         Button {
             withAnimation(foldAnimation) { showAll.toggle() }
         } label: {
             HStack {
-                Text(showAll ? "Moins de catégories" : "Plus de catégories")
-                    .font(Self.moreFont)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
-                Spacer(minLength: 4)
-                ZStack {
-                    ForEach(Array(Self.fanTypes.enumerated()), id: \.offset) { i, type in
-                        let fan = fanPose(i)
-                        CategoryTile(category: ItemCategory.of(type), size: Self.fanTile)
-                            .rotationEffect(.degrees(fan.angle))
-                            .scaleEffect(fan.scale)
-                            .offset(x: fan.x, y: fan.y)
-                            .shadow(color: .black.opacity(showAll ? 0.12 : 0.28), radius: hoveringMore ? 5 : 3,
-                                y: hoveringMore ? 3 : 2)
-                            // A small stagger from left to right: the fan unfolds and folds like a hand of cards.
-                            .animation(reduceMotion ? .easeOut(duration: 0.2)
-                                : .spring(duration: 0.45, bounce: 0.28).delay(Double(i) * 0.025),
-                                value: hoveringMore)
-                            .animation(reduceMotion ? .easeOut(duration: 0.2)
-                                : .spring(duration: 0.5, bounce: 0.18).delay(Double(i) * 0.03),
-                                value: showAll)
-                    }
-                }
-                .frame(width: Self.fanStep * 6.2, height: 44)
+                Text("browse.otherCategories")
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Theme.Space.s)
                 Image(systemName: "chevron.down")
                     .font(.body.weight(.semibold))
                     .rotationEffect(.degrees(showAll ? 180 : 0))
-                    .foregroundStyle(hoveringMore ? .primary : .secondary)
-                    .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.2), value: showAll)
+                    .foregroundStyle(.secondaryInk)
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
+            .padding(Theme.Space.l)
             .frame(maxWidth: .infinity)
-            .background(hoveringMore ? AnyShapeStyle(.fill.quaternary) : AnyShapeStyle(.fill.quinary),
+            .background(hoveringMore ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.fill.quaternary),
                 in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(.white.opacity(hoveringMore ? 0.16 : 0.1)) }
             .contentShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
         }
         .tileButtonStyle()
         .onHover { hovering in hoveringMore = hovering }
-        .animation(.easeOut(duration: 0.15), value: hoveringMore)
+        .accessibilityValue(Text(showAll ? "Ouvert" : "Fermé"))
         .accessibilityIdentifier("newItem.more")
     }
 
@@ -344,44 +361,23 @@ struct NewItemSheet: View {
         reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: -8)), removal: .opacity)
     }
 
-    private static let fanTypes: [FfiItemType] = [.router, .medicalRecord, .sshKey, .passport, .vehicle, .bankAccount]
-
-    /// Where fan tile `i` sits. At rest: a loose hand of cards. Under the pointer: wider, more tilted,
-    /// lifted. Open: gathered into a tidy stack against the chevron, as if put away.
-    private func fanPose(_ i: Int) -> (x: CGFloat, y: CGFloat, angle: Double, scale: CGFloat) {
-        let rest = CGFloat(i) * Self.fanStep - Self.fanStep * 2.7
-        let tilt = Double(i % 3 - 1)
-        let lift: CGFloat = i.isMultiple(of: 2) ? 6 : -6
-        if showAll {
-            // The folded stack stays inside the fan's frame: at 2.2 steps its last tiles ran over
-            // the chevron (jank audit J14).
-            return (Self.fanStep * 1.6 + CGFloat(i) * 3, CGFloat(i) * -1, tilt * 3, 0.82)
-        }
-        if hoveringMore, !reduceMotion {
-            return (rest * 1.12, lift * 1.35 - 2, tilt * 15, 1.06)
-        }
-        return (rest, lift, tilt * 9, 1)
-    }
-
     private var allCategories: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
+        let columns = dynamicTypeSize.isAccessibilitySize
+            ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 168), spacing: Theme.Space.s)]
+        return VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            ForEach(groups) { group in
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     Text(group.title)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryInk)
                         .padding(.leading, Theme.Space.xs)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 168), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
+                        .accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: columns, spacing: Theme.Space.s) {
                         ForEach(group.types, id: \.self) { type in
-                            // A common type already has its big tile above: another identifier.
-                            let duplicate = trimmed.isEmpty && Self.featured.contains(type)
-                            NewItemTile(type: type, identifier: duplicate ? "newItem.all.\(NewItemMenu.key(type))" : nil) {
-                                pick(type)
-                            }
+                            NewItemTile(type: type) { pick(type) }
                         }
                     }
                 }
-                .modifier(StaggeredReveal(index: index, reduceMotion: reduceMotion))
             }
         }
         .padding(.top, Theme.Space.s)
@@ -413,7 +409,6 @@ struct NewItemSheet: View {
                     .padding(.trailing, 11)
                     .padding(.vertical, 5)
                     .background(.fill.tertiary, in: Capsule())
-                    .overlay { Capsule().strokeBorder(.white.opacity(0.08)) }
                     .contentShape(Capsule())
                 }
                 .tileButtonStyle()
@@ -446,7 +441,7 @@ struct NewItemSheet: View {
     }
 }
 
-/// A large tile of the common types: the type's glyph, its name, a "+" on hover.
+/// A large tile of the common types: the type's artwork and its name.
 private struct BigTypeTile: View {
     let type: FfiItemType
     let action: () -> Void
@@ -473,14 +468,7 @@ private struct BigTypeTile: View {
         let category = ItemCategory.of(type)
         Button(action: action) {
             VStack(alignment: .leading, spacing: Self.spacing) {
-                HStack(alignment: .top) {
-                    CategoryTile(category: category, size: Self.art)
-                    Spacer()
-                    Image(systemName: "plus")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                        .opacity(hovering ? 1 : 0)
-                }
+                CategoryTile(category: category, size: Self.art)
                 Text(category.singular)
                     .font(Self.font)
                     .foregroundStyle(.primary)
@@ -492,12 +480,8 @@ private struct BigTypeTile: View {
             }
             .padding(Self.padding)
             .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .topLeading)
-            .background(hovering ? AnyShapeStyle(Theme.accent.opacity(0.16)) : AnyShapeStyle(.fill.quinary),
+            .background(hovering ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.fill.quaternary),
                 in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                    .strokeBorder(hovering ? AnyShapeStyle(Theme.accent.opacity(0.6)) : AnyShapeStyle(.white.opacity(0.1)))
-            }
             .contentShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
         }
         .tileButtonStyle()
@@ -520,11 +504,11 @@ private struct WebsiteTile: View {
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text("browse.newLoginFor \(title)").font(.body.weight(.medium))
                     if !host.isEmpty {
-                        Text(host).font(.callout).foregroundStyle(.secondary)
+                        Text(host).font(.callout).foregroundStyle(.secondaryInk)
                     }
                 }
                 Spacer()
-                Image(systemName: "return").foregroundStyle(.tertiary)
+                Image(systemName: "return").foregroundStyle(.tertiary).accessibilityHidden(true)
             }
             .padding(14)
             .background(Theme.accent.opacity(0.14), in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
@@ -535,10 +519,9 @@ private struct WebsiteTile: View {
     }
 }
 
-/// One type in the ⌘N grid: the type's colored glyph and its name, highlighted on hover.
+/// One type in the ⌘N grid: its artwork and its name, highlighted on hover.
 private struct NewItemTile: View {
     let type: FfiItemType
-    var identifier: String?
     let action: () -> Void
     @State private var hovering = false
 
@@ -546,11 +529,7 @@ private struct NewItemTile: View {
         let category = ItemCategory.of(type)
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: category.symbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
-                    .background(category.color.gradient, in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
+                CategoryTile(category: category, size: 28)
                 Text(category.singular)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -559,38 +538,19 @@ private struct NewItemTile: View {
             }
             .padding(.horizontal, Theme.Space.s)
             .padding(.vertical, 7)
-            .contentShape(.rect(cornerRadius: 9))
-            .background(hovering ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 9))
+            .contentShape(.rect(cornerRadius: Theme.Radius.chip))
+            .background(hovering ? AnyShapeStyle(.fill.quaternary) : AnyShapeStyle(.clear),
+                in: .rect(cornerRadius: Theme.Radius.chip, style: .continuous))
         }
         .tileButtonStyle()
         .onHover { hovering = $0 }
         .help(category.singular)
-        .accessibilityIdentifier(identifier ?? "newItem.\(NewItemMenu.key(type))")
-    }
-}
-
-/// A group of "Toutes les catégories" settling in after the ones above it: it fades in and drops
-/// the last few points into place, 40 ms after the previous group (Reduce Motion: a plain fade).
-private struct StaggeredReveal: ViewModifier {
-    let index: Int
-    let reduceMotion: Bool
-    @State private var shown = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : 10)
-            .onAppear {
-                withAnimation(reduceMotion ? .easeOut(duration: 0.2)
-                    : .spring(duration: 0.42, bounce: 0.12).delay(Double(min(index, 6)) * 0.04)) {
-                    shown = true
-                }
-            }
+        .accessibilityIdentifier("newItem.\(NewItemMenu.key(type))")
     }
 }
 
 extension View {
-    /// The tiles of "Que veux-tu ajouter ?": plain on the Mac (hover does the work), pressed in on
+    /// The tiles of "Nouvel élément": plain on the Mac (hover does the work), pressed in on
     /// iPhone the moment the finger lands.
     @ViewBuilder fileprivate func tileButtonStyle() -> some View {
         #if os(iOS)

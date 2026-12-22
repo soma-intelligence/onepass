@@ -48,18 +48,26 @@ extension FocusTarget where Element == AXRef {
 
 /// Follows the focused element of the frontmost app (spec, FocusWatcher): one `AXObserver` for
 /// that app, rebuilt on every activation and released on deactivation, on the main run loop.
-/// Reports a `FieldContext` when the focus lands on a password field or the username right above
-/// one, and nil when it leaves. The helper's own process is never watched.
+/// Reports a `FieldContext` when the focus lands on a password, the username above one, the
+/// identifier step of a sign-in or a one-time code, and nil when it leaves. The helper's own process
+/// is never watched.
 @MainActor
 final class FocusWatcher {
     /// Called on the main actor with the new field, or nil when the focus left a fillable field.
     var onChange: ((FieldContext?) -> Void)?
+    /// Whether the pill may show in the app of this bundle id: only then is the app asked for its
+    /// tree as it comes forward, since building it costs a browser some speed.
+    var wantsTree: ((String) -> Bool)?
 
     private var observer: AXObserver?
     private var observedApp: AXUIElement?
     private var observedPID: pid_t?
     /// Bumped on every focus change: a field-below walk that finishes late is dropped.
     private var generation = 0
+    /// A field was reported since the last focus change.
+    private var reported = false
+    /// The processes already asked for their tree.
+    private var asked: Set<pid_t> = []
     private var tokens: [NSObjectProtocol] = []
     private let ownPID = ProcessInfo.processInfo.processIdentifier
     private static let log = Logger(
@@ -88,12 +96,23 @@ final class FocusWatcher {
                     self.onChange?(nil)
                 }
             })
+        tokens.append(
+            center.addObserver(
+                forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
+            ) { [weak self] note in
+                let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?
+                    .processIdentifier
+                // The system gives the number to another process later.
+                MainActor.assumeIsolated { if let pid { self?.asked.remove(pid) } }
+            })
         attach(pid: NSWorkspace.shared.frontmostApplication?.processIdentifier)
     }
 
     func stop() {
         tokens.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
         tokens.removeAll()
+        // The end of a process goes unseen from here on.
+        asked.removeAll()
         release()
     }
 
@@ -133,8 +152,57 @@ final class FocusWatcher {
         observer = made
         observedApp = app
         observedPID = pid
-        onChange?(evaluate(pid: pid))
+        look(pid: pid)
+        if let bundleID = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier, wantsTree?(bundleID) == true {
+            Task { await openTree(pid: pid) }
+        }
     }
+
+    // MARK: The app's tree
+
+    /// Asks the app of `pid` for its whole tree, once per process, and looks at the focus again: an
+    /// Electron or Chromium app builds the tree of its page after the question, and tells nothing.
+    private func openTree(pid: pid_t) async {
+        guard await askForTree(pid: pid) else { return }
+        let seen = generation
+        for delay in [300, 700, 1500] {
+            try? await Task.sleep(for: .milliseconds(delay))
+            guard observedPID == pid, generation == seen, !reported else { return }
+            look(pid: pid, again: true)
+        }
+    }
+
+    /// The same question before the shortcut reads the focus of an app the pill leaves alone. Returns
+    /// at once when the app was asked before.
+    func prepare(pid: pid_t) async {
+        guard await askForTree(pid: pid) else { return }
+        try? await Task.sleep(for: .milliseconds(300))
+    }
+
+    /// Sets the attributes `AppEngine` names, off the main thread: a busy app takes the question
+    /// late. True when the app may build a tree for it: false for a native app, or one asked before.
+    private func askForTree(pid: pid_t) async -> Bool {
+        guard AXIsProcessTrusted(), let app = NSRunningApplication(processIdentifier: pid),
+            asked.insert(pid).inserted
+        else { return false }
+        let bundleID = app.bundleIdentifier
+        let frameworks = app.bundleURL?.appending(path: "Contents/Frameworks", directoryHint: .isDirectory)
+        return await AX.offMain {
+            let names = frameworks.flatMap {
+                try? FileManager.default.contentsOfDirectory(atPath: $0.path(percentEncoded: false))
+            }
+            let element = AXUIElementCreateApplication(pid)
+            AX.limitTimeout(element)
+            let engine = AppEngine.of(bundleID: bundleID, frameworks: names ?? [])
+            var taken = false
+            for request in engine.treeRequests {
+                taken = AXUIElementSetAttributeValue(element, request as CFString, kCFBooleanTrue) == .success || taken
+            }
+            return taken || engine != .native
+        }.value
+    }
+
+    // MARK: The focus
 
     /// Removes the observer from the run loop and drops it.
     private func release() {
@@ -149,32 +217,42 @@ final class FocusWatcher {
 
     private func received(_ notification: String, element: AXUIElement) {
         guard let pid = observedPID, notification == kAXFocusedUIElementChangedNotification as String else { return }
-        onChange?(evaluate(pid: pid))
+        look(pid: pid)
     }
 
-    /// The fillable field focused in `pid` now, if any. A password field answers at once. A plain
-    /// text field may be the username above one: the walk that finds the field below runs off
-    /// the main thread, and its answer is reported only if the focus has not moved meanwhile.
-    private func evaluate(pid: pid_t) -> FieldContext? {
-        generation &+= 1
-        guard let context = Self.context(pid: pid), context.isTextInput, context.element != nil else { return nil }
-        switch context.kind {
-        case .password:
-            return context
-        case .other where context.snapshot.role == kAXTextFieldRole as String:
-            let asked = generation
-            Task { [weak self] in
-                let resolved = await AX.resolveBelow(context)
-                guard let self, asked == self.generation, self.observedPID == pid, resolved.kind == .username,
-                    let now = FocusWatcher.focusedElement(pid: pid), let element = resolved.element,
-                    CFEqual(now, element)
-                else { return }
-                self.onChange?(resolved)
-            }
-            return nil
-        default:
-            return nil
+    /// Reports the fillable field focused in `pid` now, if any. A password or a code answers at once.
+    /// A plain text field may be a username: the walk around it runs off the main thread, and its
+    /// answer is reported only if the focus has not moved meanwhile. `again` looks at a focus already
+    /// reported as no field, and stays silent when it still is none.
+    private func look(pid: pid_t, again: Bool = false) {
+        if !again {
+            generation &+= 1
+            reported = false
         }
+        guard let context = Self.context(pid: pid), context.isTextInput, context.element != nil else {
+            if !again { onChange?(nil) }
+            return
+        }
+        if context.kind == .password || context.kind == .oneTimeCode {
+            report(context)
+            return
+        }
+        if !again { onChange?(nil) }
+        guard AX.mayBeUsername(context.snapshot) else { return }
+        let seen = generation
+        Task { [weak self] in
+            let resolved = await AX.resolveUsername(context)
+            guard let self, seen == self.generation, self.observedPID == pid, !self.reported,
+                resolved.kind == .username, let now = FocusWatcher.focusedElement(pid: pid),
+                let element = resolved.element, CFEqual(now, element)
+            else { return }
+            self.report(resolved)
+        }
+    }
+
+    private func report(_ context: FieldContext) {
+        reported = true
+        onChange?(context)
     }
 
     // MARK: Reading the focus
@@ -258,6 +336,50 @@ enum AX {
         }
     }
 
+    /// Whether `snapshot` may turn out to be a username once what stands around it is read.
+    static func mayBeUsername(_ snapshot: FieldSnapshot) -> Bool {
+        snapshot.role == kAXTextFieldRole as String || SignInStep.mayBeIdentifier(snapshot)
+    }
+
+    /// `resolveBelow`, then the identifier step of a sign-in, whose password comes on the next page.
+    @MainActor static func resolveUsername(_ context: FieldContext) async -> FieldContext {
+        var resolved = await resolveBelow(context)
+        guard resolved.kind == .other, let element = resolved.element,
+            SignInStep.mayBeIdentifier(resolved.snapshot)
+        else { return resolved }
+        let input = Unchecked(value: (element, resolved.snapshot))
+        let isStep = await offMain {
+            let (element, snapshot) = input.value
+            guard let around = surroundings(of: element, snapshot) else { return false }
+            return SignInStep.isIdentifier(snapshot, around: around)
+        }.value
+        if isStep { resolved.kind = .username }
+        return resolved
+    }
+
+    /// The other inputs and the buttons shown in the web page of `element`, else in its window. Nil
+    /// when the walk was cut short: a page half read says nothing of what it is for.
+    private static func surroundings(of element: AXUIElement, _ snapshot: FieldSnapshot) -> FieldSurroundings? {
+        let window = self.element(element, kAXWindowAttribute)
+        guard let root = scanRoot(element, window: window) else { return nil }
+        let page = PageRef(inWebArea: snapshot.inWebArea, url: snapshot.url)
+        var around = FieldSurroundings(pageTitle: snapshot.inWebArea ? string(root, kAXTitleAttribute) : nil)
+        let whole = walk(root, limit: 1500, seconds: 1) { node in
+            if node.isTextInput {
+                guard !CFEqual(node.element, element) else { return false }
+                let other = self.snapshot(
+                    node.element, pid: snapshot.pid, bundleID: snapshot.bundleID, window: window,
+                    windowTitle: snapshot.windowTitle, page: page)
+                if other.frame.width > 0, other.frame.height > 0 { around.others.append(other) }
+                return false
+            }
+            guard node.role == kAXButtonRole as String else { return true }
+            if let title = text(of: node.element) { around.buttons.append(title) }
+            return false
+        }
+        return whole ? around : nil
+    }
+
     /// `context` with its username role settled: a plain text field with a password right below
     /// it becomes `.username` and keeps that password element. The tree walk runs off main.
     @MainActor static func resolveBelow(_ context: FieldContext) async -> FieldContext {
@@ -267,14 +389,14 @@ enum AX {
         let input = Unchecked(value: (element, context.snapshot))
         let found = await offMain { () -> (AXUIElement, FieldSnapshot)? in
             let (element, snapshot) = input.value
-            let window = AX.element(element, kAXWindowAttribute)
+            let window = self.element(element, kAXWindowAttribute)
             guard let below = fieldBelow(element, frame: snapshot.frame, within: scanRoot(element, window: window))
             else { return nil }
-            return (
-                below,
-                AX.snapshot(below, pid: snapshot.pid, bundleID: snapshot.bundleID, window: window,
-                    windowTitle: snapshot.windowTitle)
-            )
+            let found = self.snapshot(
+                below, pid: snapshot.pid, bundleID: snapshot.bundleID, window: window,
+                windowTitle: snapshot.windowTitle)
+            // An address bar over a page's password is not its username.
+            return found.inWebArea == snapshot.inWebArea ? (below, found) : nil
         }.value
         guard let found else { return context }
         var resolved = context
@@ -327,14 +449,32 @@ enum AX {
         FillDecision.isTextInput(role: string(element, kAXRoleAttribute), subrole: string(element, kAXSubroleAttribute))
     }
 
-    /// The attributes `FieldClassifier` and `TargetResolver` read. Never the field's value.
+    /// Where an element sits: in a web page, at this address, or in the window alone.
+    struct PageRef: Sendable {
+        var inWebArea: Bool
+        var url: URL?
+    }
+
+    /// The page holding `element`: its nearest web area (a frame's own, for a field in a frame), else
+    /// the window's document.
+    static func page(holding element: AXUIElement, window: AXUIElement?) -> PageRef {
+        guard let area = AXPage.webArea(holding: element) else {
+            return PageRef(inWebArea: false, url: window.flatMap(documentURL))
+        }
+        return PageRef(
+            inWebArea: true, url: AXPage.rawURL(area).flatMap(URL.init(string:)) ?? window.flatMap(documentURL))
+    }
+
+    /// The attributes `FieldClassifier` and `TargetResolver` read. Never the field's value. `page`
+    /// is given when the caller knows it, for a field next to another.
     static func snapshot(
-        _ element: AXUIElement, pid: pid_t, bundleID: String, window: AXUIElement?, windowTitle: String?
+        _ element: AXUIElement, pid: pid_t, bundleID: String, window: AXUIElement?, windowTitle: String?,
+        page: PageRef? = nil
     ) -> FieldSnapshot {
+        let page = page ?? self.page(holding: element, window: window)
         let label =
-            self.element(element, kAXTitleUIElementAttribute).flatMap {
-                string($0, kAXValueAttribute) ?? string($0, kAXTitleAttribute)
-            } ?? string(element, kAXDescriptionAttribute)
+            self.element(element, kAXTitleUIElementAttribute).flatMap { text(of: $0) }
+            ?? string(element, kAXDescriptionAttribute)
         let classes = (value(element, "AXDOMClassList") as? [String]) ?? []
         return FieldSnapshot(
             role: string(element, kAXRoleAttribute), subrole: string(element, kAXSubroleAttribute),
@@ -344,24 +484,17 @@ enum AX {
             // spike 2026-12-01): its DOM type says what it is.
             domInputType: string(element, "AXDOMInputType"),
             frame: frame(element) ?? .zero, pid: pid, bundleID: bundleID, windowTitle: windowTitle,
-            url: pageURL(element) ?? window.flatMap(documentURL))
+            url: page.url, inWebArea: page.inWebArea)
     }
 
-    /// The URL of the web area holding `element` (browsers and web views expose `AXURL` there).
-    static func pageURL(_ element: AXUIElement) -> URL? {
-        var current: AXUIElement? = element
-        for _ in 0..<40 {
-            guard let node = current else { return nil }
-            if string(node, kAXRoleAttribute) == "AXWebArea" {
-                if let raw = value(node, kAXURLAttribute) {
-                    if let url = raw as? URL { return url }
-                    if let s = raw as? String { return URL(string: s) }
-                }
-                return nil
-            }
-            current = self.element(node, kAXParentAttribute)
+    /// What a label or a button says: its value, title or description, else the texts it holds (a
+    /// web `<label>` is a group around its text).
+    static func text(of element: AXUIElement) -> String? {
+        for attribute in [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute] {
+            if let s = string(element, attribute) { return s }
         }
-        return nil
+        let inside = elements(element, kAXChildrenAttribute).prefix(4).compactMap { string($0, kAXValueAttribute) }
+        return inside.isEmpty ? nil : inside.joined(separator: " ")
     }
 
     /// The window's document (`AXDocument`), when it is a URL.
@@ -371,13 +504,47 @@ enum AX {
 
     /// Where to look for the next field: the web area holding `element`, else its window.
     static func scanRoot(_ element: AXUIElement, window: AXUIElement?) -> AXUIElement? {
-        var current: AXUIElement? = element
-        for _ in 0..<40 {
-            guard let node = current else { break }
-            if string(node, kAXRoleAttribute) == "AXWebArea" { return node }
-            current = self.element(node, kAXParentAttribute)
+        AXPage.webArea(holding: element) ?? window
+    }
+
+    /// One element of a walk, its role and children read in one message.
+    struct Node {
+        let element: AXUIElement
+        let role: String?
+        let subrole: String?
+        let children: [AXUIElement]
+
+        var isTextInput: Bool { FillDecision.isTextInput(role: role, subrole: subrole) }
+
+        init(_ element: AXUIElement) {
+            self.element = element
+            let names = [kAXRoleAttribute, kAXSubroleAttribute, kAXChildrenAttribute] as CFArray
+            var out: CFArray?
+            // An attribute the element does not have comes back as an error value in its place.
+            let status = AXUIElementCopyMultipleAttributeValues(element, names, [], &out)
+            let values = status == .success ? (out as? [AnyObject]) ?? [] : []
+            role = values.first as? String
+            subrole = values.dropFirst().first as? String
+            children = (values.dropFirst(2).first as? [AnyObject] ?? []).compactMap { item in
+                CFGetTypeID(item) == AXUIElementGetTypeID() ? (item as! AXUIElement) : nil
+            }
         }
-        return window
+    }
+
+    /// Visits what is under `root`, itself included, nearest levels first. `visit` says whether to go
+    /// into an element's children. False when `limit` elements or `seconds` ended the walk early.
+    @discardableResult
+    static func walk(_ root: AXUIElement, limit: Int, seconds: Double, visit: (Node) -> Bool) -> Bool {
+        let end = ContinuousClock.now + .seconds(seconds)
+        var queue = [root]
+        var next = 0
+        while next < queue.count {
+            guard next < limit, ContinuousClock.now < end else { return false }
+            let node = Node(queue[next])
+            next += 1
+            if visit(node) { queue.append(contentsOf: node.children) }
+        }
+        return true
     }
 
     /// The text input right below `frame` (AX coordinates) inside `root`, overlapping it

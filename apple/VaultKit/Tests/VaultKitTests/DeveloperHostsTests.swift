@@ -56,6 +56,106 @@ struct DeveloperHostsTests {
         #expect(!hosts.sshRunning)
     }
 
+    /// The screen locks, the vault stays open behind it: no key, no secret, no question on screen
+    /// until the screen is back.
+    @Test func aLockedScreenStopsEveryServerWhileTheVaultStaysOpen() async throws {
+        let harness = try SessionHarness()
+        defer { harness.cleanUp() }
+        let session = harness.makeSession()
+        _ = try await session.createAccount(password: testPassword, displayName: "", mode: .personal)
+        let dir = try shortDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suite = "onepass.tests.dev.\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let hosts = DeveloperHosts(
+            paths: DeveloperPaths(dataDirectory: dir, relay: URL(fileURLWithPath: "/usr/bin/true")),
+            defaults: UserDefaults(suiteName: suite)!, presence: harness.presence)
+        await hosts.update({ $0.sshEnabled = true; $0.mcpEnabled = true }, session: session)
+        #expect(hosts.sshRunning, "\(hosts.sshError ?? "")")
+        #expect(hosts.mcpRunning, "\(hosts.mcpError ?? "")")
+
+        hosts.suspend()
+        #expect(session.state == .unlocked)
+        #expect(!hosts.sshRunning)
+        #expect(!hosts.mcpRunning)
+        await hosts.settle()
+        #expect(!FileManager.default.fileExists(atPath: hosts.paths.sshSocket.path))
+        #expect(!FileManager.default.fileExists(atPath: hosts.paths.mcpSocket.path))
+
+        // Nothing brings a server back meanwhile: not an unlock report, not a setting.
+        await hosts.sessionUnlocked(session)
+        #expect(!hosts.sshRunning && !hosts.mcpRunning)
+        await hosts.update({ $0.sshAllowForwarded = true }, session: session)
+        #expect(!hosts.sshRunning)
+        // A question that was on its way is refused without a panel.
+        let bridge = PromptBridge(owner: hosts, presence: harness.presence, timeout: 600)
+        let request = approvalRequest()
+        #expect(await onServerThread { bridge.approve(request: request) }.value.decision == .deny)
+        #expect(hosts.prompts.isEmpty)
+
+        await hosts.resume(session)
+        #expect(hosts.sshRunning, "\(hosts.sshError ?? "")")
+        #expect(hosts.mcpRunning, "\(hosts.mcpError ?? "")")
+        hosts.sessionLocked()
+        await hosts.settle()
+    }
+
+    /// The vault closed behind the locked screen: the screen coming back opens nothing.
+    @Test func aVaultLockedMeanwhileIsNotServedAgain() async throws {
+        let harness = try SessionHarness()
+        defer { harness.cleanUp() }
+        let session = harness.makeSession()
+        _ = try await session.createAccount(password: testPassword, displayName: "", mode: .personal)
+        let dir = try shortDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suite = "onepass.tests.dev.\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let hosts = DeveloperHosts(
+            paths: DeveloperPaths(dataDirectory: dir, relay: URL(fileURLWithPath: "/usr/bin/true")),
+            defaults: UserDefaults(suiteName: suite)!, presence: harness.presence)
+        await hosts.update({ $0.sshEnabled = true }, session: session)
+        hosts.suspend()
+        session.lock()
+        await hosts.resume(session)
+        #expect(!hosts.sshRunning)
+        #expect(!hosts.suspended)
+        // The next unlock serves again.
+        try await session.unlock(password: testPassword)
+        await hosts.sessionUnlocked(session)
+        #expect(hosts.sshRunning, "\(hosts.sshError ?? "")")
+        hosts.sessionLocked()
+        await hosts.settle()
+    }
+
+    /// The screen locks while the servers start: none of them stays up.
+    @Test func aServerStartingAsTheScreenLocksIsStopped() async throws {
+        let harness = try SessionHarness()
+        defer { harness.cleanUp() }
+        let session = harness.makeSession()
+        _ = try await session.createAccount(password: testPassword, displayName: "", mode: .personal)
+        let dir = try shortDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suite = "onepass.tests.dev.\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        var settings = DeveloperSettings()
+        settings.sshEnabled = true
+        settings.mcpEnabled = true
+        settings.save(to: UserDefaults(suiteName: suite)!)
+        let hosts = DeveloperHosts(
+            paths: DeveloperPaths(dataDirectory: dir, relay: URL(fileURLWithPath: "/usr/bin/true")),
+            defaults: UserDefaults(suiteName: suite)!, presence: harness.presence)
+        let start = Task { await hosts.sessionUnlocked(session) }
+        // The start is waiting on the core's thread.
+        await Task.yield()
+        hosts.suspend()
+        await start.value
+        await hosts.settle()
+        #expect(!hosts.sshRunning)
+        #expect(!hosts.mcpRunning)
+        #expect(!FileManager.default.fileExists(atPath: hosts.paths.sshSocket.path))
+        #expect(!FileManager.default.fileExists(atPath: hosts.paths.mcpSocket.path))
+    }
+
     @Test func aQuestionWaitsForTheUsersAnswer() async throws {
         let hosts = DeveloperHosts(
             paths: DeveloperPaths(dataDirectory: try shortDirectory(), relay: URL(fileURLWithPath: "/x")),

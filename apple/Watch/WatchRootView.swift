@@ -8,7 +8,7 @@ struct WatchRootView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Cleon")
+                .navigationTitle(Text(verbatim: "Cléon"))
         }
     }
 
@@ -16,26 +16,14 @@ struct WatchRootView: View {
     private var content: some View {
         switch model.state {
         case .needsPasscode:
-            WatchMessageView(
-                systemImage: "lock.trianglebadge.exclamationmark",
-                message: "watchRootView.setPasscodeOnApple"
-            )
+            WatchMessageView("watchRootView.setPasscodeOnApple")
         case .closed:
-            WatchMessageView(
-                systemImage: "lock.shield",
-                message: "watchRootView.unlockAppleWatchTo"
-            )
+            WatchMessageView("watchRootView.unlockAppleWatchTo")
         case .waitingForPhone:
-            WatchMessageView(
-                systemImage: "iphone.and.arrow.forward",
-                message: "watchRootView.markItemsOnApple"
-            )
+            WatchMessageView("watchRootView.markItemsOnApple")
         case .ready:
             if model.entries.isEmpty, model.emergency.isEmpty {
-                WatchMessageView(
-                    systemImage: "applewatch",
-                    message: "watchRootView.markItemsOnApple"
-                )
+                WatchMessageView("watchRootView.markItemsOnApple")
             } else {
                 EntryListView(model: model)
             }
@@ -43,25 +31,18 @@ struct WatchRootView: View {
     }
 }
 
-/// A centered glyph and one sentence (empty, passcode and closed states).
+/// One sentence (empty, passcode and closed states).
 struct WatchMessageView: View {
-    let systemImage: String
     let message: LocalizedStringKey
+
+    init(_ message: LocalizedStringKey) { self.message = message }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 10) {
-                Image(systemName: systemImage)
-                    .font(.title2)
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text(message)
-                    .font(.footnote)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 8)
+            Text(message)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 8)
         }
     }
 }

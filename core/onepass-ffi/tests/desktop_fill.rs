@@ -268,7 +268,9 @@ fn lists_slack_for_bundle_id() {
     let (rig, item) = rig();
     let store = Arc::new(MemStore::default());
     let c = client(&rig, &store);
-    let rows = c.list_for_app(SLACK.into(), Some("Slack".into())).unwrap();
+    let rows = c
+        .list_for_app(SLACK.into(), Some("Slack".into()), None)
+        .unwrap();
     assert_eq!(rows.len(), 1, "{rows:?}");
     assert_eq!(rows[0].title, "Slack");
     assert_eq!(rows[0].subtitle, USER);
@@ -277,16 +279,18 @@ fn lists_slack_for_bundle_id() {
     assert_eq!(rows[0].item_id.replace('-', ""), item);
 
     // Another app with no entry and no title word gives nothing.
-    let none = c.list_for_app("com.example.other".into(), None).unwrap();
+    let none = c
+        .list_for_app("com.example.other".into(), None, None)
+        .unwrap();
     assert!(none.is_empty(), "{none:?}");
 
     // The page of a browser without the extension (same host as the
     // login's Atlas entry).
-    let rows = c.list_for_url(ATLAS.into()).unwrap();
+    let rows = c.list_for_url(ATLAS.into(), None).unwrap();
     assert_eq!(rows[0].title, "Slack", "{rows:?}");
     assert_eq!(rows[0].match_quality, Some(FfiFillMatch::ExactHost));
     let rows = c
-        .list_for_url("https://login.atlas-cloud.test".into())
+        .list_for_url("https://login.atlas-cloud.test".into(), None)
         .unwrap();
     assert_eq!(
         rows[0].match_quality,
@@ -329,7 +333,7 @@ fn fills_password_value() {
     let (rig, _) = rig();
     let store = Arc::new(MemStore::default());
     let c = client(&rig, &store);
-    let row = c.list_for_app(SLACK.into(), None).unwrap().remove(0);
+    let row = c.list_for_app(SLACK.into(), None, None).unwrap().remove(0);
     let v = c
         .fill(slack(), row.item_id.clone(), FfiFillField::Password, false)
         .unwrap();
@@ -364,7 +368,7 @@ fn fill_with_remember_adds_the_app_entry() {
     let (rig, _) = rig();
     let store = Arc::new(MemStore::default());
     let c = client(&rig, &store);
-    let row = c.list_for_url(ATLAS.into()).unwrap().remove(0);
+    let row = c.list_for_url(ATLAS.into(), None).unwrap().remove(0);
     let other = FfiFillTarget::App {
         bundle_id: "com.example.atlas".into(),
         app_name: Some("Atlas".into()),
@@ -373,7 +377,9 @@ fn fill_with_remember_adds_the_app_entry() {
         .fill(other, row.item_id.clone(), FfiFillField::Password, true)
         .unwrap();
     assert_eq!(v.value(), PASSWORD);
-    let rows = c.list_for_app("com.example.atlas".into(), None).unwrap();
+    let rows = c
+        .list_for_app("com.example.atlas".into(), None, None)
+        .unwrap();
     assert_eq!(rows[0].item_id, row.item_id, "{rows:?}");
 }
 
@@ -382,7 +388,7 @@ fn url_target_fills_on_a_matching_page_only() {
     let (rig, _) = rig();
     let store = Arc::new(MemStore::default());
     let c = client(&rig, &store);
-    let row = c.list_for_url(ATLAS.into()).unwrap().remove(0);
+    let row = c.list_for_url(ATLAS.into(), None).unwrap().remove(0);
     let page = |url: &str| FfiFillTarget::Url {
         url: url.into(),
         app_name: Some("Arc".into()),
@@ -440,7 +446,7 @@ fn locked_vault_asks_unlock() {
     rig.session.lock();
     assert_eq!(c.status().unwrap(), FfiFillStatus::Locked);
     assert_eq!(
-        c.list_for_app(SLACK.into(), None).unwrap_err(),
+        c.list_for_app(SLACK.into(), None, None).unwrap_err(),
         OnePassError::Locked
     );
     assert_eq!(
@@ -462,7 +468,7 @@ fn app_closed_reports_app_closed() {
     let c = DesktopFillClient::connect_for_tests(path, store.clone()).unwrap();
     assert_eq!(c.status().unwrap(), FfiFillStatus::AppClosed);
     assert_eq!(
-        c.list_for_app(SLACK.into(), None).unwrap_err(),
+        c.list_for_app(SLACK.into(), None, None).unwrap_err(),
         OnePassError::AppClosed
     );
     assert_eq!(c.unlock().unwrap(), FfiFillStatus::AppClosed);
@@ -605,7 +611,7 @@ fn lost_fill_is_never_sent_twice() {
     let store = Arc::new(MemStore::default());
     let c =
         DesktopFillClient::connect_for_tests(path.to_string_lossy().into_owned(), store).unwrap();
-    let row = c.list_for_app(SLACK.into(), None).unwrap().remove(0);
+    let row = c.list_for_app(SLACK.into(), None, None).unwrap().remove(0);
 
     drop_reply.store(true, Ordering::SeqCst);
     assert_eq!(
@@ -635,7 +641,7 @@ fn lost_read_is_sent_again_once() {
     let c =
         DesktopFillClient::connect_for_tests(path.to_string_lossy().into_owned(), store).unwrap();
     drop_reply.store(true, Ordering::SeqCst);
-    let rows = c.list_for_app(SLACK.into(), None).unwrap();
+    let rows = c.list_for_app(SLACK.into(), None, None).unwrap();
     assert_eq!(rows[0].title, "Slack");
     assert!(!drop_reply.load(Ordering::SeqCst));
 }
@@ -653,7 +659,7 @@ fn stalled_reply_times_out_and_is_never_sent_again() {
         Duration::from_millis(800),
     )
     .unwrap();
-    let row = c.list_for_app(SLACK.into(), None).unwrap().remove(0);
+    let row = c.list_for_app(SLACK.into(), None, None).unwrap().remove(0);
     let timeout = OnePassError::Validation {
         field: "bridge".into(),
         reason: "timeout".into(),
@@ -669,12 +675,206 @@ fn stalled_reply_times_out_and_is_never_sent_again() {
 
     // A read that times out is not retried either.
     relay.stall.store(true, Ordering::SeqCst);
-    assert_eq!(c.list_for_app(SLACK.into(), None).unwrap_err(), timeout);
+    assert_eq!(
+        c.list_for_app(SLACK.into(), None, None).unwrap_err(),
+        timeout
+    );
     assert!(!relay.stall.load(Ordering::SeqCst));
 
     // The next call opens a new connection.
     assert_eq!(c.status().unwrap(), FfiFillStatus::Unlocked);
     assert_eq!(fills_of(&rig), 1);
+}
+
+// ---- the account hints (spec 2026-12-21-account-environment-and-polish 2, 3)
+
+/// A login of `username` for Slack and the Atlas page, in `vault`.
+fn login_of(session: &Arc<Session>, vault: String, title: &str, username: &str) -> String {
+    let mut item = session
+        .new_item(vault, FfiItemType::Login, title.into())
+        .unwrap();
+    for f in item.sections.iter_mut().flat_map(|s| s.fields.iter_mut()) {
+        match f.id.as_str() {
+            "username" => {
+                f.value = FfiFieldValue::Text {
+                    value: username.into(),
+                }
+            }
+            "password" => {
+                f.value = FfiFieldValue::Password {
+                    value: PASSWORD.into(),
+                }
+            }
+            _ => {}
+        }
+    }
+    item.urls = [format!("macapp://{SLACK}"), ATLAS.into()]
+        .into_iter()
+        .map(|url| FfiUrl {
+            label: String::new(),
+            url,
+            rule: FfiMatchRule::ExactHost,
+            primary: false,
+        })
+        .collect();
+    session.save_item(item).unwrap().id
+}
+
+fn work_vault(session: &Arc<Session>) -> String {
+    session
+        .create_vault(FfiVaultMeta {
+            name: "Work".into(),
+            icon: "briefcase".into(),
+            color: "blue".into(),
+            travel_safe: false,
+            mcp_access: false,
+        })
+        .unwrap()
+        .id
+}
+
+/// The first title of the app's list and of the page's.
+fn firsts(c: &DesktopFillClient, typed: Option<String>) -> [String; 2] {
+    let app = c.list_for_app(SLACK.into(), None, typed.clone()).unwrap();
+    let page = c.list_for_url(ATLAS.into(), typed).unwrap();
+    assert_eq!((app.len(), page.len()), (2, 2), "never fewer nor more");
+    [app[0].title.clone(), page[0].title.clone()]
+}
+
+#[test]
+fn a_typed_username_comes_first_by_its_hash() {
+    let (rig, _) = rig();
+    let vault = rig.session.vaults().unwrap()[0].id.clone();
+    login_of(&rig.session, vault, "Slack client", "lea@client.test");
+    let store = Arc::new(MemStore::default());
+    let c = client(&rig, &store);
+    for (typed, title) in [(USER, "Slack"), (" LEA@client.test ", "Slack client")] {
+        let hash = c.username_hash(typed.into()).unwrap().unwrap();
+        assert_eq!(hash.len(), 64);
+        assert_eq!(firsts(&c, Some(hash)), [title, title], "{typed}");
+    }
+    assert_eq!(c.username_hash("  ".into()).unwrap(), None);
+    // The hash of another session says nothing in this one.
+    let other = client(&rig, &store);
+    assert_ne!(
+        c.username_hash(USER.into()).unwrap(),
+        other.username_hash(USER.into()).unwrap()
+    );
+}
+
+#[test]
+fn a_malformed_hash_is_refused() {
+    let (rig, _) = rig();
+    let c = client(&rig, &Arc::new(MemStore::default()));
+    assert_eq!(
+        c.list_for_app(SLACK.into(), None, Some("beef".into()))
+            .unwrap_err(),
+        OnePassError::Validation {
+            field: "bridge".into(),
+            reason: "invalid".into()
+        }
+    );
+}
+
+#[test]
+fn the_preferred_vault_leads_and_outlives_the_connection() {
+    let (rig, _) = rig();
+    let work = work_vault(&rig.session);
+    let personal = rig.session.vaults().unwrap()[0].id.clone();
+    login_of(&rig.session, work.clone(), "Slack work", "lea@client.test");
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("relay.sock");
+    let drop_reply = listen_dropping(&rig.server, &path);
+    let c = DesktopFillClient::connect_for_tests(
+        path.to_string_lossy().into_owned(),
+        Arc::new(MemStore::default()),
+    )
+    .unwrap();
+    let prefer = |vault: &str| {
+        c.client_info(
+            FfiFillClientKind::Arc,
+            Some("profile-1".into()),
+            Some("Work".into()),
+            Some(vault.into()),
+        )
+        .unwrap();
+    };
+    prefer(&work);
+    assert_eq!(firsts(&c, None), ["Slack work", "Slack work"]);
+    prefer(&personal);
+    assert_eq!(firsts(&c, None), ["Slack", "Slack"]);
+    // A new session hears it again.
+    prefer(&work);
+    drop_reply.store(true, Ordering::SeqCst);
+    assert_eq!(firsts(&c, None), ["Slack work", "Slack work"]);
+    assert!(!drop_reply.load(Ordering::SeqCst));
+    // A vault nobody knows changes nothing and is no error.
+    prefer("not-a-vault");
+    let plain = client(&rig, &Arc::new(MemStore::default()));
+    assert_eq!(firsts(&c, None), firsts(&plain, None));
+}
+
+#[test]
+fn client_info_waits_for_the_app_and_refuses_a_bad_profile() {
+    let (rig, _) = rig();
+    let work = work_vault(&rig.session);
+    login_of(&rig.session, work.clone(), "Slack work", "lea@client.test");
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("late.sock");
+    let c = DesktopFillClient::connect_for_tests(
+        path.to_string_lossy().into_owned(),
+        Arc::new(MemStore::default()),
+    )
+    .unwrap();
+    // The app is closed: kept, and said once it runs.
+    c.client_info(FfiFillClientKind::DesktopApp, None, None, Some(work))
+        .unwrap();
+    let (tx, _rx) = channel();
+    listen(&rig.server, &path, tx);
+    assert_eq!(firsts(&c, None), ["Slack work", "Slack work"]);
+    assert_eq!(
+        c.client_info(
+            FfiFillClientKind::Chrome,
+            Some("x".repeat(10_000)),
+            None,
+            None
+        )
+        .unwrap_err(),
+        OnePassError::Validation {
+            field: "bridge".into(),
+            reason: "invalid".into()
+        }
+    );
+    // The client still works.
+    assert_eq!(c.status().unwrap(), FfiFillStatus::Unlocked);
+}
+
+#[test]
+fn a_fill_teaches_the_app_the_choice() {
+    let (rig, _) = rig();
+    let vault = rig.session.vaults().unwrap()[0].id.clone();
+    let second = login_of(&rig.session, vault, "Slack zz", "lea@client.test");
+    let c = client(&rig, &Arc::new(MemStore::default()));
+    c.client_info(
+        FfiFillClientKind::DesktopApp,
+        Some("apps".into()),
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(rig.session.autofill_history_count().unwrap(), 0);
+    c.fill(slack(), second, FfiFillField::Password, false)
+        .unwrap();
+    assert_eq!(rig.session.autofill_history_count().unwrap(), 1);
+    assert_eq!(firsts(&c, None)[0], "Slack zz");
+    // Listed with the sites, and forgotten like one.
+    let sites = || rig.session.known_usage_sites(Vec::new()).unwrap();
+    assert_eq!(sites(), ["macapp://com.tinyspeck.slackmacgap"]);
+    rig.session
+        .forget_site_usage(sites().remove(0), Vec::new())
+        .unwrap();
+    assert!(sites().is_empty());
+    assert_eq!(rig.session.autofill_history_count().unwrap(), 0);
 }
 
 // ---- the agent loop (spec 2026-12-01-agent-fill-missions 5.1)

@@ -56,13 +56,13 @@ import { type PasskeyDeps, type PasskeyWindows, Passkeys, createPasskeyRouter } 
 import { clearPenalty, hasPenalty, siteOf } from "./penalty";
 import { Planner, type PlanOrigins, type RunOutcome, framesFromSender, mainRoles } from "./planner";
 import { PopupBackend, alternativesFirst, loginFields, rankedIds } from "./popup";
-import { type Handlers, createRouter, parsePlanContextBody } from "./router";
+import { type Handlers, createRouter, parseAccountHash, parsePlanContextBody } from "./router";
 import { type SavePending, SavePrompts } from "./save";
 import { SetupCards } from "./setup/card";
 import { SetupScan } from "./setup/scan";
 import { type SuggestionRecord, Suggestions } from "./suggest";
 import type { ModelSession } from "./model";
-import { BgError, type BridgeLike, Session, toBgError } from "./session";
+import { BgError, type BridgeLike, CAP_ACCOUNT_HINTS, Session, toBgError } from "./session";
 import { IdbPairingStore, type PairingStore, Store } from "./store";
 
 export interface BackgroundOptions {
@@ -141,6 +141,8 @@ export const GESTURE_MENU_MS = 10_000;
  * past it the menu opens and waits for the app itself (a worker just woken, a slow app).
  */
 export const AUTO_MENU_WAIT_MS = 1_500;
+/** A menu waits this long for its page to say which account it is for, then lists without it. */
+export const ACCOUNT_WAIT_MS = 250;
 /** Why a menu cannot list logins yet, said in the menu with its button (never a silent click). */
 const MENU_SAYS_WHY: ReadonlySet<string> = new Set(["locked", "host_missing", "timeout", "unpaired"]);
 /** The plan a resume replays reaches the worker within this long: it is no gesture of its own. */
@@ -359,6 +361,11 @@ export function createBackground(ext: BgExt, opts: BackgroundOptions = {}) {
     start: (...a) => (chainRef.current ? chainRef.current.start(...a) : Promise.resolve()),
     stop: (t) => (chainRef.current ? chainRef.current.stop(t) : Promise.resolve()),
     state: (t, o, d) => (chainRef.current ? chainRef.current.state(t, o, d) : Promise.resolve(null)),
+    holdsPage: async (t) => {
+      const c = chainRef.current;
+      if (!c) return false;
+      return c.holdsPage ? c.holdsPage(t) : (await c.state(t))?.status === "running";
+    },
     closed: (t, o, d) => chainRef.current?.closed?.(t, o, d) ?? Promise.resolve(),
     providerOnly: (t, d) => chainRef.current?.providerOnly?.(t, d) ?? Promise.resolve(null),
     providersShown: (t, d) => chainRef.current?.providersShown?.(t, d) ?? Promise.resolve([]),
@@ -405,7 +412,7 @@ export function createBackground(ext: BgExt, opts: BackgroundOptions = {}) {
         filler,
         analyses,
         overlays: {
-          open: (cs, anchor, generic) => overlays.open(cs, anchor, generic),
+          open: (cs, anchor, generic, offer) => overlays.open(cs, anchor, generic, undefined, undefined, offer),
           hasTab: (t) => overlays.tokens.hasTab(t),
           awaitUnlock: (t) => overlays.awaitUnlock(t),
         },
@@ -594,10 +601,11 @@ export function createBackground(ext: BgExt, opts: BackgroundOptions = {}) {
   /**
    * The page context of frame `cs`, asked of its content script
    * (`plan_request`, delivered to that very document) and rebuilt and bounded
-   * as a `plan_context` is; null when it does not answer.
+   * as a `plan_context` is; null when it does not answer. `salt`, for a plan: with the hash of the
+   * account the page shows, never of what was typed (no click asks for this).
    */
-  const requestContext = async (cs: CsContext): Promise<PlanContextBody | null> => {
-    const msg: BgToCs = { type: "plan_request" };
+  const requestContext = async (cs: CsContext, salt?: string): Promise<PlanContextBody | null> => {
+    const msg: BgToCs = { type: "plan_request", ...(salt !== undefined ? { salt } : {}) };
     const where = cs.documentId !== undefined ? { documentId: cs.documentId } : { frameId: cs.frameId };
     let reply: unknown;
     try {
@@ -609,11 +617,32 @@ export function createBackground(ext: BgExt, opts: BackgroundOptions = {}) {
     return ctx === undefined ? null : parsePlanContextBody(ctx);
   };
 
+  /**
+   * The hash of the account typed or shown in the frame of a menu the user opened there, asked of
+   * its content script; undefined when it names none, when it does not answer at once (the menu
+   * waits on it), or for an app that cannot rank with it.
+   */
+  const accountOf = async (rec: MenuRecord): Promise<string | undefined> => {
+    if (!(await session.supports(CAP_ACCOUNT_HINTS))) return undefined;
+    const msg: BgToCs = { type: "account_request", origin: rec.origin, salt: await session.fillSalt() };
+    const where = rec.documentId !== undefined ? { documentId: rec.documentId } : { frameId: rec.frameId };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<undefined>((r) => {
+      timer = setTimeout(() => r(undefined), ACCOUNT_WAIT_MS);
+    });
+    try {
+      return parseAccountHash(await Promise.race([ext.tabs.sendMessage(rec.tabId, msg, where), late]));
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   /** A plan of frame `cs` on a context its content script replied (no click: nothing typed is hashed). */
   const planWithoutGesture = async (cs: CsContext, from: "popup" | "overlay" | "chain"): Promise<{ t: FillTarget; plan: PlanOut } | null> => {
     const origins: PlanOrigins | null = await planOrigins(cs);
     if (!origins) return null;
-    const body = await requestContext(cs);
+    // Without a salt the plan does without the page's account.
+    const body = await requestContext(cs, await session.fillSalt().catch(() => undefined));
     if (!body) return null;
     const t = fillTarget(cs, body.forms[0]?.form_ref ?? "");
     const context: PageContext = { ...body, ...origins };
@@ -744,7 +773,7 @@ export function createBackground(ext: BgExt, opts: BackgroundOptions = {}) {
     }
   }
 
-  /** The login the page's plan would sign in with in top document `documentId` of `tabId` (the overlay's first account). */
+  /** The login the page's plan would sign in with in top document `documentId` of `tabId`, else its best guess: the overlay's first account. */
   async function primaryLogin(tabId: number, origin: string, documentId: string | undefined): Promise<string | null> {
     if (!plannerRef.current) return null;
     const f = await frames.details(tabId, 0);
@@ -753,7 +782,7 @@ export function createBackground(ext: BgExt, opts: BackgroundOptions = {}) {
     const at = (await chain.acting?.(tabId).catch(() => null)) ?? null;
     const cs: CsContext = at ?? { tabId, frameId: 0, origin, ...(f.documentId !== undefined ? { documentId: f.documentId } : {}) };
     const r = await planWithoutGesture(cs, "overlay");
-    return r ? (plannerRef.current.signIn(r.t, r.plan)?.itemId ?? null) : null;
+    return r ? (plannerRef.current.signIn(r.t, r.plan)?.itemId ?? rankedIds(r.plan)[0] ?? null) : null;
   }
 
   /**
@@ -1231,7 +1260,10 @@ export function createBackground(ext: BgExt, opts: BackgroundOptions = {}) {
           const kind = rec.formKind === "card" ? "card" : "identity";
           items = (await session.request({ op: "list_fillable", ctx: "menu", origin: rec.origin, kind })).items;
         } else {
-          items = (await session.request({ op: "list_for_origin", ctx: "menu", origin: rec.origin })).items;
+          // Best first. A plan that ranked them already counted the page's account (`rec.first`).
+          const account = rec.first && rec.first.length > 0 ? undefined : await accountOf(rec).catch(() => undefined);
+          const list = { op: "list_for_origin", ctx: "menu", origin: rec.origin } as const;
+          items = (await session.request(account !== undefined ? { ...list, typed_username_hash: account } : list)).items;
           // A lone e-mail step of a sign-up: the identities' e-mails first (shown as the row's
           // subtitle), the site's logins below. A pick fills the e-mail only, nothing is sent.
           if (rec.signupStep) items = [...(await signupEmails(rec.origin)), ...items];
@@ -1425,7 +1457,7 @@ export function createBackground(ext: BgExt, opts: BackgroundOptions = {}) {
         await planner.runSignup(t, plan, m.mode);
         if (m.mode === "passkey") {
           // The site's own button starts the ceremony (it owns the challenge); the
-          // creation it asks for opens Cleon's window, which still asks (spec 2.3).
+          // creation it asks for opens Cléon's window, which still asks (spec 2.3).
           const cs: CsContext = { tabId: rec.tabId, frameId: 0, origin: rec.origin };
           if (rec.documentId !== undefined) cs.documentId = rec.documentId;
           passkeys.armCreate(cs);
@@ -1469,7 +1501,7 @@ export function createBackground(ext: BgExt, opts: BackgroundOptions = {}) {
         return {};
       },
       menu_unlock: async (m, from) => {
-        // The menu's button ("Déverrouiller dans Cleon", "Ouvrir Cleon"): a click of its own.
+        // The menu's button ("Déverrouiller dans Cléon", "Ouvrir Cléon"): a click of its own.
         const rec = await menuRecord(m.token, from);
         const at = now();
         // Not the tab in front, or too many asks this minute: the app stays where it is.

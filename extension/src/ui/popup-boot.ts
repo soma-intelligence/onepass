@@ -78,10 +78,11 @@ export const READ_TYPES: ReadonlySet<UiToBg["type"]> = new Set<UiToBg["type"]>([
   "popup_search",
   "popup_item",
   "popup_history",
+  "popup_profile_vaults",
 ]);
 
 /**
- * A read with no answer by then ends with `timeout` (the popup offers Open Cleon and Retry).
+ * A read with no answer by then ends with `timeout` (the popup offers Open Cléon and Retry).
  * Longer than the worker's own patience for a passive opening (a retry after 1 s, a handshake).
  */
 export const READ_TIMEOUT_MS = 8000;

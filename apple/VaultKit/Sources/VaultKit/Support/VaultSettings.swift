@@ -7,15 +7,11 @@ public enum AutoLockDelay: String, Codable, Sendable, CaseIterable {
     case immediately
     case oneMinute, fiveMinutes, fifteenMinutes, oneHour, never
 
-    /// The default: immediately on iPhone and iPad (the app leaves the screen all the time), 15 minutes
-    /// on the Mac.
-    public static var platformDefault: AutoLockDelay {
-        #if os(iOS)
-        .immediately
-        #else
-        .fifteenMinutes
-        #endif
-    }
+    /// The default: never, on every platform (owner decision 2026-12-15: keep Cléon unlocked as much
+    /// as possible). Locking at each app switch sent the user back to the lock screen and wiped the
+    /// copied code. The vault still locks on "Verrouiller", when the process ends, and at most after
+    /// 5 minutes in shared device mode (`DeviceMode.forcedAutoLock`).
+    public static var platformDefault: AutoLockDelay { .never }
 
     /// Locks when the app goes to the background, whatever the time spent there.
     public var locksInBackground: Bool { self == .immediately }
@@ -71,6 +67,7 @@ public final class VaultSettings: @unchecked Sendable {
     private enum Key {
         static let deviceMode = "onepass.deviceMode"
         static let autoLock = "onepass.autoLockDelay"
+        static let screenLock = "onepass.screenLockDelay"
         static let hidden = "onepass.hiddenVaultIDs"
         static let siteIcons = "onepass.siteIconsEnabled"
         static let wanted = "onepass.biometricsWanted"
@@ -85,6 +82,7 @@ public final class VaultSettings: @unchecked Sendable {
         static let profilePhoto = "onepass.profilePhoto"
         static let profilePending = "onepass.profilePending"
         static let quickType = "onepass.quickTypeSuggestions"
+        static let copyCodeAfterFill = "onepass.copyCodeAfterFill"
         static let autofillTip = "onepass.autofillTipDismissed"
         static let revokedErase = "onepass.revokedErasePending"
         static let revokedLocked = "onepass.revokedLocked"
@@ -206,8 +204,14 @@ public final class VaultSettings: @unchecked Sendable {
         set { defaults.set(newValue.rawValue, forKey: Key.deviceMode) }
     }
 
+    /// The delay chosen. On a shared device a longer one, or none, reads as the 5 minutes it is capped
+    /// to, so Réglages never shows "Jamais" on a device that locks.
     public var autoLockDelay: AutoLockDelay {
-        get { defaults.string(forKey: Key.autoLock).flatMap(AutoLockDelay.init(rawValue:)) ?? .platformDefault }
+        get {
+            let chosen = defaults.string(forKey: Key.autoLock).flatMap(AutoLockDelay.init(rawValue:)) ?? .platformDefault
+            guard let forced = deviceMode.forcedAutoLock, (chosen.seconds ?? .infinity) > forced else { return chosen }
+            return .fiveMinutes
+        }
         set { defaults.set(newValue.rawValue, forKey: Key.autoLock) }
     }
 
@@ -216,6 +220,18 @@ public final class VaultSettings: @unchecked Sendable {
         let chosen = autoLockDelay.seconds
         guard let forced = deviceMode.forcedAutoLock else { return chosen }
         return min(chosen ?? forced, forced)
+    }
+
+    /// Mac: when the vault closes after the screen locks.
+    public var screenLockDelay: ScreenLockDelay {
+        get { defaults.string(forKey: Key.screenLock).flatMap(ScreenLockDelay.init(rawValue:)) ?? .standard }
+        set { defaults.set(newValue.rawValue, forKey: Key.screenLock) }
+    }
+
+    /// How long this account stays open behind a locked screen, nil when it closes with it. An account
+    /// that locks as soon as the app leaves the screen never waits.
+    public var screenLockGrace: Duration? {
+        autoLockDelay.locksInBackground ? nil : screenLockDelay.grace
     }
 
     public var hiddenVaultIDs: Set<String> {
@@ -322,6 +338,13 @@ public final class VaultSettings: @unchecked Sendable {
     public var quickTypeSuggestions: Bool {
         get { defaults.object(forKey: Key.quickType) as? Bool ?? true }
         set { defaults.set(newValue, forKey: Key.quickType) }
+    }
+
+    /// After AutoFill fills a password, the item's verification code is copied (local only, gone
+    /// after 90 s), for the next page of a sign-in (default on).
+    public var copyCodeAfterFill: Bool {
+        get { defaults.object(forKey: Key.copyCodeAfterFill) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: Key.copyCodeAfterFill) }
     }
 
     /// The user closed the "turn on AutoFill" tip (default false).

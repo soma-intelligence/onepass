@@ -1,8 +1,9 @@
 //! SQLite store: one table, WAL journal, full fsync on commit.
 
 use std::path::Path;
+use std::time::{Duration, Instant};
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
 use super::{
     AutofillRow, KeyUseQueueRow, Record, RecordKind, RecordStore, RotationPush, TrustGuard,
@@ -77,20 +78,46 @@ fn decode((kind, id, version, data): Row) -> Result<Record> {
     })
 }
 
-impl SqliteStore {
-    /// Open or create the database at `path`, in WAL mode with
-    /// `synchronous = FULL` so a committed write survives a power loss.
-    pub fn open(path: &Path) -> Result<SqliteStore> {
-        let conn = Connection::open(path).map_err(store_err)?;
-        let mode: String = conn
-            .query_row("PRAGMA journal_mode = WAL", [], |r| r.get(0))
-            .map_err(store_err)?;
-        if !mode.eq_ignore_ascii_case("wal") {
-            return Err(Error::Store("sqlite: WAL unavailable".into()));
+/// How long a connection waits for another one on the same file.
+const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Open or create the database at `path`, in WAL mode with
+/// `synchronous = FULL` so a committed write survives a power loss, and a
+/// 5 s busy timeout.
+///
+/// A new file is not in WAL yet. When two connections switch it at the same
+/// moment, SQLite answers "busy" to one of them at once, without the busy
+/// timeout (each holds the read lock the other one waits for): that one
+/// tries again until the timeout.
+pub(crate) fn open_wal(path: &Path) -> Result<Connection> {
+    let conn = Connection::open(path).map_err(store_err)?;
+    conn.busy_timeout(BUSY_TIMEOUT).map_err(store_err)?;
+    let deadline = Instant::now() + BUSY_TIMEOUT;
+    let mode: String = loop {
+        match conn.query_row("PRAGMA journal_mode = WAL", [], |r| r.get(0)) {
+            Err(e)
+                if e.sqlite_error_code() == Some(ErrorCode::DatabaseBusy)
+                    && Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            other => break other.map_err(store_err)?,
         }
+    };
+    if !mode.eq_ignore_ascii_case("wal") {
+        return Err(Error::Store("sqlite: WAL unavailable".into()));
+    }
+    conn.execute_batch("PRAGMA synchronous = FULL;")
+        .map_err(store_err)?;
+    Ok(conn)
+}
+
+impl SqliteStore {
+    /// Open or create the database at `path` (`open_wal`).
+    pub fn open(path: &Path) -> Result<SqliteStore> {
+        let conn = open_wal(path)?;
         conn.execute_batch(
-            "PRAGMA synchronous = FULL;
-             CREATE TABLE IF NOT EXISTS records (
+            "CREATE TABLE IF NOT EXISTS records (
                  kind INTEGER NOT NULL,
                  id BLOB NOT NULL,
                  version INTEGER NOT NULL,
@@ -258,6 +285,14 @@ impl RecordStore for SqliteStore {
 
     fn autofill_rows(&self, site_tag: Option<&[u8; 32]>) -> Result<Vec<AutofillRow>> {
         autofill_sql::rows(&self.conn, site_tag)
+    }
+
+    fn autofill_rows_before(&self, before: i64, limit: usize) -> Result<Vec<AutofillRow>> {
+        autofill_sql::rows_before(&self.conn, before, limit)
+    }
+
+    fn autofill_mark(&self) -> Result<(i64, usize)> {
+        autofill_sql::mark(&self.conn)
     }
 
     fn autofill_delete(&mut self, seqs: &[i64]) -> Result<()> {

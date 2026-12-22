@@ -3,6 +3,16 @@
     {
       "filename": "settings-developer.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "settings-developer-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

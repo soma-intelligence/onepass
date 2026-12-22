@@ -96,10 +96,10 @@ describe("save prompt", () => {
     // Locked: Save is offered (it unlocks first in the worker).
     expect(button(s.r, "Enregistrer").disabled).toBe(false);
     await s.click("Enregistrer");
-    expect(text(s.r)).toContain("Déjà dans Cleon");
+    expect(text(s.r)).toContain("Déjà dans Cléon");
   });
 
-  it("several Cleon accounts: the chip names the account too", async () => {
+  it("several Cléon accounts: the chip names the account too", async () => {
     const { r, handle } = setup({
       ...base,
       vaults: [
@@ -108,14 +108,14 @@ describe("save prompt", () => {
       ],
     });
     await handle.ready;
-    expect(r.querySelector("button.sc-chip")!.getAttribute("aria-label")).toBe("Coffre : Perso · Personnel");
+    expect(r.querySelector("button.sc-chip")!.getAttribute("aria-label")).toBe("Coffre : Personnel, Perso");
   });
 
   it("card (update): Mettre à jour le mot de passe, the item named, then update", async () => {
     const { r, handle, worker, click } = setup({ ...base, status: "update", update: { itemId: "it_01", title: "Atlas Cloud (multi)" } });
     await handle.ready;
     expect(text(r)).toContain("Mettre à jour le mot de passe pour atlas-cloud.test ?");
-    expect(text(r)).toContain("Atlas Cloud (multi) · alex@atlas.dev");
+    expect(text(r)).toContain("Atlas Cloud (multi), alex@atlas.dev");
     expect(r.querySelector("button.sc-chip")).toBeNull();
     await click("Mettre à jour");
     expect(worker.sent.filter((m) => m.type === "save_decide").at(-1)).toEqual({ type: "save_decide", token: TOKEN, decision: "update" });
@@ -174,8 +174,8 @@ describe("save prompt", () => {
     // No login picked for the user: a blank first entry, Update disabled until one is chosen.
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([
       ["", "Quel login ?"],
-      ["it_01", "Atlas Cloud · alex@atlas.dev"],
-      ["it_02", "Atlas Cloud (work) · alex@work.dev"],
+      ["it_01", "Atlas Cloud, alex@atlas.dev"],
+      ["it_02", "Atlas Cloud (work), alex@work.dev"],
     ]);
     expect(sel.value).toBe("");
     expect(button(r, "Mettre à jour").disabled).toBe(true);
@@ -213,7 +213,7 @@ describe("save prompt", () => {
     expect(text(r)).toContain("Modifier avant d'enregistrer");
     await click("Ne jamais proposer pour ce site");
     expect(worker.sent.at(-1)).toEqual({ type: "save_decide", token: TOKEN, decision: "never" });
-    expect(text(r)).toContain("Cleon ne proposera plus rien ici");
+    expect(text(r)).toContain("Cléon ne proposera plus rien ici");
   });
 
   it("Plus tard folds the card into the pill at once (no decision)", async () => {
@@ -398,7 +398,7 @@ describe("save prompt", () => {
     expect(text(r)).toContain("Enregistrer l'élément");
     expect(text(r)).toContain("nom d'utilisateur");
     expect(text(r)).toContain("site web");
-    expect(text(r)).toContain(SITE);
+    expect(text(r)).toContain("atlas-cloud.test");
     const rules = [...r.querySelectorAll<HTMLOptionElement>("select[aria-label=Correspondance] option")].map((o) => o.textContent);
     expect(rules).toEqual(["Tout le domaine", "Sous-domaine exact", "URL exacte", "Jamais remplir"]);
     // Masked until "Afficher".
@@ -444,8 +444,8 @@ describe("save prompt", () => {
     await handle.ready;
     // One compact prompt: the site, the provider, and the very account item the link points to.
     expect(r.querySelector("h1")!.textContent).toBe("Retenir ce lien ?");
-    expect(r.querySelector(".link-card .t1")!.textContent).toBe("atlas-cloud.test ↔ Google");
-    expect(r.querySelector(".link-card .line2")!.textContent).toBe("alex.perso@example.com · Google perso");
+    expect(r.querySelector(".link-card .t1")!.textContent).toBe("atlas-cloud.test avec Google");
+    expect(r.querySelector(".link-card .line2")!.textContent).toBe("alex.perso@example.com Google perso");
     expect(r.querySelector(".link-card .way-badge svg.glyph-p_google")).not.toBeNull();
     expect(r.querySelector(".save")!.classList.contains("fit")).toBe(true);
     await click("Enregistrer");
@@ -470,7 +470,7 @@ describe("save prompt", () => {
   it("errors are French sentences", async () => {
     let s = setup({ err: "locked" });
     await s.handle.ready;
-    expect(text(s.r)).toContain("Cleon est verrouillé");
+    expect(text(s.r)).toContain("Cléon est verrouillé");
     s = setup(base, (m) => (m.type === "save_decide" ? { err: "rate_limited" } : null));
     await s.handle.ready;
     await s.click("Enregistrer");
@@ -493,7 +493,7 @@ describe("save prompt", () => {
     const { r, handle, worker, click } = setup(init, (m) => (m.type === "save_decide" ? { ok: { outcome: "saved", vault: "Projet Atlas" } } : null));
     await handle.ready;
     expect(text(r)).toContain("Enregistrer cette carte ?");
-    expect(text(r)).toContain("Carte •••• 1111 · exp. 04/29");
+    expect(text(r)).toContain("Carte •••• 1111, exp. 04/29");
     expect(text(r)).toContain("Alex Martin");
     await click("Enregistrer");
     expect(worker.sent.at(-1)).toEqual({
@@ -524,7 +524,7 @@ describe("save prompt", () => {
     const { r, handle, worker, click } = setup({ ...base, username: "", view: "edit" });
     await handle.ready;
     expect(text(r)).toContain("Enregistrer l'élément");
-    expect(text(r)).toContain(SITE);
+    expect(text(r)).toContain("atlas-cloud.test");
     const user = r.querySelector<HTMLInputElement>("input[aria-label=\"nom d'utilisateur\"]")!;
     expect(user.value).toBe("");
     const pwd = r.querySelector<HTMLInputElement>("input[aria-label=\"mot de passe\"]")!;
@@ -621,11 +621,11 @@ describe("save toast (spec 4.1, 4.4)", () => {
     return { r, worker, handle, click, timers };
   }
 
-  it("toast shows site and two actions", async () => {
+  it("toast says it is saved and has two actions", async () => {
     const { r, handle } = setupToast(toast);
     await handle.ready;
     expect(TOAST_MS).toBe(8000);
-    expect(text(r)).toContain("Login pour atlas-cloud.test enregistré");
+    expect(text(r)).toContain("Login enregistré");
     expect(text(r)).toContain("alex@atlas.dev");
     expect(r.querySelector("[role=status]")).not.toBeNull();
     expect(button(r, "Annuler")).toBeTruthy();
@@ -633,7 +633,7 @@ describe("save toast (spec 4.1, 4.4)", () => {
     // A generated password confirmed at the submission (spec 4.4): saved, neither Undo nor Edit.
     const s = setupToast({ ...base, view: "toast" });
     await s.handle.ready;
-    expect(text(s.r)).toContain("Login pour atlas-cloud.test enregistré");
+    expect(text(s.r)).toContain("Login enregistré");
     expect(() => button(s.r, "Annuler")).toThrow();
     expect(() => button(s.r, "Modifier")).toThrow();
   });

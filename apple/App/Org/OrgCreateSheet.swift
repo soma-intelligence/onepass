@@ -24,8 +24,8 @@ struct OrgCreateSheet: View {
                 Section {
                     TextField("org.create.name", text: $name)
                         .accessibilityIdentifier("org.create.name")
-                } header: {
-                    Text("org.create.name")
+                } footer: {
+                    Text("org.create.footer")
                 }
                 Section {
                     TextField("org.create.server", text: $server)
@@ -44,12 +44,7 @@ struct OrgCreateSheet: View {
                 } header: {
                     Text("org.create.server")
                 } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let errorMessage {
-                            Text(errorMessage).foregroundStyle(.red)
-                        }
-                        Text("org.create.footer")
-                    }
+                    if let errorMessage { StateNote(Text(errorMessage)) }
                 }
             }
             .formStyle(.grouped)

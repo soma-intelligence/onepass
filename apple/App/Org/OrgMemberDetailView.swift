@@ -58,8 +58,7 @@ struct OrgMemberDetailView: View {
     @ViewBuilder private func content(_ member: FfiOrgMember) -> some View {
         if org.serverAccessPending.contains(member.accountId) {
             Section {
-                Label("org.access.notUpdated", systemImage: "exclamationmark.icloud")
-                    .foregroundStyle(.orange)
+                StateNote(Text("org.access.notUpdated"), tone: .warning)
                 Button("org.access.retry", action: retryAccess)
                     .disabled(retrying)
                     .accessibilityIdentifier("org.member.retryAccess")
@@ -68,9 +67,7 @@ struct OrgMemberDetailView: View {
             }
         }
         Section {
-            LabeledContent("org.summary.state") {
-                Text(OrgText.state(member.state)).foregroundStyle(OrgText.stateColor(member.state))
-            }
+            LabeledContent("org.summary.state", value: OrgText.state(member.state))
         }
         Section {
             ForEach(member.devices, id: \.fingerprint) { OrgDeviceRow(device: $0) }
@@ -102,7 +99,7 @@ struct OrgMemberDetailView: View {
         }
         if let errorMessage {
             Section {
-                Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                StateNote(Text(errorMessage))
             }
         }
     }
@@ -171,7 +168,7 @@ struct OrgMemberDetailView: View {
             rows: [
                 .init(
                     label: String(localized: "org.summary.roles"),
-                    value: "\(OrgText.roles(member.roles)) → \(OrgText.roles(member.roles + [.owner]))")
+                    value: OrgConfirmation.change(OrgText.roles(member.roles), OrgText.roles(member.roles + [.owner])))
             ],
             perform: { password in try await org.setOwners(owners, password: password) })
     }

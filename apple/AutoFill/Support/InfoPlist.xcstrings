@@ -3,12 +3,30 @@
   "strings" : {
     "CFBundleDisplayName" : {
       "comment" : "Bundle display name",
-      "extractionState" : "extracted_with_value",
+      "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon"
+          }
+        },
         "fr" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Cleon"
+            "state" : "translated",
+            "value" : "Cléon"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon"
           }
         }
       },
@@ -16,48 +34,48 @@
     },
     "NSFaceIDUsageDescription" : {
       "comment" : "",
-      "extractionState" : "extracted_with_value",
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon verwendet Face ID, um deine Passwörter auszufüllen, ohne dass du dein Master-Passwort erneut eingeben musst."
+            "value" : "Cléon verwendet Face ID, um deine Passwörter auszufüllen, ohne dass du dein Master-Passwort erneut eingeben musst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon uses Face ID to fill your passwords without retyping your master password."
+            "value" : "Cléon uses Face ID to fill your passwords without retyping your master password."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon usa Face ID para rellenar tus contraseñas sin volver a escribir tu contraseña maestra."
+            "value" : "Cléon usa Face ID para rellenar tus contraseñas sin volver a escribir tu contraseña maestra."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Cleon utilise Face ID pour remplir tes mots de passe sans retaper ton mot de passe maître."
+            "state" : "translated",
+            "value" : "Cléon utilise Face ID pour remplir tes mots de passe sans retaper ton mot de passe maître."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cleon usa Face ID per compilare le tue password senza digitare di nuovo la password principale."
+            "value" : "Cléon usa Face ID per compilare le tue password senza digitare di nuovo la password principale."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon는 Face ID로 마스터 암호를 다시 입력하지 않고 암호를 자동으로 채워요."
+            "value" : "Cléon는 Face ID로 마스터 암호를 다시 입력하지 않고 암호를 자동으로 채워요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cleon 使用面容 ID 填充你的密码，无需重新输入主密码。"
+            "value" : "Cléon 使用面容 ID 填充你的密码，无需重新输入主密码。"
           }
         }
       }

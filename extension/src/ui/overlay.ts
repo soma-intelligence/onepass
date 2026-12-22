@@ -17,7 +17,7 @@
 //   stop with what to do next, and "Réessayer" when trying again can help.
 //
 // A click that finds the vault locked (or the app not running) asks the app
-// at once: the card then waits ("Déverrouille Cleon pour continuer",
+// at once: the card then waits ("Déverrouille Cléon pour continuer",
 // "Annuler"), polled like a running chain, and the worker starts or continues
 // the sign-in the moment the vault opens. No second click; past the shared
 // deadline the offer (or the stop with "Réessayer") comes back.
@@ -37,7 +37,7 @@
 // "Détails" unfolds the steps, and the choice is kept for this browser.
 //
 // A card that appeared by itself on a recognised page (`auto`, no gesture) is the same pill, the
-// generic card, or "Créer avec Cleon" on a signup page; it adds "Jamais sur ce site" and folds
+// generic card, or "Créer avec Cléon" on a signup page; it adds "Jamais sur ce site" and folds
 // away AUTO_PILL_MS after it showed unless the user acted on it (its button, its list).
 import { AUTO_PILL_MS } from "../shared/auto-pill";
 import { ext } from "../shared/browser";
@@ -51,6 +51,7 @@ import {
   type FrameDeps,
   autosize,
   call,
+  displayName,
   errorText,
   h,
   hostOf,
@@ -369,36 +370,27 @@ export function mountOverlay(root: HTMLElement, deps: FrameDeps): OverlayHandle 
   const showVaults = (list: Entry[]) => new Set(list.map((e) => e.way.vault?.id ?? "")).size > 1;
 
   /**
-   * Line 2: the account, in full. A "Sign in with" login says its provider
-   * first ("Google · <email>") when the whole line fits; otherwise the email
-   * alone, the mark on the icon saying the rest.
+   * Line 2: the account, in full. The provider of a "Sign in with" login is the mark on its icon,
+   * said to screen readers.
    */
-  const accountLine = (e: Entry, vaults: boolean) => {
-    const name = e.way.provider ? providerLabel(e.way.provider) : null;
-    const who = (e.way.provider ? e.email : null) ?? e.way.subtitle;
-    return h(
+  const accountLine = (e: Entry, vaults: boolean) =>
+    h(
       "span",
       { class: "ov-line2" },
-      name ? h("span", { class: "ov-via" }, `${name} · `) : null,
-      h("span", { class: "ov-email" }, who),
+      h("span", { class: "ov-email" }, displayName((e.way.provider ? e.email : null) ?? e.way.subtitle)),
+      e.way.provider ? srOnly(t("menu.withName", { name: providerLabel(e.way.provider) })) : null,
       ...accountNotes(e.way),
       vaults && e.way.vault ? vaultChip(e.way.vault) : null,
     );
-  };
-  /** Drops the "Google · " prefix of the lines it would push past their width; wraps what still does not fit. */
+  /** A line past its width wraps rather than cut the account. */
   const fitLines = (el: HTMLElement) => {
-    for (const line of el.querySelectorAll<HTMLElement>(".ov-line2")) {
-      const via = line.querySelector(".ov-via");
-      if (via && line.scrollWidth > line.clientWidth) via.remove();
-      // Still too long: the line wraps rather than cut the account.
-      if (line.scrollWidth > line.clientWidth) line.classList.add("ov-wrap");
-    }
+    for (const line of el.querySelectorAll<HTMLElement>(".ov-line2")) if (line.scrollWidth > line.clientWidth) line.classList.add("ov-wrap");
   };
 
   const startEntry = (e: Entry) => void start(e.way, e.accountId, e.email)();
 
   /** Who a login signs in: the account in full (its provider is the mark on its tile). */
-  const whoOf = (e: Entry) => (e.way.provider ? (e.email ?? e.way.subtitle) : e.way.subtitle) || e.way.title;
+  const whoOf = (e: Entry) => displayName((e.way.provider ? (e.email ?? e.way.subtitle) : e.way.subtitle) || e.way.title);
 
   /**
    * The offer: one line (the site's tile, the account, "Se connecter", x). Other logins wait behind
@@ -417,7 +409,7 @@ export function mountOverlay(root: HTMLElement, deps: FrameDeps): OverlayHandle 
       { class: "ov-pill", attrs: e.way.provider ? { "data-provider": e.way.provider } : {} },
       heading,
       brandTile(init!.origin, e.way.iconLetter, e.way.provider, 32, true),
-      h("span", { class: "stack" }, h("span", { class: "t1", attrs: { title: e.way.title } }, whoOf(e))),
+      h("span", { class: "stack" }, h("span", { class: "t1", attrs: { title: displayName(e.way.title) } }, whoOf(e))),
       h(
         "button",
         {
@@ -444,7 +436,7 @@ export function mountOverlay(root: HTMLElement, deps: FrameDeps): OverlayHandle 
           on: { click: guard.wrap(() => startEntry(x)) },
         },
         brandTile(init!.origin, x.way.iconLetter, x.way.provider, 20),
-        h("span", { class: "t1", attrs: { title: x.way.title } }, whoOf(x)),
+        h("span", { class: "t1", attrs: { title: displayName(x.way.title) } }, whoOf(x)),
       );
     let notch: HTMLElement | null = null;
     if (rest.length === 1) notch = row(rest[0]!, "ov-others ov-other");
@@ -519,7 +511,7 @@ export function mountOverlay(root: HTMLElement, deps: FrameDeps): OverlayHandle 
   }
 
   /**
-   * "Créer avec Cleon" (a card that appeared by itself on a signup page): its click asks the
+   * "Créer avec Cléon" (a card that appeared by itself on a signup page): its click asks the
    * worker to fill the page's signup form with a strong password made with the site's rules.
    * Nothing is sent: the site's own button stays the user's. The worker then removes the card.
    */
@@ -579,7 +571,7 @@ export function mountOverlay(root: HTMLElement, deps: FrameDeps): OverlayHandle 
               on: { click: guard.wrap(() => startEntry(e)), mouseenter: () => select(i) },
             },
             brandTile(init!.origin, e.way.iconLetter, e.way.provider, 32),
-            h("span", { class: "stack" }, h("span", { class: "t1" }, e.way.title), accountLine(e, vaults)),
+            h("span", { class: "stack" }, h("span", { class: "t1" }, displayName(e.way.title)), accountLine(e, vaults)),
             h("span", { class: "ov-key", attrs: { "aria-hidden": "true" } }, icon("key", 16)),
           ),
         ),
@@ -613,7 +605,7 @@ export function mountOverlay(root: HTMLElement, deps: FrameDeps): OverlayHandle 
   };
 
   /**
-   * The generic card: the site, "Sign in with Cleon", that it is locked, one button. Its click
+   * The generic card: the site, "Sign in with Cléon", that it is locked, one button. Its click
    * asks the worker to unlock and to run the page's plan; nothing here comes from the vault.
    */
   const renderGeneric = (): void => {
@@ -708,7 +700,7 @@ export function mountOverlay(root: HTMLElement, deps: FrameDeps): OverlayHandle 
     init?.accounts.find((a) => a.itemId === c.itemId && a.provider === (c.provider ?? undefined));
 
   /** The account a chain runs with, for its line. */
-  const runWho = (c: ChainView | null) => c?.email ?? picked?.subtitle ?? c?.title ?? picked?.title ?? "";
+  const runWho = (c: ChainView | null) => displayName(c?.email ?? picked?.subtitle ?? c?.title ?? picked?.title ?? "");
 
   /**
    * The running line: the account, "Connexion…" under it (or what the user may have to do), and

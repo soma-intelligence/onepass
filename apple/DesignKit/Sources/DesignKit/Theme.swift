@@ -8,21 +8,18 @@ import AppKit
 /// Accent and shared helpers. Everything else uses system colors so dark mode
 /// and increased contrast come for free.
 public enum Theme {
-    /// Indigo of the approved mockup (#5856D6).
+    /// Indigo of the approved mockup (#5856D6): a fill under white. A text in the accent takes
+    /// `readableAccent`, a symbol, a ring or a selection mark `controlTint`.
     public static let accent = Color(red: 0x58 / 255, green: 0x56 / 255, blue: 0xD6 / 255)
 
-    /// The accent for small text (field and card labels): 4.5:1 or better on the background.
-    /// iPhone and iPad follow the appearance (the accent itself on light backgrounds, lightened on
-    /// dark ones); the Mac keeps the lightened accent of its dark glass.
-    #if os(iOS)
-    public static let readableAccent = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0xA3 / 255, green: 0xA2 / 255, blue: 0xE8 / 255, alpha: 1)
-            : UIColor(red: 0x58 / 255, green: 0x56 / 255, blue: 0xD6 / 255, alpha: 1)
-    })
-    #else
-    public static let readableAccent = accent.mix(with: .white, by: 0.45)
-    #endif
+    /// The accent for text: the role `RX.Palette.accentText`, 4.5:1 on every surface, in light, dark
+    /// and Increase Contrast.
+    public static let readableAccent = RX.Palette.accentText.color
+
+    /// The tint of a window: text buttons, switches, selection marks. Lighter than `accent` in dark
+    /// (4.5:1 as a text on every surface, 3:1 under the white knob of a switch). A filled button sets
+    /// `.tint(Theme.accent)` itself, so its white title keeps 5.6:1.
+    public static let controlTint = RX.Palette.controlTint.color
 
     // MARK: Surfaces (iPhone and iPad)
 
@@ -35,7 +32,8 @@ public enum Theme {
     /// A card, a grouped row, the account panel's rows: white in light, a raised gray in dark.
     public static let card = Color(uiColor: .secondarySystemGroupedBackground)
     #elseif os(macOS)
-    public static let page = Color(nsColor: .windowBackgroundColor)
+    /// Under white cards: a soft gray in light, the window's own gray in dark.
+    public static let page = RX.Palette.pageBackground.color
     public static let card = Color(nsColor: .controlBackgroundColor)
     #else
     public static let page = Color.clear

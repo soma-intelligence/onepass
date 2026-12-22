@@ -94,7 +94,7 @@ struct AccountChangeTests {
         await a.coordinator.syncNow()
         #expect(await a.coordinator.status == .accountChanged)
         #expect(await zoneB.sentBatches.count == sentBefore)
-        #expect(AccountChangeOutcome.otherVaultMessage.hasPrefix("Ce compte iCloud contient déjà un autre coffre Cleon."))
+        #expect(AccountChangeOutcome.otherVaultMessage.hasPrefix("Ce compte iCloud contient déjà un autre coffre Cléon."))
     }
 
     @Test func sameVaultInTheNewZoneIsAccepted() async throws {

@@ -4,7 +4,7 @@ import VaultKit
 
 /// Concealed, password, one-time code and recovery phrase fields: a secure field with Révéler
 /// (`SecretInputField`).
-/// Password: "Générer" (generator sheet) and the strength meter. OTP: a base32 secret or an
+/// Password: "Générer" (generator sheet), and a word under it while it is weak. OTP: a base32 secret or an
 /// `otpauth://` URI, with a live preview of the code. Masked again after 30 s, when it goes away, on lock,
 /// when the scene leaves the foreground and while the screen is captured.
 struct SecretFieldEditor: View {
@@ -36,8 +36,8 @@ struct SecretFieldEditor: View {
     }
 
     var body: some View {
-        // Accessibility text sizes: the value on its own line, the strength and the buttons under
-        // it (side by side they left the value a few dots and broke "Excellent" in three).
+        // Accessibility text sizes: the value on its own line, the buttons under it (side by side
+        // they left the value a few dots).
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xs))
             : AnyLayout(HStackLayout(spacing: Theme.Space.m))
@@ -47,33 +47,28 @@ struct SecretFieldEditor: View {
                     .font(.body.monospaced())
                     .fieldInput(field.kind)
                     .privacySensitive()
+                    .editorFieldName(field.displayLabel)
                     .accessibilityIdentifier("editor.field.\(field.id)")
                 HStack(spacing: Theme.Space.m) {
-                    // Strength as a word and a ring on the field's line, like the read view.
-                    if field.kind == .password, !value.text.isEmpty {
-                        if dynamicTypeSize.isAccessibilitySize {
-                            // Its own width first: sharing it with the spacer broke the word.
-                            StrengthBadge(bits: meterBits).fixedSize()
-                            Spacer(minLength: 0)
-                        } else {
-                            StrengthBadge(bits: meterBits)
-                        }
-                    }
+                    if dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     Button {
                         revealed.toggle()
                     } label: {
                         Image(systemName: revealed ? "eye.slash" : "eye").editorTapTarget()
+                            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel(revealed ? Text("Masquer") : Text("Révéler"))
+                    .help(revealed ? Text("Masquer") : Text("Révéler"))
+                    .accessibilityLabel(Self.revealLabel(field.displayLabel, revealed: revealed))
+                    .accessibilityIdentifier("editor.reveal.\(field.id)")
                     if field.kind == .password {
                         Button {
                             openGenerator()
                         } label: {
-                            Image(systemName: "wand.and.stars").editorTapTarget()
+                            Text("Générer").editorTapTarget()
+                                .foregroundStyle(Theme.RX.Palette.textPrimary.color)
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(Text("Générer"))
                         .accessibilityIdentifier("editor.generate.\(field.id)")
                     }
                     #if os(iOS)
@@ -83,6 +78,7 @@ struct SecretFieldEditor: View {
                             scanning = true
                         } label: {
                             Image(systemName: "qrcode.viewfinder").editorTapTarget()
+                                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(Text("Scanner un QR code"))
@@ -97,6 +93,7 @@ struct SecretFieldEditor: View {
                 // Side by side, the controls keep their own width and the value takes the rest.
                 .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
             }
+            if field.kind == .password, !value.text.isEmpty { WeakPasswordNote(bits: meterBits) }
             if field.kind == .otp, showsLiveCode, !value.text.isEmpty {
                 if captured {
                     Text(verbatim: FieldRow.mask).font(.callout.monospacedDigit())
@@ -140,6 +137,12 @@ struct SecretFieldEditor: View {
         #endif
     }
 
+    /// "Reveal password": the eye names what it shows, several secrets can share a page.
+    static func revealLabel(_ name: String, revealed: Bool) -> Text {
+        let name = name.detailLabelCase
+        return revealed ? Text("field.action.hide \(name)") : Text("field.action.reveal \(name)")
+    }
+
     /// Same measure as the generator: its recipe bits for the value it just generated, the shared
     /// estimate (which gives a generated value the same bits) for anything else.
     private var meterBits: Double {
@@ -171,7 +174,7 @@ struct SecretFieldEditor: View {
         } else {
             // Emptied as it leaves the screen: iOS never offers to save the value (ruling X24).
             SecretInputField(
-                title: field.displayLabel, text: text, focused: $secureFocused,
+                title: field.displayLabel, showsPrompt: false, text: text, focused: $secureFocused,
                 submitNext: chainID != nil && advance != nil,
                 onSubmit: { if let chainID { advance?(chainID) } },
                 monospaced: true, identifier: "editor.field.\(field.id)")
@@ -199,7 +202,7 @@ extension EnvironmentValues {
 
 /// SSH key: the private key is pasted (masked as bullets; Révéler shows it in a monospaced
 /// multi-line editor that keeps its line breaks, masked again after 30 s). The public key and the
-/// fingerprint are shown when present. Generation comes later (milestone 7).
+/// fingerprint are shown when present.
 struct SshKeyEditor: View {
     @Environment(AppModel.self) private var model
     let field: FfiField
@@ -239,19 +242,24 @@ struct SshKeyEditor: View {
                     } else {
                         Text(privateKey.wrappedValue.isEmpty ? String(localized: "item.noPrivateKey") : FieldRow.mask)
                             .font(.body.monospaced())
-                            .foregroundStyle(privateKey.wrappedValue.isEmpty ? .secondary : .primary)
+                            .foregroundStyle(privateKey.wrappedValue.isEmpty
+                                ? Theme.RX.Palette.textSecondary.color : Theme.RX.Palette.textPrimary.color)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .privacySensitive()
+                .editorFieldName(field.displayLabel)
                 .accessibilityIdentifier("editor.field.\(field.id)")
                 Button {
                     revealed.toggle()
                 } label: {
                     Image(systemName: revealed ? "eye.slash" : "eye").editorTapTarget()
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(revealed ? Text("Masquer") : Text("Révéler"))
+                .help(revealed ? Text("Masquer") : Text("Révéler"))
+                .accessibilityLabel(SecretFieldEditor.revealLabel(field.displayLabel, revealed: revealed))
+                .accessibilityIdentifier("editor.reveal.\(field.id)")
             }
             HStack {
                 PasteButton(payloadType: String.self) { strings in
@@ -273,7 +281,6 @@ struct SshKeyEditor: View {
                     Text(key.fingerprintSha256).font(.caption.monospaced())
                 }
             }
-            Text("item.keyGenerationComingIn").font(.caption).foregroundStyle(.secondary)
         }
         .task(id: revealed) {
             guard revealed else { return }
@@ -289,14 +296,9 @@ struct SshKeyEditor: View {
 }
 
 extension View {
-    /// A 44 pt hit area around a small icon button of the editor (eye, wand, QR, minus).
-    /// Touch screens only: the Mac pointer needs no extra room.
-    @ViewBuilder func editorTapTarget() -> some View {
-        #if os(iOS) || os(visionOS)
+    /// The hit area around a small button of the editor (eye, Générer, QR, minus): 44 pt, 28 on the Mac.
+    func editorTapTarget() -> some View {
         frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
             .contentShape(.rect)
-        #else
-        self
-        #endif
     }
 }

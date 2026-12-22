@@ -74,10 +74,9 @@ struct PhoneTabsView: View {
     @Namespace private var itemZoom
     /// The search tab's text: here so a deep link or a capture argument can open the search.
     @State private var searchQuery = ""
-    /// Bumped on a tap that changes the tab (never on a tab set by code, a link or the search):
-    /// one light tick, the page change felt as well as seen.
-    @State private var tabTaps = 0
     @State private var searching = false
+    /// The place of the last lock was looked at (once, as the tabs appear after the unlock).
+    @State private var placeRestored = false
     /// Set by the unfolded layout, where these tabs fill the left half.
     @Environment(\.itemDragStarted) private var foldDrag
     /// The unfolded iPhone: an item opens in the detail half beside the tabs, never in a tab's
@@ -85,12 +84,6 @@ struct PhoneTabsView: View {
     private var besideDetail: Bool { foldDrag != nil }
     /// The RX look (Réglages > Général > Nouveau design).
     @AppStorage(RXDesign.storageKey, store: AppModel.browseDefaults) private var rxDesign = RXDesign.launchDefault
-
-    /// The system tab bar of a stack: hidden while an editor is open. The RX look keeps the native
-    /// iOS 26 bar (Liquid Glass capsule and the round search tab), as the classic look does.
-    private func systemBar(_ which: PhoneTab, editing: Bool = false) -> Visibility {
-        editing ? .hidden : .automatic
-    }
 
     /// A tab's label: the outline symbol, its filled form when the tab is selected (the one place
     /// a filled symbol is allowed, so every symbol here has a ".fill" form).
@@ -126,16 +119,18 @@ struct PhoneTabsView: View {
                     SearchTab(query: $searchQuery, isSearching: $searching)
                         // In the search tab's own stack: on the tab view, iOS 27 also drew the
                         // field under Accueil's large title.
-                        .searchable(text: $searchQuery, isPresented: $searching, prompt: Text("browse.searchItems"))
+                        .searchable(text: $searchQuery, isPresented: $searching, prompt: Text("common.search"))
                 }
             }
             .accessibilityIdentifier("tab.search")
         }
+        // The selected tab's name is 10 pt text on glass: the readable accent in dark. The stacks
+        // take the filled controls' accent back.
+        .tint(.accentInk)
         .tabViewSearchActivation(.searchTabSelection)
         // Not while an item is edited: on iOS 27 the minimize also slid the editor's bar away,
         // Enregistrer with it, as soon as the form scrolled.
         .tabBarMinimizeBehavior(model.isEditing ? .never : .onScrollDown)
-        .dbHaptic(.selection, trigger: tabTaps)
         // A search is only ever shown on its own tab, whatever presented it.
         .onChange(of: searching) { _, presented in
             if presented { showSearchPage() }
@@ -143,7 +138,14 @@ struct PhoneTabsView: View {
         .environment(\.phoneSearchActive, tab == .search)
         // RX: logos fill their tiles (rows, tiles and the item header).
         .environment(\.itemIconMarkScale, rxDesign ? ItemIcon.rxMarkScale : 1)
-        .environment(\.openPhoneTab) { tab = $0 }
+        .environment(\.openPhoneTab) { destination in
+            if destination == .search {
+                showSearchPage()
+                searching = true
+            } else {
+                tab = destination
+            }
+        }
         // "Scanner" waits for this sheet to go before the scan flow covers the screen.
         .sheet(isPresented: newItemShown, onDismiss: { model.newItemSheetDismissed() }) {
             PhoneNewItemSheet()
@@ -160,9 +162,13 @@ struct PhoneTabsView: View {
                 if model.selectedItem != ref { model.perform(.select(ref)) }
             }
             model.session.noteActivity()
+            rememberPlace()
         }
         // Moving in a tab counts as activity (no tap gesture over the tabs, see `BrowseRoot`).
-        .onChange(of: paths) { model.session.noteActivity() }
+        .onChange(of: paths) {
+            model.session.noteActivity()
+            rememberPlace()
+        }
         // The detail cleared or moved the selection (trash, move, new vault on save), or a new
         // item was saved: the visible stack follows.
         .onChange(of: model.selectedItem) { old, new in
@@ -179,6 +185,8 @@ struct PhoneTabsView: View {
         // A deep link (widget, Control): the item in Éléments, or the search tab. Also on appear,
         // when the link was waiting for the unlock.
         .onChange(of: model.browseReveal, initial: true) { _, reveal in
+            // First the place of the last lock, then the link, which wins over it.
+            restorePlace()
             guard let reveal else { return }
             model.browseReveal = nil
             switch reveal {
@@ -205,7 +213,7 @@ struct PhoneTabsView: View {
             // same way (one shared modifier, never a copy per screen).
             root()
                 .headerFade()
-                .toolbar(systemBar(which), for: .tabBar)
+                .toolbar(.automatic, for: .tabBar)
                 .navigationDestination(for: PhoneRoute.self) { route in
                     Group {
                         switch route {
@@ -232,21 +240,57 @@ struct PhoneTabsView: View {
                             ItemDetailView(ref: ref)
                                 .id(ref)
                                 .itemZoomDestination(ref, in: itemZoom)
-                                .toolbar(systemBar(which, editing: model.isEditing), for: .tabBar)
                         }
                     }
                     .headerFade()
-                    .toolbar(systemBar(which, editing: model.isEditing), for: .tabBar)
+                    // Pushed RX detail uses the full viewport. Back restores the originating
+                    // tab and its scroll position, including a search result's query.
+                    .toolbar(model.isEditing || (rxDesign && route.itemRef != nil) ? .hidden : .automatic, for: .tabBar)
                     .modifier(RouteZoomDestination(route: route))
                 }
         }
         .environment(\.itemZoomNamespace, itemZoom)
+        .tint(Theme.controlTint)
         .environment(\.inPhoneTabs, true)
         .environment(\.phoneTabScrollToTop, scrollToTop[which] ?? 0)
         .environment(\.pushPhoneRoute) { route in
             paths[which, default: []].append(route)
             // As the path binding does: the top item of the visible stack is the selection.
             if which == tab, let ref = route.itemRef, model.selectedItem != ref { model.perform(.select(ref)) }
+        }
+    }
+
+    /// Records the visible tab and every stack while the vault is unlocked (`AppModel.NavigationMemory`).
+    /// Never while locked: the lock empties the selection, and the stacks follow it on the way out.
+    private func rememberPlace() {
+        guard placeRestored, model.session.state == .unlocked else { return }
+        let slot = model.accounts.activeSlot
+        if model.navigationMemory?.slot != slot { model.navigationMemory = .init(slot: slot) }
+        model.navigationMemory?.phoneTab = tab
+        model.navigationMemory?.phonePaths = paths
+    }
+
+    /// After an unlock, the tab and the stacks of the last lock come back (switching to Safari to
+    /// paste a code must not land on Accueil). A stack stops before an item that is gone.
+    private func restorePlace() {
+        guard !placeRestored else { return }
+        placeRestored = true
+        guard let memory = model.navigationMemory, memory.slot == model.accounts.activeSlot,
+            let savedTab = memory.phoneTab
+        else { return }
+        var restored: [PhoneTab: [PhoneRoute]] = [:]
+        for (which, stack) in memory.phonePaths {
+            restored[which] = Array(stack.prefix { route in route.itemRef.map(model.canRestore) ?? true })
+        }
+        paths = restored
+        tab = savedTab
+        if besideDetail {
+            if model.selectedItem == nil, let ref = memory.selectedItem, model.canRestore(ref) {
+                model.perform(.select(ref))
+            }
+        } else {
+            let ref = restored[savedTab]?.last?.itemRef
+            if model.selectedItem != ref { model.perform(.select(ref)) }
         }
     }
 
@@ -260,7 +304,6 @@ struct PhoneTabsView: View {
                     reselect(newTab)
                 } else {
                     tab = newTab
-                    tabTaps &+= 1
                 }
             })
     }
@@ -364,8 +407,8 @@ struct PhoneTabsView: View {
             paths[.home] = [.duplicates]
             return
         }
-        // `-OnePassDemoList profile`: the Profil page over Accueil.
-        if defaults.string(forKey: "OnePassDemoList") == "profile" {
+        // `-OnePassDemoList profile` or `-OnePassDemoProfile YES`: the Profil page over Accueil.
+        if defaults.string(forKey: "OnePassDemoList") == "profile" || defaults.bool(forKey: "OnePassDemoProfile") {
             tab = .home
             paths[.home] = [.profile]
             return
@@ -397,7 +440,7 @@ struct PhoneTabsView: View {
     #endif
 }
 
-/// The new item flow on iPhone: "Que veux-tu ajouter ?" (`NewItemSheet`), then the editor in the
+/// The new item flow on iPhone: "Nouvel élément" (`NewItemSheet`), then the editor in the
 /// same sheet. Saving shows the new item in the visible tab; "Annuler" closes the sheet.
 struct PhoneNewItemSheet: View {
     @Environment(AppModel.self) private var model
@@ -416,13 +459,13 @@ struct PhoneNewItemSheet: View {
                     .headerFade()
                     .transition(stepTransition)
                 } else {
-                    // "Que veux-tu ajouter ?", as on the Mac: the editor then takes its place here.
+                    // "Nouvel élément", as on the Mac: the editor then takes its place here.
                     NewItemSheet(inPhoneSheet: true)
                         .toolbar(.hidden, for: .navigationBar)
                         .transition(stepTransition)
                 }
             }
-            .animation(Motion.fold(reduceMotion: reduceMotion), value: model.newItemDraft?.item.id)
+            .animation(Motion.layout(reduceMotion: reduceMotion), value: model.newItemDraft?.item.id)
         }
         // ⌘L with a dirty new item: the confirmation shows over the sheet.
         .discardConfirmation()
@@ -440,13 +483,12 @@ extension EnvironmentValues {
     @Entry var itemDragStarted: (@MainActor (ItemRef) -> Void)?
 }
 
-/// The unfolded iPhone (spec "iPhone pliable"): the phone's tabs and the detail side by side, the
-/// fold's seam between them. On unfold the open item slides out from the seam. Dragging a row
-/// raises a tray of vaults and a star at the bottom: drop to move or to mark as favorite.
+/// The unfolded iPhone (spec "iPhone pliable"): the phone's tabs and the detail side by side, a
+/// hairline on the fold. Dragging a row raises a tray of vaults and a star at the bottom: drop to
+/// move or to mark as favorite.
 struct FoldSplitView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var appeared = false
     @State private var dragging: ItemRef?
     @State private var dragToken = 0
 
@@ -462,20 +504,18 @@ struct FoldSplitView: View {
                     .frame(width: half)
                 DetailColumn()
                     .frame(width: proxy.size.width - half)
-                    // Out from the seam: from the hinge toward the right edge.
-                    .offset(x: appeared || reduceMotion ? 0 : -half * 0.4)
-                    .opacity(appeared ? 1 : 0)
                     .clipped()
+                    // In a row, so the divider stands up.
+                    .overlay(alignment: .leading) { HStack { Divider() }.ignoresSafeArea() }
             }
-            .overlay(alignment: .topLeading) { hinge.offset(x: half - 4) }
             .overlay(alignment: .bottom) {
                 if let dragging {
                     FoldDropTray(ref: dragging) { self.dragging = nil }
                         .padding(.bottom, Theme.Space.xl)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(.spring(duration: 0.35, bounce: 0.2), value: dragging)
+            .animation(Motion.layout(reduceMotion: reduceMotion), value: dragging)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("fold.split")
@@ -489,36 +529,17 @@ struct FoldSplitView: View {
             try? await Task.sleep(for: .seconds(8))
             if !Task.isCancelled { dragging = nil }
         }
-        .onAppear {
-            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.55, bounce: 0.18).delay(0.05)) {
-                appeared = true
-            }
-        }
-    }
-
-    /// The fold: a soft vertical crease, darker in its middle, never taking a touch.
-    private var hinge: some View {
-        LinearGradient(colors: [.clear, Color.primary.opacity(0.10), .clear], startPoint: .leading, endPoint: .trailing)
-            .frame(width: 8)
-            .frame(maxHeight: .infinity)
-            .overlay {
-                LinearGradient(colors: [.clear, Color.primary.opacity(0.18), Color.primary.opacity(0.18), .clear],
-                    startPoint: .top, endPoint: .bottom)
-                    .frame(width: 1)
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 }
 
-/// While a row is dragged: the vaults as round marks and a star, each one a drop target that
-/// grows under the finger.
+/// While a row is dragged: the vaults and a star, each one a drop target that grows under the
+/// finger.
 private struct FoldDropTray: View {
     @Environment(AppModel.self) private var model
     let ref: ItemRef
     let done: () -> Void
     @State private var targeted: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: Theme.Space.l) {
@@ -529,13 +550,12 @@ private struct FoldDropTray: View {
                     move(to: vault)
                 }
             }
-            Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 1, height: 36)
+            Divider().frame(height: 36)
             target(id: "favorite", label: String(localized: "Favori"), current: false) {
                 Image(systemName: "star.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(.primary)
                     .frame(width: 44, height: 44)
-                    .background(Color(red: 0xF5 / 255, green: 0xA6 / 255, blue: 0x23 / 255).gradient, in: Circle())
             } drop: {
                 favorite()
             }
@@ -552,11 +572,11 @@ private struct FoldDropTray: View {
     ) -> some View {
         VStack(spacing: Theme.Space.xs) {
             mark()
-                .scaleEffect(targeted == id ? 1.22 : 1)
+                .scaleEffect(targeted == id && !reduceMotion ? 1.15 : 1)
                 .opacity(current ? 0.4 : 1)
             Text(label).font(.caption2.weight(.medium)).lineLimit(1).frame(maxWidth: 70)
         }
-        .animation(.spring(duration: 0.25, bounce: 0.4), value: targeted)
+        .animation(Motion.control(reduceMotion: reduceMotion), value: targeted)
         .dropDestination(for: String.self) { items, _ in
             guard !current, items.contains(where: { $0.hasPrefix(FoldDrag.prefix) }) else { return false }
             drop()
@@ -564,7 +584,6 @@ private struct FoldDropTray: View {
         } isTargeted: { inside in
             if inside { targeted = id } else if targeted == id { targeted = nil }
         }
-        .dbHaptic(.selection, trigger: targeted)
         .accessibilityIdentifier("fold.drop.\(id)")
     }
 
@@ -620,6 +639,38 @@ struct PhoneItemLink<Label: View>: View {
         } else {
             NavigationLink(value: PhoneRoute.item(ref)) { label.itemZoomSource(ref) }
         }
+    }
+}
+
+/// A Login's verification code and password, copied from its row or tile without opening the item
+/// (a sign-in in Safari needs them one after the other): in the swipe and long-press actions of the
+/// lists, and the long press of Accueil's rows and tiles. The code first: it is what a second step
+/// asks for. An item without one says so in a toast. Nothing for other kinds of items.
+struct ItemCopyButtons: View {
+    @Environment(AppModel.self) private var model
+    let summary: FfiItemSummary
+
+    var body: some View {
+        if summary.itemType == .login {
+            let ref = ItemRef(vaultID: summary.vaultId, itemID: summary.id)
+            Button("copy.command.code", systemImage: "number") {
+                Task { await model.copy(.verificationCode, of: ref) }
+            }
+            .tint(RXInk.disc)
+            .accessibilityIdentifier("list.copy.code")
+            Button("copy.command.password", systemImage: "key") {
+                Task { await model.copy(.password, of: ref) }
+            }
+            .tint(RXInk.disc)
+            .accessibilityIdentifier("list.copy.password")
+        }
+    }
+}
+
+extension View {
+    /// The long press of a row or tile that shows an item outside a list's swipe actions.
+    func itemCopyMenu(_ summary: FfiItemSummary) -> some View {
+        contextMenu { ItemCopyButtons(summary: summary) }
     }
 }
 

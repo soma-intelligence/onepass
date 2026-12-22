@@ -22,11 +22,9 @@ struct LockView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS)
     @Environment(\.colorScheme) private var colorScheme
-    /// The RX look shows the wallpaper of Accueil behind the dial (`RXWallpaper`), drifting when
-    /// Réglages > Fond d'écran > Fond animé is on.
+    /// The RX look shows the wallpaper of Accueil behind the dial (`RXWallpaper`), out of focus.
     @AppStorage(RXDesign.storageKey, store: AppModel.browseDefaults) private var rxDesign = RXDesign.launchDefault
     @AppStorage(RXWallpaper.storageKey, store: AppModel.browseDefaults) private var wallpaperID = RXWallpaper.automatic
-    @AppStorage(RXWallpaper.liveKey, store: AppModel.browseDefaults) private var liveWallpaper = true
     #endif
     @State private var password = ""
     @State private var revealed = false
@@ -54,6 +52,32 @@ struct LockView: View {
     /// Counts the biometric checks: one given up for the password no longer touches the screen
     /// when it answers at last.
     @State private var biometricRun = 0
+
+    /// The quiet words of this screen: the token on iPhone and iPad (the system's secondary label is
+    /// 3.4:1 over the light picture), the vibrant label on the glass of the other platforms.
+    private static var quiet: AnyShapeStyle {
+        #if os(iOS)
+        AnyShapeStyle(Theme.RX.Palette.textSecondary.color)
+        #else
+        AnyShapeStyle(.secondary)
+        #endif
+    }
+
+    /// Over a wallpaper every small word takes the full ink, as on the passcode screen of the iPhone:
+    /// grey, indigo and red fall to 2.4:1 on a busy picture, black or white stays above 4.5:1 on any
+    /// tone under the veil. The field's red ring still marks an error.
+    private var overPicture: Bool {
+        #if os(iOS)
+        wallpaper != nil
+        #else
+        false
+        #endif
+    }
+    private var quietInk: AnyShapeStyle { overPicture ? AnyShapeStyle(.primary) : Self.quiet }
+    private var linkInk: AnyShapeStyle { AnyShapeStyle(overPicture ? Color.primary : Theme.readableAccent) }
+    private var errorInk: AnyShapeStyle {
+        AnyShapeStyle(overPicture ? Color.primary : Theme.RX.Palette.negative.color)
+    }
 
     private var session: VaultSession { model.session }
     private var unlocking: Bool { session.state == .unlocking }
@@ -181,8 +205,10 @@ struct LockView: View {
                 .multilineTextAlignment(.center)
                 .padding(.top, 20)
                 .accessibilityAddTraits(.isHeader)
-            account
-                .padding(.top, 10)
+            if model.accounts.hasSeveralAccounts {
+                account
+                    .padding(.top, 10)
+            }
             if showsPasswordColumn {
                 passwordField
                     .padding(.top, 26)
@@ -229,11 +255,12 @@ struct LockView: View {
                     .resizable()
                     .scaledToFill()
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                    // Out of focus, as behind the passcode of the iPhone, then veiled: the words
+                    // (`overPicture`) keep 4.5:1 over any picture, snow included.
+                    .blur(radius: 40, opaque: true)
                     .clipped()
-                    .rxLiveWallpaper(active: liveWallpaper, flow: wallpaper.flows)
-                // A veil so the dial and the field read over any picture.
                 (wallpaper.isLight ? Color.white : Color.black)
-                    .opacity(wallpaper.isLight ? 0.32 : 0.28)
+                    .opacity(0.55)
             }
             .ignoresSafeArea()
             .accessibilityHidden(true)
@@ -268,13 +295,13 @@ struct LockView: View {
                 Image(systemName: OnboardingModel.biometrySymbol)
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(quietInk)
             .frame(height: fieldHeight)
             .accessibilityIdentifier("lock.biometricWaiting")
             Button("lock.usePassword") { usePassword() }
                 .buttonStyle(.plain)
-                .font(.subheadline)
-                .foregroundStyle(Theme.accent)
+                .font(overPicture ? .subheadline.weight(.semibold) : .subheadline)
+                .foregroundStyle(linkInk)
                 .accessibilityIdentifier("lock.usePassword")
         }
     }
@@ -300,26 +327,22 @@ struct LockView: View {
 
     // MARK: - Account
 
-    /// The account to unlock; with several accounts on the device, a menu that switches to another
-    /// (each keeps its own lock and Secret Key, multi-account spec 2).
-    @ViewBuilder private var account: some View {
-        if model.accounts.hasSeveralAccounts {
-            Menu {
-                AccountsMenuItems()
-            } label: {
-                accountCapsule(chevron: true)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .accessibilityIdentifier("lock.accounts")
-        } else {
-            accountCapsule(chevron: false)
+    /// With several accounts on the device: the one to unlock, in a menu that switches to another
+    /// (each keeps its own lock and Secret Key, multi-account spec 2). Alone, it has nothing to say.
+    private var account: some View {
+        Menu {
+            AccountsMenuItems()
+        } label: {
+            accountCapsule
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityIdentifier("lock.accounts")
     }
 
-    @ViewBuilder private func accountCapsule(chevron: Bool) -> some View {
+    @ViewBuilder private var accountCapsule: some View {
         let profile = model.activeProfile
         let initials = profile.map { $0.isPrimary ? model.initials : model.initials(of: $0) } ?? model.initials
         let name = profile.flatMap { $0.label.isEmpty ? nil : $0.label } ?? model.settings.displayName
@@ -354,13 +377,11 @@ struct LockView: View {
                 }
             }
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(quietInk)
             .lineLimit(1)
-            if chevron {
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(quietInk)
         }
         .padding(.leading, 3)
         .padding(.trailing, 12)
@@ -450,7 +471,7 @@ struct LockView: View {
         if session.passwordChangedElsewhere, message == nil {
             Text("lock.masterPasswordChangedOn")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(quietInk)
                 .multilineTextAlignment(.center)
                 .padding(.top, 8)
                 .accessibilityIdentifier("lock.passwordChangedElsewhere")
@@ -461,7 +482,7 @@ struct LockView: View {
                 "Déverrouille une fois avec ton mot de passe : Cleon te proposera \(OnboardingModel.biometryName).",
                 systemImage: "faceid")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(quietInk)
                 .multilineTextAlignment(.center)
                 .padding(.top, 10)
                 .accessibilityIdentifier("lock.biometricsHint")
@@ -469,7 +490,7 @@ struct LockView: View {
         if let message {
             Text(message)
                 .font(.footnote)
-                .foregroundStyle(.red)
+                .foregroundStyle(errorInk)
                 .multilineTextAlignment(.center)
                 .padding(.top, 8)
                 .transition(.opacity)
@@ -478,11 +499,19 @@ struct LockView: View {
         // Sharing plan 4: recovery with the organizer's help. Shown once this device has its keys
         // (device keys plan); until then the flow cannot start.
         if model.deviceKeys != nil {
-            Button("recovery.lost") { recovering = true }
-                .font(.footnote)
-                .padding(.top, 10)
-                .accessibilityIdentifier("lock.recoverWithHelp")
-                .sheet(isPresented: $recovering) { RecoverWithHelpView() }
+            Button { recovering = true } label: {
+                Text("recovery.lost")
+                    .font(overPicture ? .footnote.weight(.semibold) : .footnote)
+                    .foregroundStyle(linkInk)
+                    .multilineTextAlignment(.center)
+                    // The whole 44 pt line answers on a touch screen.
+                    .frame(minHeight: Platform.isMac ? nil : Theme.RX.Metrics.minTapTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, Platform.isMac ? 10 : 0)
+            .accessibilityIdentifier("lock.recoverWithHelp")
+            .sheet(isPresented: $recovering) { RecoverWithHelpView() }
         }
         if let until = lockoutUntil {
             TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -491,7 +520,7 @@ struct LockView: View {
                      ? String(localized: "lock.tooManyAttemptsTry \(Self.duration(remaining))")
                      : String(localized: "lock.canTryAgain"))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(quietInk)
                     .multilineTextAlignment(.center)
             }
             .padding(.top, 8)
@@ -511,7 +540,7 @@ struct LockView: View {
                 } else {
                     Image(systemName: OnboardingModel.biometrySymbol)
                         .font(.system(size: biometricGlyph, weight: .regular))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.controlTint)
                 }
             }
             .frame(width: Platform.isMac ? 32 : 40, height: fieldHeight)
@@ -545,7 +574,7 @@ struct LockView: View {
                     Image(systemName: "arrow.right.circle.fill")
                         .font(.system(size: arrowGlyph))
                         .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(ready ? Theme.accent : Color.secondary.opacity(0.5))
+                        .foregroundStyle(ready ? AnyShapeStyle(Theme.controlTint) : AnyShapeStyle(.tertiary))
                 }
             }
             .frame(width: Platform.isMac ? 30 : 40, height: fieldHeight)

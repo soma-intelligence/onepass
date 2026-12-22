@@ -23,6 +23,7 @@ use std::collections::BTreeMap;
 use time::OffsetDateTime;
 
 use crate::autofill_history::{AutofillAction, AutofillEvent, ClientContext, expired};
+use crate::fill_plan::weights::JUST_PICKED_SECS;
 use crate::id::Id;
 
 /// Bonus of the item chosen last in the same browser and profile.
@@ -41,30 +42,41 @@ const DISMISS_WEIGHT: f64 = 0.5;
 /// confidence of a plan.
 pub const TRUST: i64 = 80;
 
-fn decay(now: OffsetDateTime, at: OffsetDateTime) -> f64 {
+/// Weight of a choice made at `at`, seen at `now`.
+pub(super) fn decay(now: OffsetDateTime, at: OffsetDateTime) -> f64 {
     let days = ((now - at).as_seconds_f64() / 86_400.0).max(0.0);
     (0.5f64).powf(days / HALF_LIFE_DAYS)
 }
 
-#[derive(Default)]
-struct Tally {
-    by_item: BTreeMap<Id, f64>,
+/// Decayed choices per key: an item here, an account, a domain or a vault
+/// in `fill_plan::environment`.
+pub(super) struct Tally<K> {
+    by_key: BTreeMap<K, f64>,
     total: f64,
 }
 
-impl Tally {
-    fn add(&mut self, item: Id, w: f64) {
-        *self.by_item.entry(item).or_default() += w;
+impl<K> Default for Tally<K> {
+    fn default() -> Self {
+        Tally {
+            by_key: BTreeMap::new(),
+            total: 0.0,
+        }
+    }
+}
+
+impl<K: Ord> Tally<K> {
+    pub(super) fn add(&mut self, key: K, w: f64) {
+        *self.by_key.entry(key).or_default() += w;
         self.total += w;
     }
 
-    /// The item's share of the choices, times the confidence in that
+    /// The key's share of the choices, times the confidence in that
     /// share (`n / (n + 1)` over the decayed count `n`).
-    fn part(&self, item: &Id) -> f64 {
+    pub(super) fn part(&self, key: &K) -> f64 {
         if self.total <= 0.0 {
             return 0.0;
         }
-        let share = self.by_item.get(item).copied().unwrap_or(0.0) / self.total;
+        let share = self.by_key.get(key).copied().unwrap_or(0.0) / self.total;
         share * self.total / (self.total + 1.0)
     }
 }
@@ -105,12 +117,12 @@ pub fn affinity(
             }
         }
     }
-    let mut items: Vec<Id> = site.by_item.keys().chain(passed.keys()).copied().collect();
+    let mut items: Vec<Id> = site.by_key.keys().chain(passed.keys()).copied().collect();
     items.sort();
     items.dedup();
     let mut out = BTreeMap::new();
     for item in items {
-        let chosen = ctx.by_item.get(&item).copied().unwrap_or(0.0);
+        let chosen = ctx.by_key.get(&item).copied().unwrap_or(0.0);
         let neg = passed.get(&item).copied().unwrap_or(0.0);
         let penalty = PENALTY_MAX * neg / (neg + chosen + 1.0);
         let latest = if last.is_some_and(|(_, i)| i == item) {
@@ -125,6 +137,27 @@ pub fn affinity(
         }
     }
     out
+}
+
+/// The item chosen last on `site` in the same browser and profile, when that
+/// choice is less than `JUST_PICKED_SECS` old: what the usage memory cannot
+/// say, as it knows no profile and the Mac fill helper writes none
+/// (`score::settle_pick`). A tie goes to the lowest item id, as in
+/// `affinity`.
+pub fn just_picked(
+    events: &[AutofillEvent],
+    site: &str,
+    client: &ClientContext,
+    now: OffsetDateTime,
+) -> Option<Id> {
+    let (at, item) = events
+        .iter()
+        .filter(|e| e.is_choice() && e.site == site && e.client.same_context(client))
+        .filter_map(|e| e.item_id.map(|i| (e.at, i)))
+        .max_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)))?;
+    (0..JUST_PICKED_SECS)
+        .contains(&(now - at).whole_seconds())
+        .then_some(item)
 }
 
 #[cfg(test)]
@@ -233,6 +266,33 @@ mod tests {
         let c = client(BrowserKind::Chrome, "a");
         let evs = vec![ev(1, AutofillAction::Picked, &c, 200)];
         assert!(affinity(&evs, &c, at(0)).is_empty());
+    }
+
+    #[test]
+    fn just_picked_is_the_last_choice_of_this_profile_on_this_site() {
+        let c = client(BrowserKind::Chrome, "a");
+        let mins = |m: i64| OffsetDateTime::from_unix_timestamp(NOW - m * 60).unwrap();
+        let pick = |item: u8, c: &ClientContext, m: i64| {
+            let mut e = ev(item, AutofillAction::Picked, c, 0);
+            e.at = mins(m);
+            e
+        };
+        let site = "example.com";
+        let evs = vec![pick(1, &c, 10), pick(2, &c, 5)];
+        assert_eq!(just_picked(&evs, site, &c, mins(0)), Some(Id([2; 16])));
+        // Another site, another profile, an old choice, a list shown: none.
+        assert_eq!(just_picked(&evs, "other.org", &c, mins(0)), None);
+        let home = client(BrowserKind::Chrome, "b");
+        assert_eq!(just_picked(&evs, site, &home, mins(0)), None);
+        assert_eq!(just_picked(&evs, site, &c, mins(-60)), None);
+        let mut shown = pick(3, &c, 1);
+        shown.action = AutofillAction::Shown;
+        assert_eq!(just_picked(&[shown], site, &c, mins(0)), None);
+        // A choice dated after now (the clock moved back) is no recent one.
+        assert_eq!(just_picked(&evs, site, &c, mins(30)), None);
+        // The order of the events does not matter, a tie goes to the lowest id.
+        let evs = vec![pick(2, &c, 5), pick(1, &c, 5), pick(3, &c, 9)];
+        assert_eq!(just_picked(&evs, site, &c, mins(0)), Some(Id([1; 16])));
     }
 
     #[test]

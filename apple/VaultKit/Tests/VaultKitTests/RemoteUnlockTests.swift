@@ -418,6 +418,53 @@ struct RemoteUnlockTests {
         #expect(try await CoreThread.run { try agent.vaults() }.count == 1)
     }
 
+    /// The screen is locked and the vault still open behind it: the agent is refused at once and the
+    /// phone is not asked. Once the vault closes, the phone opens a window as before.
+    @Test func openVaultBehindALockedScreenRefusesAgents() async throws {
+        let f = try await RemoteUnlockFixture.make()
+        defer { f.cleanUp() }
+        await f.hosts.update({ $0.mcpEnabled = true }, session: f.vault)
+        let kr = try await f.enroll()
+
+        f.hosts.suspend()
+        await f.hosts.settle()
+        #expect(f.vault.state == .unlocked)
+        #expect(!f.hosts.mcpRunning)
+        // The gate answers the agents meanwhile.
+        #expect(f.hosts.gateRunning)
+        #expect(await f.coordinator.handleLockedRequest(client: f.client) == false)
+        #expect(f.channel.stored().isEmpty)
+        #expect(f.vault.agentSession == nil)
+
+        // The screen is back before the end: served again, and no phone was needed.
+        await f.hosts.resume(f.vault)
+        #expect(f.hosts.mcpRunning, "\(f.hosts.mcpError ?? "")")
+        #expect(await f.coordinator.handleLockedRequest(client: f.client))
+
+        // The wait ends with the screen still locked: the usual window, with the phone's approval.
+        f.hosts.suspend()
+        await f.lockMac()
+        #expect(f.hosts.gateRunning)
+        async let ok = f.coordinator.handleLockedRequest(client: f.client)
+        try await f.phoneAnswersUnlock(kr: kr, decision: .once)
+        #expect(await ok)
+        #expect(f.hosts.mcpRunning)
+        #expect(f.vault.state == .locked)
+    }
+
+    /// The screen locks during an agents-only window: the window ends, as on any lock of the app.
+    @Test func screenLockEndsWindow() async throws {
+        let f = try await RemoteUnlockFixture.make()
+        defer { f.cleanUp() }
+        try await f.openWindow()
+        // What `AccountSessions.screenLocked` does to an account that is not open.
+        f.vault.lock()
+        await f.hosts.settle()
+        #expect(f.vault.agentSession == nil)
+        #expect(f.vault.agentWindowEndsAt == nil)
+        #expect(!f.hosts.mcpRunning)
+    }
+
     /// The Mac wakes after its window ended in sleep: nothing reopens by itself, the gate holds the
     /// socket again and the agent has to ask the phone again.
     @Test func wakeAfterSleepDoesNotReopenWindow() async throws {

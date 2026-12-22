@@ -35,7 +35,7 @@ struct EmergencyMarksSheet: View {
                 if on {
                     Section {
                         if candidates.isEmpty {
-                            Text("emergency.fields.none").foregroundStyle(.secondary)
+                            Text("emergency.fields.none")
                         }
                         ForEach(candidates, id: \.id) { field in
                             Toggle(isOn: Binding(
@@ -50,12 +50,10 @@ struct EmergencyMarksSheet: View {
                         Text("emergency.fields.header")
                     }
                 }
-                if let errorMessage {
-                    Section { Text(verbatim: errorMessage).foregroundStyle(.red) }
-                }
+                SharingErrorSection(message: errorMessage)
             }
             .formStyle(.grouped)
-            .navigationTitle(Text("emergency.toggle"))
+            .navigationTitle(Text(verbatim: item.title))
             #if os(iOS) || os(visionOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

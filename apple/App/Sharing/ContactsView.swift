@@ -15,7 +15,7 @@ struct ContactsView: View {
         Form {
             Section {
                 if sharing.contacts.isEmpty {
-                    Text("sharing.contacts.empty").foregroundStyle(.secondary)
+                    Text("sharing.contacts.empty").foregroundStyle(.secondaryInk)
                 }
                 ForEach(sharing.contacts, id: \.accountId) { contact in
                     NavigationLink {
@@ -39,8 +39,6 @@ struct ContactsView: View {
                     Label("sharing.invite.byLink", systemImage: "link")
                 }
                 .accessibilityIdentifier("sharing.contacts.addByLink")
-            } header: {
-                Text("sharing.contacts.add")
             }
             waitingSection
         }
@@ -87,10 +85,7 @@ struct ContactRow: View {
     let contact: FfiContact
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "person.crop.circle.fill")
-                .font(.title2)
-                .foregroundStyle(.secondary)
+        HStack {
             Text(contact.nameLocal)
             Spacer(minLength: 0)
             if contact.level == .link { UnverifiedBadge() }

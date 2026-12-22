@@ -5,7 +5,7 @@ import SwiftUI
 /// Unlock: while Face ID checks, the dial of the lock screen is worked tick by tick (`VaultDial`);
 /// once the session opens, it turns a quarter turn further with a mechanical catch, then the lock
 /// screen splits at the dial's center: the top panel slides up, the bottom panel slides down, and
-/// the vault, already rendered underneath at full size, shows between them. About 0.8 s in all.
+/// the vault, already rendered underneath at full size, shows between them. About 0.45 s in all.
 /// Lock: two plain panels slide in and meet over the screen change, then fade. Reduce Motion: none
 /// of this, the plain crossfade of the routes.
 ///
@@ -147,7 +147,7 @@ public struct VaultDial: View {
         }
         .onChange(of: refusals) {
             // Back to its stop: the worked ticks unwind as it jiggles.
-            withAnimation(.spring(duration: 0.45, bounce: 0)) { workedTicks = 0 }
+            withAnimation(Motion.layout(reduceMotion: reduceMotion)) { workedTicks = 0 }
         }
         .overlay(alignment: .top) { index }
         .frame(width: size, height: size)
@@ -158,7 +158,7 @@ public struct VaultDial: View {
         }
         .sensoryFeedback(.error, trigger: refusals)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "Cleon"))
+        .accessibilityLabel(Text(verbatim: "Cléon"))
         .accessibilityAddTraits(.isImage)
     }
 
@@ -166,19 +166,18 @@ public struct VaultDial: View {
     public static let tickDegrees: Double = 6
     /// The pace of a worked dial: about the rhythm of the system Face ID glyph's scan.
     public static let tickInterval: Duration = .milliseconds(150)
-    /// Each tick lands with a small mechanical catch.
-    static let tickAnimation: Animation = .spring(duration: 0.12, bounce: 0.35)
+    /// Each tick lands before the next one starts.
+    static let tickAnimation: Animation = .spring(duration: 0.12, bounce: 0)
 
     /// The angle the check has worked the dial to.
     public static func workAngle(ticks: Int) -> Double { Double(ticks) * tickDegrees }
 
-    /// A raised disc with a fine rim, its ticks engraved: real depth from one soft shadow.
+    /// A disc with a fine rim, its ticks engraved.
     private var ring: some View {
         let hairline = 1 / displayScale
         return ZStack {
             Circle()
                 .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                .shadow(color: .black.opacity(0.12), radius: size * 0.06, y: size * 0.025)
             Circle()
                 .strokeBorder(Color(uiColor: .separator), lineWidth: hairline)
             Ticks()
@@ -280,8 +279,7 @@ public struct VaultDoorPanels: View {
                     .frame(height: 1 / displayScale)
             }
             .compositingGroup()
-            .shadow(color: .black.opacity(0.18 * parted.clampedUnit.risingEdge), radius: 14,
-                    y: top ? 4 : -4)
+            .modifier(PanelShadow(top: top, strength: parted.clampedUnit.risingEdge))
             .frame(height: size.height, alignment: top ? .top : .bottom)
     }
 }
@@ -318,8 +316,20 @@ public struct VaultDoorClosing: View {
                     .fill(Color(uiColor: .separator))
                     .frame(height: 1 / displayScale)
             }
-            .shadow(color: .black.opacity(0.14), radius: 12, y: top ? 4 : -4)
+            .modifier(PanelShadow(top: top, strength: 1))
             .zIndex(top ? 1 : 0)
+    }
+}
+
+/// The shadow of a sliding panel (`Theme.RX.Shadow`), cast over its seam edge.
+private struct PanelShadow: ViewModifier {
+    let top: Bool
+    let strength: CGFloat
+
+    func body(content: Content) -> some View {
+        content.shadow(
+            color: .black.opacity(Theme.RX.Shadow.raisedOpacity * strength), radius: Theme.RX.Shadow.raisedRadius,
+            y: top ? Theme.RX.Shadow.raisedY : -Theme.RX.Shadow.raisedY)
     }
 }
 

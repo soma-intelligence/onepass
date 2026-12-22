@@ -64,9 +64,7 @@ private struct PublicSessionBrowser: View {
                     PublicItemDetail(item: item, session: session)
                         .id(item.id)
                 } else {
-                    ContentUnavailableView(
-                        "Choisis un élément", systemImage: "list.bullet.rectangle",
-                        description: Text("pairing.readOnlyCopiesCleared"))
+                    ContentUnavailableView("Choisis un élément", systemImage: "list.bullet.rectangle")
                 }
             }
             #if os(macOS)
@@ -96,15 +94,11 @@ private struct PublicSessionBrowser: View {
         List(selection: $selection) {
             ForEach(items, id: \.id) { item in
                 NavigationLink(value: item.id) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: Theme.Space.m) {
                         ItemIcon(type: item.itemType, title: item.title, siteIcon: nil, size: 34)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(item.title).lineLimit(1)
-                            Text(ItemCategory.of(item.itemType).singular)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text(item.title).lineLimit(2)
                     }
+                    .accessibilityElement(children: .combine)
                 }
                 .accessibilityIdentifier("guest.item.\(item.id)")
             }
@@ -119,9 +113,12 @@ private struct PublicSessionBrowser: View {
     }
 }
 
-/// "Session invitée · se termine dans N min" (seconds in the last minute) and "Terminer".
+/// "Session invitée, se termine dans N min" (seconds in the last minute, the only time it turns
+/// orange) and "Terminer".
 private struct PublicSessionBanner: View {
     let session: PublicSession
+
+    private var lastMinute: Bool { session.remaining.rounded(.up) < 60 }
 
     private var countdown: String {
         let left = Int(session.remaining.rounded(.up))
@@ -133,25 +130,24 @@ private struct PublicSessionBanner: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "person.badge.clock")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.orange)
-                .accessibilityHidden(true)
+        HStack(spacing: Theme.Space.m) {
             Text(countdown)
-                .font(.subheadline.weight(.semibold))
+                .font(.headline)
                 .monospacedDigit()
-                .contentTransition(.numericText())
                 .lineLimit(2)
                 .accessibilityIdentifier("guest.countdown")
             Spacer(minLength: 8)
-            Button("pairing.end") { session.end() }
-                .buttonStyle(.glass)
-                .accessibilityIdentifier("guest.end")
+            Button {
+                session.end()
+            } label: {
+                Text("pairing.end").frame(minHeight: Platform.isMac ? 20 : 30)
+            }
+            .neutralGlass()
+            .accessibilityIdentifier("guest.end")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(.orange.opacity(0.14))
+        .background(lastMinute ? Theme.RX.Palette.warning.color.opacity(0.18) : .clear)
         .background(.bar)
     }
 }
@@ -166,12 +162,10 @@ private struct PublicItemDetail: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 14) {
+                HStack(spacing: Theme.Space.l) {
                     ItemIcon(type: item.itemType, title: item.title, siteIcon: nil, size: 52)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title).font(.title2.bold()).lineLimit(2)
-                        Text(ItemCategory.of(item.itemType).singular).foregroundStyle(.secondary)
-                    }
+                    Text(item.title).font(.title2.bold()).lineLimit(3)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 ForEach(item.sections, id: \.id) { section in
                     let fields = section.fields.filter(Self.shown)
@@ -180,7 +174,7 @@ private struct PublicItemDetail: View {
                             if !section.label.isEmpty {
                                 Text(section.displayLabel)
                                     .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(.secondaryInk)
                                     .padding(.leading, 4)
                             }
                             EditorCard {
@@ -214,9 +208,7 @@ private struct PublicItemDetail: View {
                         ) { EmptyView() }
                     }
                 }
-                Label("pairing.readOnlyNothingSaved", systemImage: "eye")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Text("pairing.readOnlyNothingSaved")
             }
             .frame(maxWidth: 640, alignment: .leading)
             .padding(20)
@@ -227,10 +219,11 @@ private struct PublicItemDetail: View {
             if showsCopied {
                 Text("pairing.copiedClearedIn30")
                     .font(.subheadline.weight(.medium))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .glassEffect()
-                    .padding(.bottom, 20)
+                    .padding(.horizontal, Theme.Space.l)
+                    .padding(.vertical, Theme.Space.s)
+                    .background(Theme.RX.Palette.raisedBackground.color, in: .capsule)
+                    .overlay { Capsule(style: .circular).strokeBorder(.separator) }
+                    .padding(.bottom, Theme.Space.xl)
                     .transition(.opacity)
             }
         }
@@ -238,7 +231,7 @@ private struct PublicItemDetail: View {
             guard copied > 0 else { return }
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
-            withAnimation { showsCopied = false }
+            withAnimation(.easeOut(duration: 0.2)) { showsCopied = false }
         }
         .onAppear { session.viewed(itemID: item.id) }
     }
@@ -252,7 +245,7 @@ private struct PublicItemDetail: View {
     private func copy(_ value: String, label: String) {
         session.copy(value, label: label, itemID: item.id)
         copied += 1
-        withAnimation { showsCopied = true }
+        withAnimation(.easeOut(duration: 0.2)) { showsCopied = true }
     }
 }
 
@@ -334,40 +327,36 @@ private struct PublicSessionEnded: View {
     let reason: PublicSession.EndReason?
     let onClose: () -> Void
 
-    private var reasonText: String {
+    /// Nil when the person ended it here: they know why.
+    private var reasonText: String? {
         switch reason {
         case .expired: String(localized: "pairing.timeGrantedUp")
         case .endedByOwner: String(localized: "pairing.otherDeviceEndedSession")
         case .connectionLost: String(localized: "pairing.connectionWithOtherDevice")
         case .inactivity: String(localized: "pairing.noActivityFor5")
-        case .endedHere, nil: String(localized: "pairing.endedSession")
+        case .endedHere, nil: nil
         }
     }
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "checkmark.shield")
-                .font(.system(size: 52, weight: .light))
-                .foregroundStyle(Theme.accent)
-                .accessibilityHidden(true)
+        VStack(spacing: Theme.Space.l) {
             Text("Session terminée")
                 .font(.title.bold())
                 .accessibilityAddTraits(.isHeader)
-            Text(reasonText)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .accessibilityIdentifier("guest.endReason")
-            Text("pairing.nothingStayedOnDevice")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            VStack(spacing: Theme.Space.s) {
+                if let reasonText {
+                    Text(reasonText).accessibilityIdentifier("guest.endReason")
+                }
+                Text("pairing.nothingStayedOnDevice")
+            }
+            .multilineTextAlignment(.center)
             Button {
                 onClose()
             } label: {
-                Text("Fermer").font(.headline).frame(minWidth: 160).frame(height: Platform.isMac ? 24 : 40)
+                Text("Fermer").font(.headline).frame(minWidth: 160, minHeight: Platform.isMac ? 24 : 44)
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
+            .buttonStyle(.glassProminent).tint(Theme.accent)
+            .controlSize(Platform.isMac ? .large : .regular)
             .keyboardShortcut(.defaultAction)
             .accessibilityIdentifier("guest.close")
         }

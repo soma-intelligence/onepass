@@ -265,13 +265,17 @@ private struct DiscardConfirmation: ViewModifier {
             "editor.unsaved.title", isPresented: presented, titleVisibility: .visible
         ) {
             Button("editor.unsaved.save") { model.saveThenContinue() }
+                // iOS leaves a button with a shortcut out of an action sheet.
+                #if os(macOS)
                 .keyboardShortcut(.defaultAction)
+                #endif
                 .accessibilityIdentifier("discard.save")
             Button(model.discardButtonTitle, role: .destructive) {
                 model.confirmDiscard()
             }
             .accessibilityIdentifier("discard.confirm")
             Button("app.keepEditing", role: .cancel) { model.keepEditing() }
+                .accessibilityIdentifier("discard.keepEditing")
         } message: {
             Text("browse.changesToItemArent")
         }
@@ -379,7 +383,7 @@ struct ToastBanner: View {
         .glassEffect(.regular, in: Capsule())
         #endif
         .overlay {
-            if toast.kind == .error { Capsule().strokeBorder(.red.opacity(0.45)) }
+            if toast.kind == .error { Capsule(style: .circular).strokeBorder(.red.opacity(0.45)) }
         }
         // With a button, its children stay reachable (VoiceOver can press Undo).
         .accessibilityElement(children: toast.action == nil ? .combine : .contain)

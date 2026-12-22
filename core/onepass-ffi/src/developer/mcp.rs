@@ -52,6 +52,7 @@ use super::{
     UiApprover, UiStrong, data_dir, guard_account_id, remove_socket, socket_identity, socket_path,
 };
 use crate::error::{OnePassError, invalid};
+use crate::screen::{self, Asked};
 use crate::session::Session;
 
 /// How the app runs its MCP server.
@@ -645,6 +646,10 @@ fn lease_usable(ctx: &Ctx, client_id: &str) -> Option<bool> {
 }
 
 fn admit(ctx: &Ctx, hello: ClientHello) {
+    // Behind a locked screen nobody is asked: the client stays unpaired.
+    let Some(question) = Asked::of(&ctx.session) else {
+        return;
+    };
     let client = hello.context();
     let known = lease_usable(ctx, &client.client_id);
     match known {
@@ -678,6 +683,11 @@ fn admit(ctx: &Ctx, hello: ClientHello) {
     };
     let agreed = ctx.ui.pair_request(asked);
     let mut pairing = state.pairing.lock().unwrap_or_else(PoisonError::into_inner);
+    if !question.still_holds(&ctx.session) {
+        // The screen locked meanwhile: not the owner's refusal, no wait.
+        pairing.remove(&client.client_id);
+        return;
+    }
     if agreed {
         pairing.remove(&client.client_id);
         drop(pairing);
@@ -714,6 +724,9 @@ fn now_unix() -> i64 {
 /// gesture, never remembered. One question at a time per client, none for
 /// `PAIRING_COOLDOWN` after a refusal.
 fn ask_renewal(ctx: &Ctx, client_id: &str, label: &str) {
+    if !screen::serves_agents(&ctx.session) {
+        return;
+    }
     let state = guard_state(&ctx.dir, &ctx.account);
     {
         let mut renewing = state
@@ -757,7 +770,9 @@ fn ask_renewal(ctx: &Ctx, client_id: &str, label: &str) {
         confirm_code: code,
     };
     // Touch ID on the Mac whatever the window: a renewal is a new trust.
+    let locks = screen::locks();
     let answer = UiApprover {
+        session: ctx.session.clone(),
         ui: ctx.ui.clone(),
         presence: true,
     }
@@ -766,6 +781,11 @@ fn ask_renewal(ctx: &Ctx, client_id: &str, label: &str) {
         .renewing
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
+    if answer.decision == Decision::Deny && locks != screen::locks() {
+        // The screen locked meanwhile: not the owner's refusal, no wait.
+        renewing.remove(client_id);
+        return;
+    }
     if answer.decision == Decision::Deny {
         renewing.insert(
             client_id.to_owned(),
@@ -871,7 +891,7 @@ fn serve_session(
         state.grants.clone(),
         state.missions.clone(),
         Box::new(SessionSigner(ctx.session.clone())),
-        Arc::new(UiStrong(ctx.ui.clone())),
+        Arc::new(UiStrong(ctx.session.clone(), ctx.ui.clone())),
         Arc::new(SystemClock),
     );
     let mut protected = ctx.protected.clone();
@@ -886,6 +906,9 @@ fn serve_session(
     // the exposed vaults are read again before every call.
     let (session, dir) = (ctx.session.clone(), ctx.dir.clone());
     let policy_source: PolicySource = Box::new(move || {
+        if !screen::serves_agents(&session) {
+            return Err(LOCKED_TOOL.into());
+        }
         let policy = app_policy(&session, &dir).map_err(|e| e.to_string())?;
         let narrowing = Narrowing {
             vaults: Some(exposed_vaults(&policy)),
@@ -901,6 +924,7 @@ fn serve_session(
         // answer from its panel counts only after Touch ID (a phone answer
         // already carries Face ID).
         Arc::new(UiApprover {
+            session: ctx.session.clone(),
             ui: ctx.ui.clone(),
             presence: ctx.session.agent_window().is_some(),
         }),
@@ -1804,6 +1828,10 @@ fn answer_locked(opened: &Opened) {
     opened.close();
 }
 
+/// What a tool answers on a session that is locked, or behind a locked
+/// screen.
+const LOCKED_TOOL: &str = "OnePass is locked";
+
 /// [`VaultPort`] over the app's session: each call is one locked core call.
 struct SessionPort(Arc<Session>);
 
@@ -1811,7 +1839,7 @@ fn port_error(e: OnePassError) -> PortError {
     match e {
         OnePassError::NotFound => PortError::NotFound,
         OnePassError::Integrity { .. } | OnePassError::Crypto => PortError::Integrity,
-        OnePassError::Locked => PortError::Other("OnePass is locked".into()),
+        OnePassError::Locked => PortError::Other(LOCKED_TOOL.into()),
         other => PortError::Other(other.to_string()),
     }
 }
@@ -1821,6 +1849,9 @@ impl SessionPort {
         &mut self,
         f: impl Fn(&mut RepoPort<'_, onepass_core::sync::SyncStore>) -> Result<T, PortError>,
     ) -> Result<T, PortError> {
+        if !screen::serves_agents(&self.0) {
+            return Err(port_error(OnePassError::Locked));
+        }
         let mut out = None;
         self.0
             .with(|repo| {

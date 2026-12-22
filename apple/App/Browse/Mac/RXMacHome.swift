@@ -4,346 +4,369 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// Accueil on the Mac in the RX look (Penpot "Mac · Home"), the first sidebar row while the switch
-/// is on: the photo card with the security score and three actions, Récents and Coffres side by
-/// side, then Favoris as a row of icons. Every row opens what the sidebar would: the item in the
-/// list, the vault's items, the full list. A search field under the title (⌘F) filters the items
-/// live by title, username, site and tag: while it holds a search, the results take the cards' place.
+/// Navigation and search sit over the wallpaper; the library is one continuous surface.
 struct RXMacHome: View {
     /// "Urgence" (OP-40), presented over the home.
     @State private var showsEmergency = false
     @Environment(AppModel.self) private var model
     /// The Home search: memory only, emptied when the page goes away.
-    @State private var query = ""
+    @PlaceSearch(\.homeSearch) private var query
+    @State private var narrow = false
+    @State private var showAllRecents = false
+    /// The result Return opens: the first one until the arrows move it.
+    @State private var cursor = 0
+    @State private var position = ScrollPosition(edge: .top)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @FocusState private var searchFocused: Bool
-    @ScaledMetric(relativeTo: .largeTitle) private var headlineSize: CGFloat = Theme.RX.Typography.displaySmall.spec.size
-    /// The hero's picture, picked in Réglages > Général (Lava 3 when nothing is stored).
     @AppStorage(RXWallpaper.storageKey, store: AppModel.browseDefaults) private var wallpaperID = RXWallpaper.platformDefault
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.macSidebarShown) private var sidebarShown
 
     private typealias RX = Theme.RX
 
     var body: some View {
         let session = model.session
         let counts = session.counts()
-        // As many recents as vaults (3 to 6), so the two cards side by side end together.
-        let recents = session.recentlyUsed(limit: min(max(session.vaults.count, 3), 6)).filter { $0.trashedAt == nil }
-        let favorites = session.items(filter: .favorites, query: "", sort: .title)
+        let searching = !ItemSearch.words(query).isEmpty
+        let matches = searching
+            ? ItemSearch.ranked(session.items(filter: .all, query: "", sort: .title), query: query) : []
         ScrollView {
-            VStack(alignment: .leading, spacing: RX.Space.l) {
-                Text("rx.mac.home")
-                    .rxFont(.title)
-                    .foregroundStyle(RX.Palette.textPrimary.color)
-                    .accessibilityAddTraits(.isHeader)
-                searchField
-                if !ItemSearch.words(query).isEmpty {
-                    resultsCard(session.items(filter: .all, query: "", sort: .title))
+            VStack(alignment: .leading, spacing: RX.Space.xl) {
+                header(itemCount: counts.all, matches: matches)
+                if searching {
+                    resultsCard(matches)
                 } else {
-                    hero(itemCount: counts.all)
+                    let favorites = session.items(filter: .favorites, query: "", sort: .title)
+                    let recents = session.recentlyUsed(limit: showAllRecents ? counts.all : Self.recentLimit + 1)
+                    if !favorites.isEmpty {
+                        MacFavoritesCard(favorites: favorites, open: open)
+                    }
+                    if narrow {
+                        securityRow
+                        recentCard(recents)
+                        vaultsCard(counts)
+                    } else {
+                        HStack(alignment: .top, spacing: RX.Space.xxl) {
+                            recentCard(recents)
+                            VStack(alignment: .leading, spacing: RX.Space.xl) {
+                                securityRow
+                                vaultsCard(counts)
+                            }
+                            .frame(maxWidth: 324)
+                        }
+                    }
                     ProOfferCard {
                         $0.padding(RX.Space.l)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RX.Palette.cardBackground.color, in: RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous))
-                    }
-                    // Equal heights: each card fills the row's height (the taller card's), its rows
-                    // from the top.
-                    HStack(alignment: .top, spacing: RX.Space.l) {
-                        recentCard(recents)
-                            .frame(maxHeight: .infinity, alignment: .top)
-                        vaultsCard
-                            .frame(maxHeight: .infinity, alignment: .top)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    if !favorites.isEmpty {
-                        favoritesCard(favorites)
+                            .background(.quaternary, in: MacGlass.card)
                     }
                 }
             }
-            .frame(maxWidth: 832)
-            .padding(.horizontal, RX.Space.xl)
-            .padding(.vertical, RX.Space.l)
+            .frame(maxWidth: 960)
+            .padding(.horizontal, (narrow ? RX.Space.xl : RX.Space.xxl) + MacGlass.inset)
+            .padding(.top, RX.Space.xl)
+            .padding(.bottom, RX.Space.xxl + MacGlass.inset)
             .frame(maxWidth: .infinity)
         }
-        .background(RX.Palette.pageBackground.color)
+        .scrollPosition($position)
+        .onGeometryChange(for: Bool.self) { $0.size.width < 800 } action: { narrow = $0 }
+        .background {
+            let surface = Color(nsColor: .textBackgroundColor)
+            surface.overlay(alignment: .top) {
+                AlpineBackdrop(wallpaper: RXWallpaper.resolve(wallpaperID, colorScheme: colorScheme),
+                               height: 236, surface: surface)
+                    .opacity(searching ? 0.35 : 1)
+            }
+            .ignoresSafeArea()
+        }
         .environment(\.rxCards, true)
         .task(id: session.summariesRevision) { model.watchtower.refreshIfNeeded(session) }
+        .onChange(of: query) { cursor = 0 }
         // ⌘F (Édition > Rechercher) on Home focuses this field instead of opening the list.
-        .onChange(of: model.searchFocusRequest) { searchFocused = true }
+        .onChange(of: model.searchFocusRequest) {
+            position.scrollTo(edge: .top)
+            searchFocused = true
+        }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("rx.mac.home")
     }
 
-    /// Results shown at most; the count says how many match in all.
-    private static let resultLimit = 8
+    private static let recentLimit = 5
 
-    /// The Home search field, on the card fill, with the ⌘F hint while empty and idle. Return opens
-    /// the best answer, Escape clears the search. A capsule, as the iPhone's field under Accueil's
-    /// large title and the macOS 26 search fields: the same search reads the same on both.
-    private var searchField: some View {
-        let shape = Capsule(style: .continuous)
+    private func header(itemCount: Int, matches: [FfiItemSummary]) -> some View {
+        VStack(alignment: .leading, spacing: RX.Space.l) {
+            HStack(spacing: RX.Space.m) {
+                Text("rx.mac.home")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(RX.Palette.textPrimary.color)
+                    .accessibilityAddTraits(.isHeader)
+                if !narrow, !sidebarShown {
+                    Text(ItemListColumn.countLabel(itemCount))
+                        .font(.body.monospacedDigit())
+                        .foregroundStyle(RX.Palette.textSecondary.color)
+                }
+                Spacer(minLength: 0)
+                GlassEffectContainer(spacing: RX.Space.xs) {
+                    HStack(spacing: RX.Space.s) {
+                        Button { model.showGenerator = true } label: {
+                            actionLabel("Générer", symbol: "key.horizontal", primary: false)
+                        }
+                        .help("Générer")
+                        .accessibilityIdentifier("rx.mac.generate")
+                        Button { model.showNewItemPicker = true } label: {
+                            actionLabel("Nouvel élément", symbol: "plus", primary: true)
+                        }
+                        .help("browse.newItemN")
+                        .accessibilityIdentifier("items.new")
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            searchField(matches)
+        }
+    }
+
+    private func actionLabel(_ title: LocalizedStringKey, symbol: String, primary: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Label(title, systemImage: symbol).labelStyle(.titleAndIcon).fixedSize()
+            Label(title, systemImage: symbol).labelStyle(.iconOnly)
+        }
+        .font(.body.weight(.semibold))
+        .foregroundStyle(primary ? Color.white : RX.Palette.textPrimary.color)
+        .padding(.horizontal, RX.Space.l)
+        .frame(minHeight: 36)
+        .background(primary ? Theme.accent : RX.Palette.cardBackground.color.opacity(solidControls ? 1 : 0.85), in: Capsule())
+        .rxGlass(in: Capsule())
+    }
+
+    private var solidControls: Bool { reduceTransparency || contrast == .increased }
+
+    /// The Home search field, with the ⌘F hint while empty and idle. The arrows go through the
+    /// results, Return opens the marked one (the best at first), Escape clears the search. Circular
+    /// ends: the stroke of a continuous capsule draws a tick at each end on a 1x display.
+    private func searchField(_ matches: [FfiItemSummary]) -> some View {
+        let shape = Capsule(style: .circular)
         return HStack(spacing: RX.Space.s) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(RX.Palette.textSecondary.color)
                 .accessibilityHidden(true)
-            TextField("common.search", text: $query, prompt: Text("browse.searchItems"))
+            TextField("common.search", text: $query,
+                      prompt: Text("browse.searchItems").foregroundStyle(RX.Palette.textSecondary.color))
                 .textFieldStyle(.plain)
                 .foregroundStyle(RX.Palette.textPrimary.color)
                 .focused($searchFocused)
-                .onSubmit(openBestMatch)
+                .onSubmit { if matches.indices.contains(cursor) { open(matches[cursor]) } }
+                .onKeyPress(.downArrow) { moveCursor(1, count: matches.count) }
+                .onKeyPress(.upArrow) { moveCursor(-1, count: matches.count) }
                 .onExitCommand { query = ""; searchFocused = false }
+                .accessibilityLabel(Text("browse.searchItems"))
                 .accessibilityIdentifier("rx.mac.home.search")
             if !query.isEmpty {
-                Button { query = "" } label: {
+                Button { query = ""; searchFocused = true } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(RX.Palette.textTertiary.color)
+                        .foregroundStyle(RX.Palette.textSecondary.color)
+                        .frame(width: RX.Metrics.minTapTarget, height: RX.Metrics.minTapTarget)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("browse.clearSearch"))
                 .accessibilityIdentifier("rx.mac.home.search.clear")
             } else if !searchFocused {
                 Text(verbatim: "⌘F")
-                    .rxFont(.footnote)
-                    .foregroundStyle(RX.Palette.textTertiary.color)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(RX.Palette.textSecondary.color)
+                    .padding(.horizontal, RX.Space.s)
+                    .padding(.vertical, RX.Space.xs)
+                    .background(Color.primary.opacity(0.08), in: .rect(cornerRadius: RX.Space.s))
                     .accessibilityHidden(true)
             }
         }
-        .rxFont(.callout)
+        .font(.title3)
         .padding(.horizontal, RX.Space.l)
-        .frame(height: 44)
-        .background(RX.Palette.cardBackground.color, in: shape)
+        .frame(minHeight: 48)
+        .background(RX.Palette.cardBackground.color.opacity(solidControls ? 1 : 0.9), in: shape)
         .overlay {
-            if searchFocused { shape.strokeBorder(Theme.accent.opacity(0.8), lineWidth: 1.5) }
+            shape.strokeBorder(searchFocused ? RX.Palette.accentText.color : Color.primary.opacity(solidControls ? 0.3 : 0.10),
+                               lineWidth: searchFocused ? 2 : 1)
         }
         .contentShape(shape)
         .onTapGesture { searchFocused = true }
     }
 
-    /// The search's answers in a Home card, best first, each opening its item in the list.
-    private func resultsCard(_ items: [FfiItemSummary]) -> some View {
-        let matches = ItemSearch.top(items, query: query, limit: Self.resultLimit)
-        return homeCard {
+    /// Up or down one result; the arrows stay the field's own without a result.
+    private func moveCursor(_ step: Int, count: Int) -> KeyPress.Result {
+        guard count > 0 else { return .ignored }
+        cursor = min(max(cursor + step, 0), count - 1)
+        return .handled
+    }
+
+    /// Show every match in the same order as Return, rendering only the visible rows.
+    private func resultsCard(_ matches: [FfiItemSummary]) -> some View {
+        homeSection {
             cardHeader(Text("item.results")) {
                 Group {
-                    if matches.total == 1 { Text("browse.n1Result") } else { Text("browse.results \(matches.total)") }
+                    if matches.count == 1 { Text("browse.n1Result") } else { Text("browse.results \(matches.count)") }
                 }
                 .rxFont(.footnote)
                 .monospacedDigit()
                 .foregroundStyle(RX.Palette.textSecondary.color)
                 .accessibilityIdentifier("rx.mac.home.results.count")
             }
-            if matches.items.isEmpty {
-                RXCardMessage(Text("browse.noResultsFor \(query.trimmingCharacters(in: .whitespaces))"))
+            if matches.isEmpty {
+                ContentUnavailableView.search(text: query.trimmingCharacters(in: .whitespacesAndNewlines))
             } else {
-                ForEach(matches.items, id: \.id) { summary in
-                    Button { open(summary) } label: {
-                        MacHomeRow(
-                            title: Text(summary.title),
-                            subtitle: Text(summary.listSubtitle.isEmpty
-                                           ? ItemCategory.of(summary.itemType).singular : summary.listSubtitle)
-                        ) {
-                            RXSummaryIcon(summary: summary, size: macHomeLead)
-                        }
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(matches.enumerated()), id: \.element.id) { index, summary in
+                        itemButton(summary, id: "rx.mac.home.results", marked: searchFocused && index == cursor)
                     }
-                    .rxPress()
                 }
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("rx.mac.home.results")
     }
 
-    /// Return in the field: the first result, as a click on it would.
-    private func openBestMatch() {
-        let items = model.session.items(filter: .all, query: "", sort: .title)
-        guard let best = ItemSearch.top(items, query: query, limit: 1).items.first else { return }
-        open(best)
+    /// `marked`: the result Return opens, on the sidebar's selection pill.
+    private func itemButton(_ summary: FfiItemSummary, id: String, marked: Bool = false, date: Text? = nil) -> some View {
+        Button { open(summary) } label: {
+            MacHomeRow(
+                title: Text(summary.title), subtitle: summary.secondLine.map { Text($0) },
+                trailing: marked ? Text(Image(systemName: "return")) : date, marked: marked
+            ) {
+                RXSummaryIcon(summary: summary, size: macHomeLead)
+                    .accessibilityHidden(true)
+            }
+        }
+        .rxPress()
+        .accessibilityIdentifier("\(id).\(summary.id)")
     }
 
-    /// The photo card, words first as on the iPhone: the greeting, the state in words, the score as
-    /// a glass chip with the item count, then the actions in Liquid Glass along the bottom.
-    private func hero(itemCount: Int) -> some View {
-        let wallpaper = RXWallpaper.resolve(wallpaperID, colorScheme: colorScheme)
-        // A light picture keeps dark words, over a white veil (as the iPhone hero does).
-        let light = wallpaper.isLight
+    private var securityRow: some View {
         let status = RXScoreStatus.of(model.watchtower)
-        let score = status.score
-        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        return VStack(alignment: .leading, spacing: 0) {
-            // The words open Watchtower: one button, no tap gesture on the card (UX-PRESS-02).
-            Button { model.perform(.page(.watchtower)) } label: {
-                VStack(alignment: .leading, spacing: RX.Space.s) {
-                    greeting
-                        .rxFont(.calloutMedium)
-                        .foregroundStyle(Self.ink(light).opacity(0.8))
-                    Text(status.headline)
-                        .font(RX.Typography.displaySmall.font(size: headlineSize))
-                        .tracking(RX.Typography.displaySmall.spec.tracking * headlineSize / RX.Typography.displaySmall.spec.size)
-                        .foregroundStyle(Self.ink(light))
-                        .lineLimit(2)
-                        .contentTransition(.opacity)
-                    HStack(spacing: RX.Space.s) {
-                        scoreChip(score, light: light)
-                        Text("browse.items \(itemCount)")
-                            .rxFont(.footnoteBold)
-                            .foregroundStyle(Self.ink(light).opacity(0.75))
-                    }
-                    .padding(.top, RX.Space.xs)
-                }
-                .contentShape(Rectangle())
-            }
-            .rxPress()
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("rx.mac.score")
-            Spacer(minLength: RX.Space.xl)
+        return VStack(alignment: .leading, spacing: RX.Space.m) {
             HStack(spacing: RX.Space.s) {
+                Text("Watchtower")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(RX.Palette.textPrimary.color)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
                 if status.canRetry {
-                    capsule(Text(DBStrings.tryAgain), systemImage: "arrow.clockwise", light: light) {
+                    Button {
                         model.watchtower.refresh(model.session)
+                    } label: {
+                        Label(DBStrings.tryAgain, systemImage: "arrow.clockwise")
                     }
                     .accessibilityIdentifier("rx.mac.score.retry")
+                } else if let score = status.score {
+                    ShareLink(item: String(localized: "browse.myOnepassSecurityScore \(score)")) {
+                        Label("browse.shareMyScore", systemImage: "square.and.arrow.up")
+                            .labelStyle(.iconOnly)
+                            .foregroundStyle(RX.Palette.textSecondary.color)
+                            .frame(width: RX.Metrics.minTapTarget, height: RX.Metrics.minTapTarget)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .help("browse.shareMyScore")
+                    .accessibilityIdentifier("rx.mac.share")
                 }
-                // The main action stands out: solid, the others are glass.
-                Button { model.showNewItemPicker = true } label: {
-                    Label { Text("Nouvel élément") } icon: { Image(systemName: "plus") }
-                        .rxFont(.calloutMedium)
-                        .foregroundStyle(light ? Color.white : Color(white: 0.08))
-                        .padding(.horizontal, RX.Space.l)
-                        .frame(height: 40)
-                        .background(light ? Color(white: 0.08) : Color.white, in: Capsule())
-                }
-                .rxPress()
-                .accessibilityIdentifier("rx.mac.newItem")
-                capsule(Text("Générer"), systemImage: "character.cursor.ibeam", light: light) { model.showGenerator = true }
-                    .accessibilityIdentifier("rx.mac.generate")
-                ShareLink(item: String(localized: "browse.myOnepassSecurityScore \(score ?? 0)")) {
-                    capsuleLabel(Text("common.share"), systemImage: "square.and.arrow.up", light: light)
-                }
-                .rxPress()
-                .disabled(score == nil)
-                .accessibilityIdentifier("rx.mac.share")
             }
-        }
-        .padding(RX.Space.xxl)
-        .frame(maxWidth: .infinity, minHeight: 300, alignment: .leading)
-        .background {
-            wallpaper.image
-                .resizable()
-                .scaledToFill()
-                // Words top left, buttons bottom left: the veil darkens (or lightens) that side
-                // and fades out to the right, so the picture keeps its colours there.
-                .overlay(LinearGradient(colors: light ? [.white.opacity(0.6), .white.opacity(0.15), .clear]
-                                                      : [.black.opacity(0.55), .black.opacity(0.2), .clear],
-                                        startPoint: .leading, endPoint: .trailing))
-                .overlay(LinearGradient(colors: [.clear, (light ? Color.white : Color.black).opacity(0.25)],
-                                        startPoint: .center, endPoint: .bottom))
-                .accessibilityHidden(true)
-        }
-        .clipShape(shape)
-        .contentShape(shape)
-        .animation(.smooth(duration: 0.35), value: status)
-    }
-
-    /// "Bonjour Quentin" (first word of the display name), or "Bonjour" without one.
-    private var greeting: Text {
-        let first = model.settings.displayName.split(separator: " ").first.map(String.init) ?? ""
-        return first.isEmpty ? Text("rx.home.hello") : Text("rx.home.hi \(first)")
-    }
-
-    /// The score as a glass chip: the shield in the score's colour, then the figure over 100. It
-    /// keeps its place (hidden) while the score is computed, so the hero does not jump.
-    private func scoreChip(_ score: Int?, light: Bool) -> some View {
-        HStack(spacing: RX.Space.s) {
-            Image(systemName: "checkmark.shield.fill")
-                .foregroundStyle(ScoreGauge.color(score ?? 100))
-                .accessibilityHidden(true)
-            Text("rx.home.score")
-                .rxFont(.footnoteBold)
-            HStack(spacing: 0) {
-                RXNumber(score ?? 100, typography: .footnoteBold)
-                Text(verbatim: "/100").rxFont(.footnoteBold).opacity(0.6)
+            Button { model.perform(.page(.watchtower)) } label: {
+                HStack(spacing: RX.Space.m) {
+                    Image(systemName: status.symbol)
+                        .font(.title2.weight(.medium))
+                        .foregroundStyle(status.tint)
+                        .frame(width: macHomeLead, height: macHomeLead)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: RX.Space.xs) {
+                        (alertSentence(status) ?? Text(status.headline))
+                            .font(.body.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let score = status.score, !status.canRetry {
+                            HStack(spacing: RX.Space.xs) {
+                                Text("rx.home.score")
+                                Text(verbatim: "\(score)/100").monospacedDigit()
+                            }
+                            .font(.subheadline)
+                            .foregroundStyle(RX.Palette.textSecondary.color)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text("rx.home.score.a11y \(score)"))
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    RXChevron()
+                }
+                .multilineTextAlignment(.leading)
+                .padding(RX.Space.l)
+                .background(Color.primary.opacity(0.05), in: MacGlass.card)
+                .contentShape(MacGlass.card)
             }
-        }
-        .foregroundStyle(Self.ink(light))
-        .padding(.horizontal, RX.Space.m)
-        .padding(.vertical, RX.Space.s)
-        .rxGlass(in: Capsule(), onPhoto: !light, interactive: false)
-        .environment(\.colorScheme, light ? .light : .dark)
-        .opacity(score == nil ? 0 : 1)
-    }
-
-    /// The words over the hero: white over a dark picture, near black over a light one.
-    private static func ink(_ light: Bool) -> Color {
-        light ? Color(white: 0.08) : .white
-    }
-
-    private func capsule(_ title: Text, systemImage: String, light: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { capsuleLabel(title, systemImage: systemImage, light: light) }
             .rxPress()
+            .accessibilityHint(Text("rx.home.score.hint"))
+            .accessibilityIdentifier("rx.mac.score")
+        }
     }
 
-    private func capsuleLabel(_ title: Text, systemImage: String, light: Bool) -> some View {
-        Label { title } icon: { Image(systemName: systemImage) }
-            .rxFont(.calloutMedium)
-            .foregroundStyle(Self.ink(light))
-            .padding(.horizontal, RX.Space.l)
-            .frame(height: 40)
-            .rxGlass(in: Capsule(), onPhoto: !light, interactive: true)
-            .environment(\.colorScheme, light ? .light : .dark)
+    /// The words of the Watchtower page, where the row leads, when its alert is about one item.
+    private func alertSentence(_ status: RXScoreStatus) -> Text? {
+        guard case .alert = status, let report = model.watchtower.report else { return nil }
+        return WatchtowerCard.namedAlert(in: report, of: model.session.summaries)
     }
 
     private func recentCard(_ recents: [FfiItemSummary]) -> some View {
-        homeCard {
-            cardHeader(Text("Récents")) {
-                // Nothing to see in full while the card is empty.
-                if !recents.isEmpty {
-                    Button { model.showItems(.all) } label: {
-                        Text("rx.home.seeAll")
-                            .rxFont(.footnoteBold)
-                            .foregroundStyle(RX.Palette.accentText.color)
-                            .contentShape(Rectangle())
-                    }
-                    .rxPress()
-                    .accessibilityIdentifier("rx.mac.seeAll")
+        homeSection {
+            if recents.count > Self.recentLimit {
+                // The title itself unfolds the list: no "see all" beside it.
+                Button {
+                    withAnimation(Motion.layout(reduceMotion: reduceMotion)) { showAllRecents.toggle() }
+                } label: {
+                    cardHeader(Text("Récents"), fold: showAllRecents) { EmptyView() }
+                        .contentShape(.rect)
                 }
+                .buttonStyle(.plain)
+                .accessibilityValue(Text(showAllRecents ? "Ouvert" : "Fermé"))
+                .accessibilityIdentifier("rx.mac.seeAll")
+            } else {
+                cardHeader(Text("Récents")) { EmptyView() }
             }
             if recents.isEmpty {
                 RXCardMessage(Text("browse.itemsUsedAppearHere"))
             } else {
-                ForEach(recents, id: \.id) { summary in
-                    Button { open(summary) } label: {
-                        MacHomeRow(
-                            title: Text(summary.title),
-                            subtitle: Text(summary.listSubtitle.isEmpty
-                                           ? ItemCategory.of(summary.itemType).singular : summary.listSubtitle),
-                            trailing: summary.lastUsedAt.map(RXSummaryRow.usedLabel)
-                        ) {
-                            RXSummaryIcon(summary: summary, size: macHomeLead)
-                        }
+                LazyVStack(spacing: 0) {
+                    ForEach(recents.prefix(showAllRecents ? recents.count : Self.recentLimit), id: \.id) { summary in
+                        itemButton(summary, id: "rx.mac.recents", date: summary.lastUsedAt.map(RXSummaryRow.usedLabel))
                     }
-                    .rxPress()
                 }
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("rx.mac.recents")
     }
 
-    private var vaultsCard: some View {
-        let summaries = model.session.summaries
-        return homeCard {
-            cardHeader(Text("Coffres")) { EmptyView() }
-            ForEach(model.session.vaults, id: \.id) { vault in
-                let count = summaries.filter { ItemFilter.vault(vault.id).matches($0) }.count
-                Button { model.showItems(.vault(vault.id)) } label: {
-                    MacHomeRow(title: Text(vault.meta.name), subtitle: Text("browse.items \(count)"), chevron: true) {
-                        VaultIconTile(icon: vault.meta.icon, colorName: vault.meta.color, size: macHomeLead)
+    /// The vaults, while the sidebar that lists them is hidden, then "Urgence".
+    private func vaultsCard(_ counts: ItemCounts) -> some View {
+        let emergency = model.session.summaries.filter { $0.emergency && $0.trashedAt == nil && !$0.archived }.count
+        return homeSection {
+            if !sidebarShown {
+                cardHeader(Text("Coffres")) { EmptyView() }
+                ForEach(model.session.vaults, id: \.id) { vault in
+                    let count = counts.byVault[vault.id] ?? 0
+                    Button { model.showItems(.vault(vault.id)) } label: {
+                        MacHomeRow(title: Text(vault.meta.name), subtitle: Text(ItemListColumn.countLabel(count)), chevron: true) {
+                            VaultIconTile(icon: vault.meta.icon, colorName: vault.meta.color, size: macHomeLead)
+                        }
                     }
+                    .rxPress()
+                    .accessibilityIdentifier("rx.mac.vaults.\(vault.id)")
                 }
-                .rxPress()
             }
-            let emergency = summaries.filter { $0.emergency && $0.trashedAt == nil && !$0.archived }.count
             if emergency > 0 {
                 Button { showsEmergency = true } label: {
-                    MacHomeRow(title: Text("emergency.title"), subtitle: Text("browse.items \(emergency)"), chevron: true) {
-                        Image(systemName: "cross.case.fill")
-                            .foregroundStyle(.red)
+                    MacHomeRow(title: Text("emergency.title"), subtitle: Text(ItemListColumn.countLabel(emergency)), chevron: true) {
+                        Image(systemName: "cross.case")
+                            .font(.title3)
+                            .foregroundStyle(RX.Palette.textSecondary.color)
                             .frame(width: macHomeLead, height: macHomeLead)
                     }
                 }
@@ -362,48 +385,59 @@ struct RXMacHome: View {
             }
             .frame(minWidth: 420, minHeight: 480)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("rx.mac.vaults")
     }
 
-    /// A card of the Home row: the card token and radius, its rows from the top.
-    private func homeCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    /// Section headings and inset separators replace the old stack of rounded panels.
+    private func homeSection<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             content()
-            Spacer(minLength: 0)
         }
-        .padding(.bottom, RX.Space.s)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RX.Palette.cardBackground.color, in: RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
-    /// The same header in both cards: the title (Callout semibold) and an action on its baseline.
-    private func cardHeader<Action: View>(_ title: Text, @ViewBuilder action: () -> Action) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            title
-                .rxFont(.calloutMedium)
-                .fontWeight(.semibold)
-                .foregroundStyle(RX.Palette.textPrimary.color)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: RX.Space.s)
-            action()
+    /// Align each section action with its heading above the divider. `fold`: a title that unfolds its
+    /// list, open or not (nil: a plain title).
+    private func cardHeader<Action: View>(
+        _ title: Text, fold: Bool? = nil, @ViewBuilder action: () -> Action
+    ) -> some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: RX.Space.s) {
+                title
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(RX.Palette.textPrimary.color)
+                    .accessibilityAddTraits(.isHeader)
+                if let fold {
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(RX.Palette.textSecondary.color)
+                        .rotationEffect(.degrees(fold ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                Spacer(minLength: RX.Space.s)
+                action()
+            }
+            // The height of the headings with a button: side by side, they share a line.
+            .frame(minHeight: RX.Metrics.minTapTarget)
+            .padding(.bottom, RX.Space.m)
+            Divider().padding(.bottom, RX.Space.xs)
         }
-        .padding(.horizontal, RX.Space.l)
-        .padding(.top, RX.Space.l)
-        .padding(.bottom, RX.Space.s)
     }
 
-    private func favoritesCard(_ favorites: [FfiItemSummary]) -> some View {
-        MacFavoritesCard(favorites: favorites, open: open)
-    }
-
-    /// The item in the list of all items, as a click in the sidebar search would show it.
+    /// The item in the list of all items. From a search the list keeps the words typed, so the item
+    /// stays among the results it was picked from.
     private func open(_ summary: FfiItemSummary) {
+        let typed = query
         model.perform(.open(ItemRef(vaultID: summary.vaultId, itemID: summary.id)))
+        guard model.page == .items, !ItemSearch.words(typed).isEmpty,
+            model.session.items(filter: .all, query: typed, sort: .title).contains(where: { $0.id == summary.id })
+        else { return }
+        model.listSearch = typed
     }
 }
 
-/// Favoris on the Mac Home: one row of fixed-width tiles (52 pt icon, the name under it, 104 pt
-/// per tile), left-aligned, scrolled sideways with the trackpad or Shift and the wheel. No scroll
+/// Favorites expand to use the shelf, then scroll with the trackpad or Shift and the wheel. No scroll
 /// bar; the edge where more tiles wait fades out, and two small chevrons at the header's right
 /// page left and right (for a mouse without sideways scroll), shown only when the row overflows.
 private struct MacFavoritesCard: View {
@@ -412,10 +446,16 @@ private struct MacFavoritesCard: View {
     @State private var position = ScrollPosition(idType: String.self)
     @State private var geometry = RowGeometry()
     @State private var hovered: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private typealias RX = Theme.RX
-    private static let tileWidth: CGFloat = 104
-    private static let fade: CGFloat = 40
+    private static let minimumWidth: CGFloat = 120
+    private var tileWidth: CGFloat {
+        let room = max(0, geometry.container)
+        let count = min(max(favorites.count, 1), max(1, Int(room / Self.minimumWidth)))
+        return min(200, max(Self.minimumWidth, room / CGFloat(count)))
+    }
+    private static let fade: CGFloat = 12
 
     struct RowGeometry: Equatable {
         var offset: CGFloat = 0
@@ -430,8 +470,7 @@ private struct MacFavoritesCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Favoris")
-                    .rxFont(.calloutMedium)
-                    .fontWeight(.semibold)
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(RX.Palette.textPrimary.color)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: RX.Space.s)
@@ -442,21 +481,20 @@ private struct MacFavoritesCard: View {
                     }
                 }
             }
-            .padding(.horizontal, RX.Space.l)
-            .padding(.top, RX.Space.l)
-            .padding(.bottom, RX.Space.s)
+            .padding(.bottom, RX.Space.m)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 0) {
                     ForEach(favorites, id: \.id) { summary in
                         Button { open(summary) } label: { tile(summary) }
                             .rxPress()
+                            .accessibilityIdentifier("rx.mac.favorites.\(summary.id)")
                             .id(summary.id)
                     }
                 }
-                .padding(.horizontal, RX.Space.s)
                 .scrollTargetLayout()
             }
             .scrollIndicators(.never)
+            .scrollTargetBehavior(.viewAligned)
             .scrollPosition($position)
             .onScrollGeometryChange(for: RowGeometry.self) { scroll in
                 RowGeometry(offset: scroll.contentOffset.x, content: scroll.contentSize.width,
@@ -465,33 +503,32 @@ private struct MacFavoritesCard: View {
                 geometry = new
             }
             .mask { edgeFade }
-            .padding(.bottom, 14)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RX.Palette.cardBackground.color, in: RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("rx.mac.favorites")
     }
 
     private func tile(_ summary: FfiItemSummary) -> some View {
         VStack(spacing: RX.Space.s) {
-            // Every logo on the same squircle, so bare marks (Apple, GitHub) and tiled ones
-            // (Amazon) read as one grid.
-            RXSummaryIcon(summary: summary, size: 40)
-                .frame(width: 64, height: 64)
-                .background(RX.Palette.field.color, in: RoundedRectangle(cornerRadius: RX.Radius.tile, style: .continuous))
-                .scaleEffect(hovered == summary.id ? 1.06 : 1)
-                .animation(.snappy(duration: 0.18), value: hovered)
-            // Two lines, centred, so a long title wraps instead of being cut.
+            RXSummaryIcon(summary: summary, size: 48)
+                .frame(width: 52, height: 52)
+                .accessibilityHidden(true)
             Text(summary.title)
-                .rxFont(.footnote)
+                .font(.body.weight(.medium))
                 .foregroundStyle(RX.Palette.textPrimary.color)
                 .multilineTextAlignment(.center)
                 .lineLimit(2, reservesSpace: true)
-                .padding(.horizontal, RX.Space.xxs)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, RX.Space.s)
         }
-        .frame(width: Self.tileWidth)
-        .padding(.top, RX.Space.xs)
-        .contentShape(Rectangle())
+        .frame(width: tileWidth)
+        .padding(.vertical, RX.Space.s)
+        .background(Color.primary.opacity(hovered == summary.id ? 0.055 : 0), in: MacGlass.card)
+        .contentShape(MacGlass.card)
+        .contentShape(.focusEffect, MacGlass.card)
+        .help(summary.title)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
         .onHover { inside in
             if inside { hovered = summary.id } else if hovered == summary.id { hovered = nil }
         }
@@ -513,8 +550,7 @@ private struct MacFavoritesCard: View {
             Image(systemName: symbol)
                 .font(RX.Glyph.font(RX.Glyph.macSmall, weight: .bold))
                 .foregroundStyle(RX.Palette.textSecondary.color)
-                .frame(width: 24, height: 24)
-                .background(RX.Palette.field.color, in: Circle())
+                .frame(width: RX.Metrics.minTapTarget, height: RX.Metrics.minTapTarget)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -525,31 +561,35 @@ private struct MacFavoritesCard: View {
 
     /// One page: the row's width less one tile, so a tile of the last page stays in view.
     private func page(_ direction: CGFloat) {
-        let step = max(geometry.container - Self.tileWidth, Self.tileWidth)
+        let step = max(geometry.container - tileWidth, tileWidth)
         let target = min(max(geometry.offset + direction * step, 0), max(geometry.content - geometry.container, 0))
-        withAnimation(.snappy) { position.scrollTo(x: target) }
+        withAnimation(reduceMotion ? nil : .snappy) { position.scrollTo(x: target) }
     }
 }
 
 /// The lead (icon, vault tile) of a Home card row on the Mac.
 private let macHomeLead: CGFloat = 32
 
-/// A row of the Home cards on the Mac: a 28 pt lead, the title (Callout medium) over its subtitle
-/// (Footnote, secondary), then a trailing column of fixed width (the time, or nothing) and an
-/// optional chevron, 48 pt high; so rows with and without a time line up.
+/// The Home lists share a text baseline; only Recents needs space for a date.
 private struct MacHomeRow<Lead: View>: View {
     let title: Text
-    let subtitle: Text
+    let subtitle: Text?
     var trailing: Text?
     var chevron = false
+    var marked = false
     @ViewBuilder var leadView: Lead
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(title: Text, subtitle: Text, trailing: Text? = nil, chevron: Bool = false, @ViewBuilder lead: () -> Lead) {
+    init(
+        title: Text, subtitle: Text?, trailing: Text? = nil, chevron: Bool = false, marked: Bool = false,
+        @ViewBuilder lead: () -> Lead
+    ) {
         self.title = title
         self.subtitle = subtitle
         self.trailing = trailing
         self.chevron = chevron
+        self.marked = marked
         self.leadView = lead()
     }
 
@@ -559,39 +599,41 @@ private struct MacHomeRow<Lead: View>: View {
         HStack(spacing: RX.Space.m) {
             leadView
                 .frame(width: macHomeLead, height: macHomeLead)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: RX.Space.xs) {
                 title
-                    .rxFont(.calloutMedium)
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(RX.Palette.textPrimary.color)
-                    .lineLimit(1)
-                subtitle
-                    .rxFont(.footnote)
-                    .foregroundStyle(RX.Palette.textSecondary.color)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                    .lineLimit(2)
+                if let subtitle {
+                    subtitle
+                        .font(.callout)
+                        .foregroundStyle(RX.Palette.textSecondary.color)
+                        .lineLimit(2)
+                }
             }
+            .multilineTextAlignment(.leading)
             Spacer(minLength: RX.Space.s)
             if chevron {
                 RXChevron()
-            } else {
-                // The time column keeps its width with or without a time.
-                (trailing ?? Text(verbatim: ""))
+            } else if let trailing {
+                trailing
                     .rxFont(.footnote)
                     .monospacedDigit()
-                    .foregroundStyle(RX.Palette.textTertiary.color)
+                    .foregroundStyle(RX.Palette.textSecondary.color)
                     .lineLimit(1)
-                    .frame(width: 84, alignment: .trailing)
+                    .fixedSize()
             }
         }
-        .padding(.horizontal, RX.Space.l - RX.Space.s)
-        .frame(minHeight: 52)
-        // Hover: a soft rounded highlight, inset from the card's edge, as in a Mac source list.
-        .background(RX.Palette.field.color.opacity(hovering ? 1 : 0),
-                    in: RoundedRectangle(cornerRadius: RX.Radius.macRow, style: .continuous))
         .padding(.horizontal, RX.Space.s)
+        .frame(minHeight: 56)
+        // Hover: a soft rounded highlight, inset from the card's edge, as in a Mac source list.
+        .background(marked ? RX.Palette.accentSoft.color : RX.Palette.field.color.opacity(hovering ? 1 : 0),
+                    in: MacGlass.row)
+        .contentShape(.focusEffect, MacGlass.row)
+        .padding(.horizontal, -RX.Space.s)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovering)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovering)
         .accessibilityElement(children: .combine)
     }
 }

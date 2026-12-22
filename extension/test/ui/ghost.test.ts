@@ -13,6 +13,7 @@ const metrics: GhostMetrics = {
   paddingRight: 6,
   textAlign: "left",
   fontFamily: "Georgia, serif",
+  onDark: false,
   box: { x: 10, y: 20, width: 240, height: 36 },
 };
 
@@ -41,9 +42,17 @@ describe("ghost page", () => {
     expect(box.style.paddingRight).toBe("6px");
     expect(box.style.textAlign).toBe("left");
     expect(box.style.fontFamily).toContain("Georgia");
-    // The grey is the --text3 token, from theme.css.
+    // The grey of a light field, from theme.css.
+    expect(box.classList.contains("on-dark")).toBe(false);
     const css = (await import("node:fs")).readFileSync("src/ui/theme.css", "utf8");
-    expect(css).toMatch(/\.ghost-text\s*\{[^}]*color:\s*var\(--text3\)/);
+    expect(css).toMatch(/\.ghost-text\s*\{[^}]*color:\s*var\(--ghost-on-light\)/);
+    expect(css).toMatch(/\.on-dark \.ghost-text\s*\{[^}]*color:\s*var\(--ghost-on-dark\)/);
+  });
+
+  it("over a dark field, the grey made for dark, whatever the browser's theme", async () => {
+    const { r, handle } = setup({ ...metrics, onDark: true });
+    await handle.ready;
+    expect(r.querySelector(".ghost")!.classList.contains("on-dark")).toBe(true);
   });
 
   it("no local font: the mono face", async () => {

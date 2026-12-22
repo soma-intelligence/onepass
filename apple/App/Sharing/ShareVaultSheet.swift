@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -28,7 +29,7 @@ struct ShareVaultSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    if contacts.isEmpty { Text("sharing.share.noContact").foregroundStyle(.secondary) }
+                    if contacts.isEmpty { Text("sharing.share.noContact") }
                     ForEach(contacts, id: \.accountId) { contact in
                         Button {
                             contactID = contact.accountId
@@ -37,15 +38,15 @@ struct ShareVaultSheet: View {
                             HStack {
                                 ContactRow(contact: contact)
                                 if contactID == contact.accountId {
-                                    Image(systemName: "checkmark").foregroundStyle(.tint)
+                                    Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
                                 }
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(contactID == contact.accountId ? .isSelected : [])
                         .accessibilityIdentifier("sharing.share.contact.\(contact.nameLocal)")
                     }
-                } header: {
-                    Text("settings.contacts.title")
                 }
                 Section {
                     Picker("sharing.share.role", selection: $role) {
@@ -53,7 +54,7 @@ struct ShareVaultSheet: View {
                     }
                     .accessibilityIdentifier("sharing.share.role")
                 } footer: {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
                         if chosen?.level == .link { Text("sharing.share.linkReadOnly") }
                         // The key-use log is sealed in each item, so every member reads it.
                         Text("sharing.share.keyUsesVisible")

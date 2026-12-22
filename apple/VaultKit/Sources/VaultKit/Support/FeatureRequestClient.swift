@@ -3,7 +3,7 @@ import Foundation
 import UIKit
 #endif
 
-/// Réglages > Suggérer une fonctionnalité: one idea sent to the Soma Labs feature request
+/// Réglages > Suggérer une idée: one idea sent to the Soma Labs feature request
 /// function. The body carries the typed idea, the optional email and a few facts about the app
 /// and the device (version, system, model, locale, a random install id). Nothing from the vault,
 /// the account or the items is ever part of it.

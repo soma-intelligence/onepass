@@ -22,24 +22,30 @@ struct TravelSettings: View {
         Form {
             Group {
             Section {
-                statusRow
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("settings.travel.status")
+                if let status, status.active {
+                    statusRow(status)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("settings.travel.status")
+                } else {
+                    // What turning it on takes away, and how much, before the button.
+                    Text("settings.travel.explain")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("settings.travel.explain")
+                    leavingRow
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("settings.travel.status")
+                }
                 actionButton
             } footer: {
                 SettingsFootnote("settings.travel.footer")
             }
             if let errorMessage {
                 Section {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                    StateNote(Text(errorMessage))
                         .accessibilityIdentifier("settings.travel.error")
                 }
             }
             itemsSection
-            tripsSection
-            detectionSection
-            calendarSection
             if status?.active != true {
                 Section {
                     ForEach(travelVaults, id: \.id) { vault in
@@ -48,12 +54,14 @@ struct TravelSettings: View {
                                 VaultIconTile(icon: vault.meta.icon, colorName: vault.meta.color, size: 28)
                                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                                     Text(vault.meta.name)
-                                    Text(vault.meta.travelSafe ? "Reste sur l'appareil" : "Quitte l'appareil")
+                                    Text(verbatim: Self.fate(vault))
                                         .font(.footnote)
                                         .foregroundStyle(.secondary)
                                 }
                             }
+                            .accessibilityHidden(true)
                         }
+                        .accessibilityLabel(Text(verbatim: "\(vault.meta.name), \(Self.fate(vault))"))
                         .disabled(working)
                         .accessibilityIdentifier("settings.travel.safe.\(vault.id)")
                     }
@@ -63,6 +71,9 @@ struct TravelSettings: View {
                     SettingsFootnote("settings.travel.safe.footer")
                 }
             }
+            tripsSection
+            detectionSection
+            calendarSection
             }
             .rxSettingsRows()
         }
@@ -90,6 +101,21 @@ struct TravelSettings: View {
         } message: {
             Text(leavingSummary)
         }
+    }
+
+    /// How many vaults would leave, or that nothing would.
+    @ViewBuilder private var leavingRow: some View {
+        if nothingLeaves {
+            Text("settings.travel.leaving.nothing").foregroundStyle(.secondary)
+        } else {
+            LabeledContent("settings.travel.leaving") {
+                Text("app.of \(leavingNames.count) \(travelVaults.count)").monospacedDigit()
+            }
+        }
+    }
+
+    private static func fate(_ vault: FfiVault) -> String {
+        vault.meta.travelSafe ? String(localized: "Reste sur l'appareil") : String(localized: "Quitte l'appareil")
     }
 
     private var leavingNames: [String] {
@@ -125,16 +151,12 @@ struct TravelSettings: View {
         if !hiddenItems.isEmpty || !guardedItems.isEmpty || (status?.hiddenItemCount ?? 0) > 0 {
             Section {
                 if status?.active == true, let n = status?.hiddenItemCount, n > 0 {
-                    Label(String(localized: "settings.travel.hiddenItems \(Int(n))"), systemImage: "eye.slash")
+                    Text("settings.travel.hiddenItems \(Int(n))")
                         .accessibilityIdentifier("settings.travel.hiddenItems")
                 } else {
-                    ForEach(hiddenItems, id: \.itemId) { entry in
-                        Label { itemLabel(entry) } icon: { Image(systemName: "eye.slash") }
-                    }
+                    ForEach(hiddenItems, id: \.itemId) { itemRow($0, fate: "Quitte l'appareil") }
                 }
-                ForEach(guardedItems, id: \.itemId) { entry in
-                    Label { itemLabel(entry) } icon: { Image(systemName: "lock.shield") }
-                }
+                ForEach(guardedItems, id: \.itemId) { itemRow($0, fate: "settings.travel.item.guarded") }
             } header: {
                 SettingsHeader("Éléments")
             } footer: {
@@ -143,10 +165,10 @@ struct TravelSettings: View {
         }
     }
 
-    private func itemLabel(_ entry: FfiTravelItemEntry) -> some View {
+    private func itemRow(_ entry: FfiTravelItemEntry, fate: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xxs) {
             Text(entry.title)
-            Text(entry.vaultName).font(.footnote).foregroundStyle(.secondary)
+            Text(fate).font(.footnote).foregroundStyle(.secondary)
         }
     }
 
@@ -171,7 +193,7 @@ struct TravelSettings: View {
             NavigationLink {
                 TravelTripEditor(trip: nil)
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: Theme.Space.s) {
                     Label("settings.travel.addTrip", systemImage: "plus")
                     ProBadge(.travelMode)
                 }
@@ -197,9 +219,7 @@ struct TravelSettings: View {
             }
             if trip.autoEnter {
                 Spacer()
-                Image(systemName: "bolt.fill")
-                    .foregroundStyle(Theme.accent)
-                    .accessibilityHidden(true)
+                Text("settings.travel.trip.auto").foregroundStyle(.secondary)
             }
         }
     }
@@ -208,10 +228,11 @@ struct TravelSettings: View {
     private var detectionSection: some View {
         @Bindable var travel = model.travel
         return Section {
-            Toggle("settings.travel.suggest", isOn: $travel.enabled)
+            NamedToggle("settings.travel.suggest", isOn: $travel.enabled)
                 .accessibilityIdentifier("settings.travel.suggest")
             if travel.enabled || travel.usualCount > 0 {
                 Button("settings.travel.forget.button", role: .destructive) { confirmForget = true }
+                    .destructiveInk()
                     .disabled(travel.usualCount == 0)
                     .accessibilityIdentifier("settings.travel.forget")
             }
@@ -227,7 +248,7 @@ struct TravelSettings: View {
     private var calendarSection: some View {
         let travel = model.travel
         return Section {
-            Toggle(
+            NamedToggle(
                 "settings.travel.calendar",
                 isOn: Binding(
                     get: { travel.calendarEnabled },
@@ -235,8 +256,7 @@ struct TravelSettings: View {
             )
             .accessibilityIdentifier("settings.travel.calendar")
             if travel.calendarDenied {
-                Label("settings.travel.calendar.denied", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                StateNote(Text("settings.travel.calendar.denied"), tone: .warning)
                     .accessibilityIdentifier("settings.travel.calendar.denied")
             }
         } footer: {
@@ -244,23 +264,14 @@ struct TravelSettings: View {
         }
     }
 
-    @ViewBuilder private var statusRow: some View {
-        if let status, status.active {
-            Label {
-                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                    Text(status.exiting ? "Retour en cours" : "Travel Mode activé")
-                    if let at = status.enteredAt {
-                        Text("settings.sinceOffDevice \(Date(timeIntervalSince1970: TimeInterval(at)).formatted(.dateTime.day().month(.abbreviated).year().hour().minute())) \(Self.vaultCount(status.hiddenCount))")
-                            .font(.footnote)
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-            } icon: {
-                Image(systemName: "airplane").foregroundStyle(Theme.accent)
+    private func statusRow(_ status: FfiTravelStatus) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            Text(status.exiting ? "Retour en cours" : "Travel Mode activé")
+            if let at = status.enteredAt {
+                Text("settings.sinceOffDevice \(Date(timeIntervalSince1970: TimeInterval(at)).formatted(.dateTime.day().month(.abbreviated).year().hour().minute())) \(Self.vaultCount(status.hiddenCount))")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
-        } else {
-            Label("settings.travelModeOff", systemImage: "airplane")
-                .foregroundStyle(.secondary)
         }
     }
 

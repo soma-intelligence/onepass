@@ -22,7 +22,7 @@ struct SecretKeyCaptureGuard: ViewModifier {
                     Label("onboarding.secretKeyHiddenWhile",
                           systemImage: "eye.slash")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryInk)
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("secretKey.captureMask")
                 }

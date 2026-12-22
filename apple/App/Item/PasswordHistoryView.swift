@@ -14,13 +14,12 @@ struct PasswordHistoryView: View {
     let ref: ItemRef
     @State private var entries: [FfiHistoryEntry] = []
     @State private var error: String?
-    @State private var toast: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 if let error {
-                    Text(error).foregroundStyle(.red).padding(.horizontal, Theme.Space.l)
+                    Text(error).foregroundStyle(Theme.RX.Palette.negative.color).padding(.horizontal, Theme.Space.l)
                 }
                 if !entries.isEmpty {
                     EditorCard {
@@ -42,7 +41,7 @@ struct PasswordHistoryView: View {
                 }
                 Text("item.oldPasswordsStayEncrypted")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     .padding(.horizontal, Theme.Space.l)
             }
             .padding(.horizontal, Theme.Space.xl)
@@ -52,21 +51,6 @@ struct PasswordHistoryView: View {
         }
         .defaultScrollAnchor(.top)
         .navigationTitle("item.previousVersions")
-        .overlay(alignment: .bottom) {
-            if let toast {
-                Text(toast)
-                    .font(.footnote.weight(.medium))
-                    .padding(.horizontal, Theme.Space.l)
-                    .padding(.vertical, Theme.Space.s)
-                    #if os(visionOS)
-                    .glassBackgroundEffect(in: Capsule())
-                    #else
-                    .glassEffect(.regular, in: Capsule())
-                    #endif
-                    .padding(.bottom, Theme.Space.l)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
         .task {
             do {
                 entries = try await model.session.passwordHistory(vaultID: ref.vaultID, itemID: ref.itemID)
@@ -82,11 +66,6 @@ struct PasswordHistoryView: View {
         model.session.copy(value, concealed: true)
         // A former password handed out: a key use (never a use of the item for its counter).
         model.noteItemKeyUse(ref, action: .copied, field: "password history")
-        let text = String(localized: "app.copiedClearedIn90")
-        withAnimation(.snappy) { toast = text }
-        Task {
-            try? await Task.sleep(for: .seconds(1.6))
-            if toast == text { withAnimation(.snappy) { toast = nil } }
-        }
+        model.showToast(String(localized: "app.copiedClearedIn90"))
     }
 }

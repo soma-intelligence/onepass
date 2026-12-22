@@ -1,7 +1,8 @@
 // Perception for the fill planner (smart fill): turns a page analysis into a
 // `PageContext` that carries roles, opaque refs and flags, never a value. The
-// only thing derived from what the user typed is the salted hash of a typed
-// username, made in `hashTypedUsername` and attached by the caller.
+// only things derived from what the user typed or from what the page shows are
+// salted hashes: the account (`findAccount`) and its email domain
+// (`urlDomain`), made in `hashTypedUsername` and attached by the caller.
 //
 // `origins` are given by the caller. On the wire the background owns them
 // (it derives them from the message sender), so what is built here is only
@@ -54,6 +55,7 @@ import type { RefRegistry } from "./detect/refs";
 import { ownText } from "./detect/text";
 import { domGeometry, type Geometry, isRendered, isVisible } from "./detect/visibility";
 import { filledByUs, nativeValue } from "./filler";
+import { keptIdentifier, markedAccount, urlAccount, urlDomain, visibleAccount } from "./shown-account";
 
 export interface FrameOrigins {
   origin: string;
@@ -127,6 +129,28 @@ export async function hashTypedUsername(salt: string, value: string): Promise<st
 export async function withTypedUsernameHash(ctx: PageContext, salt: string, value: string | undefined): Promise<PageContext> {
   const hex = value === undefined ? undefined : await hashTypedUsername(salt, value);
   return { ...ctx, typed_username_hash: hex === undefined ? null : hexToBytes(hex) };
+}
+
+/**
+ * The account of the page. `chosen`: the one a click of the user on Cléon's own button goes with
+ * (typed, or shown on the page they just clicked on): the plan may trust it. `shown`: the one the
+ * page names while nobody clicked: it orders the logins, nothing more.
+ */
+export type PageAccount = { chosen?: string | undefined } | { shown?: string | undefined };
+
+/**
+ * `ctx` with the hashes of the page's account and of the email domain it announces. The fields of
+ * `shown` and of the domain are there only when the page gives them (the worker drops them for an
+ * app that does not know them).
+ */
+export async function withAccountHashes(ctx: PageContext, salt: string, account: PageAccount, url: string): Promise<PageContext> {
+  const out = await withTypedUsernameHash(ctx, salt, "chosen" in account ? account.chosen : undefined);
+  const shown = "shown" in account && account.shown !== undefined ? await hashTypedUsername(salt, account.shown) : undefined;
+  if (shown !== undefined) out.shown_username_hash = shown;
+  const domain = urlDomain(url);
+  const hex = domain === undefined ? undefined : await hashTypedUsername(salt, domain);
+  if (hex !== undefined) out.account_domain_hash = hex;
+  return out;
 }
 
 function isChecked(el: Element): boolean {
@@ -285,7 +309,7 @@ function fieldContexts(form: PageAnalysis["forms"][number], refs: RefRegistry, g
  * The page as the planner sees it: at most 32 forms (the first ones, in
  * document order), 64 fields and 32 buttons each. A ref whose element is gone
  * is dropped. No value of any field is read into the result, only whether the
- * field is empty, typed or filled by Cleon.
+ * field is empty, typed or filled by Cléon.
  */
 export function buildPageContext(
   doc: Document,
@@ -327,7 +351,7 @@ export function buildPageContext(
  *
  * The username the user typed in the page's first form, to hash with
  * `withTypedUsernameHash`. Stays in the content script: it is never put in a
- * context or a message. Fields Cleon filled are not the user's typing.
+ * context or a message. Fields Cléon filled are not the user's typing.
  */
 export function findTypedUsername(analysis: PageAnalysis, refs: RefRegistry): string | undefined {
   for (const form of analysis.forms.slice(0, PAGE_CONTEXT_MAX_FORMS)) {
@@ -338,6 +362,59 @@ export function findTypedUsername(analysis: PageAnalysis, refs: RefRegistry): st
       const v = nativeValue(el);
       if (v.trim() !== "") return v;
     }
+  }
+  return undefined;
+}
+
+export interface AccountOptions {
+  /** The frame's URL (`location.href`). */
+  url: string;
+  geometry?: Geometry;
+  /**
+   * False without a gesture of the user in the page (the card that shows by itself, the popup's
+   * line): what was typed is not used, and hides what the page says, which may be another account.
+   */
+  typed?: boolean;
+}
+
+/** The form that asks for a password alone (the identifier came before), with its password field. */
+function passwordStep(analysis: PageAnalysis, refs: RefRegistry, geometry: Geometry): { container: Element; password: Element } | null {
+  for (const form of analysis.forms.slice(0, PAGE_CONTEXT_MAX_FORMS)) {
+    if (form.kind === "signup") continue;
+    const seen = (role: FieldRole): Element[] =>
+      form.fields.flatMap((f) => {
+        const el = f.role === role ? refs.get(f.ref) : null;
+        return el !== null && isVisible(el, geometry) ? [el] : [];
+      });
+    const password = seen("current_password")[0];
+    const container = refs.get(form.ref);
+    if (password && container !== null && seen("username").length === 0 && seen("email").length === 0) return { container, password };
+  }
+  return null;
+}
+
+/**
+ * The account this page signs in to, best evidence first (spec 2026-12-21, 3.4): the username the
+ * user typed; on a password step, the identifier the form carries, then a known marker; the page's
+ * URL; on a password step, the one address shown next to the field. A step that finds two
+ * different addresses ends the search: no hint. As `findTypedUsername`, the text never leaves the
+ * content script, only its salted hash does.
+ */
+export function findAccount(doc: Document, analysis: PageAnalysis, refs: RefRegistry, o: AccountOptions): string | undefined {
+  const typed = findTypedUsername(analysis, refs);
+  if (typed !== undefined) return o.typed === false ? undefined : typed;
+  const geometry = o.geometry ?? domGeometry;
+  const step = passwordStep(analysis, refs, geometry);
+  const root = step?.container.getRootNode();
+  const steps = [
+    () => (step ? keptIdentifier(step.container, geometry) : undefined),
+    () => (step ? markedAccount(root instanceof ShadowRoot ? [root, doc] : [doc], geometry) : undefined),
+    () => (analysis.forms.some((f) => f.kind === "login" || f.kind === "otp") ? urlAccount(o.url) : undefined),
+    () => (step ? visibleAccount(step.password, step.container, geometry) : undefined),
+  ];
+  for (const look of steps) {
+    const found = look();
+    if (found !== undefined) return found ?? undefined;
   }
   return undefined;
 }

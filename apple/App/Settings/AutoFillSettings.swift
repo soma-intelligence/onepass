@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -33,7 +34,7 @@ struct AutoFillSettings: View {
                     NavigationLink {
                         FillAnywhereSettings()
                     } label: {
-                        Label("fillAnywhere.title", systemImage: "macwindow.badge.plus")
+                        Text("fillAnywhere.title")
                     }
                     .accessibilityIdentifier("autofill.fillAnywhere")
                 } footer: {
@@ -42,15 +43,13 @@ struct AutoFillSettings: View {
             }
             #endif
             Section {
-                Button("settings.verificationCodes", systemImage: "number.square") {
+                Button("settings.verificationCodes") {
                     Task { await AutoFillStatus.openVerificationCodeSettings() }
                 }
                 .accessibilityIdentifier("autofill.codes")
-            } footer: {
-                SettingsFootnote("settings.autofill.codes.footer")
             }
             Section {
-                Toggle("settings.autofill.quickType", isOn: Binding(
+                NamedToggle("settings.autofill.quickType", isOn: Binding(
                     get: { settings.quickTypeSuggestions },
                     set: { on in
                         model.session.setQuickTypeSuggestions(on)
@@ -61,6 +60,20 @@ struct AutoFillSettings: View {
             } footer: {
                 SettingsFootnote("settings.autofill.quickType.footer")
             }
+            Section {
+                NamedToggle("settings.autofill.copyCode", isOn: Binding(
+                    get: { settings.copyCodeAfterFill },
+                    set: { on in model.updateSettings { $0.copyCodeAfterFill = on } }
+                ))
+                .accessibilityIdentifier("autofill.copyCode")
+            } footer: {
+                #if os(macOS)
+                // The extension ends right after the fill: nothing is left to clear the code.
+                SettingsFootnote("settings.autofill.copyCode.footer.mac")
+                #else
+                SettingsFootnote("settings.autofill.copyCode.footer")
+                #endif
+            }
             #if os(iOS)
             // The system asks the extension for a password only on iOS (26.2 and later).
             GeneratorProfileSection()
@@ -69,18 +82,16 @@ struct AutoFillSettings: View {
                 NavigationLink {
                     ForgetSiteChoices()
                 } label: {
-                    Label("settings.autofill.forgetSites", systemImage: "eraser")
+                    Text("settings.autofill.forgetSites")
                 }
                 .accessibilityIdentifier("autofill.forgetSites")
-            } footer: {
-                SettingsFootnote("settings.autofill.forgetSites.footer")
             }
             AutofillHistorySection()
             }
             .rxSettingsRows()
         }
         .rxSettingsSkin()
-        .settingsPage("Remplissage automatique")
+        .settingsPage("term.autofill")
         .task { await model.refreshAutoFillStatus() }
         #if os(macOS) && !ONEPASS_APP_STORE
         .navigationDestination(isPresented: $showFillAnywhere) { FillAnywhereSettings() }
@@ -101,49 +112,29 @@ struct AutoFillSettings: View {
     @ViewBuilder private var providerSection: some View {
         let enabled = model.autofillEnabled
         Section {
-            LabeledContent("Cleon") {
-                Group {
-                    switch enabled {
-                    case true?: Label("app.on", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                    case false?: Text("app.off")
-                    case nil: ProgressView().controlSize(.small)
-                    }
-                }
-            }
-            // UI tests read the value: "Activé", "Désactivé", or empty while the state is read.
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Cleon"))
-            .accessibilityValue(statusValue(enabled))
-            .accessibilityIdentifier("autofill.status")
+            // While it is off, the button alone says so.
             if enabled == false {
-                Button {
-                    activate()
-                } label: {
-                    Label("app.turnOnOnepass", systemImage: "key.fill")
-                }
-                .disabled(requesting)
-                .accessibilityIdentifier("autofill.enable")
-                Button("settings.openSystemSettings", systemImage: "gear") {
-                    Task { await AutoFillStatus.openProviderSettings() }
-                }
-                .accessibilityIdentifier("autofill.systemSettings")
-            } else if enabled == true {
-                Button("settings.manageInSystemSettings", systemImage: "gear") {
-                    Task { await AutoFillStatus.openProviderSettings() }
-                }
-                .accessibilityIdentifier("autofill.systemSettings")
-            }
-        } footer: {
-            // One line under the card: what to do next. What the provider fills is the page's own
-            // subject, so the header line above the card is gone (owner feedback 2026-11-16).
-            if enabled == true {
-                #if os(macOS)
-                SettingsFootnote("settings.autofill.enabled.footer.mac")
-                #else
-                SettingsFootnote("settings.autofill.enabled.footer.ios")
-                #endif
+                Button("app.turnOnOnepass", action: activate)
+                    .disabled(requesting)
+                    // UI tests read the state here too.
+                    .accessibilityValue(statusValue(enabled))
+                    // Opens the system settings itself when the system shows no prompt.
+                    .accessibilityIdentifier("autofill.enable")
             } else {
-                SettingsFootnote("settings.autofill.disabled.footer")
+                LabeledContent("Cleon") {
+                    if enabled == true { Text("app.on") } else { ProgressView().controlSize(.small) }
+                }
+                // UI tests read the value: "Activé", or empty while the state is read.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Cleon"))
+                .accessibilityValue(statusValue(enabled))
+                .accessibilityIdentifier("autofill.status")
+            }
+            if enabled == true {
+                Button("settings.manageInSystemSettings") {
+                    Task { await AutoFillStatus.openProviderSettings() }
+                }
+                .accessibilityIdentifier("autofill.systemSettings")
             }
         }
     }
@@ -166,8 +157,9 @@ struct AutoFillSettings: View {
     }
 }
 
-/// "Oublier les choix pour un site": the sites the visible vaults remember a choice for, each with a
-/// button that forgets it in every item (other devices drop it at the next sync).
+/// "Oublier les choix pour un site": the sites the visible vaults remember a choice for, and on the Mac
+/// the apps "Remplir partout" learned one for, each with a button that forgets it in every item (other
+/// devices drop it at the next sync).
 struct ForgetSiteChoices: View {
     @Environment(AppModel.self) private var model
     @State private var sites: [String]?
@@ -178,10 +170,7 @@ struct ForgetSiteChoices: View {
         Form {
             Group {
             if let errorMessage {
-                Section {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                }
+                Section { StateNote(Text(errorMessage)) }
             }
             Section {
                 switch sites {
@@ -192,8 +181,9 @@ struct ForgetSiteChoices: View {
                         .foregroundStyle(.secondary)
                 case let sites?:
                     ForEach(sites, id: \.self) { site in
-                        LabeledContent(site) {
+                        LabeledContent(Self.name(of: site)) {
                             Button("settings.forget", role: .destructive) { forgetting = site }
+                                .destructiveInk()
                                 .accessibilityIdentifier("autofill.forgetSites.forget")
                         }
                     }
@@ -208,12 +198,21 @@ struct ForgetSiteChoices: View {
         .settingsPage("settings.autofill.forgetSites.title")
         .task { await reload() }
         .confirmationDialog(
-            "Oublier ce site ?", isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
+            Text("settings.autofill.forgetSites.confirm \(forgetting.map(Self.name(of:)) ?? "")"), isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
             titleVisibility: .visible, presenting: forgetting
         ) { site in
-            Button("settings.forget \(site)", role: .destructive) { Task { await forget(site) } }
+            Button("settings.forget", role: .destructive) { Task { await forget(site) } }
             Button("Annuler", role: .cancel) {}
         }
+    }
+
+    /// A site as it is, an app (`macapp://<bundle id>`) by its name.
+    private static func name(of site: String) -> String {
+        #if os(macOS) && !ONEPASS_APP_STORE
+        let scheme = "macapp://"
+        if site.hasPrefix(scheme) { return FillAnywhereHelper.appName(String(site.dropFirst(scheme.count))) }
+        #endif
+        return site
     }
 
     private func reload() async {
@@ -253,22 +252,22 @@ struct AutofillHistorySection: View {
 
     var body: some View {
         Section {
-            Toggle("settings.autofill.history", isOn: Binding(
+            NamedToggle("settings.autofill.history", isOn: Binding(
                 get: { enabled ?? false },
                 set: { on in Task { await set(on) } }
             ))
             .disabled(enabled == nil)
             .accessibilityIdentifier("autofill.history")
             if enabled == true {
-                Button("settings.autofill.history.clear", systemImage: "trash", role: .destructive) {
+                Button("settings.autofill.history.clear", role: .destructive) {
                     confirmClear = true
                 }
+                .destructiveInk()
                 .disabled((count ?? 0) == 0)
                 .accessibilityIdentifier("autofill.history.clear")
             }
             if let errorMessage {
-                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
+                StateNote(Text(errorMessage))
             }
         } footer: {
             SettingsFootnote("settings.autofill.history.footer")

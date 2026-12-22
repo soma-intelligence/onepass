@@ -14,13 +14,19 @@ use onepass_core::autofill_history::{
     AutofillAction, AutofillEvent, BrowserKind, ClientContext, EventSource, MAX_SHOWN,
 };
 use onepass_core::fill_plan::app_entry::{
-    APP_SCHEME, add_app_entry, is_known_browser, valid_bundle_id,
+    APP_SCHEME, add_app_entry, app_site, is_known_browser, valid_bundle_id,
 };
 use onepass_core::fill_plan::compose::PRIORITY;
-use onepass_core::fill_plan::context::{FieldRole, FrameKind, MAX_FIELDS, PageContext};
+use onepass_core::fill_plan::context::{
+    FieldRole, FrameKind, MAX_FIELDS, PageContext, hash_from_hex,
+};
+use onepass_core::fill_plan::environment::{Environment, Traits};
 use onepass_core::fill_plan::intent::{Intent, intent_of};
-use onepass_core::fill_plan::score::{Candidate, MatchQuality as PlanQuality, Tiebreak, order};
-use onepass_core::fill_plan::{Pool, page_intent, plan};
+use onepass_core::fill_plan::score::{
+    Candidate, MatchQuality as PlanQuality, Tiebreak, order, settle_pick,
+};
+use onepass_core::fill_plan::weights::{DOMAIN_HINT, PREFERRED_VAULT, SHOWN_USERNAME};
+use onepass_core::fill_plan::{Pool, learned, page_intent, plan};
 use onepass_core::generator::{self, CharsetOptions, PassphraseOptions, Wordlist};
 use onepass_core::model::checks::luhn_valid;
 use onepass_core::model::usage::{SiteUsage, associated_pick_key, form_shape_hash};
@@ -38,9 +44,9 @@ use zeroize::Zeroizing;
 
 use crate::agent::{AgentHub, AgentKind, AgentListener, ListenerKind, WAIT_TIMEOUT};
 use crate::api::{
-    AddressIn, AgentJobWire, CredentialStatus, Ctx, ErrorBody, Extra, FillField, FillKind,
-    PasskeySummary, Recipe, RecipeKind, RecipeProfile, Reply, Request, Response, SecretString,
-    Step, Summary, SummaryKind, TotpSaveStatus, VaultEntry, agent_error,
+    AddressIn, AgentJobWire, CAPABILITIES, CredentialStatus, Ctx, ErrorBody, Extra, FillField,
+    FillKind, PasskeySummary, Recipe, RecipeKind, RecipeProfile, Reply, Request, Response,
+    SecretString, Step, Summary, SummaryKind, TotpSaveStatus, VaultEntry, agent_error,
 };
 use crate::audit::{AuditEvent, AuditSink, PlanAudit};
 use crate::origin::{MatchQuality, Origin};
@@ -49,7 +55,7 @@ use crate::policy::{
     identity_values, is_provider_account, item_match, license_values, login_identifier,
     login_secrets, loyalty_values, otp_field, passkeys, passport_values, plan_candidates,
     plan_quality, provider_url_matches, reveal_value, site_loyalty, stored_password, summarize,
-    summary_kind, to_candidate, totp_now,
+    summary_kind, to_candidate, totp_now, username_hash,
 };
 use crate::provider::{ProviderId, from_host};
 use crate::quirks::quirk_rules;
@@ -278,6 +284,23 @@ pub trait VaultAccess {
         let _ = (site, client, now);
         Ok(BTreeMap::new())
     }
+    /// The last choices made in `client` on every site
+    /// (`Repository::autofill_choices`), for the environment of the browser
+    /// profile. None without a history.
+    fn autofill_choices(
+        &mut self,
+        client: &ClientContext,
+        now: OffsetDateTime,
+    ) -> Result<Vec<AutofillEvent>> {
+        let _ = (client, now);
+        Ok(Vec::new())
+    }
+    /// Whether the history keeps the choices made now
+    /// (`Repository::autofill_history_records`): then it says in which
+    /// browser profile an account was picked. Never without a history.
+    fn autofill_history_records(&mut self) -> Result<bool> {
+        Ok(false)
+    }
     /// Open and sign in (`crate::pending`): take the pending sign-in of
     /// page `origin` (top frame `top_origin`) at `now`, once. A host without
     /// a pending store has none.
@@ -334,6 +357,19 @@ fn unix(now: u64) -> OffsetDateTime {
         .unwrap_or(OffsetDateTime::UNIX_EPOCH)
 }
 
+/// `now` as the planner counts it.
+fn seconds(now: u64) -> i64 {
+    i64::try_from(now).unwrap_or(i64::MAX)
+}
+
+/// The eligible logins that match `page`, in the order read.
+fn matching_logins<'a>(all: &'a [(VaultInfo, Item)], page: &Origin) -> Vec<Matched<'a>> {
+    all.iter()
+        .filter(|(_, i)| i.item_type == ItemType::Login && eligible(i))
+        .filter_map(|(v, i)| item_match(i, page).map(|q| (v, i, plan_quality(Some(q)))))
+        .collect()
+}
+
 fn rank(q: Option<MatchQuality>) -> u8 {
     match q {
         Some(MatchQuality::ExactHost) => 0,
@@ -343,8 +379,63 @@ fn rank(q: Option<MatchQuality>) -> u8 {
     }
 }
 
+/// A login offered for a page or an app, with its vault and its match.
+type Matched<'a> = (&'a VaultInfo, &'a Item, PlanQuality);
+
+/// Order of equal logins, the one `fill_plan::plan` uses.
+const LOGIN_TIEBREAK: Tiebreak = Tiebreak::FavoriteThenRecent;
+
+/// What the device's history says about a site, for this session's browser
+/// and profile. Empty when it fails: no request fails for want of it.
+struct Signals {
+    learned: BTreeMap<Id, i64>,
+    environment: Environment,
+    /// The login chosen here within the hour (`learned::just_picked`).
+    picked: Option<Id>,
+    /// The history keeps what is chosen here, so `picked` is the whole truth
+    /// (`score::settle_pick`).
+    history: bool,
+}
+
+/// What a client says of the account it looks for, and the page's shape.
+#[derive(Default)]
+struct Hints {
+    shape: Option<[u8; 16]>,
+    /// Salted hash of the e-mail domain the page announces.
+    domain: Option<[u8; 32]>,
+    /// Salted hash of the account the page itself names.
+    shown: Option<[u8; 32]>,
+}
+
+/// A salted hash a request carries as text, or `invalid`.
+fn salted_hash(s: Option<&str>) -> OpResult<Option<[u8; 32]>> {
+    s.map(|h| hash_from_hex(h).ok_or(AppErrorCode::Invalid))
+        .transpose()
+}
+
+/// The match a summary shows for a plan quality (the inverse of
+/// `plan_quality`).
+fn shown_match(q: PlanQuality) -> Option<MatchQuality> {
+    match q {
+        PlanQuality::Exact => Some(MatchQuality::ExactHost),
+        PlanQuality::Domain => Some(MatchQuality::Domain),
+        PlanQuality::Associated => Some(MatchQuality::Associated),
+        PlanQuality::Other => None,
+    }
+}
+
+/// Email of a provider account, by item id, for a summary's methods.
+fn account_email(all: &[(VaultInfo, Item)], id: Id) -> Option<String> {
+    all.iter()
+        .find(|(_, i)| i.id == id && eligible(i))
+        .and_then(|(_, i)| login_identifier(i))
+        .map(str::to_owned)
+}
+
 /// Sorts summaries through `fill_plan::order`: best match first, then by
 /// title. No usage and no typed username, so `now` never enters a score.
+/// For the lists without a site (a search, cards, identities); the logins
+/// of a page or an app go through `list_logins`.
 fn sort(pairs: Vec<(Summary, Candidate)>) -> Vec<Summary> {
     let mut by_id: HashMap<Id, VecDeque<Summary>> = HashMap::new();
     let mut cands = Vec::with_capacity(pairs.len());
@@ -478,8 +569,9 @@ pub enum ClientKind {
     #[default]
     Browser,
     /// The Mac fill helper (spec 2026-11-23-mac-fill-anywhere): the
-    /// `desktop` context, plus `status` and `unlock`, which take none, and
-    /// the agent loop of the frontmost app's page (`fill_helper_may`).
+    /// `desktop` context, plus `status`, `unlock` and `client_info`, which
+    /// take none, and the agent loop of the frontmost app's page
+    /// (`fill_helper_may`).
     FillHelper,
 }
 
@@ -493,7 +585,7 @@ fn listener_kind(kind: ClientKind) -> ListenerKind {
 }
 
 /// Whether the fill helper's session may send `req`: the desktop context,
-/// the status and the unlock, and the agent loop (spec
+/// the status, the unlock and the front browser, and the agent loop (spec
 /// 2026-12-01-agent-fill-missions 5.1).
 fn fill_helper_may(req: &Request) -> bool {
     match req.ctx() {
@@ -507,6 +599,7 @@ fn fill_helper_may(req: &Request) -> bool {
             req,
             Request::Status { .. }
                 | Request::Unlock { .. }
+                | Request::ClientInfo { .. }
                 | Request::AgentWait { .. }
                 | Request::AgentProbeResult { .. }
                 | Request::AgentFillResult { .. }
@@ -528,6 +621,14 @@ pub struct Service<V: VaultAccess> {
     /// The browser and profile of the session (`client_info`); unknown
     /// until the extension says.
     client: ClientContext,
+    /// The vault the user set for this profile (`client_info`): order only.
+    preferred: Option<Id>,
+    /// Site and form shape of the last plan: a list of the same page ranks
+    /// with it, so both agree on the first login.
+    planned: Option<(String, [u8; 16])>,
+    /// Item, site and time of the last pick noted for the fill helper, which
+    /// asks for one field at a time: one sign-in is one choice.
+    desktop_pick: Option<(Id, String, u64)>,
     /// This session as a listener of the app's agent hub, shared by every
     /// session (spec 2026-11-07-agent-browser-fill 5): the jobs, answers
     /// and tickets it sees are its own. None: no agent fill here.
@@ -551,6 +652,9 @@ pub struct Service<V: VaultAccess> {
     pending_saves: Vec<PendingSave>,
 }
 
+/// Fills of one item on one site within this many seconds are one choice
+/// (`desktop_pick`).
+const DESKTOP_PICK_SECS: u64 = 60;
 /// How long a fresh save can be undone, in seconds.
 const UNDO_WINDOW_SECS: u64 = 60;
 /// How long a fresh save can be amended (the toast's Edit), in seconds: the
@@ -597,6 +701,9 @@ impl<V: VaultAccess> Service<V> {
             secret_times: VecDeque::new(),
             salt: None,
             client: ClientContext::unknown(),
+            preferred: None,
+            planned: None,
+            desktop_pick: None,
             agent: None,
             owners: HashMap::new(),
             picked: HashSet::new(),
@@ -899,8 +1006,9 @@ impl<V: VaultAccess> Service<V> {
         }
         // The desktop context opens the two app requests, the list and the
         // login fill of a page (a browser without the extension gives its
-        // URL, checked like the extension's) and the picker's search; the
-        // app requests take no other context.
+        // URL, checked like the extension's), the picker's search and the
+        // salt of the usernames it hashes; the app requests take no other
+        // context.
         let app_op = matches!(req, Request::ListForApp { .. } | Request::FillForApp { .. });
         match req.ctx() {
             Some(Ctx::Desktop)
@@ -910,6 +1018,7 @@ impl<V: VaultAccess> Service<V> {
                         Request::ListForOrigin { .. }
                             | Request::Search { .. }
                             | Request::FillLogin { .. }
+                            | Request::FillSalt { .. }
                     ) =>
             {
                 return Err(AppErrorCode::NotAllowed);
@@ -924,6 +1033,7 @@ impl<V: VaultAccess> Service<V> {
                     locked: s.locked,
                     account: s.account,
                     vaults: s.vaults,
+                    capabilities: CAPABILITIES,
                 });
             }
             Request::Unlock { origin: o, .. } => {
@@ -947,6 +1057,22 @@ impl<V: VaultAccess> Service<V> {
                 return Ok(Response::Salt {
                     salt: self.salt()?.hex(),
                 });
+            }
+            // Kept for the session, nothing read: a client may say it before
+            // the unlock.
+            Request::ClientInfo {
+                browser,
+                profile_id,
+                profile_name,
+                preferred_vault,
+                ..
+            } => {
+                return self.client_info(
+                    *browser,
+                    profile_id,
+                    profile_name,
+                    preferred_vault.as_deref(),
+                );
             }
             _ => {}
         }
@@ -1009,17 +1135,28 @@ impl<V: VaultAccess> Service<V> {
             Request::Status { .. }
             | Request::Unlock { .. }
             | Request::FillSalt { .. }
+            | Request::ClientInfo { .. }
             | Request::AgentWait { .. }
             | Request::AgentProbeResult { .. }
             | Request::AgentFillResult { .. }
             | Request::TakeSignIn { .. } => Err(AppErrorCode::Internal),
             Request::Vaults { origin: o, .. } => self.vaults(o.as_deref()),
-            Request::ListForOrigin { origin: o, .. } => self.list_for_origin(o),
+            Request::ListForOrigin {
+                origin: o,
+                typed_username_hash,
+                ..
+            } => self.list_for_origin(o, typed_username_hash.as_deref(), now),
             Request::ListForApp {
                 bundle_id,
                 window_title,
+                typed_username_hash,
                 ..
-            } => self.list_for_app(bundle_id, window_title.as_deref()),
+            } => self.list_for_app(
+                bundle_id,
+                window_title.as_deref(),
+                typed_username_hash.as_deref(),
+                now,
+            ),
             Request::FillForApp {
                 ctx,
                 item_id,
@@ -1336,12 +1473,6 @@ impl<V: VaultAccess> Service<V> {
                 self.note_fill(*ctx, item_id, o, fill, now)
             }
             Request::ForgetSite { ctx, site, .. } => self.forget_site(*ctx, site, now),
-            Request::ClientInfo {
-                browser,
-                profile_id,
-                profile_name,
-                ..
-            } => self.client_info(*browser, profile_id, profile_name),
             Request::NoteAutofill {
                 ctx,
                 origin: o,
@@ -1436,12 +1567,7 @@ impl<V: VaultAccess> Service<V> {
         all: &[(VaultInfo, Item)],
         pick: impl Fn(&Item) -> Option<Option<MatchQuality>>,
     ) -> Vec<Summary> {
-        let email = |id: Id| {
-            all.iter()
-                .find(|(_, i)| i.id == id && eligible(i))
-                .and_then(|(_, i)| login_identifier(i))
-                .map(str::to_owned)
-        };
+        let email = |id: Id| account_email(all, id);
         let pairs = all
             .iter()
             .filter(|(_, i)| eligible(i) && summary_kind(i.item_type).is_some())
@@ -1463,25 +1589,151 @@ impl<V: VaultAccess> Service<V> {
         out
     }
 
-    fn list_for_origin(&mut self, o: &str) -> OpResult<Response> {
-        let page = origin(o)?;
-        let all = self.items_on(&page)?;
-        let items = Self::summaries(&all, |i| {
-            if i.item_type != ItemType::Login {
-                return None;
+    /// What the history says of `site`, for this session's client.
+    fn signals(&mut self, all: &[(VaultInfo, Item)], site: &str, now: u64) -> Signals {
+        let at = unix(now);
+        let learned = self
+            .vault
+            .autofill_affinity(site, &self.client, at)
+            .unwrap_or_default();
+        let choices = self.vault.autofill_choices(&self.client, at);
+        let history = choices.is_ok() && self.vault.autofill_history_records().unwrap_or(false);
+        let choices = choices.unwrap_or_default();
+        let chosen: HashSet<Id> = choices.iter().filter_map(|e| e.item_id).collect();
+        let traits: HashMap<Id, Traits> = all
+            .iter()
+            .filter(|(_, i)| chosen.contains(&i.id))
+            .filter(|(_, i)| i.item_type == ItemType::Login && eligible(i))
+            .map(|(v, i)| (i.id, Traits::of(v.id, login_identifier(i))))
+            .collect();
+        // A card picked after the login leaves the login picked.
+        let of_logins: Vec<AutofillEvent> = choices
+            .iter()
+            .filter(|e| e.site == site && e.item_id.is_some_and(|i| traits.contains_key(&i)))
+            .cloned()
+            .collect();
+        Signals {
+            learned,
+            environment: Environment::learn(&choices, &self.client, at, |id| {
+                traits.get(&id).cloned()
+            }),
+            picked: learned::just_picked(&of_logins, site, &self.client, at),
+            history,
+        }
+    }
+
+    /// The candidates of `logins` for `site`: the one place where a plan and
+    /// the lists get what they rank by, so the menu, the pill and the plan
+    /// agree on the first login. Everything that guesses at the account goes
+    /// to `Candidate::hint`: it moves a login, never adds one and never makes
+    /// a plan surer.
+    fn login_candidates(
+        &mut self,
+        logins: &[Matched<'_>],
+        site: &str,
+        signals: &Signals,
+        hints: &Hints,
+        now: u64,
+    ) -> OpResult<Vec<Candidate>> {
+        let preferred = self.preferred;
+        let salt = self.salt()?.bytes();
+        let items: Vec<(&Item, PlanQuality)> = logins.iter().map(|(_, i, q)| (*i, *q)).collect();
+        let mut cands = plan_candidates(&items, site, hints.shape, salt);
+        // A login of an associated domain never passes one of the page's own
+        // site on a guess: the plan would fall back to the menu.
+        let direct = cands.iter().any(|c| c.quality != PlanQuality::Associated);
+        for (c, (vault, item, _)) in cands.iter_mut().zip(logins) {
+            c.affinity = signals.learned.get(&c.item_id).copied().unwrap_or(0);
+            c.private_vault = vault.personal;
+            let behind = direct && c.quality == PlanQuality::Associated;
+            let picked = signals.picked.filter(|_| !behind);
+            settle_pick(c, picked, signals.history, seconds(now));
+            if behind {
+                continue;
             }
-            item_match(i, &page).map(Some)
-        });
+            let traits = Traits::of(vault.id, login_identifier(item));
+            c.hint += signals.environment.bonus(&traits);
+            if preferred == Some(vault.id) {
+                c.hint += PREFERRED_VAULT;
+            }
+            if let (Some(announced), Some(domain)) = (&hints.domain, &traits.domain)
+                && username_hash(salt, domain) == *announced
+            {
+                c.hint += DOMAIN_HINT;
+            }
+            if hints.shown.is_some() && c.username_hash == hints.shown {
+                c.hint += SHOWN_USERNAME;
+            }
+        }
+        Ok(cands)
+    }
+
+    /// `logins` as summaries, in the order `plan_fill` ranks them. Those of
+    /// an account the page does not route to come behind, ranked among
+    /// themselves.
+    fn list_logins(
+        &mut self,
+        all: &[(VaultInfo, Item)],
+        logins: Vec<Matched<'_>>,
+        site: &str,
+        typed: Option<&str>,
+        now: u64,
+    ) -> OpResult<Response> {
+        let typed = salted_hash(typed)?;
+        let mut items = Vec::with_capacity(logins.len());
+        if logins.is_empty() {
+            return Ok(Response::Items { items });
+        }
+        let signals = self.signals(all, site, now);
+        let hints = Hints {
+            shape: self
+                .planned
+                .as_ref()
+                .filter(|(s, _)| s == site)
+                .map(|(_, shape)| *shape),
+            domain: None,
+            shown: None,
+        };
+        let email = |id: Id| account_email(all, id);
+        let (front, behind): (Vec<Matched<'_>>, Vec<Matched<'_>>) =
+            logins.into_iter().partition(|(v, _, _)| !v.behind());
+        for group in [front, behind] {
+            let mut cands = self.login_candidates(&group, site, &signals, &hints, now)?;
+            order(&mut cands, typed.as_ref(), seconds(now), LOGIN_TIEBREAK);
+            // One item can come twice (a vault two accounts share).
+            let mut by_id: HashMap<Id, VecDeque<Matched<'_>>> = HashMap::new();
+            for m in group {
+                by_id.entry(m.1.id).or_default().push_back(m);
+            }
+            items.extend(cands.iter().filter_map(|c| {
+                let (v, i, q) = by_id.get_mut(&c.item_id)?.pop_front()?;
+                Some(summarize(v, i, shown_match(q), &email))
+            }));
+        }
         Ok(Response::Items { items })
     }
 
+    fn list_for_origin(&mut self, o: &str, typed: Option<&str>, now: u64) -> OpResult<Response> {
+        let page = origin(o)?;
+        let all = self.items_on(&page)?;
+        let logins = matching_logins(&all, &page);
+        self.list_logins(&all, logins, &page.site(), typed, now)
+    }
+
     /// `list_for_app`: the logins `app_candidates` picks, app entries
-    /// (`exact_host`) before title matches (no match). The bundle id is
-    /// checked before any read.
-    fn list_for_app(&mut self, bundle_id: &str, title: Option<&str>) -> OpResult<Response> {
-        if !valid_bundle_id(bundle_id)
-            || title.is_some_and(|t| t.chars().count() > MAX_WINDOW_TITLE)
-        {
+    /// (`exact_host`) or, when there is none, title matches (no match). The
+    /// bundle id is checked before any read.
+    fn list_for_app(
+        &mut self,
+        bundle_id: &str,
+        title: Option<&str>,
+        typed: Option<&str>,
+        now: u64,
+    ) -> OpResult<Response> {
+        let Some(site) = app_site(bundle_id) else {
+            return Err(AppErrorCode::Invalid);
+        };
+        if title.is_some_and(|t| t.chars().count() > MAX_WINDOW_TITLE) {
             return Err(AppErrorCode::Invalid);
         }
         let all = self.items()?;
@@ -1491,12 +1743,36 @@ impl<V: VaultAccess> Service<V> {
             .map(|c| (c.item_id, c.quality))
             .collect();
         drop(items);
-        let items = Self::summaries(&all, |i| {
-            picked
-                .get(&i.id)
-                .map(|q| (*q == PlanQuality::Exact).then_some(MatchQuality::ExactHost))
+        let logins = all
+            .iter()
+            .filter_map(|(v, i)| picked.get(&i.id).map(|q| (v, i, *q)))
+            .collect();
+        self.list_logins(&all, logins, &site, typed, now)
+    }
+
+    /// The helper filled a login the user picked in its panel: a choice for
+    /// the history, best effort. It asks for one field at a time, so the
+    /// fills of one sign-in count once.
+    fn note_desktop_pick(&mut self, item: Id, site: String, now: u64) {
+        if let Some((i, s, at)) = &self.desktop_pick
+            && *i == item
+            && *s == site
+            && now.saturating_sub(*at) < DESKTOP_PICK_SECS
+        {
+            return;
+        }
+        let _ = self.vault.record_autofill_event(AutofillEvent {
+            at: unix(now),
+            action: AutofillAction::Picked,
+            source: EventSource::App,
+            site: site.clone(),
+            item_id: Some(item),
+            rank: None,
+            shown: Vec::new(),
+            client: self.client.clone(),
+            device_id: None,
         });
-        Ok(Response::Items { items })
+        self.desktop_pick = Some((item, site, now));
     }
 
     /// `fill_for_app`: the `fields` of a login the user picked for the app,
@@ -1504,7 +1780,9 @@ impl<V: VaultAccess> Service<V> {
     /// speaks the desktop context). Reprompt as `fill_login`. `remember`
     /// adds an app entry for `bundle_id` first, written as other bridge
     /// writes, unless `bundle_id` is a known browser; the fill goes to the
-    /// key usage log as a desktop fill.
+    /// key usage log as a desktop fill, and the pick to the autofill history
+    /// under the app's site key (never for a browser: its next page is
+    /// another site).
     #[allow(clippy::too_many_arguments)]
     fn fill_for_app(
         &mut self,
@@ -1551,6 +1829,11 @@ impl<V: VaultAccess> Service<V> {
             &name,
             "",
         );
+        if !is_known_browser(bundle_id)
+            && let Some(site) = app_site(bundle_id)
+        {
+            self.note_desktop_pick(id, site, now);
+        }
         Ok(out)
     }
 
@@ -1694,8 +1977,9 @@ impl<V: VaultAccess> Service<V> {
         let out = login_secrets(&item, &fields, now);
         self.note_pick(&item, &page, q, ctx);
         self.record("fill_login", item.id, Some(o), ctx, now);
-        // The extension reports its fills with `note_fill`; the helper has
-        // no such report, so its fill is logged here.
+        // The extension reports its picks and fills (`note_autofill`,
+        // `note_fill`); the helper has no such report, so its fill is logged
+        // here.
         if let Some(name) = desktop_name {
             let _ = self.vault.record_key_use(
                 item.vault_id,
@@ -1705,6 +1989,7 @@ impl<V: VaultAccess> Service<V> {
                 &name,
                 "",
             );
+            self.note_desktop_pick(item.id, page.site(), now);
         }
         Ok(out)
     }
@@ -2717,12 +3002,9 @@ impl<V: VaultAccess> Service<V> {
             .filter(|(v, _)| v.behind())
             .map(|(_, i)| i.id)
             .collect();
-        fn routed<'a>(
-            mut v: Vec<(&'a Item, PlanQuality)>,
-            behind: &HashSet<Id>,
-        ) -> Vec<(&'a Item, PlanQuality)> {
-            if v.iter().any(|(i, _)| !behind.contains(&i.id)) {
-                v.retain(|(i, _)| !behind.contains(&i.id));
+        fn routed<T>(mut v: Vec<T>, behind: impl Fn(&T) -> bool) -> Vec<T> {
+            if v.iter().any(|x| !behind(x)) {
+                v.retain(|x| !behind(x));
             }
             v
         }
@@ -2730,19 +3012,16 @@ impl<V: VaultAccess> Service<V> {
         // one used here last is found among those (as the system AutoFill
         // does for a one-time code).
         let otp = page_intent(context) == Intent::Otp;
-        let logins: Vec<(&Item, PlanQuality)> = usable()
-            .filter(|i| i.item_type == ItemType::Login)
-            .filter(|i| !otp || otp_field(i).is_some())
-            .filter_map(|i| item_match(i, &page).map(|q| (i, plan_quality(Some(q)))))
-            .collect();
-        let logins = routed(logins, &behind);
+        let mut logins = matching_logins(&all, &page);
+        logins.retain(|(_, i, _)| !otp || otp_field(i).is_some());
+        let logins = routed(logins, |(v, _, _)| v.behind());
         let of_kind = |k: SummaryKind| -> Vec<(&Item, PlanQuality)> {
             routed(
                 usable()
                     .filter(|i| summary_kind(i.item_type) == Some(k))
                     .map(|i| (i, plan_quality(None)))
                     .collect(),
-                &behind,
+                |(i, _): &(&Item, PlanQuality)| behind.contains(&i.id),
             )
         };
         let (cards, identities) = (of_kind(SummaryKind::Card), of_kind(SummaryKind::Identity));
@@ -2750,12 +3029,14 @@ impl<V: VaultAccess> Service<V> {
             .iter()
             .filter_map(|(i, _)| identity_country(i).map(|c| (i.id, c)))
             .collect();
-        // The learned preference of this browser profile on the site; a
-        // failing history never fails the plan.
-        let learned = self
-            .vault
-            .autofill_affinity(&site, &self.client, unix(now))
-            .unwrap_or_default();
+        let signals = self.signals(&all, &site, now);
+        let hints = Hints {
+            shape,
+            domain: context.domain_hash(),
+            shown: context.shown_hash(),
+        };
+        let logins = self.login_candidates(&logins, &site, &signals, &hints, now)?;
+        self.planned = shape.map(|s| (site.clone(), s));
         let salt = self.salt()?.bytes();
         // The items of the user's own vaults: the only ones the sole exact
         // host rule trusts.
@@ -2766,18 +3047,18 @@ impl<V: VaultAccess> Service<V> {
             .collect();
         let with_learned = |mut v: Vec<Candidate>| {
             for c in &mut v {
-                c.affinity = learned.get(&c.item_id).copied().unwrap_or(0);
+                c.affinity = signals.learned.get(&c.item_id).copied().unwrap_or(0);
                 c.private_vault = personal.contains(&c.item_id);
             }
             v
         };
         let pool = Pool {
-            logins: with_learned(plan_candidates(&logins, &site, shape, salt)),
+            logins,
             cards: with_learned(plan_candidates(&cards, &site, shape, salt)),
             identities: with_learned(plan_candidates(&identities, &site, shape, salt)),
             identity_country,
             default_card: None,
-            now: i64::try_from(now).unwrap_or(i64::MAX),
+            now: seconds(now),
         };
         let fill = plan(context, pool).map_err(|_| AppErrorCode::Invalid)?;
         self.audit.record(AuditEvent {
@@ -2875,16 +3156,26 @@ impl<V: VaultAccess> Service<V> {
     }
 
     /// The browser and profile of the session, checked
-    /// (`ClientContext::validated`). The extension says it once per
-    /// session; an older app refuses the op and ranks without it.
+    /// (`ClientContext::validated`), and the vault the user prefers there.
+    /// The extension says it once per session and when that vault changes, the
+    /// fill helper each time another app or profile comes to the front; an
+    /// older app refuses the op and ranks without it. A preferred vault that
+    /// is no id is none, as one that names no open vault: it only orders.
     fn client_info(
         &mut self,
         browser: BrowserKind,
         profile_id: &Option<String>,
         profile_name: &Option<String>,
+        preferred_vault: Option<&str>,
     ) -> OpResult<Response> {
-        // Only the AutoFill extension of the system speaks for itself.
-        if browser == BrowserKind::SystemAutoFill {
+        // Only the AutoFill extension of the system speaks for itself, and
+        // only the fill helper works outside a browser.
+        let refused = match browser {
+            BrowserKind::SystemAutoFill => true,
+            BrowserKind::DesktopApp => self.kind != ClientKind::FillHelper,
+            _ => false,
+        };
+        if refused {
             return Err(AppErrorCode::Invalid);
         }
         self.client = ClientContext {
@@ -2894,6 +3185,7 @@ impl<V: VaultAccess> Service<V> {
         }
         .validated()
         .map_err(|_| AppErrorCode::Invalid)?;
+        self.preferred = preferred_vault.and_then(|v| parse_id(v).ok());
         Ok(Response::Empty {})
     }
 
@@ -2980,6 +3272,7 @@ impl<V: VaultAccess> Service<V> {
         let items = self.vault.forget_site_usage(&site).map_err(app_code)?;
         // A forgotten site is asked again from the menu.
         self.picked.clear();
+        self.planned = None;
         self.audit.record(AuditEvent {
             op: "forget_site",
             item_id: None,

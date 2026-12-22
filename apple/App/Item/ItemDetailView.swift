@@ -68,10 +68,10 @@ struct ItemDetailView: View {
     @State private var editingEmergency = false
     /// "Partager par lien" (OP-40), while `LinkShareFeature.isEnabled`.
     @State private var sharingByLink = false
-    /// The identity color of the item shown (iPhone and iPad), computed once when the header
-    /// reports its icon and keyed to the item so a switch never shows the previous tint.
-    @State private var identity: (id: String, color: Color)?
-    @Environment(\.colorScheme) private var colorScheme
+    /// The icon the header draws, then its picture for the share sheet, each tagged with its item
+    /// so a switch never shares the previous one.
+    @State private var headerIcon: HeaderIcon?
+    @State private var sharePicture: (itemID: String, image: Image)?
     #if os(iOS) || os(visionOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -86,8 +86,15 @@ struct ItemDetailView: View {
 
     private var editingHere: Bool { !standalone && model.editing }
 
-    /// The RX centred header: iPhone, iPad and Mac with the switch on. The Mac's "Verre liquide"
-    /// look puts the header on the left, beside the icon, like the mockup.
+    /// Login rows supply their own actions. Other categories keep the large RX artwork.
+    private func compactLogin(_ item: FfiItem) -> Bool {
+        #if os(iOS) || os(macOS)
+        rxDesign && item.itemType == .login
+        #else
+        false
+        #endif
+    }
+
     private var rxHeader: Bool {
         #if os(macOS)
         rxDesign && !macGlass
@@ -190,62 +197,54 @@ struct ItemDetailView: View {
 
     // MARK: - Detail
 
-    #if os(iOS) || os(macOS)
-    /// The brand color of a card network, else the icon's average, else the category color.
-    private func identityColor(_ item: FfiItem, icon: Data?) -> Color {
-        IdentityTint.color(
-            brand: item.itemType == .creditCard ? item.cardBrandName : nil,
-            siteIcon: icon.flatMap(ItemIcon.filled),
-            category: ItemCategory.of(item.itemType).color)
+    private var sectionSpacing: CGFloat {
+        #if os(macOS)
+        if macGlass { return Theme.Space.l }
+        #endif
+        return Theme.Space.betweenSections
     }
-
-    /// Two soft glows from the top corners (status bar included), in a box 58% of the screen tall.
-    /// Flat fallback is no wash at all.
-    private func identityWash(_ item: FfiItem) -> some View {
-        let color = identity.flatMap { $0.id == item.id ? $0.color : nil } ?? identityColor(item, icon: nil)
-        let glows = Theme.Wash.identityGlows(color, dark: colorScheme == .dark)
-        return Color.clear
-            .containerRelativeFrame(.vertical) { height, _ in height * 0.58 }
-            .washBackground(glows.trailing, flat: .clear, in: Rectangle())
-            .washBackground(glows.leading, flat: .clear, in: Rectangle())
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-    #endif
-
-    /// Gap between the header, the cards and the footer: the scale's section gap everywhere.
-    private static let sectionSpacing: CGFloat = Theme.Space.betweenSections
 
     /// Mac: the widest the detail's column gets (header and cards), whatever the pane's width.
     /// The editor uses it too, so switching to edit keeps every card in place.
     static let macReadableWidth: CGFloat = 600
 
+    private func canAttach(_ item: FfiItem) -> Bool {
+        item.trashedAt == nil && !standalone && !isReadOnly(item)
+    }
+
+    private func toolbarAttachment(_ item: FfiItem) -> Bool {
+        #if os(iOS)
+        compactLogin(item) && item.attachments.isEmpty && canAttach(item) && !locked(item)
+        #else
+        false
+        #endif
+    }
+
     private func detail(_ item: FfiItem) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Self.sectionSpacing) {
+            VStack(alignment: .leading, spacing: sectionSpacing) {
                 #if os(iOS) || os(macOS)
-                ItemHeader(item: item, centered: rxHeader) { icon in
-                    // The icon's tint replaces the category's: eased, never a jump.
-                    withAnimation(.easeInOut(duration: 0.25)) { identity = (item.id, identityColor(item, icon: icon)) }
+                ItemHeader(item: item, centered: rxHeader && !compactLogin(item), compactLogin: compactLogin(item)) {
+                    headerIcon = HeaderIcon(itemID: item.id, data: $0)
                 }
                     .id(item.id)
                     .padding(.horizontal, Theme.Space.xs)
                     .padding(.bottom, Theme.Space.xs)
+                    .padding(.vertical, compactLogin(item) ? Theme.Space.l : 0)
                 #else
-                ItemHeader(item: item)
+                ItemHeader(item: item) { headerIcon = HeaderIcon(itemID: item.id, data: $0) }
                     .padding(.horizontal, Theme.Space.xs)
                     .padding(.bottom, Theme.Space.xs)
                 #endif
                 #if os(iOS) || os(macOS)
-                if rxDesign, rxHeader, !locked(item), item.trashedAt == nil {
-                    rxQuickActions(item)
+                if rxHeader, DocumentDeadlines.isPaper(item.itemType), !locked(item), item.trashedAt == nil {
+                    presentButton(item)
                 }
                 #endif
                 if let actionError {
                     EditorCard {
                         Label(actionError, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Theme.RX.Palette.negative.color)
                             .editorRowPadding()
                     }
                 }
@@ -257,10 +256,7 @@ struct ItemDetailView: View {
                 if locked(item) {
                     repromptSection(item)
                 } else {
-                    if let offer = SiteSetupOffer.offers(for: item, report: model.watchtower.report).first {
-                        SiteSetupBanner(offer: offer) { setWatchtowerExclusion(offer.kind.rawValue, excluded: true, item) }
-                            .id(offer.kind)
-                    }
+                    if !compactLogin(item) { setupOffer(item) }
                     if let warning = tripWarning(item) {
                         TripDocumentBanner(warning: warning)
                     }
@@ -275,11 +271,13 @@ struct ItemDetailView: View {
                             .id(item.id)
                     }
                     content(item)
-                    ItemAttachmentsSection(item: item, editable: item.trashedAt == nil && !standalone) {
-                        self.item = $0
+                    if !item.attachments.isEmpty {
+                        ItemAttachmentsSection(item: item, editable: canAttach(item)) { self.item = $0 }
                     }
                     if item.trashedAt == nil, !item.archived {
-                        ItemWatchtowerSection(item: item, report: model.watchtower.report) { check, excluded in
+                        ItemWatchtowerSection(
+                            item: item, report: model.watchtower.report, shownElsewhere: suggestionsShown(item)
+                        ) { check, excluded in
                             setWatchtowerExclusion(check, excluded: excluded, item)
                         }
                     }
@@ -297,7 +295,8 @@ struct ItemDetailView: View {
             #if os(macOS)
             // One readable column, centred in the pane: the header and every card share it.
             .frame(maxWidth: Self.macReadableWidth)
-            .padding(.horizontal, 28)
+            .padding(.horizontal, macGlass ? Theme.Space.l : Theme.Space.xl)
+            .padding(.trailing, macGlass ? MacGlass.inset : 0)
             #else
             .padding(.horizontal, Theme.Space.gutter(regularWidth: sizeClass == .regular))
             .frame(maxWidth: 760, alignment: .leading)
@@ -309,15 +308,8 @@ struct ItemDetailView: View {
         #if os(macOS)
         .scrollIndicators(.never)
         #endif
-        #if os(iOS) || os(macOS)
-        // A soft wash in the item's identity color, fixed at the top like the page's tint. It sits
-        // under the content and the navigation bar, and never takes a touch. RX keeps it too: the
-        // page takes the item's colour (Tesla red, a card's brand) instead of the generic orb.
-        .background(alignment: .top) {
-            identityWash(item)
-        }
-        #endif
         .groupedScreen()
+        .task(id: headerIcon) { await drawSharePicture(item) }
         .environment(\.rxCards, rxDesign)
         .environment(\.openURL, OpenURLAction { url in
             // Links in notes and fields open only on a tap, and only web or mail links.
@@ -358,36 +350,18 @@ struct ItemDetailView: View {
     }
 
     #if os(iOS) || os(macOS)
-    /// RX: the quick actions of the mock under the header: open the website, share. Copying the
-    /// password or the one-time code is the field row and the code card (one entry point each).
-    /// An action the item cannot do is left out.
-    @ViewBuilder private func rxQuickActions(_ item: FfiItem) -> some View {
-        let site = signInURL(item).flatMap(FieldValueView.openable)
-        let ref = ItemRef(vaultID: item.vaultId, itemID: item.id)
-        QuickActionRow {
-            if DocumentDeadlines.isPaper(item.itemType) {
-                Button {
-                    model.presentDocument(ref)
-                } label: {
-                    QuickActionLabel(Text("documents.present.action"), systemImage: "person.text.rectangle")
-                }
-                .accessibilityIdentifier("rx.item.present")
-            }
-            if let site {
-                Button {
-                    model.noteItemUse(ref, action: nil, field: "")
-                    openURL(site)
-                } label: {
-                    QuickActionLabel(Text("rx.item.action.open"), systemImage: "globe")
-                }
-                .accessibilityIdentifier("rx.item.open")
-            }
-            ShareLink(item: ItemShare.text(item), subject: Text(item.title)) {
-                QuickActionLabel(Text("common.share"), systemImage: "square.and.arrow.up")
-            }
-            .accessibilityIdentifier("rx.item.share")
+    /// A paper is opened to be shown to someone. The other actions have one place each: the website
+    /// on its row, Partager in the bar.
+    private func presentButton(_ item: FfiItem) -> some View {
+        Button("documents.present.action") {
+            model.presentDocument(ItemRef(vaultID: item.vaultId, itemID: item.id))
         }
-        .rxPress()
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .tint(.primary)
+        .frame(maxWidth: .infinity)
+        .accessibilityIdentifier("rx.item.present")
     }
     #endif
 
@@ -405,24 +379,19 @@ struct ItemDetailView: View {
     private func banner(_ text: LocalizedStringKey, systemImage: String) -> some View {
         Label(text, systemImage: systemImage)
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
             .padding(.horizontal, Theme.Space.l)
     }
 
-    /// One section's card: its small capitals label and its filled fields (a login's first card
-    /// also carries its sign-in account and "Ajouter une passkey").
+    /// One section's card: its title and its filled fields (a login's first card also carries its
+    /// sign-in account and "Ajouter une passkey").
     @ViewBuilder private func sectionCard(
-        _ section: FfiSection, item: FfiItem, loginCardID: String?, signIn: (provider: String, accountItemID: String)?
+        _ section: FfiSection, item: FfiItem, loginCardID: String?,
+        signIn: (provider: String, accountItemID: String)?, titled: Bool = true
     ) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if !section.label.isEmpty {
-                // Small bold capitals above each card ("IDENTIFICATION", "ADRESSE").
-                Text(section.displayLabel(itemType: item.itemType).uppercased())
-                    .font(.caption.weight(.bold))
-                    .tracking(0.6)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, Theme.Space.l)
-                    .accessibilityAddTraits(.isHeader)
+            if titled, !section.label.isEmpty, !(compactLogin(item) && section.id == loginCardID) {
+                CardTitle(verbatim: section.displayLabel(itemType: item.itemType))
             }
             EditorCard {
                 // A Document's files have their own preview card at the top.
@@ -445,22 +414,98 @@ struct ItemDetailView: View {
                     PasskeySupport.siteAccepts(item, report: model.watchtower.report)
                 {
                     if signIn != nil || !fields.isEmpty { CardDivider() }
-                    AddPasskeyRow(item: item) { showToast(String(localized: "item.addWebsiteFirst")) }
+                    AddPasskeyRow(
+                        item: item, onNoWebsite: { showToast(String(localized: "item.addWebsiteFirst")) },
+                        onIgnore: passkeySuggested(item)
+                            ? { setWatchtowerExclusion(PasskeySupport.check, excluded: true, item) } : nil)
                 }
             }
         }
     }
 
-    /// The websites, in a card like the fields and the notes around it, rows split by hairlines.
-    @ViewBuilder private func websitesCard(_ item: FfiItem) -> some View {
-        if !item.urls.isEmpty {
+    private func websiteRows(_ item: FfiItem) -> some View {
+        ForEach(Array(item.urls.enumerated()), id: \.offset) { index, url in
+            if index > 0 { CardDivider() }
+            WebsiteRow(url: url, index: index, signInItemID: signInItemID(item)) { showToast($0) }
+                .frame(minHeight: 56)
+        }
+    }
+
+    /// What follows the fields, in one card: a card for each made five of one line.
+    private enum DetailRow: Hashable { case websites, notes, tags, addFile }
+
+    private func detailRows(_ item: FfiItem, websites: Bool) -> [DetailRow] {
+        var rows: [DetailRow] = websites ? [.websites] : []
+        if item.notes.contains(where: { !$0.isWhitespace }) { rows.append(.notes) }
+        if !item.tags.isEmpty { rows.append(.tags) }
+        if item.attachments.isEmpty, canAttach(item), !toolbarAttachment(item) { rows.append(.addFile) }
+        return rows
+    }
+
+    @ViewBuilder private func detailsCard(_ item: FfiItem, websites: Bool) -> some View {
+        let rows = detailRows(item, websites: websites)
+        if !rows.isEmpty {
             EditorCard {
-                ForEach(Array(item.urls.enumerated()), id: \.offset) { index, url in
-                    if index > 0 { CardDivider() }
-                    WebsiteRow(url: url, index: index, signInItemID: signInItemID(item)) { showToast($0) }
-                        .padding(.vertical, Theme.Space.s)
+                ForEach(rows, id: \.self) { row in
+                    if row != rows.first { CardDivider() }
+                    switch row {
+                    case .websites: websiteRows(item)
+                    case .notes:
+                        NotesRow(notes: item.notes) {
+                            session.copy(item.notes, concealed: true)
+                            showToast(String(localized: "app.copiedClearedIn90"))
+                        }
+                        .id(item.id)
+                    case .tags: tagsRow(item)
+                    case .addFile:
+                        ItemAttachmentsSection(item: item, editable: true, place: .row) { self.item = $0 }
+                    }
                 }
             }
+        }
+    }
+
+    private func tagsRow(_ item: FfiItem) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            EditorLabel(String(localized: "item.tags"))
+            Text(verbatim: item.tags.joined(separator: ", "))
+        }
+        .accessibilityElement(children: .combine)
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.vertical, Theme.Space.s)
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+    }
+
+    /// The setup offer that has a card. A compact login has a passkey row instead of that card.
+    private func shownOffer(_ item: FfiItem) -> SiteSetupOffer? {
+        guard let offer = SiteSetupOffer.offers(for: item, report: model.watchtower.report).first,
+            !(compactLogin(item) && offer.kind == .passkey
+                && PasskeySupport.siteAccepts(item, report: model.watchtower.report))
+        else { return nil }
+        return offer
+    }
+
+    /// Watchtower suggests a passkey, and the passkey row is where the page says so.
+    private func passkeySuggested(_ item: FfiItem) -> Bool {
+        guard compactLogin(item), !isReadOnly(item), !item.watchtowerExclusions.contains(PasskeySupport.check),
+            let report = model.watchtower.report
+        else { return false }
+        return WatchtowerExclusions.checks(of: item.id, in: report).contains(PasskeySupport.check)
+    }
+
+    /// The suggestions the page already makes, with their Ignorer: Watchtower does not repeat them.
+    private func suggestionsShown(_ item: FfiItem) -> Set<String> {
+        var shown: Set<String> = passkeySuggested(item) ? [PasskeySupport.check] : []
+        if let offer = shownOffer(item) { shown.insert(offer.kind.rawValue) }
+        return shown
+    }
+
+    @ViewBuilder private func setupOffer(_ item: FfiItem) -> some View {
+        if let offer = shownOffer(item) {
+            SiteSetupBanner(offer: offer, initiallyExpanded: !compactLogin(item)) {
+                setWatchtowerExclusion(offer.kind.rawValue, excluded: true, item)
+            }
+            .id(offer.kind)
         }
     }
 
@@ -478,15 +523,14 @@ struct ItemDetailView: View {
         // order (spec 2026-11-13: the websites card's place is a per-device preference).
         let free = Set(ItemDraft(item: item).freeSectionIDs)
         ForEach(sections.filter { !free.contains($0.id) }, id: \.id) { section in
-            sectionCard(section, item: item, loginCardID: loginCardID, signIn: signIn)
+            // Alone, the title of a template section repeats the category ("Carte" on a card).
+            sectionCard(section, item: item, loginCardID: loginCardID, signIn: signIn, titled: sections.count > 1)
         }
+        if compactLogin(item) { setupOffer(item) }
         // The join code sits right under the network's fields, before websites, notes and tags.
         if item.itemType == .router, let payload = WifiQR.payload(for: item) {
             WifiQRCard(item: item, ssid: WifiQR.ssid(of: item), payload: payload)
                 .frame(maxWidth: .infinity)
-                // Slow waves leave the 260 pt code plate (radius 22, see `qrSquare`) in the item's colour.
-                .signalAmbience(tint: ItemCategory.of(item.itemType).color, source: CGSize(width: 260, height: 260),
-                    sourceRadius: 22)
             if WifiAutoController.canJoinByHand, !standalone {
                 WifiJoinButton(itemID: item.id).frame(maxWidth: .infinity)
             }
@@ -497,29 +541,20 @@ struct ItemDetailView: View {
         }
         let slots = EditorLayout.shownSlots(
             freeSectionIDs: ItemDraft(item: item).freeSectionIDs, shown: Set(sections.map(\.id)),
-            websitesSlot: websitesSlot)
-        ForEach(slots, id: \.self) { slot in
+            websitesSlot: websitesSlot
+        ).filter { $0 != .websites || !item.urls.isEmpty }
+        // Placed before a free section, the websites keep a card of their own.
+        let websitesLast = slots.last == .websites
+        ForEach(slots.dropLast(websitesLast ? 1 : 0), id: \.self) { slot in
             switch slot {
-            case .websites: websitesCard(item)
+            case .websites: EditorCard { websiteRows(item) }
             case .section(let id):
                 if let section = sections.first(where: { $0.id == id }) {
                     sectionCard(section, item: item, loginCardID: loginCardID, signIn: signIn)
                 }
             }
         }
-        if !item.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            EditorCard {
-                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                    EditorLabel(String(localized: "item.notes"))
-                    Text(Self.markdown(item.notes))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("item.notes")
-                }
-                .padding(.horizontal, Theme.Space.l)
-                .padding(.vertical, Theme.Space.m)
-            }
-        }
+        detailsCard(item, websites: websitesLast)
         // A place already shown by a location field of the item is not drawn a second time.
         let fieldPlaces = item.sections.flatMap(\.fields).compactMap { field -> FfiLocation? in
             if case .location(let place) = field.value { place } else { nil }
@@ -530,30 +565,10 @@ struct ItemDetailView: View {
         if !places.isEmpty {
             ItemPlacesCard(locations: places)
         }
-        if !item.tags.isEmpty {
-            EditorCard {
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    EditorLabel(String(localized: "item.tags"))
-                    FlowLayout(spacing: Theme.Space.s) {
-                        ForEach(item.tags, id: \.self) { tag in
-                            Text(tag)
-                                .font(.footnote.weight(.medium))
-                                .padding(.horizontal, Theme.Space.m)
-                                .padding(.vertical, Theme.Space.xs)
-                                .background(Theme.accent.opacity(0.18), in: Capsule())
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Theme.Space.l)
-                .padding(.vertical, Theme.Space.m)
-            }
-        }
     }
 
-    /// "Modifié le ..." with a chevron; open, the item's timeline (newest first, on a vertical line
-    /// with dots) and the link to the previous passwords.
+    /// "Modifié le ..." with a chevron; open, the item's timeline (newest first) and the link to the
+    /// previous passwords.
     private func footer(_ item: FfiItem) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Button {
@@ -562,9 +577,11 @@ struct ItemDetailView: View {
                 HStack(spacing: Theme.Space.s) {
                     Text("item.modified \(FieldDates.timestamp(item.updatedAt))")
                     Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.bold))
+                        .font(.caption.weight(.semibold))
                         .rotationEffect(.degrees(showDates ? 90 : 0))
+                        .accessibilityHidden(true)
                 }
+                .frame(minHeight: Theme.RX.Metrics.minTapTarget)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -578,23 +595,23 @@ struct ItemDetailView: View {
                         PasswordHistoryView(ref: ItemRef(vaultID: item.vaultId, itemID: item.id))
                     } label: {
                         HStack(spacing: Theme.Space.xs) {
-                            Image(systemName: "clock.arrow.circlepath").symbolRenderingMode(.hierarchical)
                             Text("item.viewPreviousVersions")
                             Text(verbatim: "(\(item.passwordHistoryCount))")
-                            Image(systemName: "chevron.right").font(.caption2.weight(.bold))
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                                .accessibilityHidden(true)
                         }
-                        .foregroundStyle(Theme.readableAccent)
+                        .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+                        .frame(minHeight: Theme.RX.Metrics.minTapTarget)
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .padding(.leading, Theme.Space.xl)
                     .accessibilityIdentifier("item.history")
                 }
             }
         }
         .font(.footnote)
         // Secondary, not tertiary: the "Modifié le" line is a button.
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.xs)
         .task(id: TimelineKey(item: item, open: showDates)) {
@@ -685,12 +702,6 @@ struct ItemDetailView: View {
         await loadKeyUses(item)
     }
 
-    static func historyLabel(_ count: UInt32) -> String {
-        count == 1
-            ? String(localized: "item.n1PreviousVersion")
-            : String(localized: "item.previousVersions \(count)")
-    }
-
     /// Inline Markdown only (bold, italic, code, links); line breaks kept. Never opens anything itself.
     static func markdown(_ text: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
@@ -702,15 +713,11 @@ struct ItemDetailView: View {
     private func repromptSection(_ item: FfiItem) -> some View {
         EditorCard {
             VStack(spacing: Theme.Space.l) {
-                Image(systemName: "lock.shield")
-                    .symbolRenderingMode(.hierarchical)
-                    .font(.system(size: 36))
-                    .foregroundStyle(.tint)
                 Text(travelGuarded(item)
                     ? "item.travel.guard.locked"
                     : "Cet élément demande une confirmation avant d'afficher son contenu.")
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     .accessibilityIdentifier(travelGuarded(item) ? "item.travelGuard.locked" : "item.reprompt.locked")
                 if askPassword {
                     // No `.password` content type, emptied as it leaves the screen: iOS must never
@@ -720,16 +727,16 @@ struct ItemDetailView: View {
                         onSubmit: { verifyPassword() }, bordered: true, identifier: "item.reprompt.password")
                         .privacySensitive()
                     Button("app.confirm") { verifyPassword() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.borderedProminent).tint(Theme.accent)
                         .disabled(password.isEmpty || checking)
                         .accessibilityIdentifier("item.reprompt.confirm")
                 } else {
                     Button("common.show") { Task { await confirmPresence() } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.borderedProminent).tint(Theme.accent)
                         .accessibilityIdentifier("item.reprompt.show")
                 }
                 if let repromptError {
-                    Text(repromptError).font(.footnote).foregroundStyle(.red)
+                    Text(repromptError).font(.footnote).foregroundStyle(Theme.RX.Palette.negative.color)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -808,11 +815,10 @@ struct ItemDetailView: View {
             }
             .sharedBackgroundVisibility(.hidden)
         }
-        // No glass pill: three quiet round icon buttons, the same weight as the vault label, each
-        // with a soft circle under the pointer.
+        // Use the native shared toolbar glass on compact logins.
         if item.trashedAt == nil {
             ToolbarItem(placement: .primaryAction) {
-                ShareLink(item: ItemShare.text(item), subject: Text(item.title)) {
+                ShareLink(item: ItemShare.text(item), subject: Text(item.title), preview: sharePreview(item)) {
                     Image(systemName: "square.and.arrow.up")
                 }
                 .buttonStyle(QuietIconButtonStyle())
@@ -820,7 +826,7 @@ struct ItemDetailView: View {
                 .accessibilityLabel(Text("common.share"))
                 .accessibilityIdentifier("item.share")
             }
-            .sharedBackgroundVisibility(.hidden)
+            .sharedBackgroundVisibility(compactLogin(item) ? .automatic : .hidden)
         }
         // A vault shared with this account in Read: nothing to edit (sharing spec 10.2).
         if item.trashedAt == nil, !isReadOnly(item) {
@@ -832,7 +838,7 @@ struct ItemDetailView: View {
                     .accessibilityLabel(Text("common.edit"))
                     .accessibilityIdentifier("item.edit")
             }
-            .sharedBackgroundVisibility(.hidden)
+            .sharedBackgroundVisibility(compactLogin(item) ? .automatic : .hidden)
         }
         ToolbarItem(placement: .primaryAction) {
             Menu {
@@ -847,25 +853,30 @@ struct ItemDetailView: View {
             .accessibilityLabel(Text("app.actions"))
             .accessibilityIdentifier("item.menu")
         }
-        .sharedBackgroundVisibility(.hidden)
+        .sharedBackgroundVisibility(compactLogin(item) ? .automatic : .hidden)
         #else
         // The big header already names the item: no second title in the bar.
         ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
-        // iPhone and iPad: three icons in one group. The vault is already under the title (its
-        // badge), and "Déplacer…" sits in the actions menu. RX: Partager is a quick action under
-        // the header, so the bar does not repeat it (one entry point per action).
-        if item.trashedAt == nil, !(rxDesign && !locked(item)) {
+        if toolbarAttachment(item) {
             ToolbarItem(placement: .primaryAction) {
-                ShareLink(item: ItemShare.text(item), subject: Text(item.title)) {
+                ItemAttachmentsSection(item: item, editable: true, place: .toolbar) {
+                    self.item = $0
+                }
+            }
+        }
+        if item.trashedAt == nil {
+            ToolbarItem(placement: .primaryAction) {
+                ShareLink(item: ItemShare.text(item), subject: Text(item.title), preview: sharePreview(item)) {
                     Label("common.share", systemImage: "square.and.arrow.up")
                 }
+                .tint(.primary)
                 .accessibilityIdentifier("item.share")
             }
         }
-        // Modifier stays in the bar in every look: only Partager moves to the quick actions in RX.
         if item.trashedAt == nil, !isReadOnly(item) {
             ToolbarItem(placement: .primaryAction) {
                 Button("common.edit", systemImage: "pencil") { startEditing(item) }
+                    .tint(.primary)
                     .accessibilityIdentifier("item.edit")
             }
         }
@@ -875,10 +886,40 @@ struct ItemDetailView: View {
             } label: {
                 Label("app.actions", systemImage: "ellipsis")
             }
+            .tint(.primary)
             .menuIndicator(.hidden)
             .accessibilityIdentifier("item.menu")
         }
         #endif
+    }
+
+    /// The item's copies, by name: what the field rows do, one menu away for the keyboard and
+    /// VoiceOver. Behind a confirmation the secrets still ask for it (`AppModel.copy`).
+    @ViewBuilder private func copyMenu(_ item: FfiItem) -> some View {
+        let target = ItemRef(vaultID: item.vaultId, itemID: item.id)
+        let username = item.itemType == .login && !locked(item)
+            ? item.sections.flatMap(\.fields).first { $0.id == "username" }?.value.text ?? "" : ""
+        let hasPassword = firstPasswordField(of: item) != nil
+        let hasCode = firstOtpValue(of: item) != nil
+        if !username.isEmpty {
+            Button("copy.command.username", systemImage: "person") {
+                copyPlain(username, toast: String(localized: "app.copiedClearedIn90"))
+            }
+            .accessibilityIdentifier("item.copyUsername")
+        }
+        if hasPassword {
+            Button("copy.command.password", systemImage: "key") {
+                Task { await model.copy(.password, of: target) }
+            }
+            .accessibilityIdentifier("item.copyPassword")
+        }
+        if hasCode {
+            Button("copy.command.code", systemImage: "number") {
+                Task { await model.copy(.verificationCode, of: target) }
+            }
+            .accessibilityIdentifier("item.copyCode")
+        }
+        if !username.isEmpty || hasPassword || hasCode { Divider() }
     }
 
     @ViewBuilder private func menuContent(_ item: FfiItem) -> some View {
@@ -892,6 +933,7 @@ struct ItemDetailView: View {
             }
             .accessibilityIdentifier("item.delete")
         } else {
+            copyMenu(item)
             #if os(macOS)
             if !standalone {
                 Button("item.openInNewWindow", systemImage: "macwindow.on.rectangle") {
@@ -959,10 +1001,6 @@ struct ItemDetailView: View {
                 .disabled(locked(item))
                 .accessibilityIdentifier("item.copyJSON")
             Divider()
-            ShareLink(item: ItemShare.text(item), subject: Text(item.title)) {
-                Label("item.share", systemImage: "square.and.arrow.up")
-            }
-            .accessibilityIdentifier("item.shareMenu")
             if item.archived {
                 Button("app.unarchive", systemImage: "archivebox") {
                     run(success: String(localized: "root.unarchived \(item.title)"),
@@ -1182,6 +1220,28 @@ struct ItemDetailView: View {
         }
     }
 
+    // MARK: - Share
+
+    /// The share sheet names the item and shows its icon (it showed a blank tile and no name).
+    private func sharePreview(_ item: FfiItem) -> SharePreview<Image, Never> {
+        let picture = sharePicture.flatMap { $0.itemID == item.id ? $0.image : nil }
+        return SharePreview(item.title, image: picture ?? Image(systemName: ItemCategory.of(item.itemType).symbol))
+    }
+
+    /// The header's icon as a picture, drawn once the page has settled.
+    private func drawSharePicture(_ item: FfiItem) async {
+        guard let icon = headerIcon, icon.itemID == item.id else { return }
+        try? await Task.sleep(for: .milliseconds(500))
+        guard !Task.isCancelled else { return }
+        let renderer = ImageRenderer(content: ItemIcon(
+            type: item.itemType, title: item.title, siteIcon: icon.data, size: 120, brand: item.cardBrandName,
+            useCategory: item.usesCategoryIcon, tint: ItemTint.color(named: item.color),
+            domain: ItemIconResolver.registrableDomain((item.urls.first(where: \.primary) ?? item.urls.first)?.url)))
+        renderer.scale = 2
+        guard let image = renderer.cgImage else { return }
+        sharePicture = (item.id, Image(decorative: image, scale: 2))
+    }
+
     // MARK: - Toast
 
     private func showToast(_ text: String) {
@@ -1198,6 +1258,100 @@ struct ItemDetailView: View {
     private func signInURL(_ item: FfiItem) -> String? {
         let pages = item.urls.filter { FieldValueView.openable($0.url) != nil }
         return (pages.first(where: \.primary) ?? pages.first)?.url
+    }
+}
+
+private struct HeaderIcon: Equatable {
+    let itemID: String
+    let data: Data?
+}
+
+// MARK: - Notes
+
+/// The notes, as inline Markdown. A long note opens as its first lines and is drawn whole only when
+/// asked, block by block as it scrolls in: 50 000 characters in one text froze the page and pushed
+/// the attachments and the dates out of reach.
+private struct NotesRow: View {
+    let notes: String
+    let onCopy: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The blocks of the whole note, while it is unfolded.
+    @State private var blocks: [String]?
+
+    var body: some View {
+        let preview = LongText.preview(notes)
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            HStack(spacing: Theme.Space.s) {
+                EditorLabel(String(localized: "item.notes"))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                // The end of a long note is far: it folds from its top too.
+                if blocks != nil {
+                    foldButton(id: "item.notes.toggle.top").padding(.vertical, -Theme.Space.s)
+                }
+                Button(action: onCopy) {
+                    Image(systemName: "doc.on.doc")
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                        .frame(minWidth: Self.touch, minHeight: Self.touch)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .help("item.notes.copy")
+                .accessibilityLabel(Text("item.notes.copy"))
+                .accessibilityIdentifier("item.notes.copy")
+                .padding(.vertical, -Theme.Space.s)
+                .padding(.trailing, Self.copyInset(dynamicTypeSize))
+            }
+            if let blocks {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(blocks.indices, id: \.self) { text(blocks[$0]) }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("item.notes")
+            } else {
+                text(preview ?? notes).accessibilityIdentifier("item.notes")
+            }
+            if preview != nil {
+                foldButton(id: "item.notes.toggle")
+                    .padding(.bottom, -(Self.touch - 20) / 2)
+            }
+        }
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.vertical, Theme.Space.m)
+        .onChange(of: notes) { blocks = nil }
+    }
+
+    private func text(_ text: String) -> some View {
+        Text(ItemDetailView.markdown(text))
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func foldButton(id: String) -> some View {
+        Button {
+            withAnimation(FoldMotion.animation(reduceMotion: reduceMotion)) {
+                blocks = blocks == nil ? LongText.blocks(notes) : nil
+            }
+        } label: {
+            Text(blocks == nil ? "item.notes.showAll" : "item.notes.showLess")
+                .font(.callout.weight(.medium))
+                .editorTapTarget()
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+        .accessibilityIdentifier(id)
+    }
+
+    private static let touch = Theme.RX.Metrics.minTapTarget
+
+    /// The copy glyph sits in the column of the other rows' (the Mac's rows add no inset).
+    private static func copyInset(_ size: DynamicTypeSize) -> CGFloat {
+        #if os(macOS)
+        0
+        #else
+        size.isAccessibilitySize ? 0 : -10
+        #endif
     }
 }
 
@@ -1276,12 +1430,13 @@ private struct WifiJoinButton: View {
                 Label("item.wifi.join", systemImage: "wifi")
             }
             .buttonStyle(.bordered)
+            .tint(.primary)
             .disabled(working)
             .accessibilityIdentifier("item.wifi.join")
             if let message {
                 Text(message)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("item.wifi.joinResult")
             }
@@ -1342,7 +1497,7 @@ private struct WifiQRCard: View {
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                         .frame(width: 28, height: 28)
                         // 28 pt drawn (the square keeps its room on a 375 pt screen), 44 pt to touch.
                         .contentShape(Rectangle().inset(by: -8))
@@ -1350,14 +1505,12 @@ private struct WifiQRCard: View {
                 .menuStyle(.button)
                 .buttonStyle(.borderless)
                 .menuIndicator(.hidden)
+                // The Mac draws a menu's label with the tint, not its own style.
+                .tint(Theme.RX.Palette.textSecondary.color)
                 .fixedSize()
                 .accessibilityLabel(Text("item.qrCodeActions"))
                 .accessibilityIdentifier("item.wifiQR.menu")
             }
-            Text(shown ? "Scanne ce code pour rejoindre « \(ssid) »." : "Touche le code pour l'afficher.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
         }
         .task(id: shown) {
             // Same rule as a revealed password: masked again after 30 s.
@@ -1376,7 +1529,7 @@ private struct WifiQRCard: View {
                 QRSquare(item: item, payload: payload, side: 420)
                 Button("Fermer") { large = false }.keyboardShortcut(.cancelAction)
             }
-            .padding(28)
+            .padding(Theme.Space.xl)
         }
     }
 
@@ -1389,6 +1542,14 @@ private struct WifiQRCard: View {
     }
 
     private var qrSquare: some View {
+        Button { withAnimation(Motion.fade) { shown.toggle() } } label: { qrPlate }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("item.qrCodeForNetwork \(ssid)"))
+            .accessibilityValue(visible ? Text("item.shown") : Text("item.hidden2"))
+            .accessibilityIdentifier("item.wifiQR")
+    }
+
+    private var qrPlate: some View {
         ZStack {
             QRSquare(item: item, payload: payload, side: 260)
                 .blur(radius: visible ? 0 : 16)
@@ -1401,11 +1562,6 @@ private struct WifiQRCard: View {
         // never shows a corner of another shape.
         .clipShape(.rect(cornerRadius: QRSquare.radius(side: 260), style: .continuous))
         .contentShape(.rect)
-        .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { shown.toggle() } }
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(Text("item.qrCodeForNetwork \(ssid)"))
-        .accessibilityValue(visible ? Text("item.shown") : Text("item.hidden2"))
-        .accessibilityIdentifier("item.wifiQR")
     }
 
     /// Rendered with the icon, for the clipboard and the printer.
@@ -1489,24 +1645,16 @@ private struct ItemPlacesCard: View {
                         if point.isPlaced {
                             Text(LocationIndex.distanceLabel(LocationIndex.distance(origin, point)))
                                 .font(.callout)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                                 .accessibilityIdentifier("item.location.distance.\(index)")
                         }
                     }
                 }
-                Button {
-                    location.openInMaps()
-                } label: {
-                    Label("item.openInMaps", systemImage: "map")
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(Theme.readableAccent)
-                }
-                .buttonStyle(.borderless)
-                .padding(.horizontal, Theme.Space.l)
-                .padding(.bottom, Theme.Space.m)
-                .accessibilityIdentifier("item.location.open.\(index)")
+                OpenInMapsButton(location: location)
+                    .accessibilityIdentifier("item.location.open.\(index)")
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("item.locations")
     }
 }
@@ -1547,8 +1695,8 @@ private struct TimelineKey: Equatable {
     }
 }
 
-/// The item's history like 1Password's footer: a vertical line with a dot per event, newest first,
-/// an icon and a sentence, the relative date (full date as tooltip). Labels only, never a value.
+/// The item's history, newest first: a sentence and the relative date (full date as tooltip).
+/// Labels only, never a value.
 struct ItemTimelineView: View {
     let events: [FfiTimelineEvent]
 
@@ -1562,66 +1710,24 @@ struct ItemTimelineView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(events.enumerated()), id: \.offset) { index, event in
-                row(event, first: index == 0, last: index == events.count - 1)
-            }
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            ForEach(events.indices, id: \.self) { row(events[$0]) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("item.timeline")
     }
 
-    private func row(_ event: FfiTimelineEvent, first: Bool, last: Bool) -> some View {
+    private func row(_ event: FfiTimelineEvent) -> some View {
         let date = Date(timeIntervalSince1970: TimeInterval(event.at))
-        return HStack(alignment: .top, spacing: Theme.Space.m) {
-            VStack(spacing: 0) {
-                Rectangle().fill(first ? .clear : Color.secondary.opacity(0.35)).frame(width: 1, height: 7)
-                Circle()
-                    .fill(first ? Theme.readableAccent : Color.secondary.opacity(0.7))
-                    .frame(width: 7, height: 7)
-                Rectangle().fill(last ? .clear : Color.secondary.opacity(0.35)).frame(width: 1)
-                    .frame(maxHeight: .infinity)
-            }
-            .frame(width: 12)
-            // The 3 pt top offsets set the first line level with the dot (7 pt line, 7 pt dot).
-            Image(systemName: Self.icon(event.kind))
-                .symbolRenderingMode(.hierarchical)
-                .frame(width: 16)
-                .padding(.top, 3)
-                .accessibilityHidden(true)
+        return HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
             Text(Self.sentence(event))
-                .foregroundStyle(.primary.opacity(0.85))
-                .padding(.top, 3)
+                .foregroundStyle(Theme.RX.Palette.textPrimary.color)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
+            Spacer(minLength: Theme.Space.s)
             Text(date, format: .relative(presentation: .named))
-                .padding(.top, 3)
                 .help(FieldDates.timestamp(event.at))
         }
-        .padding(.bottom, last ? 0 : Theme.Space.s)
-        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
-    }
-
-    static func icon(_ kind: String) -> String {
-        switch kind {
-        case "created": "plus.circle"
-        case "imported": "square.and.arrow.down"
-        case "field_added": "plus.square"
-        case "field_removed": "minus.square"
-        case "password_changed": "key"
-        case "title_changed": "textformat"
-        case "website_added", "website_removed": "globe"
-        case "moved": "folder"
-        case "favorited": "star"
-        case "unfavorited": "star.slash"
-        case "archived", "unarchived": "archivebox"
-        case "trashed": "trash"
-        case "restored": "arrow.uturn.backward"
-        case "passkey_added", "passkey_removed": "person.badge.key"
-        case "attachment_added": "paperclip"
-        default: "pencil"
-        }
     }
 
     static func sentence(_ e: FfiTimelineEvent) -> String {
@@ -1733,18 +1839,22 @@ enum ItemJSON {
     }
 }
 
-/// "Watchtower" in an item's detail: what the last report flagged for this item, each with "Ignorer
-/// pour cet élément", and the checks ignored for it, each with "Rétablir". Hidden when both are empty.
+/// "Watchtower" in an item's detail: what the last report flagged for this item, each with "Ignorer"
+/// in its menu, and the checks ignored for it, each with "Rétablir". Hidden when both are empty.
 struct ItemWatchtowerSection: View {
     let item: FfiItem
     let report: FfiWatchtowerReport?
+    /// Checks the page already shows with their own action.
+    let shownElsewhere: Set<String>
     let onSet: (_ check: String, _ excluded: Bool) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var flagged: [String] {
         guard let report else { return [] }
         // The report may predate an exclusion just saved: an ignored check is listed once, as ignored.
         return WatchtowerExclusions.checks(of: item.id, in: report).filter {
             WatchtowerCard.of(check: $0) != nil && !item.watchtowerExclusions.contains($0)
+                && !shownElsewhere.contains($0)
         }
     }
 
@@ -1752,12 +1862,7 @@ struct ItemWatchtowerSection: View {
         let ignored = item.watchtowerExclusions.filter { WatchtowerCard.of(check: $0) != nil }
         if !flagged.isEmpty || !ignored.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Text("item.watchtower")
-                    .font(.caption.weight(.bold))
-                    .tracking(0.6)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, Theme.Space.l)
-                    .accessibilityAddTraits(.isHeader)
+                CardTitle("Watchtower")
                 EditorCard {
                     let rows = flagged.map { ($0, false) } + ignored.map { ($0, true) }
                     ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
@@ -1772,6 +1877,16 @@ struct ItemWatchtowerSection: View {
         }
     }
 
+    /// A suggestion is one line about this item. A warning keeps its title and its text.
+    private static func suggestion(_ check: String) -> String? {
+        switch check {
+        case SiteSetupOffer.Kind.passkey.rawValue: String(localized: "item.passkeyAvailable")
+        case SiteSetupOffer.Kind.twoFactor.rawValue: String(localized: "item.twoFactorAvailable")
+        case "duplicate": String(localized: "item.watchtower.duplicate")
+        default: nil
+        }
+    }
+
     /// The card's line, or for check 18 the advice of this item's row.
     private func message(check: String, card: WatchtowerCard) -> String {
         guard check == "transport", let report,
@@ -1782,54 +1897,60 @@ struct ItemWatchtowerSection: View {
 
     @ViewBuilder private func line(check: String, ignored: Bool) -> some View {
         if let card = WatchtowerCard.of(check: check) {
+            let suggestion = Self.suggestion(check)
+            let title = suggestion ?? card.title
+            let detail = ignored ? String(localized: "item.ignoredForItem")
+                : suggestion == nil ? message(check: check, card: card) : nil
             HStack(spacing: Theme.Space.m) {
-                WatchtowerArtwork(card: card, size: 26).saturation(ignored ? 0 : 1)
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                    Text(card.title).font(.subheadline.weight(.medium))
-                    Text(ignored ? String(localized: "item.ignoredForItem") : message(check: check, card: card))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text(title)
+                    if let detail {
+                        Text(detail)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if ignored, dynamicTypeSize.isAccessibilitySize { restore(check, title: title) }
                 }
-                Spacer(minLength: 8)
-                Button(ignored ? LocalizedStringKey("Rétablir") : "Ignorer") { onSet(check, !ignored) }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("item.watchtower.\(ignored ? "restore" : "ignore").\(check)")
+                Spacer(minLength: Theme.Space.s)
+                if ignored {
+                    if !dynamicTypeSize.isAccessibilitySize { restore(check, title: title) }
+                } else {
+                    RowMoreMenu(label: Text("app.actionsFor \(title)")) {
+                        Button("Ignorer") { onSet(check, true) }
+                            .accessibilityIdentifier("item.watchtower.ignore.\(check)")
+                    }
+                    // A one-line row stays one line high around its 44 pt target.
+                    .padding(.vertical, -Theme.Space.m)
+                }
             }
             .editorRowPadding()
         }
     }
+
+    private func restore(_ check: String, title: String) -> some View {
+        Button { onSet(check, false) } label: { Text("Rétablir").editorTapTarget() }
+            .buttonStyle(.borderless)
+            .tint(.primary)
+            // Several rows, several "Rétablir": each says what it brings back.
+            .accessibilityLabel(Text("item.watchtower.restore \(title)"))
+            .accessibilityIdentifier("item.watchtower.restore.\(check)")
+    }
 }
 
-/// The folds of the detail (dates, site setup offer, document preview). iPhone and iPad take the
-/// shared critically damped spring and a fade under Reduce Motion; the Mac keeps its snappy fold.
+/// The folds of the detail (dates, site setup offer).
 enum FoldMotion {
-    static func animation(reduceMotion: Bool) -> Animation {
-        #if os(iOS)
-        Motion.fold(reduceMotion: reduceMotion)
-        #else
-        .snappy
-        #endif
-    }
+    static func animation(reduceMotion: Bool) -> Animation { Motion.fold(reduceMotion: reduceMotion) }
 
-    static func transition(reduceMotion: Bool) -> AnyTransition {
-        #if os(iOS)
-        Motion.reveal(reduceMotion: reduceMotion)
-        #else
-        .opacity
-        #endif
-    }
+    static func transition(reduceMotion: Bool) -> AnyTransition { Motion.reveal(reduceMotion: reduceMotion) }
 }
 
 // MARK: - Document preview
 
-/// Top of a Document: file icon and name centered, a collapsible "Aperçu" row, then the size.
-/// Attachment contents are not stored in the vault yet (milestone 5), so the preview says so
-/// instead of showing anything.
+/// Top of a Document: the file's name and size. The contents of a file field are not stored in the
+/// vault, and the card says so.
 struct DocumentCard: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let attachment: FfiAttachment
-    @State private var preview = false
 
     static func attachments(of item: FfiItem) -> [FfiAttachment] {
         item.sections.flatMap(\.fields).compactMap {
@@ -1839,44 +1960,22 @@ struct DocumentCard: View {
 
     var body: some View {
         EditorCard {
-            VStack(spacing: Theme.Space.s) {
-                Image(systemName: "doc.fill")
-                    .font(.system(size: 44))
-                    .foregroundStyle(Theme.readableAccent)
-                Text(attachment.name).font(.headline).multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Theme.Space.xl)
-            CardDivider()
-            Button {
-                withAnimation(FoldMotion.animation(reduceMotion: reduceMotion)) { preview.toggle() }
-            } label: {
-                HStack {
-                    Text("item.preview")
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
-                        .rotationEffect(.degrees(preview ? 90 : 0))
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .editorRowPadding()
-            .accessibilityIdentifier("item.document.preview")
-            if preview {
-                Text("item.previewUnavailableAttachmentContents")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .editorRowPadding()
-            }
-            CardDivider()
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                EditorLabel(String(localized: "item.fileSize"))
+                Text(attachment.name)
                 Text(ByteCountFormatter.string(fromByteCount: Int64(clamping: attachment.size), countStyle: .file))
+                    .font(.footnote)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .editorRowPadding()
+            .accessibilityElement(children: .combine)
+            CardDivider()
+            Text("item.previewUnavailableAttachmentContents")
+                .font(.footnote)
+                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                .editorRowPadding()
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("item.document")
     }
 }
@@ -1983,6 +2082,7 @@ struct PassportBooklet: View {
                             noteReveal(shown: revealed)
                         }
                         .buttonStyle(.bordered)
+                        .tint(.primary)
                         .accessibilityIdentifier("item.passport.reveal")
                     }
                 }
@@ -2100,7 +2200,7 @@ private struct SignInWithRow: View {
                             ItemListRow(summary: account, vaultName: nil)
                             Image(systemName: "chevron.right")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                                 .opacity(hovering ? 1 : 0)
                         }
                         .contentShape(.rect)

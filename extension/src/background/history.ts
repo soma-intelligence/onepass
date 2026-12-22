@@ -8,7 +8,9 @@
 // - `client_info`, once per bridge session: the browser kind and an opaque
 //   profile id drawn here once and kept in this profile's own extension
 //   storage (`storage.local` is per browser profile). No profile name: no
-//   browser gives it to an extension without an extra permission.
+//   browser gives it to an extension without an extra permission. With it the
+//   vault the user wants first in this profile (the popup's setting, kept in
+//   the same storage), said again when it changes.
 // - `note_autofill`: a list shown (ids, best first), a pick and its rank,
 //   the first offer passed over, a list closed without a choice, a fill.
 //
@@ -16,7 +18,7 @@
 // swallowed (an older app refuses both ops): a fill never waits on this.
 import type { ClientInfoRequest, NoteAutofillRequest } from "../shared/messages";
 import type { StorageArea } from "./ext";
-import type { BridgeLike, Session } from "./session";
+import { type BridgeLike, CAP_ACCOUNT_HINTS, type Session } from "./session";
 
 export type BrowserKind = ClientInfoRequest["browser"];
 
@@ -25,6 +27,8 @@ export type HistoryCtx = NoteAutofillRequest["ctx"];
 
 /** `storage.local` key of this profile's opaque id. */
 export const PROFILE_KEY = "historyProfileId";
+/** `storage.local` key of the id of the vault listed first in this profile; absent: "Auto". */
+export const PREFERRED_VAULT_KEY = "preferred_vault";
 /** Most ids a `shown` event lists (the app's MAX_SHOWN). */
 export const MAX_SHOWN = 8;
 
@@ -54,7 +58,7 @@ export function browserKind(h: BrowserHints): BrowserKind {
 }
 
 export interface HistoryDeps {
-  session: Pick<Session, "getClient" | "request">;
+  session: Pick<Session, "getClient" | "request"> & Partial<Pick<Session, "supports">>;
   /** This browser profile's extension storage (`storage.local`). */
   area: StorageArea;
   browser: BrowserKind;
@@ -69,8 +73,8 @@ interface Listed {
 }
 
 export class AutofillHistory {
-  /** Clients told `client_info` (a reconnect is told again). */
-  private readonly told = new WeakSet<BridgeLike>();
+  /** Clients told `client_info` (a reconnect is told again), with the preferred vault they were told. */
+  private readonly told = new WeakMap<BridgeLike, string | null>();
   /** Lists shown and not yet closed, by surface key (a menu token, `popup`). */
   private readonly lists = new Map<string, Listed>();
   private profile: Promise<string> | undefined;
@@ -94,14 +98,35 @@ export class AutofillHistory {
     return id;
   }
 
-  /** Tell the session's client the browser and profile, once. Never throws. */
+  /** The id of the vault listed first in this profile; null: "Auto". */
+  async preferredVault(): Promise<string | null> {
+    const raw = (await this.deps.area.get(PREFERRED_VAULT_KEY))[PREFERRED_VAULT_KEY];
+    return typeof raw === "string" && raw !== "" && raw.length <= 128 ? raw : null;
+  }
+
+  /** Keeps the choice in this profile and tells the app at once. */
+  async setPreferredVault(id: string | null): Promise<void> {
+    if (id === null) await this.deps.area.remove(PREFERRED_VAULT_KEY);
+    else await this.deps.area.set({ [PREFERRED_VAULT_KEY]: id });
+    await this.ensureClient();
+  }
+
+  /** Tell the session's client the browser, the profile and its preferred vault, once each. Never throws. */
   async ensureClient(): Promise<void> {
     try {
       const client = await this.deps.session.getClient();
-      if (this.told.has(client)) return;
+      const wanted = await this.preferredVault().catch(() => null);
+      if (this.told.get(client) === wanted) return;
+      // Asked only for a choice to say or to take back: an app that does not know the field is
+      // told the browser and profile alone, once.
+      const ranks = (wanted !== null || this.told.has(client)) && (await this.deps.session.supports?.(CAP_ACCOUNT_HINTS)) === true;
+      const profile_id = await this.profileId();
+      if (this.told.get(client) === wanted) return;
+      const again = this.told.has(client);
       // Marked first: an older app refuses the op, and is asked once only.
-      this.told.add(client);
-      await client.request({ op: "client_info", browser: this.deps.browser, profile_id: await this.profileId() });
+      this.told.set(client, wanted);
+      if (again && !ranks) return;
+      await client.request({ op: "client_info", browser: this.deps.browser, profile_id, ...(ranks && wanted !== null ? { preferred_vault: wanted } : {}) });
     } catch {
       // No history for this session: the ranking works without it.
     }

@@ -1,6 +1,6 @@
 // Passkey choice window (spec 3.2): `passkey.html#<token>`, a popup window
 // the worker opens for one `navigator.credentials` request of one document.
-// Sign-in lists the accounts of Cleon holding a passkey for the site;
+// Sign-in lists the accounts of Cléon holding a passkey for the site;
 // creation names the account the site asked for and the vault. "Autre
 // appareil" hands the request back to the browser's own dialog, "Annuler"
 // gives the page NotAllowedError. Nothing is signed before a trusted click
@@ -14,6 +14,7 @@ import {
   FALLBACK_COLOR,
   type FrameDeps,
   call,
+  displayName,
   errorText,
   h,
   icon,
@@ -21,6 +22,7 @@ import {
   messageBlock,
   mount,
   observeVisibility,
+  rowName,
   tile,
   tokenFromHash,
 } from "./components";
@@ -71,19 +73,6 @@ export function parsePasskeyInit(v: unknown): PasskeyInit | null {
 }
 
 const parseEmpty = (v: unknown): object | null => (typeof v === "object" && v !== null ? v : null);
-
-/** Shown length of a site's userName (characters, the ellipsis included). */
-export const MAX_SHOWN_NAME = 64;
-
-/**
- * A userName as the window shows it: no control or format characters (bidi
- * overrides and isolates, zero widths), cut to MAX_SHOWN_NAME with an ellipsis.
- * A site picks this string: it must not pass for another account or file name.
- */
-export function displayName(v: string): string {
-  const chars = Array.from(v.replace(/[\p{Cc}\p{Cf}]/gu, ""));
-  return chars.length <= MAX_SHOWN_NAME ? chars.join("") : `${chars.slice(0, MAX_SHOWN_NAME - 1).join("")}…`;
-}
 
 const initial = (s: string) => (s.trim().charAt(0) || "O").toUpperCase();
 
@@ -156,11 +145,11 @@ export function mountPasskey(root: HTMLElement, deps: FrameDeps): PasskeyHandle 
         "button",
         {
           class: "row pk-row",
-          attrs: { type: "button", "aria-label": t("passkey.signInAsName", { name }) },
+          attrs: { type: "button", "aria-label": `${t("passkey.signInAsName", { name })}, ${rowName(a.title, a.vaultName)}` },
           on: { click: guard.wrap(() => void act({ type: "passkey_pick", token: token ?? "", itemId: a.itemId, credentialId: a.credentialId })) },
         },
         tile(initial(a.title), FALLBACK_COLOR, "m"),
-        h("span", { class: "stack" }, h("span", { class: "t1" }, name), h("span", { class: "t2" }, `${a.title} · ${a.vaultName}`)),
+        h("span", { class: "stack" }, h("span", { class: "t1" }, name), h("span", { class: "line2" }, h("span", { class: "t2" }, displayName(a.title)), a.vaultName !== "" ? " " : null, a.vaultName !== "" ? h("span", { class: "meta" }, displayName(a.vaultName)) : null)),
         h("span", { class: "pk-key" }, icon("key", 14)),
       );
       buttons.push(b);
@@ -183,7 +172,7 @@ export function mountPasskey(root: HTMLElement, deps: FrameDeps): PasskeyHandle 
     const vaults = i.vaults ?? [];
     let vaultId = vaults[0]?.id;
     const sel = h("select", { class: "select", attrs: { "aria-label": t("term.vault") } });
-    for (const v of vaults) sel.append(h("option", { attrs: { value: v.id } }, v.name));
+    for (const v of vaults) sel.append(h("option", { attrs: { value: v.id } }, displayName(v.name)));
     sel.addEventListener("change", () => {
       vaultId = sel.value;
     });

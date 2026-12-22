@@ -1070,7 +1070,8 @@ fn one_listed_session_is_the_single_account_bridge() {
     let st = ext.request(&mut ch, json!({"id": 1, "op": "status"}));
     assert_eq!(
         st,
-        json!({"id": 1, "ok": {"locked": false, "account": HOME_NAME, "vaults": 1}})
+        json!({"id": 1, "ok": {"locked": false, "account": HOME_NAME, "vaults": 1,
+            "capabilities": ["account_hints"]}})
     );
     let v = ext.request(
         &mut ch,

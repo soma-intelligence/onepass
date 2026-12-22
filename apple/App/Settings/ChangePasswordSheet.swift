@@ -37,7 +37,7 @@ struct ChangePasswordSheet: View {
                         .accessibilityIdentifier("settings.changePassword.confirm")
                 } footer: {
                     if mismatch {
-                        Text("app.twoEntriesDontMatch").foregroundStyle(.red)
+                        Text("app.twoEntriesDontMatch").foregroundStyle(Theme.RX.Palette.negative.color)
                     } else if !new.isEmpty, !newAccepted {
                         Text("settings.tooWeakForMaster")
                     } else {
@@ -46,8 +46,7 @@ struct ChangePasswordSheet: View {
                 }
                 if let errorMessage {
                     Section {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.red)
+                        StateNote(Text(errorMessage))
                             .accessibilityIdentifier("settings.changePassword.error")
                     }
                 }

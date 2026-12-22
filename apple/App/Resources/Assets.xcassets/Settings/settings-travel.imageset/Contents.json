@@ -3,6 +3,16 @@
     {
       "filename": "settings-travel.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "settings-travel-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

@@ -10,16 +10,29 @@ import VaultKit
 struct AddPasskeyRow: View {
     @Environment(\.openURL) private var openURL
     let item: FfiItem
-    /// In the editor the row reads like its other add rows ("ajouter une passkey").
-    var editing = false
     /// No website on the login: what the row does instead (the editor adds a website row).
     let onNoWebsite: () -> Void
+    /// Ends the suggestion for this item, when Watchtower made one.
+    var onIgnore: (() -> Void)?
     @State private var opening = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var host: String? { PasskeyEnrollment.host(of: item) }
 
     var body: some View {
+        HStack(spacing: 0) {
+            addButton
+            if let onIgnore {
+                RowMoreMenu(label: Text("app.actionsFor \(String(localized: "item.passkeyAvailable"))")) {
+                    Button("Ignorer", action: onIgnore)
+                        .accessibilityIdentifier("item.watchtower.ignore.\(PasskeySupport.check)")
+                }
+                .padding(.trailing, Theme.Space.s)
+            }
+        }
+    }
+
+    private var addButton: some View {
         Button {
             guard let host else { return onNoWebsite() }
             opening = true
@@ -29,33 +42,28 @@ struct AddPasskeyRow: View {
                 openURL(url)
             }
         } label: {
-            // Same "+" row as the editor's other add rows; the site it opens sits at the end, or
-            // under the label at the accessibility text sizes (side by side, both broke mid-word).
+            // Same "+" row as the editor's other add rows. Without a website, what to do first sits at
+            // the end, or under the label at the accessibility text sizes.
             let layout = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.xxs))
                 : AnyLayout(HStackLayout(spacing: Theme.Space.s))
             layout {
-                Label(editing ? "item.addPasskeyRow" : "item.addPasskey", systemImage: "plus")
+                Label("item.addPasskey", systemImage: "plus")
                     .font(.body.weight(.medium))
-                    .foregroundStyle(Theme.accent)
-                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                    .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: Theme.Space.s) }
                 if opening {
                     ProgressView().controlSize(.small)
-                } else {
-                    HStack(spacing: Theme.Space.xxs) {
-                        Text(host ?? String(localized: "item.addWebsiteFirst"))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        if host != nil { Image(systemName: "arrow.up.right") }
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                } else if host == nil {
+                    Text("item.addWebsiteFirst")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                 }
             }
-            .contentShape(.rect)
+            .cardRowTarget()
         }
         .buttonStyle(.plain)
-        .editorRowPadding()
+        .accessibilityHint(host == nil ? Text(verbatim: "") : Text("item.openInBrowser"))
         .accessibilityIdentifier("item.addPasskey")
     }
 }

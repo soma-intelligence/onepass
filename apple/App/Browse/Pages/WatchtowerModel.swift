@@ -123,22 +123,6 @@ final class WatchtowerModel {
     /// The fixed words of a failed run (the raw error goes to the log only).
     static var failureMessage: String { String(localized: "rx.watchtower.failed.message") }
 
-    /// "12 items analysed · breaches checked": the count, then how far the breach check went.
-    static func summary(_ report: FfiWatchtowerReport) -> String {
-        let items = report.itemsAnalyzed == 1
-            ? String(localized: "browse.n1ItemAnalyzed") : String(localized: "browse.itemsAnalyzed \(report.itemsAnalyzed)")
-        switch report.pwned {
-        case .checked:
-            return items + String(localized: "browse.breachesChecked")
-        case .partial(let failed):
-            return items + String(localized: "browse.breachesPartlyCheckedRequests \(failed)")
-        case .unavailable:
-            return items + String(localized: "browse.breachesNotCheckedNo")
-        case .disabled:
-            return items + String(localized: "browse.breachCheckTurnedOff")
-        }
-    }
-
     init(sitePack: SitePackStore) {
         self.sitePack = sitePack
     }

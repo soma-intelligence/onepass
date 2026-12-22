@@ -30,6 +30,8 @@ pub struct Session {
     /// from the phone (`RemoteUnlocker`); `None` for a full session. Past
     /// it the keys are dropped as by `lock`.
     agent_only: Option<i64>,
+    /// The screen locks counted when the session opened (`screen`).
+    screen_locks: u64,
     /// The remote requests this session sent and still waits on.
     pub(crate) pending: Mutex<onepass_core::remote::PendingRequests>,
     /// Phone side: the request texts of the missions in the last roster of
@@ -94,6 +96,7 @@ impl Session {
             account_id: id_hex(account_id_of(&repo)?),
             inner: Mutex::new(Some(repo)),
             agent_only,
+            screen_locks: crate::screen::locks(),
             pending: Mutex::new(onepass_core::remote::PendingRequests::new()),
             roster_texts: Mutex::new(Default::default()),
         }))
@@ -101,6 +104,10 @@ impl Session {
 
     pub(crate) fn agent_window(&self) -> Option<i64> {
         self.agent_only
+    }
+
+    pub(crate) fn screen_locks(&self) -> u64 {
+        self.screen_locks
     }
 
     /// The repository, if unlocked. An agents-only window that has ended

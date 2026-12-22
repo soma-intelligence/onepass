@@ -45,7 +45,7 @@ struct VaultsSettings: View {
                                 }
                             }
                             Spacer(minLength: 0)
-                            Image(systemName: "pencil").foregroundStyle(.secondary)
+                            RXChevron()
                         }
                         .contentShape(Rectangle())
                     }
@@ -60,8 +60,6 @@ struct VaultsSettings: View {
                     Label("Nouveau coffre", systemImage: "plus")
                 }
                 .accessibilityIdentifier("settings.vaults.new")
-            } footer: {
-                SettingsFootnote("settings.vaults.footer")
             }
             .rxSettingsRows()
         }

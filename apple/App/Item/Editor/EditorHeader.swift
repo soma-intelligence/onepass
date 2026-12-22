@@ -2,8 +2,8 @@ import DesignKit
 import SwiftUI
 import VaultKit
 
-/// Top of the editor: the item's icon with a chevron badge that opens the icon menu, and the big
-/// title field. The window title already says "Modification".
+/// Top of the editor: the item's icon with a chevron that opens the icon menu, and the big title
+/// field. The window title already says "Modification".
 struct EditorHeader: View {
     @Environment(AppModel.self) private var model
     @Bindable var editor: ItemEditorModel
@@ -17,12 +17,6 @@ struct EditorHeader: View {
     /// The title's design size, scaled with Dynamic Type.
     @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = 26
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    #if os(iOS)
-    private static let titleHairline = Color.primary.opacity(0.06)
-    #else
-    private static let titleHairline = Color.white.opacity(0.08)
-    #endif
 
     private var item: FfiItem { editor.draft.item }
     private var primaryURL: String? { (item.urls.first(where: \.primary) ?? item.urls.first)?.url }
@@ -49,7 +43,6 @@ struct EditorHeader: View {
                         size: 64, brand: item.cardBrandName, useCategory: item.iconCategory && !editor.hasCustomIcon,
                         tint: ItemTint.color(named: item.color),
                         domain: ItemIconResolver.registrableDomain(primaryURL))
-                        .favoriteBadge(item.favorite, iconSize: 64)
                 }
                 // Follows the website and title being typed: a new address loads its icon. A
                 // chosen icon comes first, a new one is a new key; a reset drops the key, so the
@@ -80,9 +73,9 @@ struct EditorHeader: View {
             if let message = editor.titleMessage {
                 Label(message, systemImage: "exclamationmark.circle.fill")
                     .font(.footnote)
-                    .foregroundStyle(.red)
-                    // Under the title field: the 64 pt icon and the spacing.
-                    .padding(.leading, 64 + Theme.Space.l)
+                    .foregroundStyle(Theme.RX.Palette.negative.color)
+                    // Under the title field: beside the icon, or below it at the large text sizes.
+                    .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : 64 + Theme.Space.l + Theme.Space.lx)
                     .accessibilityIdentifier("editor.error")
             }
         }
@@ -109,6 +102,7 @@ struct EditorHeader: View {
         return TextField("app.title", text: $editor.draft.item.title, prompt: Text(ItemCategory.of(item.itemType).singular))
             .textFieldStyle(.plain)
             .font(.system(size: titleSize, weight: .bold))
+            .accessibilityLabel(Text("app.title"))
             .focused(titleFocused)
             // Return goes on to the first field (iOS keyboard chain).
             .submitLabel(advance != nil ? .next : .done)
@@ -123,10 +117,8 @@ struct EditorHeader: View {
             #endif
             .overlay {
                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .strokeBorder(focused ? AnyShapeStyle(Theme.accent.opacity(0.9)) : AnyShapeStyle(Self.titleHairline),
-                        lineWidth: focused ? 1.5 : 1)
+                    .strokeBorder(focused ? Theme.accent : .clear, lineWidth: 1.5)
             }
-            .animation(.easeOut(duration: 0.15), value: focused)
             .accessibilityIdentifier("editor.title")
     }
 }

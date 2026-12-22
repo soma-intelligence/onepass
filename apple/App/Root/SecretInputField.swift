@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 
 /// The one masked input of the app for a secret typed by the user: the master password (lock
@@ -12,6 +13,8 @@ import SwiftUI
 /// never offers to save. macOS: SwiftUI's `SecureField` (no such sheet on the Mac).
 struct SecretInputField: View {
     let title: String
+    /// False when the caller already shows the title: the field stays empty, VoiceOver still says it.
+    var showsPrompt = true
     @Binding var text: String
     var revealed = false
     /// The keyboard focus, both ways (`@FocusState` does not reach a UIKit field).
@@ -38,17 +41,20 @@ struct SecretInputField: View {
         } else {
             #if os(iOS) || os(visionOS)
             ConcealingSecureField(
-                title: title, text: $text, focused: focused, returnKey: returnKey, onSubmit: onSubmit,
+                title: title, showsPrompt: showsPrompt, text: $text, focused: focused, returnKey: returnKey, onSubmit: onSubmit,
                 font: uiFont, bordered: bordered, isEnabled: isEnabled, identifier: identifier)
             #else
-            styled(SecureField(title, text: $text))
+            styled(SecureField(title, text: $text, prompt: prompt))
             #endif
         }
     }
 
+    /// The prompt is the field's only visible name: readable (4.5:1), not the system's faint gray.
+    private var prompt: Text { Text(verbatim: showsPrompt ? title : "").foregroundStyle(.secondaryInk) }
+
     private var plainField: some View {
         styled(
-            TextField(title, text: $text)
+            TextField(title, text: $text, prompt: prompt)
                 .autocorrectionDisabled()
                 #if os(iOS) || os(visionOS)
                 .textInputAutocapitalization(.never)
@@ -101,6 +107,7 @@ import UIKit
 /// The UIKit side of `SecretInputField`.
 private struct ConcealingSecureField: UIViewRepresentable {
     let title: String
+    let showsPrompt: Bool
     @Binding var text: String
     let focused: Binding<Bool>?
     let returnKey: UIReturnKeyType
@@ -135,7 +142,10 @@ private struct ConcealingSecureField: UIViewRepresentable {
 
     func updateUIView(_ field: ConcealingTextField, context: Context) {
         context.coordinator.parent = self
-        field.placeholder = title
+        field.attributedPlaceholder = NSAttributedString(
+            string: showsPrompt ? title : "",
+            attributes: [.foregroundColor: UIColor(Theme.RX.Palette.textSecondary.color)])
+        field.accessibilityLabel = title
         field.accessibilityIdentifier = identifier
         field.font = font
         field.borderStyle = bordered ? .roundedRect : .none

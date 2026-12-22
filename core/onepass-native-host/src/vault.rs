@@ -518,6 +518,33 @@ impl<S: RecordStore> VaultAccess for RepoVault<S> {
             Err(e) => Err(self.core_fail("autofill history", e)),
         }
     }
+
+    fn autofill_choices(
+        &mut self,
+        client: &ClientContext,
+        now: OffsetDateTime,
+    ) -> onepass_bridge::Result<Vec<AutofillEvent>> {
+        if self.is_locked() {
+            return Err(LOCKED);
+        }
+        let _g = self.guard()?;
+        let repo = self.repo.as_mut().ok_or(LOCKED)?;
+        match repo
+            .autofill_choices(client, now)
+            .map(<[AutofillEvent]>::to_vec)
+        {
+            Ok(events) => Ok(events),
+            Err(e) => Err(self.core_fail("autofill history", e)),
+        }
+    }
+
+    fn autofill_history_records(&mut self) -> onepass_bridge::Result<bool> {
+        let repo = self.repo.as_ref().ok_or(LOCKED)?;
+        match repo.autofill_history_records() {
+            Ok(records) => Ok(records),
+            Err(e) => Err(self.core_fail("autofill history", e)),
+        }
+    }
 }
 
 /// The `dev` source: the data directory of the development CLI.
@@ -949,12 +976,18 @@ mod tests {
     /// Spec 1 success criterion: `plan_fill` over a 500-item vault under
     /// 20 ms, end to end through the bridge service and a real repository
     /// (every item decrypted and checked against its manifest, as the host
-    /// serves it). Release build only, debug crypto is far slower:
+    /// serves it), with 500 choices of the browser profile in the history.
+    /// Also for a plan that follows a new choice (read again from the
+    /// store) and for the popup's list. Release build only, debug crypto is
+    /// far slower:
     /// `cargo test --release -p onepass-native-host plan_fill_500_items`.
     #[test]
     fn plan_fill_500_items_under_20ms() {
         use onepass_bridge::audit::MemoryAudit;
         use onepass_bridge::service::Service;
+        use onepass_core::autofill_history::{
+            AutofillAction, BrowserKind, EventSource, MAX_CHOICES,
+        };
         use onepass_core::crypto::KdfParams;
         use onepass_core::model::templates::new_item;
         use onepass_core::model::{FieldValue, ItemType, ItemUrl, MatchRule};
@@ -1011,7 +1044,32 @@ mod tests {
             };
             repo.save_item(&v, item).unwrap();
         }
-        assert_eq!(repo.items(&v).unwrap().len(), 500);
+        let items = repo.items(&v).unwrap();
+        assert_eq!(items.len(), 500);
+        let now = 1_790_000_000u64;
+        let logins: Vec<Id> = items
+            .iter()
+            .filter(|i| i.item_type == ItemType::Login)
+            .map(|i| i.id)
+            .collect();
+        for n in 0..MAX_CHOICES {
+            let ev = AutofillEvent {
+                at: OffsetDateTime::from_unix_timestamp(now as i64 - 60 * (n as i64 + 1)).unwrap(),
+                action: AutofillAction::Picked,
+                source: EventSource::Extension,
+                site: format!("site{}.test", n % 100),
+                item_id: Some(logins[n % logins.len()]),
+                rank: None,
+                shown: Vec::new(),
+                client: ClientContext {
+                    browser: BrowserKind::Chrome,
+                    profile_id: Some("p1".into()),
+                    profile_name: None,
+                },
+                device_id: None,
+            };
+            assert!(repo.record_autofill_event(ev).unwrap());
+        }
         let mut access = RepoVault::new(Some(repo), "a");
         assert_eq!(access.items().unwrap().len(), 500);
         let mut svc = Service::new(access, Box::new(MemoryAudit::new()));
@@ -1050,23 +1108,48 @@ mod tests {
         );
         let o = "https://shop.test";
         let mut next = 0u64;
-        for (name, f, intent) in [
-            ("login", login, "login"),
-            ("checkout", checkout, "checkout"),
+        // Each request id once (the service refuses a replay).
+        let mut ask = |mut req: serde_json::Value| {
+            next += 1;
+            req["id"] = next.into();
+            let bytes = serde_json::to_vec(&req).unwrap();
+            let t = Instant::now();
+            let out = svc.handle(&bytes, now);
+            let us = t.elapsed().as_micros();
+            let v: serde_json::Value = serde_json::from_slice(&out).unwrap();
+            assert!(v.get("ok").is_some(), "{v}");
+            (us, v["ok"].clone())
+        };
+        ask(
+            serde_json::json!({"op":"client_info","browser":"chrome","profile_id":"p1",
+            "preferred_vault":v.id.to_string()}),
+        );
+        let plan = |f: &serde_json::Value| {
+            serde_json::json!({"op":"plan_fill","ctx":"menu","origin":o,"context":{
+                "origin":o,"top_origin":o,"frame_kind":"top","forms":[f],
+                "typed_username_hash":null}})
+        };
+        let list = serde_json::json!({"op":"list_for_origin","ctx":"popup","origin":o});
+        let first = ask(list.clone()).1["items"][0]["item_id"].clone();
+        let pick = serde_json::json!({"op":"note_autofill","ctx":"menu","origin":o,
+            "action":"picked","item_id":first});
+        for (name, req, before) in [
+            ("login", plan(&login), None),
+            ("checkout", plan(&checkout), None),
+            ("login after a choice", plan(&login), Some(pick)),
+            ("popup list", list, None),
         ] {
             let mut times: Vec<u128> = (0..41)
                 .map(|_| {
-                    // Each request id once (the service refuses a replay).
-                    next += 1;
-                    let req = serde_json::json!({"id":next,"op":"plan_fill","ctx":"menu",
-                        "origin":o,"context":{"origin":o,"top_origin":o,"frame_kind":"top",
-                        "forms":[f.clone()],"typed_username_hash":null}});
-                    let bytes = serde_json::to_vec(&req).unwrap();
-                    let t = Instant::now();
-                    let out = svc.handle(&bytes, 1_790_000_000);
-                    let us = t.elapsed().as_micros();
-                    let v: serde_json::Value = serde_json::from_slice(&out).unwrap();
-                    assert_eq!(v["ok"]["plan"]["intent"], intent, "{v}");
+                    if let Some(before) = &before {
+                        ask(before.clone());
+                    }
+                    let (us, ok) = ask(req.clone());
+                    match name {
+                        "popup list" => assert_eq!(ok["items"].as_array().unwrap().len(), 20),
+                        "checkout" => assert_eq!(ok["plan"]["intent"], "checkout"),
+                        _ => assert_eq!(ok["plan"]["intent"], "login"),
+                    }
                     us
                 })
                 .collect();

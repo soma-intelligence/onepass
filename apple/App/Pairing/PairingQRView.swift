@@ -37,12 +37,10 @@ struct PairingStep: View {
             switch flow.state {
             case .joining:
                 StepTitle(
-                    title: "Connexion à ton autre appareil",
+                    title: "pairing.joining.title",
                     subtitle: "Les deux appareils doivent être proches, sur le même Wi-Fi.")
             case .comparing:
-                StepTitle(
-                    title: "Compare les codes",
-                    subtitle: "Le même code doit s'afficher sur ton autre appareil. S'il est différent, quelqu'un d'autre essaie de se connecter.")
+                StepTitle(title: "Compare les codes", subtitle: nil)
             default:
                 StepTitle(
                     title: "Scanne ce QR code",
@@ -51,6 +49,8 @@ struct PairingStep: View {
             PairingStageTile(stage: stage.tile, expiresAt: stage.expiresAt)
             switch flow.state {
             case .comparing:
+                Text("Le même code doit s'afficher sur ton autre appareil. S'il est différent, quelqu'un d'autre essaie de se connecter.")
+                    .fixedSize(horizontal: false, vertical: true)
                 compareButtons(flow)
             case .joining:
                 EmptyView()
@@ -73,20 +73,14 @@ struct PairingStep: View {
     }
 
     @ViewBuilder private var codeFootnotes: some View {
-        Label(
-            "Les deux appareils doivent être proches, sur le même Wi-Fi.",
-            systemImage: "wifi")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
         #if os(iOS)
         Button {
             scanningInvite = true
         } label: {
-            Label("pairing.scanMyOtherDevices", systemImage: "qrcode.viewfinder")
-                .frame(maxWidth: .infinity)
-                .frame(height: 40)
+            Text("Scanner un QR code")
+                .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.glass)
+        .neutralGlass()
         .accessibilityIdentifier("pairing.scanInvite")
         .sheet(isPresented: $scanningInvite) {
             InviteScanSheet { text in
@@ -94,36 +88,12 @@ struct PairingStep: View {
                 model.joinInvite(text)
             }
         }
-        Text("pairing.otherDeviceMacOpen")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
         #endif
     }
 
     private func compareButtons(_ flow: PairingNewcomerFlow) -> some View {
-        VStack(spacing: 10) {
-            Button {
-                Task { await flow.confirmCode() }
-            } label: {
-                Text("pairing.codesMatch")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: Platform.isMac ? 28 : 40)
-            }
-            .buttonStyle(.glassProminent)
-            .controlSize(Platform.isMac ? .large : .regular)
-            .accessibilityIdentifier("pairing.codesMatch")
-            Button(role: .destructive) {
-                flow.rejectCode()
-            } label: {
-                Text("pairing.theyreDifferent")
-                    .frame(maxWidth: .infinity)
-                    .frame(height: Platform.isMac ? 28 : 40)
-            }
-            .buttonStyle(.glass)
-            .controlSize(Platform.isMac ? .large : .regular)
-            .accessibilityIdentifier("pairing.codesDiffer")
-        }
+        PairingAnswers(
+            prefix: "pairing", match: { Task { await flow.confirmCode() } }, differ: { flow.rejectCode() })
     }
 
     @ViewBuilder private func other(_ flow: PairingNewcomerFlow) -> some View {
@@ -138,7 +108,7 @@ struct PairingStep: View {
             EmptyView()
         case .waitingForApproval:
             StepTitle(
-                title: "En attente de ton autre appareil",
+                title: "pairing.waiting.title",
                 subtitle: "Confirme les codes sur ton autre appareil, puis valide avec Face ID ou ton mot de passe maître.")
             ProgressView().frame(maxWidth: .infinity, minHeight: 80)
         case .receivedFull, .importing:
@@ -146,14 +116,13 @@ struct PairingStep: View {
         case .done:
             ProgressView().frame(maxWidth: .infinity, minHeight: 80)
         case .receivedPublic:
-            StepTitle(title: "Session invitée", subtitle: "Ouverture...")
+            StepTitle(title: "Session invitée", subtitle: nil)
+            ProgressView().frame(maxWidth: .infinity, minHeight: 80)
         case .cancelled:
             StepTitle(title: "Appairage arrêté", subtitle: nil)
         case .failed(let failure):
             StepTitle(title: "L'appairage n'a pas abouti", subtitle: nil)
-            Label(failure.message, systemImage: "exclamationmark.triangle.fill")
-                .font(.subheadline)
-                .foregroundStyle(.red)
+            StateNote(Text(failure.message))
                 .accessibilityIdentifier("pairing.error")
         }
     }
@@ -169,15 +138,13 @@ private struct InviteScanSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
                 Text("pairing.pointAtCodeMac")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 scanner
                     .frame(maxWidth: .infinity)
                     .frame(height: 360)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.RX.Radius.card, style: .continuous))
             }
             .padding(20)
             .frame(maxHeight: .infinity, alignment: .top)
@@ -222,8 +189,8 @@ private struct InviteScanSheet: View {
 }
 #endif
 
-/// The QR code of the pairing on its tile (`CipherQRCode`) and the time it stays valid. The flow
-/// replaces it before it expires.
+/// The QR code of the pairing on its tile (`CipherQRCode`), whose ring shows the time it stays valid.
+/// The flow replaces it before it expires.
 struct PairingQRView: View {
     /// How the code on screen is replaced: every 30 s (the new device's QR), or shortly before it
     /// expires (the approver's invite).
@@ -234,11 +201,7 @@ struct PairingQRView: View {
     var renewal: Renewal = .every30s
 
     var body: some View {
-        VStack(spacing: 12) {
-            PairingStageTile(stage: .code(text), expiresAt: expiresAt)
-            PairingCountdown(expiresAt: expiresAt, renewal: renewal)
-        }
-        .frame(maxWidth: .infinity)
+        PairingStageTile(stage: .code(text), expiresAt: expiresAt)
         #if DEBUG
         // Simulator end to end (ruling A3): the other device takes this text with
         // `-OnePassPairingQRText` (or `-OnePassPairingInviteText` for an invite). Debug builds only:
@@ -305,28 +268,6 @@ struct PairingStageTile: View {
             .accessibilityLabel(label)
             .accessibilityValue(value)
             .accessibilityIdentifier(identifier)
-    }
-}
-
-/// How long the code on screen stays, in words under the tile (the ring around the tile says the
-/// same).
-private struct PairingCountdown: View {
-    let expiresAt: Date
-    let renewal: PairingQRView.Renewal
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let left = max(0, Int(expiresAt.timeIntervalSince(context.date).rounded(.up)))
-            Group {
-                switch renewal {
-                case .every30s: Text("pairing.newCodeShowsEvery \(left)")
-                case .beforeExpiry: Text("pairing.codeStaysValidFor \(left)")
-                }
-            }
-            .font(.footnote.monospacedDigit())
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-        }
     }
 }
 

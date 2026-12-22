@@ -45,9 +45,9 @@ final class PassportScanUITests: XCTestCase {
     /// "Scanner" > Passeport > fake camera > "Lire la puce": up to the result of the read.
     private func scanUpToRead() {
         tap("newItem.scan", "no Scanner")
-        tap("scan.entry.passport", "Que veux-tu ajouter ? without Passeport")
+        tap("scan.entry.passport", "Scanner without Passeport")
         XCTAssertTrue(element("scan.place.title").waitForExistence(timeout: Self.uiTimeout), "the MRZ was not found")
-        XCTAssertTrue(app.staticTexts["Pose ton téléphone sur le document."].exists)
+        XCTAssertTrue(app.staticTexts["Pose le haut du dos de l'iPhone sur la couverture."].exists)
         tap("scan.read", "no Lire la puce")
     }
 
@@ -71,7 +71,8 @@ final class PassportScanUITests: XCTestCase {
     /// rows, so a file is counted by its row ("portrait.jpg, 11 ko") and its actions button.
     private func assertOnePortraitFile() {
         let portraits = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "portrait.jpg,"))
-        let fileActions = app.buttons.matching(NSPredicate(format: "label == %@", "Actions sur le fichier"))
+        // A field's menu reads "Actions pour" too: a file's one ends with its extension.
+        let fileActions = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "Actions pour .+\\.[A-Za-z0-9]{2,5}"))
         var swipes = 0
         while !portraits.firstMatch.exists, swipes < 8 {
             app.swipeUp()
@@ -79,7 +80,7 @@ final class PassportScanUITests: XCTestCase {
         }
         XCTAssertTrue(portraits.firstMatch.waitForExistence(timeout: Self.uiTimeout), "no portrait file on the passport")
         XCTAssertEqual(portraits.count, 1, "the old portrait was not removed")
-        XCTAssertEqual(fileActions.count, 1, "the passport holds another file")
+        XCTAssertEqual(fileActions.allElementsBoundByIndex.map(\.label), ["Actions pour portrait.jpg"], "the passport holds another file")
     }
 
     func testScanCreatesPassport() throws {
@@ -98,7 +99,7 @@ final class PassportScanUITests: XCTestCase {
         let error = element("scan.error")
         XCTAssertTrue(error.waitForExistence(timeout: Self.uiTimeout), "no error after a refused read")
         XCTAssertEqual(error.label, "La puce a refusé l'accès. Les lignes scannées ne correspondent pas.")
-        XCTAssertTrue(element("scan.rescan").exists, "no Rescanner la MRZ")
+        XCTAssertTrue(element("scan.rescan").exists, "no Rescanner la page")
         XCTAssertFalse(element("scan.save").exists)
     }
 

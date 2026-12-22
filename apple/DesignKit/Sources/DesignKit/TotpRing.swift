@@ -19,7 +19,7 @@ public struct TotpRing: View {
         return min(max((exact ?? Double(remaining)) / Double(period), 0), 1)
     }
 
-    private var tint: Color { Theme.Wash.countdownColor(Theme.accent, secondsLeft: exact ?? Double(remaining)) }
+    private var tint: Color { Theme.Wash.countdownColor(Theme.RX.Palette.textSecondary.color, secondsLeft: exact ?? Double(remaining)) }
 
     public var body: some View {
         ZStack {
@@ -30,9 +30,7 @@ public struct TotpRing: View {
                 .rotationEffect(.degrees(-90))
             Text(verbatim: "\(max(remaining, 0))")
                 .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .contentTransition(.numericText(countsDown: true))
-                .animation(.snappy(duration: 0.3), value: remaining)
+                .foregroundStyle(Theme.RX.Palette.textSecondary.color)
         }
         .frame(width: 28, height: 28)
         .accessibilityElement(children: .ignore)
@@ -41,7 +39,7 @@ public struct TotpRing: View {
     }
 }
 
-/// Countdown pill of a one-time code in a read-only row: a small ring and the seconds left.
+/// Countdown of a one-time code in a read-only row: a small ring and the seconds left.
 public struct TotpCountdown: View {
     private let remaining: Int
     private let period: Int
@@ -61,11 +59,11 @@ public struct TotpCountdown: View {
     }
 
     private var tint: Color {
-        Theme.Wash.countdownColor(Theme.accent.mix(with: .white, by: 0.35), secondsLeft: exact ?? Double(remaining))
+        Theme.Wash.countdownColor(Theme.RX.Palette.textSecondary.color, secondsLeft: exact ?? Double(remaining))
     }
 
     public var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: Theme.Space.xs) {
             ZStack {
                 Circle().stroke(Color.secondary.opacity(0.3), lineWidth: 2)
                 Circle()
@@ -76,13 +74,9 @@ public struct TotpCountdown: View {
             .frame(width: 12, height: 12)
             Text(verbatim: "\(max(remaining, 0))")
                 .font(.caption.monospacedDigit().weight(.medium))
-                .foregroundStyle(remaining <= 5 ? Color.red : Color.secondary)
-                .contentTransition(.numericText(countsDown: true))
-                .animation(.snappy(duration: 0.3), value: remaining)
+                .foregroundStyle(
+                    remaining <= 5 ? Theme.RX.Palette.negative.color : Theme.RX.Palette.textSecondary.color)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(Color.secondary.opacity(0.14), in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("term.oneTimeCode", bundle: DesignKitStrings.bundle))
         .accessibilityValue(Text("totpRing.secondsLeft \(max(remaining, 0))", bundle: DesignKitStrings.bundle))
@@ -101,7 +95,8 @@ public struct TotpCountdown: View {
 }
 
 /// Countdown of a one-time code at the trailing edge of a detail row, built like `StrengthBadge`:
-/// the seconds left on two digits ("07"), then a 16 pt ring that drains. Red in the last 5 seconds.
+/// the seconds left on two digits ("07"), then a 16 pt ring that drains. Neutral (nothing to press),
+/// red in the last 5 seconds.
 public struct TotpSecondsBadge: View {
     private let remaining: Int
     private let period: Int
@@ -124,23 +119,23 @@ public struct TotpSecondsBadge: View {
     private var urgent: Bool { seconds <= 5 }
 
     public var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: Theme.Space.s) {
             Text(verbatim: String(format: "%02d", seconds))
                 .font(.callout.monospacedDigit().weight(.medium))
-                .foregroundStyle(urgent ? Color.red : Color.secondary)
-                .contentTransition(.numericText(countsDown: true))
-                .animation(.snappy(duration: 0.3), value: seconds)
+                .foregroundStyle(urgent ? Theme.RX.Palette.negative.color : Color.primary)
             ZStack {
                 Circle().stroke(Color.secondary.opacity(0.25), lineWidth: 2.5)
                 Circle()
                     .trim(from: 0, to: fraction)
                     .stroke(
-                        Theme.Wash.countdownColor(Theme.accent, secondsLeft: exact ?? Double(remaining)),
+                        Theme.Wash.countdownColor(Theme.RX.Palette.textSecondary.color, secondsLeft: exact ?? Double(remaining)),
                         style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
             .frame(width: 16, height: 16)
         }
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("totpRing.secondsLeft \(seconds)", bundle: DesignKitStrings.bundle))
     }

@@ -5,10 +5,15 @@
 //! `order`, which keeps the historic order of the two existing rankers.
 //! The learned bonus of the autofill history (`fill_plan::learned`) is
 //! added as it is: zero without history, so the order above is unchanged.
+//!
+//! What only guesses at the account (the address the page shows, the vault
+//! preferred for the profile, the domain the page announces, the environment) is `Candidate::hint`: it
+//! moves a candidate in `order` and is no part of the score. `ceiling` keeps
+//! such a guess from ever raising the confidence.
 
 use super::weights::{
-    ASSOCIATED, DOMAIN, EXACT, FAVORITE, FREQUENCY_MAX, LAST_ON_SITE, MARGIN, RECENCY_MAX,
-    SAME_SHAPE, TYPED_USERNAME,
+    ASSOCIATED, DOMAIN, EXACT, FAVORITE, FREQUENCY_MAX, JUST_PICKED, JUST_PICKED_SECS,
+    LAST_ON_SITE, MARGIN, RECENCY_MAX, SAME_SHAPE, TYPED_USERNAME,
 };
 use serde::Serialize;
 
@@ -59,6 +64,11 @@ pub struct Candidate {
     /// Learned bonus of the autofill history (`fill_plan::learned::affinity`)
     /// for the browser profile the plan is made in; 0 without history.
     pub affinity: i64,
+    /// Order only: the sum of `weights::SHOWN_USERNAME`, `PREFERRED_VAULT`,
+    /// `DOMAIN_HINT`, the environment bonus and a pick the usage memory does not hold.
+    /// Never in `score`, so it never raises a confidence; 0 when nothing
+    /// hints at this candidate.
+    pub hint: i64,
     /// The item lives in a vault nobody else can write to (a personal
     /// vault). False for a shared vault, and whenever the caller does not
     /// know: only an item of the user's own gets the `sole_exact` trust,
@@ -130,10 +140,44 @@ pub fn score(c: &Candidate, typed: Option<&[u8; 32]>, now: i64) -> i64 {
     s + c.affinity
 }
 
-/// Score descending, then quality, then the tiebreak. Stable.
+/// `JUST_PICKED` for the account chosen last on the site within
+/// `JUST_PICKED_SECS`. Ordering only: it never raises the confidence (a
+/// plan `High` can fill and submit on its own).
+pub fn just_picked(c: &Candidate, now: i64) -> i64 {
+    match &c.usage {
+        Some(u) if u.last_on_site && (0..JUST_PICKED_SECS).contains(&(now - u.last_at)) => {
+            JUST_PICKED
+        }
+        _ => 0,
+    }
+}
+
+/// Gives `JUST_PICKED` to the account picked in this very browser profile.
+///
+/// The usage memory of an item knows no profile: an account picked in one
+/// profile would lead in every other one for an hour, over the vault set
+/// there by hand. So when the history keeps the choices of this device
+/// (`history`), it alone says which account was just picked here (`picked`,
+/// from `learned::just_picked`), and the usage memory only says that the
+/// account was used: the score does not change, as an hour ago is still
+/// today for `recency`. Without a history, the usage memory stays the only
+/// witness.
+pub fn settle_pick(c: &mut Candidate, picked: Option<Id>, history: bool, now: i64) {
+    if history && let Some(u) = &mut c.usage {
+        u.last_at = u.last_at.min(now - JUST_PICKED_SECS);
+    }
+    // Once: the usage memory may already say it.
+    if picked == Some(c.item_id) && just_picked(c, now) == 0 {
+        c.hint += JUST_PICKED;
+    }
+}
+
+/// Score (plus `just_picked` and the hint) descending, then quality, then
+/// the tiebreak. Stable.
 pub fn order(cands: &mut [Candidate], typed: Option<&[u8; 32]>, now: i64, tiebreak: Tiebreak) {
+    let key = |c: &Candidate| score(c, typed, now) + just_picked(c, now) + c.hint;
     cands.sort_by(|a, b| {
-        let by_score = score(b, typed, now).cmp(&score(a, typed, now));
+        let by_score = key(b).cmp(&key(a));
         by_score
             .then(a.quality.cmp(&b.quality))
             .then_with(|| match tiebreak {
@@ -177,6 +221,9 @@ pub fn sole_exact(ranked: &[Candidate]) -> bool {
 /// An `Associated` candidate is a menu entry only: first, it makes the
 /// plan `Low` (even with a typed username); behind, it is not a rival and
 /// never lowers the confidence in the direct matches.
+///
+/// The rival is the best score behind the first one, wherever it stands: a
+/// first candidate that leads by an order-only bonus trails it.
 pub fn confidence(ranked: &[Candidate], scores: &[i64], role_min_ok: bool) -> Confidence {
     let Some(first) = ranked.first() else {
         return Confidence::Low;
@@ -192,8 +239,9 @@ pub fn confidence(ranked: &[Candidate], scores: &[i64], role_min_ok: bool) -> Co
         .iter()
         .zip(scores)
         .skip(1)
-        .find(|(c, _)| c.quality != MatchQuality::Associated)
-        .map(|(_, s)| *s);
+        .filter(|(c, _)| c.quality != MatchQuality::Associated)
+        .map(|(_, s)| *s)
+        .max();
     let Some(second) = rival else {
         return if role_min_ok {
             Confidence::High
@@ -213,9 +261,32 @@ pub fn confidence(ranked: &[Candidate], scores: &[i64], role_min_ok: bool) -> Co
     Confidence::Medium
 }
 
+/// The most confidence a hinted ranking may get: that of the same
+/// candidates ranked without their hints, for `role_min_ok` false then
+/// true. `High` for both when no candidate has a hint: the ranking stands
+/// as it is.
+pub fn ceiling(
+    ranked: &[Candidate],
+    typed: Option<&[u8; 32]>,
+    now: i64,
+    tiebreak: Tiebreak,
+) -> [Confidence; 2] {
+    if ranked.iter().all(|c| c.hint == 0) {
+        return [Confidence::High; 2];
+    }
+    let mut plain = ranked.to_vec();
+    for c in &mut plain {
+        c.hint = 0;
+    }
+    order(&mut plain, typed, now, tiebreak);
+    let scores: Vec<i64> = plain.iter().map(|c| score(c, typed, now)).collect();
+    [false, true].map(|ok| confidence(&plain, &scores, ok))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fill_plan::weights::{DOMAIN_HINT, ENVIRONMENT_MAX, PREFERRED_VAULT};
     use proptest::prelude::*;
 
     const NOW: i64 = 1_800_000_000;
@@ -232,6 +303,7 @@ mod tests {
             usage: None,
             has_totp: false,
             affinity: 0,
+            hint: 0,
             private_vault: true,
         }
     }
@@ -265,6 +337,159 @@ mod tests {
         d.usage = usage(true, false, 0, 0);
         assert_eq!(sc(&d), 140);
         assert!(sc(&d) > sc(&cand(2, MatchQuality::Exact)));
+    }
+
+    #[test]
+    fn account_just_picked_wins_the_next_step() {
+        // B: saved for the exact host, favorite, same form, picked often
+        // (learned habit near its top, `learned::affinity`).
+        let mut b = cand(2, MatchQuality::Exact);
+        b.favorite = true;
+        b.usage = usage(false, true, 99, NOW - 2 * DAY);
+        b.affinity = 120;
+        // A: saved for the domain, picked on the username page a minute ago
+        // (`CONTEXT_LAST` in its learned bonus). Without the boost B led.
+        let mut a = cand(1, MatchQuality::Domain);
+        a.usage = usage(true, false, 1, NOW - 60);
+        a.affinity = 80;
+        let first = |a: &Candidate, b: &Candidate, typed: Option<&[u8; 32]>| {
+            let mut v = vec![b.clone(), a.clone()];
+            order(&mut v, typed, NOW, Tiebreak::FavoriteThenRecent);
+            v[0].item_id
+        };
+        assert_eq!(first(&a, &b, None), Id([1; 16]));
+        // Order only: the score, and so the confidence, still sees B ahead.
+        assert!(sc(&a) < sc(&b));
+        // Picked again within the hourly throttle: `last_at` stayed older.
+        a.usage = usage(true, false, 1, NOW - 50 * 60);
+        assert_eq!(first(&a, &b, None), Id([1; 16]));
+        // Two hours later the habit counts again.
+        a.usage = usage(true, false, 1, NOW - 2 * 3600);
+        assert_eq!(first(&a, &b, None), Id([2; 16]));
+        // A typed username still names the account outright.
+        let hash = [7u8; 32];
+        b.username_hash = Some(hash);
+        a.usage = usage(true, false, 1, NOW - 60);
+        assert_eq!(first(&a, &b, Some(&hash)), Id([2; 16]));
+    }
+
+    #[test]
+    fn a_pick_of_another_profile_is_a_use_and_no_pick() {
+        // Used a minute ago, in whatever profile.
+        let mut c = cand(1, MatchQuality::Domain);
+        c.usage = usage(true, true, 3, NOW - 60);
+        let before = sc(&c);
+        // No history: the usage memory is the only witness.
+        let mut alone = c.clone();
+        settle_pick(&mut alone, None, false, NOW);
+        assert_eq!(alone, c);
+        // The history names no pick here, or another account.
+        for picked in [None, Some(Id([2; 16]))] {
+            let mut d = c.clone();
+            settle_pick(&mut d, picked, true, NOW);
+            assert_eq!((just_picked(&d, NOW), d.hint), (0, 0));
+            assert_eq!(sc(&d), before);
+        }
+        // Picked here: the same lead with and without a history, once.
+        for history in [false, true] {
+            let mut d = c.clone();
+            settle_pick(&mut d, Some(Id([1; 16])), history, NOW);
+            assert_eq!(just_picked(&d, NOW) + d.hint, JUST_PICKED);
+            assert_eq!(sc(&d), before);
+        }
+        // An older use keeps its date.
+        let mut old = cand(1, MatchQuality::Domain);
+        old.usage = usage(true, false, 1, NOW - 40 * DAY);
+        let kept = old.clone();
+        settle_pick(&mut old, None, true, NOW);
+        assert_eq!(old, kept);
+    }
+
+    fn first_of(v: &[Candidate], typed: Option<&[u8; 32]>) -> Id {
+        let mut v = v.to_vec();
+        order(&mut v, typed, NOW, Tiebreak::FavoriteThenRecent);
+        v[0].item_id
+    }
+
+    #[test]
+    fn a_hint_moves_the_order_and_never_the_score() {
+        // B: the better match, a habit of the site.
+        let mut b = cand(2, MatchQuality::Exact);
+        b.usage = usage(true, true, 9, NOW - 2 * DAY);
+        let mut a = cand(1, MatchQuality::Domain);
+        assert_eq!(first_of(&[b.clone(), a.clone()], None), Id([2; 16]));
+        let before = sc(&a);
+        a.hint = PREFERRED_VAULT;
+        assert_eq!(sc(&a), before);
+        assert_eq!(first_of(&[b.clone(), a.clone()], None), Id([1; 16]));
+        // The environment chooses among equals, never over a habit here.
+        a.hint = ENVIRONMENT_MAX;
+        assert_eq!(first_of(&[b.clone(), a.clone()], None), Id([2; 16]));
+        let mut c = cand(3, MatchQuality::Domain);
+        c.favorite = true;
+        assert_eq!(first_of(&[c.clone(), a.clone()], None), Id([1; 16]));
+    }
+
+    #[test]
+    fn signals_rank_as_the_spec_says() {
+        // Typed, just picked, vault, announced domain, habit: strongest first.
+        let hash = [7u8; 32];
+        let mut typed = cand(1, MatchQuality::Domain);
+        typed.username_hash = Some(hash);
+        let mut picked = cand(2, MatchQuality::Domain);
+        picked.usage = usage(true, false, 1, NOW - 60);
+        let mut vault = cand(3, MatchQuality::Domain);
+        vault.hint = PREFERRED_VAULT + ENVIRONMENT_MAX;
+        let mut announced = cand(4, MatchQuality::Domain);
+        announced.hint = DOMAIN_HINT;
+        let mut habit = cand(5, MatchQuality::Domain);
+        habit.affinity = 200;
+        let mut v = vec![habit, announced, vault, picked, typed];
+        order(&mut v, Some(&hash), NOW, Tiebreak::FavoriteThenRecent);
+        let ids: Vec<u8> = v.iter().map(|c| c.item_id.0[0]).collect();
+        assert_eq!(ids, [1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn a_hinted_first_candidate_is_never_trusted_over_a_better_one() {
+        // The sole exact host was `High`; the hint puts a domain match first.
+        let mut a = cand(1, MatchQuality::Domain);
+        a.hint = PREFERRED_VAULT;
+        a.affinity = 0;
+        let mut v = vec![cand(2, MatchQuality::Exact), a];
+        order(&mut v, None, NOW, Tiebreak::FavoriteThenRecent);
+        assert_eq!(v[0].item_id, Id([1; 16]));
+        assert_eq!(confidence(&v, &scores(&v), true), Confidence::Medium);
+        // Trusted through the history (`TRUST`), next to a weak third: the
+        // rival is the best score behind it, not the next in the list.
+        let mut a = cand(1, MatchQuality::Domain);
+        a.affinity = 80;
+        a.hint = PREFERRED_VAULT;
+        let mut weak = cand(3, MatchQuality::Domain);
+        weak.hint = DOMAIN_HINT;
+        let mut b = cand(2, MatchQuality::Exact);
+        b.usage = usage(true, false, 1, NOW - 2 * DAY);
+        let mut v = vec![b, weak, a];
+        order(&mut v, None, NOW, Tiebreak::FavoriteThenRecent);
+        let ids: Vec<u8> = v.iter().map(|c| c.item_id.0[0]).collect();
+        assert_eq!(ids, [1, 3, 2]);
+        assert_eq!(confidence(&v, &scores(&v), true), Confidence::Medium);
+    }
+
+    #[test]
+    fn the_ceiling_is_the_confidence_without_the_hints() {
+        let v = vec![cand(1, MatchQuality::Exact), cand(2, MatchQuality::Exact)];
+        let at = |v: &[Candidate]| ceiling(v, None, NOW, Tiebreak::FavoriteThenRecent);
+        assert_eq!(at(&v), [Confidence::High; 2]);
+        // Two tied logins are a menu; a hint on a third one behind them would
+        // read as a plan (`Medium`) without the ceiling.
+        let mut c = cand(3, MatchQuality::Domain);
+        c.hint = PREFERRED_VAULT;
+        let mut v = vec![v[0].clone(), v[1].clone(), c];
+        order(&mut v, None, NOW, Tiebreak::FavoriteThenRecent);
+        assert_eq!(v[0].item_id, Id([3; 16]));
+        assert_eq!(confidence(&v, &scores(&v), true), Confidence::Medium);
+        assert_eq!(at(&v), [Confidence::Low; 2]);
     }
 
     #[test]
@@ -615,6 +840,49 @@ mod tests {
             let mut got = v;
             order(&mut got, None, NOW, Tiebreak::Title);
             prop_assert_eq!(got, oracle);
+        }
+
+        // Whatever the hints, a hinted ranking under its ceiling is never
+        // trusted more than the same candidates without them, and `High`
+        // names the same item.
+        #[test]
+        fn hints_never_raise_the_confidence(
+            v in list_strategy(),
+            extra in prop::collection::vec(
+                (0i64..700, -40i64..200, any::<bool>(), any::<bool>(), 0i64..200_000),
+                12,
+            ),
+        ) {
+            let mut v = v;
+            let mut last_given = false;
+            for (c, (hint, affinity, used, last, age)) in v.iter_mut().zip(&extra) {
+                c.hint = *hint;
+                c.affinity = *affinity;
+                let last = *last && !last_given;
+                last_given |= last && *used;
+                c.usage = used.then_some(UsageSignal {
+                    last_on_site: last,
+                    same_shape: false,
+                    count: 1,
+                    last_at: NOW - age,
+                });
+            }
+            let mut plain = v.clone();
+            for c in &mut plain {
+                c.hint = 0;
+            }
+            let tb = Tiebreak::FavoriteThenRecent;
+            order(&mut plain, None, NOW, tb);
+            order(&mut v, None, NOW, tb);
+            for ok in [true, false] {
+                let base = confidence(&plain, &scores(&plain), ok);
+                let got = confidence(&v, &scores(&v), ok)
+                    .min(ceiling(&v, None, NOW, tb)[usize::from(ok)]);
+                prop_assert!(got <= base);
+                if got == Confidence::High {
+                    prop_assert_eq!(v[0].item_id, plain[0].item_id);
+                }
+            }
         }
 
         // The FFI comparator, verbatim: quality, favorite first, newest first.

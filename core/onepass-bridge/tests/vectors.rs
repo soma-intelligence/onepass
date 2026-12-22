@@ -219,6 +219,7 @@ fn session_vectors(record: &onepass_bridge::pairing::PairingRecord) -> Value {
             id: 2,
             ctx: Ctx::Popup,
             origin: "https://atlas-cloud.test".into(),
+            typed_username_hash: None,
         },
     ];
     let h2e = [
@@ -228,6 +229,8 @@ fn session_vectors(record: &onepass_bridge::pairing::PairingRecord) -> Value {
                 locked: false,
                 account: "alex@atlas.dev".into(),
                 vaults: 2,
+                // Fixed bytes: the vectors are the first protocol's.
+                capabilities: &[],
             }),
         },
         Reply::Ok {

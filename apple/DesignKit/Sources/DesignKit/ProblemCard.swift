@@ -14,8 +14,8 @@ public struct ProblemCard: View {
 
         var color: Color {
             switch self {
-            case .warning: .orange
-            case .error: .red
+            case .warning: Theme.RX.Palette.warning.color
+            case .error: Theme.RX.Palette.negative.color
             }
         }
     }
@@ -44,47 +44,49 @@ public struct ProblemCard: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            HStack(alignment: .top, spacing: Theme.Space.s) {
                 Image(systemName: systemImage)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(tone.color)
-                    .frame(width: 22)
+                    .frame(minWidth: Theme.Space.xl)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
                     Text(title)
                         .font(.subheadline.weight(.semibold))
                     Text(message)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
-            .padding(.trailing, dismiss == nil ? 0 : 24)
+            .padding(.trailing, dismiss == nil ? 0 : Theme.Space.xl)
             if retry != nil || support != nil {
-                HStack(spacing: 10) {
+                HStack(spacing: Theme.Space.s) {
                     if let retry {
                         Button(action: retry) {
-                            Text("problemCard.retry", bundle: DesignKitStrings.bundle)
+                            Text("problemCard.retry", bundle: DesignKitStrings.bundle).modifier(ProblemButtonLabel())
                         }
                         .modifier(ProblemButtonStyle(prominent: true))
                         .accessibilityIdentifier("\(identifier).retry")
                     }
                     if let support {
                         Button(action: support) {
-                            Text("problemCard.support", bundle: DesignKitStrings.bundle)
+                            Text("problemCard.support", bundle: DesignKitStrings.bundle).modifier(ProblemButtonLabel())
                         }
                         .modifier(ProblemButtonStyle(prominent: retry == nil))
                         .accessibilityIdentifier("\(identifier).support")
                     }
                 }
+                #if os(macOS)
                 .controlSize(.small)
-                .padding(.leading, 32)
+                #endif
+                .padding(.leading, Theme.Space.xxl)
             }
         }
-        .padding(14)
+        .padding(Theme.Space.l)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .topTrailing) {
             if let dismiss {
@@ -92,19 +94,30 @@ public struct ProblemCard: View {
                 Button(action: dismiss) {
                     Image(systemName: "xmark")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 30, height: 30)
+                        .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                        .frame(width: Theme.RX.Metrics.minTapTarget, height: Theme.RX.Metrics.minTapTarget)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .padding(6)
                 .accessibilityLabel(Text("problemCard.dismiss", bundle: DesignKitStrings.bundle))
                 .accessibilityIdentifier("\(identifier).dismiss")
             }
         }
-        .background(tone.color.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(tone.color.opacity(0.10), in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
+    }
+}
+
+/// The height of a `ProblemCard` button: 44 with the padding of the system's button on a touch
+/// screen, the system's own height on the Mac.
+private struct ProblemButtonLabel: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content
+        #else
+        content.frame(minHeight: 30)
+        #endif
     }
 }
 
@@ -115,15 +128,15 @@ private struct ProblemButtonStyle: ViewModifier {
     func body(content: Content) -> some View {
         #if os(visionOS) || os(watchOS)
         if prominent {
-            content.buttonStyle(.borderedProminent)
+            content.buttonStyle(.borderedProminent).tint(Theme.accent)
         } else {
             content.buttonStyle(.bordered)
         }
         #else
         if prominent {
-            content.buttonStyle(.glassProminent)
+            content.buttonStyle(.glassProminent).tint(Theme.accent)
         } else {
-            content.buttonStyle(.glass)
+            content.neutralGlass()
         }
         #endif
     }
@@ -168,10 +181,10 @@ public struct ProblemStatusLine: View {
     }
 
     public var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Theme.Space.s) {
             Label {
                 Text(text)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
                 Image(systemName: systemImage)
@@ -184,12 +197,14 @@ public struct ProblemStatusLine: View {
                 Button(action: retry) {
                     Text("problemCard.retry", bundle: DesignKitStrings.bundle)
                         .font(.footnote.weight(.semibold))
+                        .frame(minHeight: Theme.RX.Metrics.minTapTarget)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("\(identifier).retry")
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, Theme.Space.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)

@@ -44,7 +44,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         switch self {
         case .general: "Général"
         case .security: "Sécurité"
-        case .autofill: "Remplissage automatique"
+        case .autofill: "term.autofill"
         case .sync: "Sync"
         case .accounts: "accounts.title"
         case .vaults: "Coffres"
@@ -84,32 +84,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         }
     }
 
-    var tint: Color {
-        switch self {
-        case .general: Color(red: 0.54, green: 0.55, blue: 0.58)
-        case .security: Color(red: 0.88, green: 0.58, blue: 0.0)
-        case .autofill: Color(red: 0.20, green: 0.47, blue: 0.96)
-        case .sync: Color(red: 0.13, green: 0.63, blue: 0.42)
-        case .accounts: Color(red: 0.35, green: 0.34, blue: 0.84)
-        case .vaults: Color(red: 0.49, green: 0.23, blue: 0.93)
-        case .contacts: Color(red: 0.16, green: 0.60, blue: 0.86)
-        case .family: Color(red: 0.93, green: 0.36, blue: 0.45)
-        case .organisation: Color(red: 0.35, green: 0.34, blue: 0.84)
-        case .devices: Color(red: 0.0, green: 0.55, blue: 0.70)
-        case .travel: Color(red: 0.0, green: 0.55, blue: 0.75)
-        case .crypto: Color(red: 0.95, green: 0.58, blue: 0.10)
-        case .developer: Color(red: 0x47 / 255, green: 0x55 / 255, blue: 0x69 / 255)
-        case .about: Theme.accent
-        #if DEBUG
-        case .iconCheck: Color(red: 0x47 / 255, green: 0x55 / 255, blue: 0x69 / 255)
-        #endif
-        }
-    }
-
-    /// The page's drawn tile in Assets (Settings/settings-<page>), chosen in the icon lab. Organisation
-    /// has none yet: its symbol on its tint.
+    /// The page's icon in Assets (Settings/settings-<page>), in the glass style of the categories.
     var artwork: String? {
-        if self == .organisation { return nil }
         #if DEBUG
         if self == .iconCheck { return nil }
         #endif
@@ -147,7 +123,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
 /// Where Réglages pushes, by value, through the stack's path: a page of `SettingsPage`, or a page
 /// outside that list (the plan page; on iPhone Profil, Apple Watch, Agents, Personnaliser
-/// l'accueil, the profile QR code and the perk tiles). Each stack draws them with one
+/// l'accueil and the profile QR code). Each stack draws them with one
 /// `navigationDestination(for:)`, so the path holds every pushed page and the demo launch
 /// arguments open a page by setting the path.
 enum SettingsRoute: Hashable {
@@ -158,21 +134,18 @@ enum SettingsRoute: Hashable {
     case profile, homeCards, watch, agents
     /// RX: the profile QR code, pushed in Réglages (the Mac shows it in a sheet).
     case profileQR
-    /// RX: the page of a perk tile (`RXPerkCarousel.Perk.id`), zooming out of the tile rather than
-    /// out of the row of the same page.
-    case perk(String)
     #endif
 }
 
 #if os(iOS) || os(visionOS)
 /// iPhone, iPad and Vision Pro: Réglages, a sheet opened from the account panel. The account on
-/// top (it opens Profil), then the pages in grouped cards, each with its colored tile as in the
-/// Mac sidebar, on the app's page color. Labels stay short; a footer only where a choice needs one.
+/// top (it opens Profil), then the pages in grouped cards, each with its drawn icon as in the
+/// Mac sidebar, on the app's page color.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var path: [SettingsRoute] = SettingsView.initialPath
-    /// RX (iPhone): the zoom from a row or tile of Réglages into its page.
+    /// RX (iPhone): the zoom from a row of Réglages into its page.
     @Namespace private var settingsZoom
     @AppStorage(RXDesign.storageKey, store: AppModel.browseDefaults) private var rxDesign = RXDesign.launchDefault
     @State private var showsFeatureRequest = false
@@ -203,7 +176,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack(path: $path) {
             root
-                // The one destination of the stack: every row, tile and card pushes by value.
+                // The one destination of the stack: every row and card pushes by value.
                 .navigationDestination(for: SettingsRoute.self) { route in
                     destination(route)
                         #if os(iOS)
@@ -212,8 +185,8 @@ struct SettingsView: View {
                         #endif
                 }
                 #if os(iOS)
-                // RX: rows, perk tiles and the plan card zoom into the page they open; the classic
-                // list has no namespace, so its pages push as usual.
+                // RX: rows and the plan card zoom into the page they open; the classic list has no
+                // namespace, so its pages push as usual.
                 .environment(\.itemZoomNamespace, rxDesign ? settingsZoom : nil)
                 #endif
         }
@@ -277,10 +250,6 @@ struct SettingsView: View {
                 #if DEBUG
                 row(.iconCheck)
                 #endif
-            } footer: {
-                Text("settings.onepassOpenSourceAgpl")
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, Theme.Space.s)
             }
         }
         .settingsPage("Réglages")
@@ -290,25 +259,23 @@ struct SettingsView: View {
 
     /// The plan of the classic list: free offers Cleon Pro, a plan names itself and, when the store
     /// holds it, offers to manage it.
-    private static let planTint = Color(red: 0.30, green: 0.35, blue: 0.85)
-
     @ViewBuilder private var planRows: some View {
         let plan = model.planSummary
         if plan.tier == .free {
             Button {
                 model.paywall = PaywallRequest(feature: nil)
             } label: {
-                SettingsRowLabel(title: plan.title, symbol: "sparkles", color: Self.planTint)
+                SettingsRowLabel(title: plan.title, artwork: "settings-plan")
                     .foregroundStyle(.primary)
             }
             .accessibilityIdentifier("settings.plan")
         } else {
-            SettingsRowLabel(title: plan.title, symbol: "sparkles", color: Self.planTint)
+            SettingsRowLabel(title: plan.title, artwork: "settings-plan")
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("settings.plan")
             if plan.managedByStore {
                 ManageSubscriptionButton {
-                    SettingsRowLabel(title: Text("pro.settings.manage"), symbol: "creditcard.fill", color: Self.planTint)
+                    SettingsRowLabel(title: Text("pro.settings.manage"), artwork: "category-creditCard")
                         .foregroundStyle(.primary)
                 }
                 .accessibilityIdentifier("settings.plan.manage")
@@ -316,13 +283,13 @@ struct SettingsView: View {
         }
     }
 
-    /// "Suggérer une fonctionnalité": a sheet over Réglages, the row drawn like the others.
+    /// "Suggérer une idée": a sheet over Réglages, the row drawn like the others.
     private var featureRequestRow: some View {
         Button {
             showsFeatureRequest = true
         } label: {
             SettingsRowLabel(title: Text("featureRequest.title", tableName: FeatureRequestSheet.table),
-                             symbol: "lightbulb.fill", color: SettingsTint.featureRequest)
+                             artwork: "settings-featureRequest")
                 .foregroundStyle(.primary)
         }
         .accessibilityIdentifier("settings.featureRequest")
@@ -342,7 +309,7 @@ struct SettingsView: View {
     }
 
     /// The page of a route. "OK" on every page of `SettingsPage`: opened straight on one, it still
-    /// closes the sheet. In the RX look each page zooms out of the row, tile or card that opened it
+    /// closes the sheet. In the RX look each page zooms out of the row or card that opened it
     /// (nothing without the namespace, so the classic list pushes as usual).
     @ViewBuilder private func destination(_ route: SettingsRoute) -> some View {
         switch route {
@@ -357,7 +324,9 @@ struct SettingsView: View {
             #endif
         case .plan:
             #if os(iOS)
-            RXPlanPage().zoomDestination(RXSettingsHome.planZoomID)
+            RXPlanPage()
+                .toolbar { doneItem }
+                .zoomDestination(RXSettingsHome.planZoomID)
             #else
             RXPlanPage()
             #endif
@@ -383,11 +352,6 @@ struct SettingsView: View {
             RXProfileQRPage()
                 .toolbar { doneItem }
                 .zoomDestination(RXSettingsHome.profileQRZoomID)
-        case .perk(let id):
-            if let perk = RXPerkCarousel.perks.first(where: { $0.id == id }) {
-                perk.page.content
-                    .zoomDestination("perk.\(perk.id)")
-            }
         #endif
         }
     }
@@ -410,7 +374,7 @@ struct SettingsView: View {
         NavigationLink {
             WatchSettings()
         } label: {
-            SettingsRowLabel(title: "Apple Watch", symbol: "applewatch", color: SettingsTint.watch)
+            SettingsRowLabel(title: Text("Apple Watch"), artwork: "settings-watch")
         }
         .accessibilityIdentifier("settings.watch")
     }
@@ -421,7 +385,7 @@ struct SettingsView: View {
         NavigationLink {
             AgentsSettings()
         } label: {
-            SettingsRowLabel(title: "Agents", symbol: "point.3.connected.trianglepath.dotted", color: SettingsTint.agents)
+            SettingsRowLabel(title: Text("Agents"), artwork: "settings-agents")
         }
         .accessibilityIdentifier("settings.agents")
     }
@@ -429,13 +393,14 @@ struct SettingsView: View {
 
     private func row(_ page: SettingsPage) -> some View {
         NavigationLink(value: SettingsRoute.page(page)) {
-            SettingsRowLabel(title: page.title, symbol: page.symbol, color: page.tint, artwork: page.artwork)
+            SettingsRowLabel(title: Text(page.title), artwork: page.artwork)
         }
         .accessibilityIdentifier("settings.\(page.rawValue)")
     }
 }
 
-/// The account at the top of Réglages: the photo or initials, the name, the kind of device.
+/// The account at the top of Réglages: the photo or initials, the name, and "Appareil partagé" when
+/// it is one.
 private struct SettingsAccountHeader: View {
     @Environment(AppModel.self) private var model
 
@@ -448,10 +413,11 @@ private struct SettingsAccountHeader: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text(model.settings.deviceMode == .shared
-                     ? String(localized: "Appareil partagé") : String(localized: "Appareil personnel"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                if model.settings.deviceMode == .shared {
+                    Text("Appareil partagé")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .padding(.vertical, Theme.Space.s)
@@ -459,24 +425,11 @@ private struct SettingsAccountHeader: View {
     }
 }
 
-/// A settings row: the colored tile of the Mac sidebar and the page's name.
-struct SettingsRowLabel: View {
+/// A settings row: the page's drawn icon and its name.
+private struct SettingsRowLabel: View {
     let title: Text
-    let symbol: String
-    let color: Color
-    /// A drawn tile from Assets, in place of the symbol on its tint.
-    var artwork: String? = nil
-
-    init(title: LocalizedStringKey, symbol: String, color: Color, artwork: String? = nil) {
-        self.init(title: Text(title), symbol: symbol, color: color, artwork: artwork)
-    }
-
-    init(title: Text, symbol: String, color: Color, artwork: String? = nil) {
-        self.title = title
-        self.symbol = symbol
-        self.color = color
-        self.artwork = artwork
-    }
+    /// Nil on the debug page only.
+    let artwork: String?
 
     var body: some View {
         Label {
@@ -488,18 +441,9 @@ struct SettingsRowLabel: View {
                     .interpolation(.high)
                     .frame(width: 29, height: 29)
                     .accessibilityHidden(true)
-            } else {
-                SymbolTile(symbol: symbol, color: color, size: 29)
             }
         }
     }
-}
-
-/// Tiles of the iOS-only rows (the pages' own tints live on `SettingsPage`).
-enum SettingsTint {
-    static let watch = Color(red: 0.20, green: 0.52, blue: 0.80)
-    static let agents = Color(red: 0.55, green: 0.30, blue: 0.85)
-    static let featureRequest = Color(red: 0.96, green: 0.65, blue: 0.0)
 }
 #endif
 
@@ -520,6 +464,31 @@ extension View {
             .tint(Theme.readableAccent)
             .headerFade()
             #endif
+    }
+
+    /// A menu at the end of a row: the row says its name, the menu its value. In ink, as a value in
+    /// secondary is too pale on the menu's own grey.
+    func settingsMenu() -> some View {
+        labelsHidden()
+            .fixedSize()
+            #if os(macOS)
+            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+            #endif
+    }
+
+    /// The red of a destructive row: the system's is 3.6:1 on a light card. Right after the button,
+    /// before `disabled`, which fades it.
+    func destructiveInk() -> some View {
+        modifier(DestructiveInk())
+    }
+}
+
+private struct DestructiveInk: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(
+            isEnabled ? Theme.RX.Palette.negative.color : Theme.RX.Palette.textTertiary.color)
     }
 }
 
@@ -579,7 +548,7 @@ private struct ClassicSettingsBackground: ViewModifier {
 #endif
 
 #if os(macOS)
-/// The Mac `Settings` window (⌘,): pages in a sidebar of colored tiles, the page on the right.
+/// The Mac `Settings` window (⌘,): pages in a sidebar of drawn icons, the page on the right.
 /// Nothing is shown while the vault is locked.
 struct MacSettingsView: View {
     @Environment(AppModel.self) private var model
@@ -627,7 +596,6 @@ struct MacSettingsView: View {
                     // A stack per page, so pushed pages ("Coffres visibles") work.
                     NavigationStack {
                         (page ?? .general).content
-                            .scrollContentBackground(.hidden)
                     }
                     .id(page)
                 }
@@ -639,7 +607,6 @@ struct MacSettingsView: View {
             }
         }
         .frame(minWidth: 760, idealWidth: 820, minHeight: 540, idealHeight: 600)
-        .containerBackground(.thinMaterial, for: .window)
         .onAppear(perform: takeRequest)
         .onChange(of: model.settingsPageRequest) { takeRequest() }
         .simultaneousGesture(TapGesture().onEnded { model.session.noteActivity() })
@@ -656,56 +623,45 @@ struct MacSettingsView: View {
             Button {
                 model.paywall = PaywallRequest(feature: nil)
             } label: {
-                planLabel(plan.title, symbol: "sparkles")
+                rowLabel(plan.title, artwork: "settings-plan")
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings.plan")
         } else {
-            planLabel(plan.title, symbol: "sparkles")
+            rowLabel(plan.title, artwork: "settings-plan")
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("settings.plan")
             if plan.managedByStore {
-                ManageSubscriptionButton { planLabel(Text("pro.settings.manage"), symbol: "creditcard.fill") }
+                ManageSubscriptionButton { rowLabel(Text("pro.settings.manage"), artwork: "category-creditCard") }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("settings.plan.manage")
             }
         }
     }
 
-    private func planLabel(_ title: Text, symbol: String) -> some View {
+    /// A drawn icon and a name; no icon on the debug page only.
+    private func rowLabel(_ title: Text, artwork: String?) -> some View {
         Label {
             title
         } icon: {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
-                .background(Color(red: 0.30, green: 0.35, blue: 0.85),
-                            in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
-                .accessibilityHidden(true)
+            if let artwork {
+                Image(artwork)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 26, height: 26)
+                    .accessibilityHidden(true)
+            }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, Theme.Space.xs)
         .contentShape(Rectangle())
     }
 
-    /// "Suggérer une fonctionnalité": opens its sheet, nothing selected (the sidebar rows' look).
+    /// "Suggérer une idée": opens its sheet, nothing selected (the sidebar rows' look).
     private var featureRequestRow: some View {
         Button {
             showsFeatureRequest = true
         } label: {
-            Label {
-                Text("featureRequest.title", tableName: FeatureRequestSheet.table)
-            } icon: {
-                Image(systemName: "lightbulb.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 26, height: 26)
-                    .background(Color(red: 0.96, green: 0.65, blue: 0.0),
-                                in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
-                    .accessibilityHidden(true)
-            }
-            .padding(.vertical, 3)
-            .contentShape(Rectangle())
+            rowLabel(Text("featureRequest.title", tableName: FeatureRequestSheet.table), artwork: "settings-featureRequest")
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("settings.featureRequest")
@@ -720,27 +676,10 @@ struct MacSettingsView: View {
         model.settingsPageRequest = nil
     }
 
-    /// A sidebar row: the page's colored tile and its name.
     private func row(_ page: SettingsPage) -> some View {
-        Label {
-            Text(page.title)
-        } icon: {
-            if let artwork = page.artwork {
-                Image(artwork)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: 26, height: 26)
-            } else {
-                Image(systemName: page.symbol)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 26, height: 26)
-                    .background(page.tint, in: RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
-            }
-        }
-        .padding(.vertical, 3)
-        .tag(page)
-        .accessibilityIdentifier("settings.\(page.rawValue)")
+        rowLabel(Text(page.title), artwork: page.artwork)
+            .tag(page)
+            .accessibilityIdentifier("settings.\(page.rawValue)")
     }
 }
 #endif

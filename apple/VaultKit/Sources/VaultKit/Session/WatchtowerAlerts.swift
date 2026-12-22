@@ -12,6 +12,17 @@ public enum WatchtowerAlerts {
     /// Checks worth interrupting for, in the order of the notification text.
     public static let alertable = ["compromised", "breached_site", "provider_exposed", "expired", "expiring"]
 
+    /// Highest-priority card, including previously notified items. Both expiry checks share a card.
+    public static func priority(in report: FfiWatchtowerReport) -> Alert? {
+        for key in alertable where key != "expired" {
+            let ids = Set(report.checks.filter {
+                $0.check == key || (key == "expiring" && $0.check == "expired")
+            }.flatMap(\.itemIds))
+            if !ids.isEmpty { return Alert(check: key, count: ids.count) }
+        }
+        return nil
+    }
+
     public struct Alert: Equatable, Sendable {
         public let check: String
         public let count: Int

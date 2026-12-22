@@ -47,6 +47,7 @@ use onepass_guard::{
 };
 
 use crate::error::{OnePassError, invalid};
+use crate::screen::Asked;
 use crate::session::Session;
 
 /// Files of the data folder.
@@ -220,8 +221,10 @@ pub(crate) fn decision_of(d: FfiDecision, remember_allowed: bool) -> Decision {
 }
 
 /// [`Approver`] over the app. With `presence`, an allowed request also
-/// needs the device owner (Touch ID): a failed check is a refusal.
+/// needs the device owner (Touch ID): a failed check is a refusal. Nothing
+/// is asked nor granted behind a locked screen (`screen`).
 pub(crate) struct UiApprover {
+    pub session: Arc<Session>,
     pub ui: Arc<dyn FfiDeveloperUi>,
     pub presence: bool,
 }
@@ -233,8 +236,14 @@ impl Approver for UiApprover {
         if req.confirm_code.is_empty() {
             return Answer::new(Decision::Deny);
         }
+        let Some(asked) = Asked::of(&self.session) else {
+            return Answer::new(Decision::Deny);
+        };
         let shown = to_ffi(req);
         let answer = self.ui.approve(shown.clone());
+        if !asked.still_holds(&self.session) {
+            return Answer::new(Decision::Deny);
+        }
         let decision = decision_of(answer.decision, req.remember_allowed);
         let answer = Answer {
             decision,
@@ -251,7 +260,7 @@ impl Approver for UiApprover {
             return answer;
         }
         let reason = format!("{} : {}", shown.client, shown.action);
-        if self.ui.verify_presence(reason) {
+        if self.ui.verify_presence(reason) && asked.still_holds(&self.session) {
             answer
         } else {
             Answer::new(Decision::Deny)
@@ -259,12 +268,16 @@ impl Approver for UiApprover {
     }
 }
 
-/// [`StrongAuth`] over the app's presence check.
-pub(crate) struct UiStrong(pub Arc<dyn FfiDeveloperUi>);
+/// [`StrongAuth`] over the app's presence check, never passed behind a
+/// locked screen.
+pub(crate) struct UiStrong(pub Arc<Session>, pub Arc<dyn FfiDeveloperUi>);
 
 impl StrongAuth for UiStrong {
     fn verify(&self, reason: &str) -> StrongOutcome {
-        if self.0.verify_presence(safe(reason)) {
+        let passed = Asked::of(&self.0).is_some_and(|asked| {
+            self.1.verify_presence(safe(reason)) && asked.still_holds(&self.0)
+        });
+        if passed {
             StrongOutcome::Verified
         } else {
             StrongOutcome::Denied

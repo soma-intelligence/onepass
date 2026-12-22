@@ -15,6 +15,27 @@ import { UNLOCK_WAIT_MS } from "../shared/unlock";
 import { type ArtKind, art, fixedColor } from "./art";
 import type { ObserveVisibility } from "../shared/click-guard";
 
+// ---- names ----
+
+/** Shown length of a name in a row (characters, the ellipsis included). */
+export const MAX_SHOWN_NAME = 64;
+
+/**
+ * A name (an account, a title, a vault) as a row shows it: no control or format characters (bidi
+ * overrides and isolates, zero widths), cut to MAX_SHOWN_NAME with an ellipsis. A site can pick
+ * this string: it must not pass for another account or file name. And a row whose text runs to
+ * thousands of characters loses its accessible name in the browser.
+ */
+export function displayName(v: string, max = MAX_SHOWN_NAME): string {
+  const chars = Array.from(v.slice(0, max * 8).replace(/[\p{Cc}\p{Cf}]/gu, ""));
+  return chars.length <= max ? chars.join("") : `${chars.slice(0, max - 1).join("")}…`;
+}
+
+/** The accessible name of a row, from its parts in reading order (the empty ones left out). */
+export function rowName(...parts: (string | undefined | null | false)[]): string {
+  return parts.filter((x): x is string => typeof x === "string" && x !== "").map((x) => displayName(x)).join(", ");
+}
+
 // ---- DOM ----
 
 export type Child = Node | string | null | undefined | false;
@@ -76,7 +97,7 @@ const ICONS = {
   edit: ["M9.5 2.2l2.3 2.3-7 7H2.5V9.2z"],
   lock: ["M4 5.5V4a2 2 0 014 0v1.5", "R2.5 5.5 7 5"],
   copy: ["R5 5 8.5 8.5", "M3 10.5H2.5a1 1 0 01-1-1v-7a1 1 0 011-1h7a1 1 0 011 1V3"],
-  // The Cleon mark: two columns of dots and one bar (render.mjs geometry).
+  // The Cléon mark: two columns of dots and one bar (render.mjs geometry).
   lattice: [
     "C23.5 24 9", "C23.5 50 9", "C23.5 76 9", "C49.5 24 9", "C49.5 50 9", "C49.5 76 9",
     "M67.5 24a9 9 0 0118 0v52a9 9 0 01-18 0z",
@@ -396,24 +417,31 @@ export function vaultColor(id: string): string {
 
 /**
  * What the host adds to a row's second line: the account the item belongs to (sent only when
- * several accounts answer) and "associated site" for a login offered through one. Muted text,
- * each after a middle dot; nothing when the host sent neither.
+ * several accounts answer) and "associated site" for a login offered through one. Each its own
+ * muted element after the username, which gives way last; nothing when the host sent neither.
  */
 export function accountNotes(x: { account?: string; associated?: true }): HTMLSpanElement[] {
   const out: HTMLSpanElement[] = [];
-  if (x.account !== undefined && x.account !== "") out.push(h("span", { class: "meta row-account" }, ` · ${x.account}`));
-  if (x.associated === true) out.push(h("span", { class: "meta row-assoc" }, ` · ${t("ui.associatedSite")}`));
+  if (x.account !== undefined && x.account !== "") out.push(h("span", { class: "meta row-account" }, displayName(x.account)));
+  if (x.associated === true) out.push(h("span", { class: "meta row-assoc" }, t("ui.associatedSite")));
   return out;
 }
 
 /** The vault as a small coloured chip: a dot and its name. */
 export function vaultChip(v: { id: string; name: string }): HTMLSpanElement {
-  const chip = h("span", { class: "vault-chip" }, h("span", { class: "vault-dot", attrs: { "aria-hidden": "true" } }), v.name);
+  const chip = h("span", { class: "vault-chip" }, h("span", { class: "vault-dot", attrs: { "aria-hidden": "true" } }), h("span", { class: "vault-name" }, displayName(v.name)));
   chip.style.setProperty("--vault", vaultColor(v.id));
   return chip;
 }
 
-/** The Cleon mark: indigo tile with the white Lattice. */
+/** The dot of a vault's colour, before its name. */
+export function vaultDot(id: string): HTMLSpanElement {
+  const dot = h("span", { class: "vault-dot", attrs: { "aria-hidden": "true" } });
+  dot.style.setProperty("--vault", vaultColor(id));
+  return dot;
+}
+
+/** The Cléon mark: indigo tile with the white Lattice. */
 export function mark(size: "s" | "m" | "l" = "m"): HTMLSpanElement {
   const px = size === "s" ? 12 : size === "m" ? 17 : 34;
   return h("span", { class: `mark mark-${size}`, attrs: { "aria-hidden": "true" } }, icon("lattice", px));

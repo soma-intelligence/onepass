@@ -63,6 +63,12 @@ pub fn app_entry_url(bundle_id: &str) -> Option<String> {
     valid_bundle_id(bundle_id).then(|| format!("{APP_SCHEME}://{bundle_id}"))
 }
 
+/// The site key of an app in the autofill history: its entry URL in lower
+/// case, since bundle ids compare without case.
+pub fn app_site(bundle_id: &str) -> Option<String> {
+    app_entry_url(&bundle_id.to_ascii_lowercase())
+}
+
 fn entry_bundle_id(url: &str) -> Option<&str> {
     url.strip_prefix(APP_SCHEME)?.strip_prefix("://")
 }
@@ -134,6 +140,14 @@ mod tests {
         ] {
             assert!(!valid_bundle_id(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn one_site_key_whatever_the_case() {
+        let key = Some("macapp://com.tinyspeck.slackmacgap".to_owned());
+        assert_eq!(app_site("com.tinyspeck.SlackMacGap"), key);
+        assert_eq!(app_site("com.tinyspeck.slackmacgap"), key);
+        assert_eq!(app_site("com/evil"), None);
     }
 
     #[test]

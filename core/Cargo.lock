@@ -2231,6 +2231,7 @@ version = "0.3.0"
 dependencies = [
  "assert_cmd",
  "clap",
+ "core-foundation",
  "data-encoding",
  "dbus-secret-service",
  "libc",

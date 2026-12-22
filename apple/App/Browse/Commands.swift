@@ -45,10 +45,10 @@ struct BrowseCommands: Commands {
             // anyway, the text copy is passed on (`copyPasswordOrText`).
             Button("copy.command.password") { copyPasswordOrText() }
                 .keyboardShortcut("c", modifiers: .command)
-                .disabled(!canCopy)
+                .disabled(!canCopy(.password))
             Button("copy.command.code") { Task { await model.copyFromSelection(.verificationCode) } }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
-                .disabled(!canCopy)
+                .disabled(!canCopy(.verificationCode))
             Divider()
             #endif
             Button("common.edit") { model.editRequest &+= 1 }
@@ -77,10 +77,11 @@ struct BrowseCommands: Commands {
     }
 
     #if os(macOS)
-    /// ⌘C / ⌘⇧C: the item list with an item shown, in the main window (never from Réglages or an
-    /// item window).
-    private var canCopy: Bool {
+    /// ⌘C / ⌘⇧C: the item list with an item shown that holds that secret, in the main window (never
+    /// from Réglages or an item window).
+    private func canCopy(_ secret: AppModel.SelectedSecret) -> Bool {
         unlocked && mainWindowFocused == true && model.canCopyFromSelection
+            && model.selectionSecrets.contains(secret)
     }
 
     /// A text field or text view holding the keyboard keeps ⌘C for its own selection.

@@ -3,6 +3,16 @@
     {
       "filename": "settings-devices.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "settings-devices-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

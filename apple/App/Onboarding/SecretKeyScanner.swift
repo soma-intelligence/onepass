@@ -1,5 +1,6 @@
 #if os(iOS)
 import AVFoundation
+import DesignKit
 import SwiftUI
 import VaultKit
 import VisionKit
@@ -151,6 +152,7 @@ struct SecretKeyScannerSheet: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
                 .accessibilityIdentifier("scanner.openSettings")
             }
         }

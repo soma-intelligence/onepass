@@ -218,6 +218,10 @@ public final class DeveloperHosts {
     @ObservationIgnored var fullUnlockHandler: (@MainActor () -> Void)?
     /// Server stops and gate starts, in order: a socket is free before the next listener binds it.
     @ObservationIgnored private var work: Task<Void, Never>?
+    /// The Mac's screen is locked and the vault still open behind it (`ScreenLockGrace`): no server
+    /// runs on it and every locked request is refused, as if the vault were locked. Over once the
+    /// vault itself locks: the rules of a locked Mac then apply, the iPhone's window included.
+    @ObservationIgnored public private(set) var suspended = false
     private static let log = Logger(subsystem: "me.somalabs.onepass", category: "developer")
 
     public init(paths: DeveloperPaths = .app, defaults: UserDefaults = .standard,
@@ -238,7 +242,8 @@ public final class DeveloperHosts {
 
     /// After an unlock: starts what the settings enable (MCP through the gate when one runs).
     public func sessionUnlocked(_ session: VaultSession) async {
-        guard let core = session.coreSession else { return }
+        // Behind a locked screen the servers wait for `resume`.
+        guard !suspended, let core = session.coreSession else { return }
         fullUnlockHandler?()
         let store = Self.storeFolder(session)
         if settings.sshEnabled { await startSSH(core) }
@@ -250,15 +255,32 @@ public final class DeveloperHosts {
     /// On lock: every server stops and every pending question is refused. With remote unlock
     /// enrolled, the gate then holds the MCP socket.
     public func sessionLocked() {
+        suspended = false
         // No iPhone request leaves a locked Mac (the next unlock sets the approver again).
         useRemoteApprover(nil)
         stopServers()
         armGate()
     }
 
+    /// The screen locked, the vault stays open for a while: everything stops as on a lock.
+    public func suspend() {
+        sessionLocked()
+        suspended = true
+    }
+
+    /// The screen is open again: a vault still open is served again. The iPhone approver is set by
+    /// the caller (`PhoneApprovals.sessionUnlocked`), as after an unlock.
+    public func resume(_ session: VaultSession) async {
+        guard suspended else { return }
+        suspended = false
+        await sessionUnlocked(session)
+    }
+
     /// An agents-only window opened (spec 6.3): the servers run on `core`, the first tool request
     /// races the panel and the iPhone through `approver`.
     func agentWindowOpened(_ core: Session, store: String, approver: RemoteApprover?) async {
+        // The phone opens a window on a locked vault only: the wait behind the screen is over.
+        suspended = false
         bridge.remote = approver
         if settings.sshEnabled { await startSSH(core) }
         if settings.mcpEnabled { await startMCP(core, store: store) }
@@ -364,8 +386,8 @@ public final class DeveloperHosts {
             || before.sshRequirePresence != settings.sshRequirePresence
             || before.sshAllowForwarded != settings.sshAllowForwarded
             || before.knownHostsBookmark != settings.knownHostsBookmark
-        // The full session, else the agents-only one, else nothing (locked).
-        let core = session.coreSession ?? session.agentSession
+        // The full session, else the agents-only one, else nothing (locked, or behind a locked screen).
+        let core = suspended ? nil : session.coreSession ?? session.agentSession
         if sshChanged {
             stopSSH()
             if settings.sshEnabled, let core { await startSSH(core) }
@@ -384,7 +406,9 @@ public final class DeveloperHosts {
     }
 
     private func startSSH(_ core: Session) async {
-        guard ssh == nil else { return }
+        // An agent being stopped frees the socket first.
+        await settle()
+        guard ssh == nil, !suspended else { return }
         let knownHosts = resolveKnownHosts()
         let config = FfiSshAgentConfig(
             dataDir: dataDirectory, socketPath: paths.sshSocket.path,
@@ -394,6 +418,8 @@ public final class DeveloperHosts {
         let ui = bridge
         do {
             let host = try await CoreThread.run { try SshAgentHost.start(session: core, config: config, ui: ui) }
+            // The screen locked while the agent started.
+            guard !suspended else { return stopNow { host.stop() } }
             ssh = host
             sshRunning = true
             sshError = nil
@@ -406,7 +432,7 @@ public final class DeveloperHosts {
     private func stopSSH() {
         if let host = ssh {
             ssh = nil
-            Task.detached { host.stop() }
+            stopNow { host.stop() }
         }
         sshRunning = false
         if let knownHostsURL {
@@ -421,7 +447,7 @@ public final class DeveloperHosts {
     private func startMCP(_ core: Session, store: String) async {
         // A server or a gate being stopped frees the socket first.
         await settle()
-        guard mcp == nil else { return }
+        guard mcp == nil, !suspended else { return }
         let config = FfiMcpHostConfig(
             dataDir: dataDirectory, socketPath: paths.mcpSocket.path, relayPath: paths.relay.path,
             protectedDirs: [store])
@@ -432,6 +458,7 @@ public final class DeveloperHosts {
             gateWanted = false
             do {
                 let host = try await CoreThread.run { try gate.handOver(session: core, config: config, ui: ui) }
+                guard !suspended else { return stopStarted(host) }
                 mcp = host
                 mcpRunning = true
                 mcpError = nil
@@ -443,6 +470,7 @@ public final class DeveloperHosts {
         }
         do {
             let host = try await CoreThread.run { try McpHost.start(session: core, config: config, ui: ui) }
+            guard !suspended else { return stopStarted(host) }
             mcp = host
             mcpRunning = true
             mcpError = nil
@@ -455,9 +483,21 @@ public final class DeveloperHosts {
     private func stopMCP() {
         if let host = mcp {
             mcp = nil
-            enqueue { _ = try? await CoreThread.run { host.stop() } }
+            stopNow { host.stop() }
         }
         mcpRunning = false
+    }
+
+    /// The screen locked while the MCP server started: it goes, and the gate takes the socket.
+    private func stopStarted(_ host: McpHost) {
+        stopNow { host.stop() }
+        armGate()
+    }
+
+    /// Stops a server at once, whatever is queued; the next listener still waits for its socket.
+    private func stopNow(_ stop: @escaping @Sendable () -> Void) {
+        let stopping = Task.detached { _ = try? await CoreThread.run { stop() } }
+        enqueue { await stopping.value }
     }
 
     /// The `known_hosts` file the user chose, opened for the agent's lifetime.
@@ -545,6 +585,11 @@ public final class DeveloperHosts {
 
     /// Called by the bridge on the main actor: shows the prompt and keeps its answer box.
     fileprivate func enqueue(_ prompt: DeveloperPrompt, box: AnswerBox) {
+        // A question that was on its way when the screen locked: refused, never shown.
+        guard !suspended else {
+            box.resolve(FfiAnswer(decision: .deny, approvedOn: nil))
+            return
+        }
         answers[prompt.id] = box
         prompts.append(prompt)
     }

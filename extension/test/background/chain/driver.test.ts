@@ -786,6 +786,60 @@ describe("chain driver", () => {
     expect(ops(t).filter((o) => o === "fill_login")).toHaveLength(1);
   });
 
+  it("the progress is on screen before the form is filled, and says so while the step still runs", async () => {
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const t = await setup();
+    await analyze(t, `${SITE}/login`, page(`${SITE}/login`, [loginForm]));
+    // The user closed the offer: nothing is on screen when the chain starts.
+    t.ext.navigate(7, 0, `${SITE}/login`, "doc-2");
+    t.ext.setFrame(7, 0, `${SITE}/login`, "doc-2");
+    const n = t.ext.sentToTabs.length;
+    // A page slow to answer the submit.
+    t.ext.tabReply = (_tab, m) => ((m as { type: string }).type === "submit" ? held.then(() => undefined) : undefined);
+    await t.ext.send({ type: "page_analysis", analysis: page(`${SITE}/login`, [loginForm]) }, csSender(`${SITE}/login`, 7, 0, { documentId: "doc-2" }));
+    const started = t.runner.start(7, "it_01");
+    await vi.waitFor(() => expect(toTab(t, "submit")).toHaveLength(1));
+    const order = t.ext.sentToTabs.slice(n).map((m) => m.message as { type: string; kind?: string });
+    const shown = order.findIndex((m) => m.type === "show_frame" && m.kind === "overlay");
+    expect(shown).toBeGreaterThanOrEqual(0);
+    expect(shown).toBeLessThan(order.findIndex((m) => m.type === "fill"));
+    // The card opening meanwhile is answered at once, not after the page did.
+    expect(await t.runner.state(7, true, "doc-2")).toMatchObject({ status: "running", title: "Atlas Cloud" });
+    release();
+    await started;
+  });
+
+  it("a login with a code whose site asked none: said signed in once, never again on the next page", async () => {
+    const t = await setup(answerWith({ list_for_origin: () => ({ items: [summary("it_01", { has_totp: true })] }) }));
+    await analyze(t, `${SITE}/login`, page(`${SITE}/login`, [loginForm]));
+    await t.runner.start(7, "it_01");
+    t.ext.navigate(7, 0, `${SITE}/home`, "doc-2");
+    t.ext.complete(7, 0);
+    await analyze(t, `${SITE}/home`, page(`${SITE}/home`), "doc-2");
+    t.clock.t += UNKNOWN_MS;
+    expect((await t.runner.state(7))?.status).toBe("done");
+    // The page is the user's again: a menu may open there.
+    expect(await t.runner.holdsPage(7)).toBe(false);
+    const shown = () => toTab(t, "show_frame").filter((m) => m.kind === "overlay").length;
+    const n = shown();
+    t.clock.t += 60_000;
+    expect((await t.runner.state(7))?.status).toBe("done");
+    t.ext.navigate(7, 0, `${SITE}/account`, "doc-3");
+    await analyze(t, `${SITE}/account`, page(`${SITE}/account`), "doc-3");
+    expect(shown()).toBe(n);
+  });
+
+  it("an offer says that it only proposes (the page refuses it under a menu); the progress of a chain does not", async () => {
+    const t = await setup();
+    await analyze(t, `${SITE}/login`, page(`${SITE}/login`, [loginForm]));
+    expect(toTab(t, "show_frame").at(-1)).toMatchObject({ kind: "overlay", offer: true });
+    t.ext.navigate(7, 0, `${SITE}/login`, "doc-2");
+    await analyze(t, `${SITE}/login`, page(`${SITE}/login`), "doc-2");
+    await t.runner.start(7, "it_01");
+    expect(toTab(t, "show_frame").at(-1)?.offer).toBeUndefined();
+  });
+
   it("an outcome a live overlay already showed does not follow the user to the next page", async () => {
     const t = await setup();
     await analyze(t, `${SITE}/captcha`, page(`${SITE}/captcha`, [loginForm], { captcha: true }), "doc-1");

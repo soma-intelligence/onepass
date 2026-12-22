@@ -30,12 +30,7 @@ struct AllAccountsSearch: View {
                             .accessibilityIdentifier("accounts.search.result.\(result.summary.id)")
                         }
                     } header: {
-                        HStack(spacing: 8) {
-                            AccountBadgeAvatar(
-                                initials: model.initials(of: profile), color: AccountStyle.color(profile.color),
-                                size: 18)
-                            Text(verbatim: model.displayName(of: profile))
-                        }
+                        Text(verbatim: model.displayName(of: profile))
                     }
                 }
                 if !locked.isEmpty {
@@ -43,12 +38,16 @@ struct AllAccountsSearch: View {
                         ForEach(locked) { profile in
                             Label {
                                 Text(verbatim: model.displayName(of: profile))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(.secondaryInk)
                             } icon: {
-                                Image(systemName: "lock.fill").foregroundStyle(.tertiary)
+                                Image(systemName: "lock.fill")
+                                    .foregroundStyle(.secondaryInk)
+                                    .accessibilityLabel(Text("accounts.row.locked"))
                             }
+                            .accessibilityElement(children: .combine)
                         }
                     } footer: {
+                        // An empty result must not read as "nowhere".
                         Text("accounts.search.locked.footer")
                     }
                 }
@@ -78,18 +77,18 @@ struct AllAccountsSearch: View {
     /// `active`: the result belongs to the account shown. Another account's chosen icon is not
     /// read (its vault is not open here): the row shows the automatic icon.
     private func resultRow(_ summary: FfiItemSummary, active: Bool) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Theme.Space.m) {
             ItemIconSource(summary, chosen: active) { icon in
                 ItemIcon(type: summary.itemType, title: summary.title, siteIcon: icon, size: 32,
                     useCategory: summary.usesCategoryIcon, tint: ItemTint.color(named: summary.color),
                     domain: ItemIconResolver.registrableDomain(summary.primaryUrl))
             }
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(verbatim: summary.title).foregroundStyle(.primary).lineLimit(1)
                 if !summary.listSubtitle.isEmpty {
                     Text(verbatim: summary.listSubtitle)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryInk)
                         .lineLimit(1)
                 }
             }

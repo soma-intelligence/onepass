@@ -64,31 +64,17 @@ final class CardCaptureModel {
     }
 }
 
-/// The two ways in, side by side: "Capture d'écran" (the photo picker, screenshots first) and
-/// "Coller". Used at the top of a new credit card's editor and in "Que veux-tu ajouter ?".
+/// The two ways in, side by side, one under the other when the text needs the width: "Lire une
+/// capture" (the photo picker, screenshots first) and "Coller". Used at the top of a new credit
+/// card's editor and in "Scanner".
 struct CardCaptureButtons: View {
     let onCard: (ScannedCard, Bool) -> Void
     @State private var model = CardCaptureModel()
 
     var body: some View {
-        @Bindable var model = model
-        HStack(spacing: Theme.Space.s) {
-            PhotosPicker(
-                selection: $model.pick,
-                matching: .any(of: [.screenshots, .images]),
-                preferredItemEncoding: .current
-            ) {
-                Label("cardCapture.screenshot", systemImage: "photo.on.rectangle")
-                    .frame(maxWidth: .infinity)
-            }
-            .accessibilityIdentifier("cardCapture.screenshot")
-            Button {
-                Task { if let read = await model.readClipboard() { onCard(read.card, read.virtual) } }
-            } label: {
-                Label("cardCapture.paste", systemImage: "doc.on.clipboard")
-                    .frame(maxWidth: .infinity)
-            }
-            .accessibilityIdentifier("cardCapture.paste")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.s) { ways }
+            VStack(spacing: Theme.Space.s) { ways }
         }
         .buttonStyle(.bordered)
         .controlSize(.large)
@@ -109,30 +95,46 @@ struct CardCaptureButtons: View {
             Text(model.failure ?? "")
         }
     }
+
+    @ViewBuilder private var ways: some View {
+        PhotosPicker(
+            selection: $model.pick,
+            matching: .any(of: [.screenshots, .images]),
+            preferredItemEncoding: .current
+        ) {
+            Text("cardCapture.screenshot").lineLimit(1).frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier("cardCapture.screenshot")
+        Button {
+            Task { if let read = await model.readClipboard() { onCard(read.card, read.virtual) } }
+        } label: {
+            Text("cardCapture.paste").lineLimit(1).frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier("cardCapture.paste")
+    }
 }
 
-/// Top of a new credit card's editor: fill it from a screenshot instead of typing.
+/// Top of a new credit card's editor: fill it from a screenshot instead of typing. Once read, it
+/// asks to check the fields and to delete the screenshot, which still shows the card.
 struct CardCaptureCard: View {
     let onCard: (ScannedCard, Bool) -> Void
     @State private var filled = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(filled ? "cardCapture.filled.title" : "cardCapture.title")
-                    .font(.headline)
-                Text(filled ? "cardCapture.filled.hint" : "cardCapture.hint")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
             CardCaptureButtons { card, virtual in
                 filled = true
                 onCard(card, virtual)
             }
+            if filled {
+                Text("cardCapture.filled.hint")
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(Theme.Space.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.fill.quaternary, in: .rect(cornerRadius: 16, style: .continuous))
+        .background(.fill.quaternary, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("cardCapture.card")
     }

@@ -139,6 +139,11 @@ export interface ChainState {
   allowed?: string[];
   /** The tab of a popup window the chain's own click on the provider's button opened (driver.ts); followed while it lives. */
   popupTabId?: number;
+  /**
+   * The password of a login with a code went and the site shows no form: said "signed in" since
+   * then, while the chain still watches, unseen, for a code form built late.
+   */
+  quietAt?: number;
 }
 
 /** Hosts outside its site a chain may cross to, at most. */
@@ -259,8 +264,13 @@ function end(s: ChainState, now: number, status: ChainStatus, step: Omit<ChainSt
   return s;
 }
 
+/** Stops that say nothing to a user already told the sign-in is done (`quietAt`). */
+const QUIET_ENDS: ReadonlySet<StopReason> = new Set<StopReason>(["domain", "timeout", "unknown"]);
+
 function stopped(s: ChainState, reason: StopReason, now: number, host?: string): StepResult {
+  if (s.quietAt !== undefined && QUIET_ENDS.has(reason)) return finished(s, now);
   const n = clone(s);
+  delete n.quietAt;
   n.reason = reason;
   if (host !== undefined) n.host = host;
   const st: Omit<ChainStep, "nav" | "at" | "sig"> = { kind: "stop", label: STOP_LABELS[reason], state: "stopped" };
@@ -279,6 +289,7 @@ export function stopChain(s: ChainState, reason: StopReason, now: number): Chain
 
 function finished(s: ChainState, now: number): StepResult {
   const n = clone(s);
+  delete n.quietAt;
   const label = n.provider ? t("chain.backOnValue", { value: titleFromSite(n.site) }) : t("chain.signedIn");
   const st: Omit<ChainStep, "nav" | "at" | "sig"> = { kind: "done", label, state: "done" };
   if (n.provider) st.detail = n.site;
@@ -401,6 +412,7 @@ export function step(s: ChainState, a: PageAnalysis, pageOrigin: string, now: nu
   }
   n.page.doneAt = undefined;
   delete n.page.signedIn;
+  delete n.quietAt;
   n.page.idle = false;
   if (d.kind === "stop") return stopped(s, d.reason, now);
   if (d.kind === "otp") {
@@ -508,6 +520,7 @@ export function planStep(s: ChainState, p: PlannedStep, url: string, pageOrigin:
   n.page.seenAt = now;
   n.page.idle = false;
   n.page.doneAt = undefined;
+  delete n.quietAt;
   n.page.sig = sig;
   const prev = n.steps.find((x) => x.sig === sig);
   if (prev) return prev.nav !== n.page.nav ? stopped(s, "repeat", now) : { state: n, actions: [] };
@@ -649,15 +662,28 @@ function awaitsCode(s: ChainState): boolean {
   return (last.sig.split("|")[2] ?? "").split(",").includes("password") && !s.steps.some((x) => x.kind === "otp");
 }
 
+/** When any other sign-in would be done: the page stays without a form, its load left behind. */
+function calmAt(s: ChainState, doneAt: number): number {
+  const loaded = s.page.settledAt === undefined ? 0 : s.page.settledAt + UNKNOWN_MS;
+  return Math.max(doneAt + DONE_SETTLE_MS, loaded);
+}
+
+/** When a sign-in that still waits for a late code form is said done (`quietAt`). */
+function quietDue(s: ChainState): number | null {
+  if (s.quietAt !== undefined || s.page.doneAt === undefined || s.page.signedIn || !awaitsCode(s)) return null;
+  return calmAt(s, s.page.doneAt);
+}
+
 function doneDue(s: ChainState): number | null {
+  // Said done already: the watch lasts what is left of `PASSWORD_WAIT_MS`, whatever page comes.
+  if (s.quietAt !== undefined) return s.quietAt + PASSWORD_WAIT_MS - UNKNOWN_MS;
   if (s.page.doneAt === undefined) return null;
   // The page shows the open session: nothing more will come, done once it stays so.
   if (s.page.signedIn) return s.page.doneAt + DONE_SETTLE_MS;
   // The identifier went alone, or the password of a login with a code: the next form (password,
   // code) may be built late (delayed or client-rendered steps).
   if (s.steps.at(-1)?.identifier || awaitsCode(s)) return (s.page.settledAt ?? s.page.doneAt) + PASSWORD_WAIT_MS;
-  const loaded = s.page.settledAt === undefined ? 0 : s.page.settledAt + UNKNOWN_MS;
-  return Math.max(s.page.doneAt + DONE_SETTLE_MS, loaded);
+  return calmAt(s, s.page.doneAt);
 }
 
 function repeatDue(s: ChainState): number | null {
@@ -669,7 +695,7 @@ function repeatDue(s: ChainState): number | null {
 /** Earliest time `tick` may change the state; null once the chain ended. */
 export function nextDue(s: ChainState): number | null {
   if (s.status !== "running") return null;
-  const dues = [s.deadline, unknownDue(s), repeatDue(s), doneDue(s)];
+  const dues = [s.deadline, unknownDue(s), repeatDue(s), quietDue(s), doneDue(s)];
   return Math.min(...dues.filter((x): x is number => x !== null));
 }
 
@@ -679,6 +705,12 @@ export function tick(s: ChainState, now: number): StepResult {
   if (now >= s.deadline) return stopped(s, "timeout", now);
   const d = doneDue(s);
   if (d !== null && now >= d) return finished(s, now);
+  const q = quietDue(s);
+  if (q !== null && now >= q) {
+    const n = clone(s);
+    n.quietAt = now;
+    return { state: n, actions: [] };
+  }
   const u = unknownDue(s);
   if (u !== null && now >= u) {
     // Spec 5.3: a page the chain does not know is planned again, once per page.
@@ -747,9 +779,10 @@ function stepView(s: ChainState, x: ChainStep): ChainStepView {
 
 /** What the overlay shows. */
 export function chainView(s: ChainState): ChainView {
+  const status = s.quietAt === undefined ? s.status : "done";
   const v: ChainView = {
     itemId: s.itemId,
-    status: s.status,
+    status,
     steps: s.steps.map((x) => stepView(s, x)),
     title: s.title,
     site: s.site,
@@ -758,7 +791,7 @@ export function chainView(s: ChainState): ChainView {
     email: s.account?.email ?? s.username,
   };
   if (s.provider !== undefined) v.provider = s.provider;
-  if (s.status === "running") v.phase = phase(s);
+  if (status === "running") v.phase = phase(s);
   if (s.reason !== undefined) v.reason = s.reason;
   if (s.host !== undefined) v.host = s.host;
   return v;
@@ -887,6 +920,8 @@ export function parseChainState(raw: unknown): ChainState | null {
     }
     const popup = optInt(o.popupTabId);
     if (popup !== undefined) s.popupTabId = popup;
+    const quietAt = optInt(o.quietAt);
+    if (quietAt !== undefined) s.quietAt = quietAt;
     return s;
   } catch {
     return null;

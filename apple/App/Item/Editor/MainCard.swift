@@ -35,7 +35,7 @@ struct TemplateSectionCard: View {
                     }
                     if isLoginMain {
                         if !rows.isEmpty { CardDivider() }
-                        AddPasskeyRow(item: item, editing: true) { editor.addURL() }
+                        AddPasskeyRow(item: item) { editor.addURL() }
                     }
                 }
             }
@@ -58,10 +58,9 @@ struct TemplateSectionCard: View {
             field.kind != .passkey, field.kind != .file
         {
             CardDivider()
-            AddRowButton(title: String(localized: "item.add2 \(field.displayLabel(itemType: item.itemType).lowercasedFirst)")) {
+            AddRowButton(title: String(localized: "item.add \(field.displayLabel(itemType: item.itemType).lowercasedFirst)")) {
                 editor.addRepeat(of: field.id, in: section.id)
             }
-            .accessibilityLabel(Text("item.add \(field.displayLabel(itemType: item.itemType))"))
             .accessibilityIdentifier("editor.repeat.\(field.id)")
         }
     }

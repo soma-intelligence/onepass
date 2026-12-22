@@ -22,19 +22,22 @@ public enum ProfileFacts {
         return "\(id.prefix(4))\u{2026}\(id.suffix(4))"
     }
 
-    /// "À jour · il y a 3 min": the status, then the last sync when it is known.
+    /// "À jour, il y a 3 min": the status, then the last sync when it is known.
     public static func syncLine(_ status: SyncStatus, now: Date, locale: Locale = .current) -> String {
         guard case .idle(let lastSync?) = status else { return status.label }
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .short
         formatter.locale = locale
-        return "\(status.label) \u{00B7} \(formatter.localizedString(for: lastSync, relativeTo: now))"
+        return "\(status.label), \(formatter.localizedString(for: lastSync, relativeTo: now))"
     }
 
-    /// "Face ID · 5 minutes", or the auto-lock delay alone when biometrics are off or not allowed.
-    public static func unlockLine(biometry: String?, delay: AutoLockDelay) -> String {
+    /// "Face ID, 5 minutes": how it opens, then when it locks. Without biometrics, the delay alone.
+    /// "Jamais" is left out: beside "Déverrouillage" it reads as a vault that never opens. Nil when
+    /// nothing is left to say.
+    public static func unlockLine(biometry: String?, delay: AutoLockDelay) -> String? {
+        guard delay != .never else { return biometry }
         guard let biometry else { return delay.label }
-        return "\(biometry) \u{00B7} \(delay.label)"
+        return "\(biometry), \(delay.label)"
     }
 
     /// The Watchtower checks that are problems, most serious first: what the Security card lists.

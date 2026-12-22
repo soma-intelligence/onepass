@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -24,7 +25,7 @@ struct RecoveryHelperView: View {
             case .ready?:
                 releaseSection
             case .cancelled?:
-                Section { Text("recovery.helper.cancelled").foregroundStyle(.secondary) }
+                Section { Text("recovery.helper.cancelled") }
             default:
                 Section {
                     SecureField("recovery.enroll.password", text: $password)
@@ -52,7 +53,7 @@ struct RecoveryHelperView: View {
                 #endif
             }
         } footer: {
-            Text("recovery.helper.releaseFooter")
+            if holder.flow == nil { Text("recovery.helper.releaseFooter") }
         }
         #if os(iOS)
         .sheet(isPresented: $holder.scanning) {
@@ -93,13 +94,17 @@ private struct ReleaseStateView: View {
         case .idle, .scanning, .releasing:
             ProgressView().frame(maxWidth: .infinity)
         case .comparing(let sas):
-            Text(sas).font(.system(size: 34, weight: .bold, design: .monospaced)).frame(maxWidth: .infinity)
-            Button("sharing.verify.same") { flow.confirm() }
-            Button("sharing.verify.different", role: .destructive) { flow.reject() }
+            CodeToCompare(code: sas, prompt: "sharing.verify.compare")
+            PairingAnswers(prefix: "recovery.release") {
+                flow.confirm()
+            } differ: {
+                flow.reject()
+            }
+            .padding(.vertical, Theme.Space.s)
         case .done:
-            Label("recovery.helper.released", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+            Text("recovery.helper.released")
         case .failed(let failure):
-            Label(failure.message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            StateNote(Text(failure.message))
         }
     }
 }

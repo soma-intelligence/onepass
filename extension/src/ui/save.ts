@@ -26,7 +26,7 @@
 // generated password sent in a change-password form of a site with several
 // logins gets the update card with a choice of those logins (`choices`).
 //
-// The toast (`view: "toast"`, spec 4.1, 4.4): a login Cleon saved by
+// The toast (`view: "toast"`, spec 4.1, 4.4): a login Cléon saved by
 // itself. "Login for <site> saved", the username, Undo and Edit (only when
 // `undo`: a generated password confirmed at the submission gets neither). Left alone TOAST_MS (same hover and focus rule) it closes. Undo
 // asks the worker to delete it (`save_undo`) and says "Removed", or that it
@@ -40,6 +40,7 @@ import {
   type FrameDeps,
   autosize,
   call,
+  displayName,
   errorText,
   h,
   icon,
@@ -308,9 +309,9 @@ export function mountSave(root: HTMLElement, deps: FrameDeps): SaveHandle {
 
   /** What a save from the card did, in one line. */
   function renderOutcome(o: SaveOutcome, d: Draft): void {
-    if (o.outcome === "already") renderSaved(t("save.alreadyInOnepass"), d.username);
-    else if (o.outcome === "updated") renderSaved(t("save.passwordUpdated"), d.username);
-    else renderSaved(o.vault !== undefined ? t("save.savedIn", { vault: o.vault }) : t("save.loginSaved"), d.username);
+    if (o.outcome === "already") renderSaved(t("save.alreadyInOnepass"), displayName(d.username));
+    else if (o.outcome === "updated") renderSaved(t("save.passwordUpdated"), displayName(d.username));
+    else renderSaved(o.vault !== undefined ? t("save.savedIn", { vault: displayName(o.vault) }) : t("save.loginSaved"), displayName(d.username));
   }
 
   const never = () => {
@@ -343,8 +344,8 @@ export function mountSave(root: HTMLElement, deps: FrameDeps): SaveHandle {
           h(
             "span",
             { class: "stack" },
-            h("span", { class: "t1 link-line" }, p ? `${i.site} ↔ ${name}` : i.site),
-            p ? h("span", { class: "line2" }, h("span", { class: "t2" }, p.email), p.title ? h("span", { class: "meta" }, ` · ${p.title}`) : null) : null,
+            h("span", { class: "t1 link-line" }, p ? t("save.linkPair", { site: i.site, name }) : i.site),
+            p ? h("span", { class: "line2" }, h("span", { class: "t2" }, displayName(p.email)), p.title ? " " : null, p.title ? h("span", { class: "meta" }, displayName(p.title)) : null) : null,
           ),
         ),
         h(
@@ -361,7 +362,7 @@ export function mountSave(root: HTMLElement, deps: FrameDeps): SaveHandle {
           btn(t("save.notNow"), "btn", () => void decide("dismiss", err, () => undefined)),
           btn(t("common.save"), "btn btn-primary", () =>
             void decide("save", err, () =>
-              renderSaved(t("save.linkSaved"), p ? `${i.site} ↔ ${name} (${p.email})` : i.site),
+              renderSaved(t("save.linkSaved"), p ? `${t("save.linkPair", { site: i.site, name })} (${displayName(p.email)})` : i.site),
             ),
           ),
         ),
@@ -389,7 +390,7 @@ export function mountSave(root: HTMLElement, deps: FrameDeps): SaveHandle {
   /** The vault Save uses: a compact chip, the list under it when opened. */
   const vaultLabel = (v: SaveInit["vaults"][number]) => {
     const accounts = new Set((init?.vaults ?? []).map((x) => x.account ?? ""));
-    return accounts.size > 1 && v.account ? `${v.account} · ${v.name}` : v.name;
+    return accounts.size > 1 && v.account ? `${displayName(v.name)}, ${displayName(v.account)}` : displayName(v.name);
   };
 
   /** The title with the site name kept on one line (no break at its hyphens). */
@@ -420,10 +421,10 @@ export function mountSave(root: HTMLElement, deps: FrameDeps): SaveHandle {
               },
             },
             dot,
-            h("span", { class: "sc-chip-name" }, v.name),
+            h("span", { class: "sc-chip-name" }, displayName(v.name)),
             icon("chevron", 10),
           )
-        : h("span", { class: "sc-chip", attrs: { "aria-label": t("save.vaultChip", { name: vaultLabel(v) }) } }, dot, h("span", { class: "sc-chip-name" }, v.name));
+        : h("span", { class: "sc-chip", attrs: { "aria-label": t("save.vaultChip", { name: vaultLabel(v) }) } }, dot, h("span", { class: "sc-chip-name" }, displayName(v.name)));
     // Several accounts: the chip shows the vault, its label and tooltip name the account too.
     el.title = vaultLabel(v);
     el.style.setProperty("--vault", vaultColor(v.id));
@@ -473,13 +474,13 @@ export function mountSave(root: HTMLElement, deps: FrameDeps): SaveHandle {
       : t(i.identity?.place !== undefined ? "save.saveAddress" : "save.saveIdentity");
     const c = i.card;
     const line1 = isCard
-      ? [c ? t("save.cardEnding", { last4: c.last4 }) : "", c?.exp !== undefined ? t("save.cardExpires", { exp: c.exp }) : ""].filter((x) => x !== "").join(" · ")
-      : [i.identity?.name, i.identity?.email].filter((x): x is string => x !== undefined && x !== "").join(" · ");
-    const line2 = isCard ? (c?.holder ?? "") : (i.identity?.place ?? "");
+      ? [c ? t("save.cardEnding", { last4: c.last4 }) : "", c?.exp !== undefined ? t("save.cardExpires", { exp: c.exp }) : ""].filter((x) => x !== "").join(", ")
+      : [i.identity?.name, i.identity?.email].filter((x): x is string => x !== undefined && x !== "").map((x) => displayName(x)).join(", ");
+    const line2 = displayName(isCard ? (c?.holder ?? "") : (i.identity?.place ?? ""));
     const done = (o: SaveOutcome) =>
       o.outcome === "already" ? renderSaved(t("save.alreadyInOnepass"), line1) : renderSaved(
         updating ? t("save.cardUpdated") : isCard ? t("save.cardSaved") : t("save.identitySaved"),
-        o.outcome === "updated" || updating ? line1 : o.vault !== undefined ? t("save.inValue", { value: o.vault }) : line1,
+        o.outcome === "updated" || updating ? line1 : o.vault !== undefined ? t("save.inValue", { value: displayName(o.vault) }) : line1,
       );
     const primary = updating
       ? btn(t("save.update"), "btn-text sc-primary", () => void decide("update", err, done))
@@ -552,7 +553,8 @@ export function mountSave(root: HTMLElement, deps: FrameDeps): SaveHandle {
     // Spec 5.1: sent without an identifier, the card asks for one.
     const asking = !updating && i.username.trim() === "";
     const title = updating ? t("save.updatePasswordFor", { site: i.site }) : t("save.saveLoginFor", { site: i.site });
-    const sub = choosing || asking ? "" : updating && i.update && i.update.title !== "" ? `${i.update.title} · ${d.username}` : d.username;
+    const who = displayName(d.username);
+    const sub = choosing || asking ? "" : updating && i.update && i.update.title !== "" ? [displayName(i.update.title), who].filter((x) => x !== "").join(", ") : who;
     const primary = updating
       ? btn(t("save.updateAction"), "btn-text sc-primary", () => void decide("update", err, (o) => renderOutcome(o.outcome === "done" ? { outcome: "updated" } : o, d)))
       : btn(t("common.save"), "btn-text sc-primary", () =>
@@ -581,7 +583,7 @@ export function mountSave(root: HTMLElement, deps: FrameDeps): SaveHandle {
       none.selected = d.choice === undefined;
       sel.append(none);
       for (const c of i.choices ?? []) {
-        const o = h("option", { attrs: { value: c.itemId } }, c.username !== "" ? `${c.title} · ${c.username}` : c.title);
+        const o = h("option", { attrs: { value: c.itemId } }, [c.title, c.username].filter((x) => x !== "").map((x) => displayName(x)).join(", "));
         if (c.itemId === d.choice) o.selected = true;
         sel.append(o);
       }
@@ -826,7 +828,7 @@ export function mountSave(root: HTMLElement, deps: FrameDeps): SaveHandle {
           h(
             "div",
             { class: "cell" },
-            h("span", { class: "stack" }, h("span", { class: "cell-label" }, t("popup.website")), h("span", { class: "field-value" }, i.origin)),
+            h("span", { class: "stack" }, h("span", { class: "cell-label" }, t("popup.website")), h("span", { class: "field-value" }, i.origin.replace(/^https:\/\//, ""))),
             rule,
           ),
         ),
@@ -837,7 +839,7 @@ export function mountSave(root: HTMLElement, deps: FrameDeps): SaveHandle {
     );
   }
 
-  /** A login Cleon saved by itself: what it is, Undo (when offered) and Edit. */
+  /** A login Cléon saved by itself: what it is, Undo (when offered) and Edit. */
   function renderToast(i: SaveInit, d: Draft): void {
     setFit(true);
     const err = errLine();
@@ -873,7 +875,7 @@ export function mountSave(root: HTMLElement, deps: FrameDeps): SaveHandle {
         "div",
         { class: "saved quiet save-toast", attrs: { role: "status" } },
         h("span", { class: "ok-dot", attrs: { "aria-hidden": "true" } }, icon("check", 11)),
-        h("span", { class: "stack" }, h("span", { class: "t1" }, t("save.toastSaved", { site: i.site })), d.username !== "" ? h("span", { class: "t2" }, d.username) : null),
+        h("span", { class: "stack" }, h("span", { class: "t1" }, t("save.toastSaved")), d.username !== "" ? h("span", { class: "t2" }, displayName(d.username)) : null),
         undo,
         edit,
       ),

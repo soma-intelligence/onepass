@@ -87,14 +87,8 @@ struct AccountDetailSettings: View {
                     LabeledContent("accounts.detail.kind") {
                         Text(verbatim: AccountStyle.kindName(profile.kind))
                     }
-                } header: {
-                    Text("accounts.detail.identity")
-                }
-                Section {
                     AccountColorPicker(color: $color)
                         .onChange(of: color) { save() }
-                } header: {
-                    Text("accounts.detail.color")
                 }
                 if !profile.isPrimary {
                     Section {
@@ -137,6 +131,7 @@ struct AccountDetailSettings: View {
                     #endif
                     Section {
                         Button("accounts.detail.remove", role: .destructive) { confirmingRemoval = true }
+                            .destructiveInk()
                             .accessibilityIdentifier("settings.accounts.detail.remove")
                     } footer: {
                         Text("accounts.detail.remove.footer")
@@ -207,14 +202,14 @@ struct AccountColorPicker: View {
                     color = option
                 } label: {
                     Circle()
-                        .fill(AccountStyle.color(option).gradient)
+                        .fill(AccountStyle.color(option))
                         .frame(width: 28, height: 28)
                         .overlay {
                             if option == color {
                                 Circle().strokeBorder(.background, lineWidth: 2.5).padding(2.5)
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .frame(maxWidth: .infinity, minHeight: Platform.isMac ? 36 : 44)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -223,5 +218,7 @@ struct AccountColorPicker: View {
                 .accessibilityIdentifier("accounts.color.\(option)")
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("accounts.detail.color"))
     }
 }

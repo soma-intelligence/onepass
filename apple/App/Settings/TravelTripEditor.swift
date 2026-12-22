@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -31,15 +32,14 @@ struct TravelTripEditor: View {
                     .accessibilityIdentifier("trip.end")
             }
             Section {
-                Toggle("trip.auto", isOn: $autoEnter)
+                NamedToggle("trip.auto", isOn: $autoEnter)
                     .accessibilityIdentifier("trip.auto")
             } footer: {
                 SettingsFootnote("trip.auto.footer")
             }
             if let shownError {
                 Section {
-                    Label(shownError, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                    StateNote(Text(shownError))
                         .accessibilityIdentifier("trip.error")
                 }
             }
@@ -52,7 +52,7 @@ struct TravelTripEditor: View {
             .rxSettingsRows()
         }
         .rxSettingsSkin()
-        .settingsPage("settings.travel.addTrip")
+        .settingsPage(existing == nil ? "settings.travel.addTrip" : "settings.travel.trip")
         .onChange(of: start) { _, _ in errorMessage = nil }
         .onChange(of: end) { _, _ in errorMessage = nil }
     }

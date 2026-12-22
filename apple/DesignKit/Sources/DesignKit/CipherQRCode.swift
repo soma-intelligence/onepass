@@ -74,10 +74,9 @@ public struct QRMatrix: Equatable, Sendable {
 
 /// A pairing code on its white tile, as one object through the three moments of a pairing:
 ///
-/// - `code`: the QR in round dots with the Cleon mark in the middle. It arrives as a wave of
-///   cipher characters from the center that settle into dots, then stands still: nothing moves
+/// - `code`: the QR in round dots with the Cleon mark in the middle, there at once: nothing moves
 ///   while a camera reads it. A thin ring around the tile drains until `expiresAt`.
-/// - `connecting`: the same wave turns the dots back into cipher characters and clears the tile;
+/// - `connecting`: a wave turns the dots into cipher characters and clears the tile;
 ///   six characters keep scrambling in the middle while the devices connect.
 /// - `verify`: the scrambling characters settle one by one, left to right, into the code to compare.
 ///
@@ -113,7 +112,7 @@ public struct CipherQRCode: View {
         self.animated = animated
     }
 
-    private static let corner: CGFloat = 22
+    private static let corner = Theme.Radius.card
     static let ink = Color(white: 0.07)
 
     public var body: some View {
@@ -165,7 +164,7 @@ public struct CipherQRCode: View {
                 ProgressView().tint(Self.ink)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: stage)
+        .animation(Motion.fade, value: stage)
     }
 
     // MARK: - The ring
@@ -203,10 +202,11 @@ public struct CipherQRCode: View {
         switch stage {
         case .code(let text):
             shownText = text
-            appearAt = now
+            // Whole from the first frame: the camera has nothing to wait for.
+            appearAt = .distantPast
             dissolveAt = nil
             settleAt = nil
-            quietAfter = Timing.wave + Timing.glyphIn + Timing.dotIn + 0.3
+            quietAfter = 0.3
         case .connecting:
             startDissolve(now)
             settleAt = nil
@@ -266,13 +266,6 @@ public struct CipherQRCode: View {
 
     private static func unit(_ value: Double) -> Double { min(1, max(0, value)) }
     private static func easeOut(_ p: Double) -> Double { 1 - pow(1 - p, 3) }
-    private static func easeIn(_ p: Double) -> Double { p * p * p }
-    /// Ease out with a slight overshoot (a dot popping in).
-    private static func back(_ p: Double) -> Double {
-        guard p > 0 else { return 0 }
-        let s = 1.6, q = p - 1
-        return q * q * ((s + 1) * q + s) + 1
-    }
 
     /// A value in 0..<1 from two integers, the same on every device (the cipher is decoration, not
     /// randomness).
@@ -287,7 +280,7 @@ public struct CipherQRCode: View {
     /// Scale of the dots and eyes, and opacity of the cipher, at distance `d` (0 center, 1 corner).
     static func cell(_ frame: Frame, distance d: Double) -> (dot: Double, glyph: Double) {
         let inWave = frame.appear - d * Timing.wave
-        var dot = back(unit((inWave - Timing.glyphIn) / Timing.dotIn))
+        var dot = easeOut(unit((inWave - Timing.glyphIn) / Timing.dotIn))
         var glyph = inWave < 0 ? 0 : inWave < Timing.glyphIn ? unit(inWave / 0.06) : 1 - unit((inWave - Timing.glyphIn) / 0.11)
         if let dissolve = frame.dissolve {
             let outWave = dissolve - d * Timing.wave
@@ -337,7 +330,7 @@ public struct CipherQRCode: View {
                 context.fill(square(1.5, 0.9), with: ink)
             }
             // The Cleon mark, one color, over the middle.
-            let markScale = back(unit((frame.appear - 0.15) / 0.4)) * (1 - unit((frame.dissolve ?? 0) / 0.2))
+            let markScale = easeOut(unit((frame.appear - 0.15) / 0.4)) * (1 - unit((frame.dissolve ?? 0) / 0.2))
             if markScale > 0.01 {
                 let s = markSide * markScale
                 let tile = CGRect(x: center.x - s / 2, y: center.y - s / 2, width: s, height: s)

@@ -206,7 +206,7 @@ export interface FieldInfo {
   parts?: string[];
   /**
    * The person of the field (forms coverage, ruling R3): absent or 0 is the owner (the identity
-   * filled), 1 and more are passengers 2 and later, never filled by Cleon.
+   * filled), 1 and more are passengers 2 and later, never filled by Cléon.
    */
   person?: number;
   /** A phone of the work kind (`autocomplete="work tel"`, "Téléphone professionnel"), ruling R7. */
@@ -253,7 +253,7 @@ export const PAGE_CONTEXT_MAX_BUTTONS = 32;
 
 /** Rust `FrameKind` (named apart from the extension frames above). */
 export type PageFrameKind = "top" | "same_origin_child";
-/** What the field held when the page was read: nothing, what the user typed, or what Cleon wrote. */
+/** What the field held when the page was read: nothing, what the user typed, or what Cléon wrote. */
 export type Prefilled = "empty" | "typed" | "ours";
 /** `passkey`: makes a passkey (one-click signup offers it), never a sign-in with one. */
 export type ButtonClass = "submit" | "next" | "pay" | "create" | "other" | "passkey";
@@ -299,8 +299,22 @@ export interface PageContext {
   top_origin: string;
   frame_kind: PageFrameKind;
   forms: FormContext[];
-  /** Salted hash of a username the user typed on this page: 32 numbers 0..255 (serde's `[u8; 32]`), never the text. */
+  /**
+   * Salted hash of the username the user typed on this page, or that the page shows when the user
+   * clicked Cléon's button in it: 32 numbers 0..255 (serde's `[u8; 32]`), never the text.
+   */
   typed_username_hash: number[] | null;
+  /**
+   * The same hash, as 64 hex digits, of the account the page names in a context nobody clicked for:
+   * it orders the logins and never makes a plan sure. Sent as `account_domain_hash` is.
+   */
+  shown_username_hash?: string;
+  /**
+   * The same hash of the email domain the page's URL announces (`hd`), as 64 hex digits, left out
+   * when it announces none. The worker sends it only to an app that states it knows the field
+   * (session.ts `supports`).
+   */
+  account_domain_hash?: string;
 }
 
 /** Rust `Intent`. */
@@ -385,11 +399,16 @@ export interface NoteFillRequest {
   steps: FillStep[];
 }
 
-/** Bridge request `client_info`: the browser and this profile's opaque id (once per session). */
+/**
+ * Bridge request `client_info`: the browser and this profile's opaque id (once per session, again
+ * when the vault chosen for the profile changes). `preferred_vault`: the id of that vault, only to
+ * an app that states `CAP_ACCOUNT_HINTS`; left out for "Auto".
+ */
 export interface ClientInfoRequest {
   browser: "unknown" | "safari" | "chrome" | "edge" | "brave" | "firefox" | "arc" | "opera" | "vivaldi" | "chromium";
   profile_id?: string;
   profile_name?: string;
+  preferred_vault?: string;
 }
 
 /** Bridge request `note_autofill`: one event of the on-device autofill history. */
@@ -435,6 +454,8 @@ export interface GhostMetrics {
   textAlign: "left" | "right" | "center";
   /** The field's own family when it is a local font; null: the system font. */
   fontFamily: string | null;
+  /** The field's background is dark: the grey text follows the page, not the browser's theme. */
+  onDark: boolean;
   box: GhostRect;
 }
 
@@ -504,7 +525,7 @@ export type CsToBg =
    * the page (spec 8.3, keyboard).
    */
   | { type: "menu_key"; key: MenuKey }
-  /** The bridge session's username salt, to hash a typed username here (`withTypedUsernameHash`). */
+  /** The bridge session's username salt, to hash the page's account here (`withAccountHashes`). */
   | { type: "fill_salt" }
   /**
    * Plan the fill of this page and run the plan. Sent only from a trusted
@@ -545,7 +566,7 @@ export type CsToBg =
   | { type: "setup_codes_found"; codes: string[] };
 
 /** What the content script sends of a `PageContext`: everything but the origins and frame kind. */
-export type PlanContextBody = Pick<PageContext, "forms" | "typed_username_hash">;
+export type PlanContextBody = Pick<PageContext, "forms" | "typed_username_hash" | "shown_username_hash" | "account_domain_hash">;
 
 /** Keys the content script relays to an open menu. */
 export type MenuKey = "down" | "up" | "enter";
@@ -610,7 +631,7 @@ export type UiToBg =
   /** "Enregistrer un nouveau login": the save prompt in its edit view. */
   | { type: "menu_new_login"; token: string }
   | { type: "menu_unlock"; token: string }
-  /** "Appairer avec Cleon" in a menu of an unpaired extension: opens the popup, where pairing happens. */
+  /** "Appairer avec Cléon" in a menu of an unpaired extension: opens the popup, where pairing happens. */
   | { type: "menu_pair"; token: string }
   /**
    * iOS (spec 2026-11-03-ios-safari-autofill 4): the unlock sheet in the menu. `menu_vault` reads
@@ -695,7 +716,7 @@ export type UiToBg =
   | { type: "popup_history" }
   /** "Remplir" in the generator: into the new password fields of the active tab. */
   | { type: "popup_fill_generated"; password: string }
-  /** "Associer à Cleon": pair without a code if the app vouches for this browser. */
+  /** "Associer à Cléon": pair without a code if the app vouches for this browser. */
   | { type: "popup_pair_auto" }
   | { type: "popup_pair_start" }
   | { type: "popup_pair_approve" }
@@ -705,11 +726,15 @@ export type UiToBg =
   | { type: "popup_smart_fill" }
   /** "Oublier mes choix sur ce site": the site memory of the active tab's site. */
   | { type: "popup_forget_site" }
+  /** The vault this browser profile lists first (`ProfileVaults`). */
+  | { type: "popup_profile_vaults" }
+  /** Picks it, one of the vaults listed; null: "Auto". Answers `ProfileVaults`. */
+  | { type: "popup_prefer_vault"; vaultId: string | null }
   // ---- passkey choice window (passkey.html, background/passkey.ts) ----
   | { type: "passkey_init"; token: string }
   /** Sign in with this passkey (one `passkey_init` offered). */
   | { type: "passkey_pick"; token: string; itemId: string; credentialId: string }
-  /** Create the passkey in Cleon; `vaultId`: one `passkey_init` offered, else the host's default. */
+  /** Create the passkey in Cléon; `vaultId`: one `passkey_init` offered, else the host's default. */
   | { type: "passkey_save"; token: string; vaultId?: string }
   /** "Autre appareil": the browser's own passkey dialog takes over. */
   | { type: "passkey_other"; token: string }
@@ -824,11 +849,21 @@ export type BgToCs =
    * copy of that very form (same identity, `FormLineage`) takes the fill, or nothing does.
    */
   | { type: "smart_fill"; fieldRef?: string; formRef?: string; origin?: string }
-  /** The page context of this frame, for a plan made without a click (popup line, chain replan): replied, never sent. */
-  | { type: "plan_request" }
+  /**
+   * The page context of this frame, for a plan made without a click (popup line, chain replan):
+   * replied, never sent. `salt` (the session's `fill_salt`): with the hash of the account the page
+   * shows; never of what was typed.
+   */
+  | { type: "plan_request"; salt?: string }
+  /**
+   * The account typed or shown in this frame, for the list of the menu the user opened in it:
+   * replied as `AccountReply`. Only by a frame still at `origin`.
+   */
+  | { type: "account_request"; origin: string; salt: string }
   /** `origin`: when set, shown only by a frame still at exactly this origin (no documentId pin). */
   /** `auto`: the sign-in card that appeared by itself (no gesture); the page's first input folds it (`page_typed`). */
-  | { type: "show_frame"; kind: FrameKind; url: string; ref?: string; origin?: string; auto?: true }
+  /** `offer`: a card that only proposes a sign-in: refused (`ok: false`) while the page's menu is up or on its way. */
+  | { type: "show_frame"; kind: FrameKind; url: string; ref?: string; origin?: string; auto?: true; offer?: true }
   | { type: "remove_frame"; kind: FrameKind }
   | { type: "chain_highlight"; ref: string | null }
   /** Height the extension page asked for (validated by token in the worker, clamped here). */
@@ -877,6 +912,12 @@ export interface UsernameCheckReply {
   ok: boolean;
   matches?: boolean;
   max_length?: number;
+}
+
+/** Reply of the content script to `account_request`: the salted hash as lowercase hex, left out when the page names no one account. */
+export interface AccountReply {
+  ok: boolean;
+  typed_username_hash?: string;
 }
 
 /** Reply of the content script to `pattern_check`. */
@@ -960,7 +1001,7 @@ export interface PasskeyCreateRequest {
   userName: string;
   /** `excludeCredentials` ids. */
   exclude: string[];
-  /** `pubKeyCredParams` algorithms (COSE); Cleon signs ES256 (-7) only. */
+  /** `pubKeyCredParams` algorithms (COSE); Cléon signs ES256 (-7) or ES384 (-35). */
   algs: number[];
   timeout?: number;
 }

@@ -4,7 +4,7 @@ import FillKit
 import OnePassCore
 import os
 
-/// "OnePass Fill", the login item that fills logins outside the browsers (spec
+/// "Cléon Fill", the login item that fills logins outside the browsers (spec
 /// 2026-11-23-mac-fill-anywhere-design). An agent app (`LSUIElement`): no Dock icon and no menu;
 /// its only windows are the pill and the picker. It reaches the Mac app through `BridgeLink`.
 @main
@@ -38,8 +38,12 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
     private var follow: Timer?
     /// The element the pill follows (read by `follow`).
     private var followed: AXUIElement?
-    /// The field the pill stands next to.
+    /// The field the pill stands in.
     private var pillContext: FieldContext?
+    /// The login a click on the pill fills, once the app named one for that field.
+    private var offer: Offer?
+    /// Bumped with every field: a login that comes for an older one is dropped.
+    private var pillTurn: UInt64 = 0
     /// The picker's field, target and pick, from opening to the end of the fill.
     private var session: Session?
     private var nextSessionID: UInt64 = 0
@@ -59,12 +63,23 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
     private struct Session {
         /// Identity of this picker and fill: late answers for an older session are dropped.
         let id: UInt64
-        let context: FieldContext
-        let target: FillTarget
-        let kind: FieldKind
+        var context: FieldContext
+        var kind: FieldKind
+        /// What stood around the field when its logins were asked for. Nil until then.
+        var place: FieldPlace?
         var picked: FfiFillCandidate?
         var copyKind: FieldKind?
     }
+
+    /// The one login expected in a field.
+    private struct Offer {
+        let place: FieldPlace
+        let candidate: FfiFillCandidate
+    }
+
+    /// The field asked for a value is no longer where the login was chosen: another page, another
+    /// app, or an approval taken back.
+    private struct TargetChanged: Error {}
 
     static func main() {
         let app = NSApplication.shared
@@ -77,13 +92,19 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         watcher.onChange = { [weak self] context in self?.focusChanged(context) }
-        pill.onClick = { [weak self] in
+        watcher.wantsTree = { [weak self] bundleID in
+            guard let self else { return false }
+            return self.settings.pillEnabled && !self.settings.isExcluded(bundleID)
+        }
+        pill.onChoose = { [weak self] in
             guard let self, let context = self.pillContext else { return }
             self.openPicker(for: context)
         }
+        pill.onFill = { [weak self] in self?.fillOffer() }
         picker.onPick = { [weak self] candidate, remember in self?.picked(candidate, remember: remember) }
         picker.onSearch = { [weak self] query in self?.search(query) }
         picker.onAction = { [weak self] action in self?.perform(action) }
+        picker.onAnswer = { [weak self] allowed in self?.answer(allowed) }
         picker.onClose = { [weak self] in self?.session = nil }
         // Every element read is bounded, not only the app elements (a hung app answers in 0.5 s).
         AX.limitSystemWideTimeout()
@@ -217,7 +238,7 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The first launch with no grant asks the system once, which also lists "OnePass Fill" in
+    /// The first launch with no grant asks the system once, which also lists "Cléon Fill" in
     /// Privacy & Security > Accessibility, where the app's settings page sends the user. Later
     /// launches never prompt: the page's "Ouvrir les réglages" is the way back.
     private func promptForAccessibilityOnFirstRun() {
@@ -246,6 +267,8 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
         follow?.invalidate()
         follow = nil
         followed = nil
+        offer = nil
+        pillTurn &+= 1
         guard let context, pillAllowed(for: context), let element = context.element else {
             pillContext = nil
             pill.hide()
@@ -268,6 +291,47 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
                 }
             }
         }
+        let turn = pillTurn
+        Task { await predict(for: context, turn: turn) }
+    }
+
+    /// Asks the app for the login of the field and puts it on the pill, when the first one is for
+    /// this very target. A closed app, a locked vault or a doubt leave the key: its click opens the
+    /// picker, which says why. Never brings the app forward.
+    private func predict(for context: FieldContext, turn: UInt64) async {
+        let place = await FieldPlace.read(context, kind: context.kind, answers: FillSettings.webApps())
+        guard turn == pillTurn, let found = try? await link.candidates(for: place.target, front: place.front, shown: place.shown),
+            turn == pillTurn
+        else { return }
+        let rows = Self.offered(found, kind: context.kind, access: place.access)
+        guard let first = PillChoice.predicted(rows.map(Self.match), for: context.kind) else { return }
+        offer = Offer(place: place, candidate: rows[first])
+        pill.offer(rows[first], at: context.element.flatMap { AX.frame($0) } ?? context.snapshot.frame)
+#if DEBUG
+        FillTestLog.append("offer=\(String(describing: context.kind))")
+#endif
+    }
+
+    /// The click on the login the pill shows.
+    private func fillOffer() {
+        guard !filling, let context = pillContext, let offer else { return }
+        nextSessionID &+= 1
+        session = Session(id: nextSessionID, context: context, kind: context.kind, place: offer.place)
+        pill.hide()
+        picked(offer.candidate, remember: false)
+    }
+
+    /// The logins a field of `kind` may show: those with a code for a code, and next to a web page
+    /// the app has no right to, only the logins that name the app itself.
+    private static func offered(
+        _ found: [FfiFillCandidate], kind: FieldKind, access: WebAccess
+    ) -> [FfiFillCandidate] {
+        let own = access.mayGuessByTitle ? found : found.filter { $0.matchQuality == .exactHost }
+        return PillChoice.offered(own.map(match), for: kind).map { own[$0] }
+    }
+
+    private static func match(_ login: FfiFillCandidate) -> PillChoice.Match {
+        PillChoice.Match(exact: login.matchQuality == .exactHost, hasCode: login.hasTotp)
     }
 
     // MARK: Picker
@@ -280,22 +344,41 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
         }
         // A fill under way keeps the keyboard: a second press is ignored.
         guard !filling else { return }
-        guard let pid = FocusWatcher.frontmostPID(), let context = FocusWatcher.context(pid: pid) else { return }
-        openPicker(for: context)
+        guard let pid = FocusWatcher.frontmostPID() else { return }
+        Task {
+            // An app the pill leaves alone was never asked for its fields.
+            await watcher.prepare(pid: pid)
+            guard !filling, FocusWatcher.frontmostPID() == pid, let context = FocusWatcher.context(pid: pid) else {
+                return
+            }
+            openPicker(for: context)
+        }
     }
 
     private func openPicker(for context: FieldContext) {
         guard !filling else { return }
-        let target = TargetResolver.target(for: context.snapshot)
         // The shortcut on a field nothing names (a remote desktop canvas, a custom view): the
         // password, typed into the focused element.
         let kind: FieldKind = context.kind == .other ? .password : context.kind
         nextSessionID &+= 1
-        session = Session(id: nextSessionID, context: context, target: target, kind: kind)
+        session = Session(id: nextSessionID, context: context, kind: kind)
         pill.hide()
-        picker.open(near: anchor(of: context), rememberShown: Self.mayRemember(target), query: nil)
+        picker.open(near: anchor(of: context), query: nil)
         let id = nextSessionID
-        Task { await load(id) }
+        Task {
+            await settleKind(id)
+            await load(id)
+        }
+    }
+
+    /// The shortcut opens on a field read alone: whether it takes a username is settled with the
+    /// picker already up.
+    private func settleKind(_ id: UInt64) async {
+        guard let session, session.id == id, session.context.kind == .other else { return }
+        let context = await AX.resolveUsername(session.context)
+        guard isCurrent(id), context.kind == .username else { return }
+        self.session?.context = context
+        self.session?.kind = .username
     }
 
     /// The frame to open the picker or a message at: the text field's, else none (screen centre).
@@ -310,6 +393,7 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
     }
 
     /// The bridge's state, then the candidates; no match opens on a search with the window title.
+    /// Where the field stands is read again each time: the answer about the app may just have changed.
     private func load(_ id: UInt64) async {
         guard let session, session.id == id else { return }
         let status = await link.status()
@@ -324,21 +408,56 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
         case .unlocked:
             break
         }
+        let place = await FieldPlace.read(session.context, kind: session.kind, answers: FillSettings.webApps())
+        guard isCurrent(id) else { return }
+        self.session?.place = place
+        // A login found by hand next to a page the app has no right to is kept only on purpose.
+        picker.setRemember(shown: Self.mayRemember(place.target), on: place.access == .app)
         do {
-            let found = try await link.candidates(for: session.target)
+            let found = try await link.candidates(for: place.target, front: place.front, shown: place.shown)
             guard isCurrent(id) else { return }
-            if !found.isEmpty {
-                picker.show(.list(found, note: urlNote(session)))
+            let rows = Self.offered(found, kind: session.kind, access: place.access)
+            if !rows.isEmpty || !place.access.mayGuessByTitle {
+                let note = rows.isEmpty ? String(localized: "fill.picker.noMatch") : nil
+                picker.show(.list(rows, note: note ?? urlNote(place), host: Self.askedHost(place.access)))
                 return
             }
             let title = session.context.snapshot.windowTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let results = title.isEmpty ? [] : try await link.search(String(title.prefix(200)))
             guard isCurrent(id) else { return }
-            picker.show(.list(results, note: urlNote(session) ?? String(localized: "fill.picker.noMatch")))
+            let shown = Self.offered(results, kind: session.kind, access: place.access)
+            picker.show(.list(shown, note: urlNote(place) ?? Self.emptyNote(found: found, kind: session.kind)))
             if !title.isEmpty { picker.setQuery(title) }
         } catch {
             guard isCurrent(id) else { return }
             picker.show(Self.state(for: error))
+        }
+    }
+
+    /// Why the list is a search: no login here, or none with a code for a code field.
+    private static func emptyNote(found: [FfiFillCandidate], kind: FieldKind) -> String {
+        kind == .oneTimeCode && !found.isEmpty
+            ? String(localized: "fill.picker.noCode") : String(localized: "fill.picker.noMatch")
+    }
+
+    /// The page an app that is no browser shows, while the person has not said what to do there.
+    private static func askedHost(_ access: WebAccess) -> String? {
+        if case .ask(let host, _) = access { return host }
+        return nil
+    }
+
+    /// The answer to "Offer its accounts here?". It goes to the app that was asked about: its
+    /// signature is read again, and another app under the same id gets the question again.
+    private func answer(_ allowed: Bool) {
+        guard let session, case .ask(_, let asked)? = session.place?.access else { return }
+        let id = session.id
+        let pid = session.context.pid
+        picker.show(.loading)
+        Task {
+            let running = await AX.offMain { AXPage.signer(pid: pid).app }.value
+            guard isCurrent(id) else { return }
+            if running == asked { FillSettings.answerWebApp(allowed, for: asked) }
+            await load(id)
         }
     }
 
@@ -351,13 +470,14 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
     }
 
     /// A browser whose page gave no URL: say why the list is a search.
-    private func urlNote(_ session: Session) -> String? {
-        guard case .app(let bundleID, _) = session.target, KnownBrowsers.contains(bundleID) else { return nil }
+    private func urlNote(_ place: FieldPlace) -> String? {
+        guard case .app(let bundleID, _) = place.target, KnownBrowsers.contains(bundleID) else { return nil }
         return String(localized: "fill.picker.urlUnreadable")
     }
 
     private func search(_ query: String) {
-        guard let id = session?.id else { return }
+        guard let session else { return }
+        let id = session.id
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             if text.isEmpty {
@@ -365,6 +485,7 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
                 return
             }
             do {
+                // The person names the login: every match shows, whatever the field is.
                 let results = try await link.search(String(text.prefix(200)))
                 guard isCurrent(id) else { return }
                 picker.show(.list(results, note: nil))
@@ -391,13 +512,22 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
     /// The flow for the picked login: the values are asked for one at a time, by the filler.
     private func fill(_ session: Session, candidate: FfiFillCandidate, remember: Bool) async {
         // The tree walks (password below, code below) run now, off the main thread.
-        let context = await AX.resolveBelow(session.context)
+        let context = await AX.resolveUsername(session.context)
         // A plain field the walk found a password below is the username after all.
         let kind: FieldKind = context.kind == .username ? .username : session.kind
         var elements: [FieldKind: AXUIElement] = [:]
         if let password = context.passwordBelow { elements[.password] = password }
         if candidate.hasTotp, let code = await codeField(after: context) { elements[.oneTimeCode] = code }
+        // The place the logins were asked for, or the one of now for a login found by a search alone.
+        let place: FieldPlace
+        if let known = session.place {
+            place = known
+        } else {
+            place = await FieldPlace.read(context, kind: kind, answers: FillSettings.webApps())
+        }
         guard isCurrent(session.id) else { return }
+        var session = session
+        session.place = place
         let steps: [FillStep] =
             kind == .oneTimeCode
             ? [.value(.oneTimeCode)]
@@ -408,15 +538,16 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
         let filler = Filler(clipboard: clipboard, typingDelayMs: settings.typingDelayMs)
         let link = self.link
         // Never remembered in a browser, whatever the picker sent.
-        var rememberNext = remember && Self.mayRemember(session.target)
+        var rememberNext = remember && Self.mayRemember(place.target)
         let outcome = await filler.fill(
             steps: steps,
             values: { kind in
                 // Remembered once, with the first value.
                 defer { rememberNext = false }
+                let target = try await Self.checkedTarget(place, context: context)
                 return try await link.value(
-                    target: session.target, itemID: candidate.itemId, field: kind, remember: rememberNext,
-                    appName: appName)
+                    target: target, itemID: candidate.itemId, field: kind, remember: rememberNext,
+                    appName: appName, front: place.front)
             },
             guard: context.focusGuard, elements: elements)
         log.notice("fill ended: \(String(describing: outcome), privacy: .public)")
@@ -435,12 +566,27 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
         case .secureInputElsewhere:
             reopen(session, copy: filler.lastKind, .message(String(localized: "fill.picker.secureInput"), action: .copy))
         case .failed:
-            if let error = filler.lastError {
+            if filler.lastError is TargetChanged {
+                self.session = nil
+                pill.flash(String(localized: "fill.pill.focusChanged"), near: frame)
+            } else if let error = filler.lastError {
                 reopen(session, copy: nil, Self.state(for: error))
             } else {
                 reopen(session, copy: filler.lastKind, .message(String(localized: "fill.picker.failed"), action: .copy))
             }
         }
+    }
+
+    /// The target to name with the next value: the one of the element focused now, its page, the
+    /// signature of its app and the answers read again, when it is still the one the login was chosen
+    /// for. Before each value, since a page may load another between two of them.
+    private static func checkedTarget(_ place: FieldPlace, context: FieldContext) async throws -> FillTarget {
+        guard
+            let now = await FieldPlace.current(
+                pid: context.pid, bundleID: context.snapshot.bundleID, answers: FillSettings.webApps()),
+            TargetResolver.isSame(place.target, now)
+        else { throw TargetChanged() }
+        return now
     }
 
     /// The one-time code field right below the password (the focused one, or the one below the
@@ -465,7 +611,7 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
         var next = session
         next.copyKind = kind
         self.session = next
-        picker.open(near: anchor(of: session.context), rememberShown: false, query: nil)
+        picker.open(near: anchor(of: session.context), query: nil)
         picker.show(state)
     }
 
@@ -505,9 +651,11 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
         guard let session, session.id == id, let candidate = session.picked else { return }
         let kind = session.copyKind ?? session.kind
         do {
+            guard let place = session.place else { throw TargetChanged() }
             let secret = try await link.value(
-                target: session.target, itemID: candidate.itemId, field: kind, remember: false,
-                appName: BridgeLink.appName(pid: session.context.pid))
+                target: try await Self.checkedTarget(place, context: session.context), itemID: candidate.itemId,
+                field: kind, remember: false, appName: BridgeLink.appName(pid: session.context.pid),
+                front: place.front)
             guard isCurrent(id) else { return }
             guard clipboard.copy(secret) else {
                 picker.show(.message(String(localized: "fill.picker.failed"), action: nil))
@@ -524,6 +672,9 @@ final class OnePassFillApp: NSObject, NSApplicationDelegate {
 
     /// The picker's message for a bridge error (spec, Errors).
     static func state(for error: any Error) -> PickerState {
+        if error is TargetChanged {
+            return .message(String(localized: "fill.pill.focusChanged"), action: nil)
+        }
         guard let error = error as? OnePassError else {
             return .message(String(localized: "fill.picker.error"), action: nil)
         }

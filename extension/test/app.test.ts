@@ -870,7 +870,7 @@ describe("one gesture when the app is not running: it is launched, then the fill
       expect(t.opened.n).toBe(0);
     });
 
-    it("the Open Cleon button on a cold app: `unlock` once when it answers, already unlocked or not", async () => {
+    it("the Open Cléon button on a cold app: `unlock` once when it answers, already unlocked or not", async () => {
       const t = await noApp();
       const open = (await t.ext.send({ type: "open_menu", fieldRef: "f1e0", formRef: "f1", formKind: "login" }, t.top)) as { ok: { url: string } };
       const token = open.ok.url.split("#")[1] as string;
@@ -885,7 +885,7 @@ describe("one gesture when the app is not running: it is launched, then the fill
     });
   });
 
-  it("the menu's Open Cleon button launches it and waits the same way", async () => {
+  it("the menu's Open Cléon button launches it and waits the same way", async () => {
     const t = await noApp();
     const open = (await t.ext.send({ type: "open_menu", fieldRef: "f1e0", formRef: "f1", formKind: "login" }, t.top)) as { ok: { url: string } };
     const token = open.ok.url.split("#")[1] as string;
@@ -1305,8 +1305,10 @@ describe("popup and command", () => {
     expect(t.client.requests.find((x) => x.op === "plan_fill")).toEqual(
       expect.objectContaining({ context: expect.objectContaining({ origin: SITE, typed_username_hash: null }) }),
     );
+    // Asked with the session's salt, for the account the page shows.
+    expect(t.toTab("plan_request")[0]!.message).toEqual({ type: "plan_request", salt: "a".repeat(64) });
     // Showing the line fills nothing.
-    expect(t.ops().filter((o) => String(o).startsWith("fill_"))).toEqual([]);
+    expect(t.ops().filter((o) => String(o).startsWith("fill_") && o !== "fill_salt")).toEqual([]);
     expect(t.chainCalls).toEqual([]);
   });
 
@@ -1446,7 +1448,7 @@ describe("manifest", () => {
     });
     for (const lang of ["en", "fr"]) {
       const msgs = JSON.parse(readFileSync(join(process.cwd(), `src/_locales/${lang}/messages.json`), "utf8")) as Record<string, { message: string }>;
-      expect(msgs.fillSmartCommand?.message).toMatch(/Cleon/);
+      expect(msgs.fillSmartCommand?.message).toMatch(/Cléon/);
       expect(msgs.fillSmartCommand?.message).not.toContain(String.fromCharCode(0x2014));
     }
   });

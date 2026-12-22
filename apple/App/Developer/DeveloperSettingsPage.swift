@@ -10,13 +10,9 @@ import VaultKit
 /// (spec 2026-10-27-m7-app, sections 3 and 4); the iPhone that approves and unlocks for the agents,
 /// and the one-click install into an MCP client (agent-ready spec 7 and 8).
 ///
-/// One card per tool, each opened by the same heading (`ToolHeading`: its tile, its name, one line
-/// on what it does), with its own controls under it: Agent SSH, Serveur MCP (and its install into
-/// a client), iPhone, CLI, Secrets sur le disque, Journal d'audit. The tiles and lines are the
-/// ones of the Développeur page of the sidebar, so the two pages read as one. A tool's lists
-/// (offered keys, exposed vaults, clients, grants) follow its card under a plain header. The page
-/// is a settings page (`settingsPage`), so inside the Réglages popup it draws as the RX cards of
-/// every other page.
+/// One section per tool, its switch first, what it lets through under it. A running server says
+/// nothing; one that failed says why. The page is a settings page (`settingsPage`), so inside the
+/// Réglages popup it draws as the cards of every other page.
 struct DeveloperSettingsPage: View {
     @Environment(AppModel.self) private var model
     @State private var keys: [FfiAgentKey] = []
@@ -38,13 +34,12 @@ struct DeveloperSettingsPage: View {
         Form {
             if let errorMessage {
                 // On top: the error of the last action, wherever its control is on the page.
-                Section {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                }
+                Section { StateNote(Text(errorMessage)) }
             }
             sshSection
             sshKeysSection
             mcpSection
+            installSection
             if hosts.settings.mcpEnabled {
                 exposedSection
                 agentFillSection
@@ -55,12 +50,10 @@ struct DeveloperSettingsPage: View {
             }
             if hosts.settings.mcpEnabled {
                 clientsSection
-                grantsSection
+                if !grants.isEmpty { grantsSection }
             }
-            installSection
             phoneSection
             cliSection
-            secretsSection
             auditSection
         }
         // Not `.formStyle(.grouped)` on its own: in the Réglages popup that drew the system's
@@ -78,41 +71,25 @@ struct DeveloperSettingsPage: View {
 
     @ViewBuilder private var sshSection: some View {
         Section {
-            // The card's heading is its switch: the tool, one line, its state, on or off.
-            Toggle(isOn: setting(\.sshEnabled)) {
-                ToolHeading(Text("app.sshAgent"), message: Text("browse.keepSshKeysIn"), badge: .developerTools) {
-                    CategoryTile(category: .of(.sshKey), size: toolTileSize)
-                } status: {
-                    statusLine(running: hosts.sshRunning, error: hosts.sshError, enabled: hosts.settings.sshEnabled)
-                }
-            }
-            .accessibilityIdentifier("settings.developer.ssh")
+            tool("app.sshAgent", isOn: setting(\.sshEnabled), error: hosts.sshError, id: "settings.developer.ssh")
             if hosts.settings.sshEnabled {
-                Toggle("developer.touchIdAtEvery", isOn: setting(\.sshRequirePresence))
+                NamedToggle("developer.touchIdAtEvery", isOn: setting(\.sshRequirePresence))
                     .accessibilityIdentifier("settings.developer.sshPresence")
-                Toggle("developer.allowForwardedConnections", isOn: setting(\.sshAllowForwarded))
+                NamedToggle("developer.allowForwardedConnections", isOn: setting(\.sshAllowForwarded))
                 LabeledContent("developer.knownHosts") {
-                    HStack {
-                        Text(hosts.settings.knownHostsBookmark == nil ? "Non choisi" : "Choisi")
-                            .foregroundStyle(.secondary)
+                    HStack(spacing: Theme.Space.s) {
                         Button(hosts.settings.knownHostsBookmark == nil ? "Choisir…" : "Changer…") { chooseKnownHosts() }
                         if hosts.settings.knownHostsBookmark != nil {
                             Button("common.remove") { update { $0.knownHostsBookmark = nil } }
                         }
                     }
                 }
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text("developer.inSshConfig").font(.callout)
-                    CodeBox(code: "Host *\n  \(hosts.paths.identityAgentLine)", onCopy: copy)
-                    Text("developer.orInTerminal").font(.callout)
-                    CodeBox(code: hosts.paths.exportLine, onCopy: copy)
-                }
-                .padding(.vertical, Theme.Space.xs)
+                command("developer.inSshConfig", code: "Host *\n  \(hosts.paths.identityAgentLine)")
+                command("developer.orInTerminal", code: hosts.paths.exportLine)
             }
         } footer: {
             Text("developer.appServesSshKeys")
         }
-        .accessibilityIdentifier("settings.developer.sshCard")
     }
 
     @ViewBuilder private var sshKeysSection: some View {
@@ -126,11 +103,12 @@ struct DeveloperSettingsPage: View {
                     CategoryTile(category: .of(.sshKey), size: 28)
                     VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                         Text(key.title)
-                        Text("\(key.vaultName) · \(key.fingerprint)")
+                        Text(verbatim: key.fingerprint)
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
+                        // The only hosts the key signs for.
                         if !key.hosts.isEmpty {
                             Text(key.hosts.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
                         }
@@ -140,6 +118,8 @@ struct DeveloperSettingsPage: View {
                         copy(key.publicKey)
                     } label: {
                         Image(systemName: "doc.on.doc")
+                            .frame(minWidth: Theme.RX.Metrics.minTapTarget, minHeight: Theme.RX.Metrics.minTapTarget)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .help(Text("developer.copyPublicKey"))
@@ -161,26 +141,13 @@ struct DeveloperSettingsPage: View {
 
     @ViewBuilder private var mcpSection: some View {
         Section {
-            Toggle(isOn: setting(\.mcpEnabled)) {
-                ToolHeading(Text("app.mcpServer"), message: Text("browse.letAiAgentUse"), badge: .developerTools) {
-                    PageTile(symbol: "point.3.connected.trianglepath.dotted", color: .purple, size: toolTileSize)
-                } status: {
-                    statusLine(running: hosts.mcpRunning, error: hosts.mcpError, enabled: hosts.settings.mcpEnabled)
-                }
-            }
-            .accessibilityIdentifier("settings.developer.mcp")
+            tool("app.mcpServer", isOn: setting(\.mcpEnabled), error: hosts.mcpError, id: "settings.developer.mcp")
             if hosts.settings.mcpEnabled {
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text("developer.toAddOnepassTo")
-                        .font(.callout)
-                    CodeBox(code: hosts.paths.mcpClientConfig, onCopy: copy)
-                }
-                .padding(.vertical, Theme.Space.xs)
+                command("developer.toAddOnepassTo", code: hosts.paths.mcpClientConfig)
             }
         } footer: {
             Text("developer.pairedAiAgentSees")
         }
-        .accessibilityIdentifier("settings.developer.mcpCard")
     }
 
     @ViewBuilder private var exposedSection: some View {
@@ -190,13 +157,13 @@ struct DeveloperSettingsPage: View {
                     HStack {
                         Text(vault.name)
                         Spacer()
-                        ScopeMenu(selected: exposed(vault) ? vault.scopes : []) { scopes in
+                        ScopeMenu(vault: vault.name, selected: exposed(vault) ? vault.scopes : []) { scopes in
                             Task { await setExposure(vault, scopes: scopes) }
                         }
                     }
                     .accessibilityIdentifier("settings.developer.expose.\(vault.vaultId)")
                 }
-                Toggle("developer.passwordGeneration", isOn: Binding(
+                NamedToggle("developer.passwordGeneration", isOn: Binding(
                     get: { policy.allowGenerate },
                     set: { allow in Task { await savePolicy(allowGenerate: allow) } }))
             }
@@ -213,7 +180,7 @@ struct DeveloperSettingsPage: View {
         if let policy, policy.vaults.contains(where: exposed) {
             Section {
                 ForEach(policy.vaults.filter(exposed), id: \.vaultId) { vault in
-                    Toggle(vault.name, isOn: Binding(
+                    NamedToggle("\(vault.name)", isOn: Binding(
                         get: { vault.scopes.contains("fill") },
                         set: { on in Task { await setAgentFill(vault, on: on) } }))
                         .accessibilityIdentifier("settings.developer.fill.\(vault.vaultId)")
@@ -221,10 +188,7 @@ struct DeveloperSettingsPage: View {
             } header: {
                 Text("developer.agentWebFill")
             } footer: {
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Text("developer.agentWebFillFooter")
-                    Text("developer.agentWebFillTip")
-                }
+                Text("developer.agentWebFillFooter")
             }
         }
     }
@@ -242,6 +206,7 @@ struct DeveloperSettingsPage: View {
                             Text(vault.name)
                             Spacer()
                             ScopeMenu(
+                                vault: vault.name,
                                 selected: client.scopes.first { $0.vaultId == vault.vaultId }?.scopes ?? [],
                                 offersFill: vault.scopes.contains("fill")
                             ) { scopes in
@@ -253,7 +218,7 @@ struct DeveloperSettingsPage: View {
                 } label: {
                     VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                         Text(client.label)
-                        Text(client.signed ? "Signé · \(client.id)" : "Non signé · \(client.id)")
+                        Text(client.signed ? "agents.signed \(client.id)" : "agents.unsigned \(client.id)")
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -273,15 +238,12 @@ struct DeveloperSettingsPage: View {
         }
     }
 
-    @ViewBuilder private var grantsSection: some View {
+    private var grantsSection: some View {
         Section {
-            if grants.isEmpty {
-                Text("developer.noActiveGrant").foregroundStyle(.secondary)
-            }
             ForEach(grants, id: \.id) { grant in
                 HStack {
                     VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                        Text(grant.action)
+                        Text(AgentRequestText.actionTitle(grant.action))
                         Text("developer.until \(label(of: grant.clientId)) \(Date(timeIntervalSince1970: TimeInterval(grant.expiresAt)).formatted(date: .omitted, time: .shortened))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -290,9 +252,7 @@ struct DeveloperSettingsPage: View {
                     Button("developer.revoke") { Task { await revoke(grant.id) } }
                 }
             }
-            if !grants.isEmpty {
-                Button("developer.revokeAll", role: .destructive) { Task { await revoke(nil) } }
-            }
+            Button("developer.revokeAll", role: .destructive) { Task { await revoke(nil) } }
         } header: {
             Text("developer.activeGrants")
         }
@@ -302,9 +262,6 @@ struct DeveloperSettingsPage: View {
 
     @ViewBuilder private var phoneSection: some View {
         Section {
-            ToolHeading(Text("iPhone"), message: Text("developer.approveAgentsRequestsOn")) {
-                PageTile(symbol: "iphone", color: .blue, size: toolTileSize)
-            }
             if !phones.available {
                 Text("developer.buildOfOnepassDoesnt")
                     .foregroundStyle(.secondary)
@@ -314,25 +271,18 @@ struct DeveloperSettingsPage: View {
                     .accessibilityIdentifier("settings.developer.noPhone")
             } else {
                 ForEach(phones.phones) { phone in
-                    Label {
-                        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                            Text(phone.name)
-                            Group {
-                                if phone.id == phones.unlockPhone {
-                                    Text("developer.approvalsAndUnlock")
-                                } else {
-                                    Text("developer.approvals")
-                                }
-                            }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    LabeledContent {
+                        if phone.id == phones.unlockPhone {
+                            Text("developer.approvalsAndUnlock")
+                        } else {
+                            Text("developer.approvals")
                         }
-                    } icon: {
-                        Image(systemName: "iphone")
+                    } label: {
+                        Text(phone.name)
                     }
                     .accessibilityIdentifier("settings.developer.phone.\(phone.id)")
                 }
-                Toggle("developer.alsoApproveOnIphone", isOn: Binding(
+                NamedToggle("developer.alsoApproveOnIphone", isOn: Binding(
                     get: { phones.approveOnPhone },
                     set: { on in Task { await phones.setApproveOnPhone(on) } }))
                     .accessibilityIdentifier("settings.developer.phoneApprovals")
@@ -353,12 +303,14 @@ struct DeveloperSettingsPage: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    .accessibilityHidden(true)
                 }
+                .accessibilityLabel(Text("developer.unlockFromMyIphone"))
+                .accessibilityHint(Text("developer.touchIdConfirmsOpened"))
                 .disabled(phones.busy)
                 .accessibilityIdentifier("settings.developer.phoneUnlock")
                 if let code = phones.pairingCode {
-                    Label("developer.onIphoneCheckCode \(code)", systemImage: "checkmark.shield")
-                        .font(.callout)
+                    Text("developer.onIphoneCheckCode \(code)")
                 }
                 Picker("developer.agentWindowLength", selection: Binding(
                     get: { phones.windowMinutes },
@@ -367,16 +319,18 @@ struct DeveloperSettingsPage: View {
                 }
                 .accessibilityIdentifier("settings.developer.window")
                 if let failure = phones.lastFailure {
-                    Label(failure, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    StateNote(Text(failure), tone: .warning)
                 }
             }
             if let message = phones.errorMessage {
-                Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                StateNote(Text(message))
             }
+        } header: {
+            // swiftlint:disable:next db_unlocalized_string - product name, the same in every language
+            Text(verbatim: "iPhone")
         } footer: {
             Text("developer.eachRequestAlsoGoes")
         }
-        .accessibilityIdentifier("settings.developer.phoneCard")
     }
 
     /// "15 min", "1 h", "8 h".
@@ -389,19 +343,12 @@ struct DeveloperSettingsPage: View {
     @ViewBuilder private var installSection: some View {
         @Bindable var installer = installer
         Section {
-            ToolHeading(Text("developer.installInAgent"), message: Text("developer.commandAddsOnlyOnepass")) {
-                PageTile(symbol: "square.and.arrow.down.on.square", color: .purple, size: toolTileSize)
-            }
             Picker("Client", selection: $installer.client) {
                 ForEach(AgentClient.allCases) { Text($0.title).tag($0) }
             }
             .accessibilityIdentifier("settings.developer.installClient")
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Text("developer.inTerminal").font(.callout)
-                CodeBox(code: installer.terminalCommand, onCopy: copy)
-                    .accessibilityIdentifier("settings.developer.installCommand")
-            }
-            .padding(.vertical, Theme.Space.xs)
+            command("developer.inTerminal", code: installer.terminalCommand)
+                .accessibilityIdentifier("settings.developer.installCommand")
             // Secondary: the app's sandbox usually keeps the helper out of the client's file.
             HStack {
                 Button("developer.showChanges") { Task { await installer.previewInstall() } }
@@ -413,16 +360,13 @@ struct DeveloperSettingsPage: View {
             }
             .disabled(installer.running)
             if let shown = installer.result ?? installer.preview, shown.blockedBySandbox {
-                Label("developer.appSandboxBlocksAccess", systemImage: "lock.shield")
-                    .foregroundStyle(.orange)
+                StateNote(Text("developer.appSandboxBlocksAccess"), tone: .warning)
                     .accessibilityIdentifier("settings.developer.installSandbox")
             } else if let result = installer.result {
                 if result.succeeded {
-                    Label("developer.installedQuitThenOpen \(installer.client.title)", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                    Text("developer.installedQuitThenOpen \(installer.client.title)")
                 } else {
-                    Label("developer.installationFailed", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                    StateNote(Text("developer.installationFailed"))
                 }
                 if !result.output.isEmpty { CodeBox(code: result.output, onCopy: copy) }
             } else if let preview = installer.preview {
@@ -433,52 +377,31 @@ struct DeveloperSettingsPage: View {
                 }
                 CodeBox(code: preview.output.isEmpty ? String(localized: "developer.noChanges") : preview.output, onCopy: copy)
             }
+        } header: {
+            Text("developer.installInAgent")
         } footer: {
-            Text("developer.quitClientBeforeInstall")
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text("developer.commandAddsOnlyOnepass")
+                Text("developer.quitClientBeforeInstall")
+            }
         }
-        .accessibilityIdentifier("settings.developer.installCard")
     }
 
-    // MARK: - CLI, secrets, audit
+    // MARK: - CLI, audit
 
     /// The `onepass` command line: it runs on its own data folder, so nothing to switch here; the
     /// guide says how to install it and its first commands.
     private var cliSection: some View {
         Section {
-            ToolHeading(Text("browse.cli"), message: Text("browse.manageVaultsFromTerminal")) {
-                PageTile(symbol: "terminal.fill", color: SettingsPage.developer.tint, size: toolTileSize)
-            }
-            Button {
-                guide = .cli
-            } label: {
-                Label("browse.viewCli", systemImage: "arrow.right")
-            }
-            .accessibilityIdentifier("settings.developer.cli")
+            Button("browse.viewCli") { guide = .cli }
+                .accessibilityIdentifier("settings.developer.cli")
         }
-        .accessibilityIdentifier("settings.developer.cliCard")
-    }
-
-    /// Secrets on disk: Watchtower finds them, so the card opens it in the main window (and closes
-    /// the Réglages popup that covers it).
-    private var secretsSection: some View {
-        Section {
-            ToolHeading(Text("browse.secretsOnDisk"), message: Text("browse.findsWeakReusedOr")) {
-                PageTile(symbol: "shield.lefthalf.filled", color: Theme.accent, size: toolTileSize)
-            }
-            Button {
-                model.showSettings = false
-                model.page = .watchtower
-            } label: {
-                Label("browse.viewWatchtower", systemImage: "arrow.right")
-            }
-            .accessibilityIdentifier("settings.developer.secrets")
-        }
-        .accessibilityIdentifier("settings.developer.secretsCard")
     }
 
     private var auditSection: some View {
         Section {
-            AuditLogLink()
+            NavigationLink("developer.auditLog") { AuditLogView() }
+                .accessibilityIdentifier("settings.developer.audit")
         } footer: {
             Text("developer.everySshSignatureAnd")
         }
@@ -486,16 +409,26 @@ struct DeveloperSettingsPage: View {
 
     // MARK: - Pieces
 
-    @ViewBuilder private func statusLine(running: Bool, error: String?, enabled: Bool) -> some View {
-        if let error {
-            Text(error).font(.caption).foregroundStyle(.orange)
-        } else if running {
-            Text("developer.running").font(.caption).foregroundStyle(.green)
-        } else if enabled {
-            Text("developer.starting").font(.caption).foregroundStyle(.secondary)
-        } else {
-            Text("developer.stopped").font(.caption).foregroundStyle(.secondary)
+    /// The switch of a tool, with its "Pro" badge while the plan lacks it, and why it does not run.
+    @ViewBuilder private func tool(_ title: LocalizedStringKey, isOn: Binding<Bool>, error: String?, id: String) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(spacing: Theme.Space.s) {
+                Text(title).accessibilityHidden(true)
+                ProBadge(.developerTools)
+            }
         }
+        .accessibilityLabel(Text(title))
+        .accessibilityIdentifier(id)
+        if let error { StateNote(Text(error)) }
+    }
+
+    /// Where a command or a configuration goes, and the text to copy.
+    private func command(_ place: LocalizedStringKey, code: String) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text(place).font(.callout)
+            CodeBox(code: code, onCopy: copy)
+        }
+        .padding(.vertical, Theme.Space.xs)
     }
 
     private func exposed(_ vault: FfiMcpVault) -> Bool {
@@ -652,146 +585,22 @@ struct DeveloperSettingsPage: View {
     }
 }
 
-/// The side of a card heading's tile.
-private let toolTileSize: CGFloat = 32
-
-extension ToolHeading where Status == EmptyView {
-    init(_ title: Text, message: Text? = nil, @ViewBuilder tile: () -> Tile) {
-        self.init(title, message: message, tile: tile) { EmptyView() }
-    }
-}
-
-/// The first row of every card of this page: the tool's tile, its name and one line on what it
-/// does, then its state when it has one (running, stopped). RX type and colours inside the
-/// Réglages popup, the system's elsewhere (the Settings window).
-private struct ToolHeading<Tile: View, Status: View>: View {
-    let title: Text
-    var message: Text?
-    let tile: Tile
-    let status: Status
-    /// The paid feature the tool sits behind: its "Pro" badge shows while the plan lacks it.
-    var badge: ProFeature?
-    @Environment(\.rxSettings) private var rx
-
-    private typealias RX = Theme.RX
-
-    init(
-        _ title: Text, message: Text? = nil, badge: ProFeature? = nil, @ViewBuilder tile: () -> Tile,
-        @ViewBuilder status: () -> Status
-    ) {
-        self.badge = badge
-        self.title = title
-        self.message = message
-        self.tile = tile()
-        self.status = status()
-    }
-
-    var body: some View {
-        // A title alone centres on its tile; with a line under it, both start at the tile's top.
-        HStack(alignment: message == nil ? .center : .top, spacing: rx ? RX.Space.m : Theme.Space.m) {
-            tile
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: rx ? RX.Space.xxs : Theme.Space.xxs) {
-                if rx {
-                    HStack(spacing: RX.Space.s) {
-                        title
-                            .rxFont(.headline)
-                            .foregroundStyle(RX.Palette.textPrimary.color)
-                        if let badge { ProBadge(badge) }
-                    }
-                    if let message {
-                        message
-                            .rxFont(.footnote)
-                            .foregroundStyle(RX.Palette.textSecondary.color)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                } else {
-                    HStack(spacing: Theme.Space.s) {
-                        title.font(.headline)
-                        if let badge { ProBadge(badge) }
-                    }
-                    if let message {
-                        message
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                status
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.vertical, Theme.Space.xxs)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// The Journal d'audit card: its heading opens the log. Inside the Réglages popup the form's
-/// buttons are field-coloured pills, which put the heading in a pill of its own: there it is a
-/// plain row with the push chevron, as the other cards' headings sit.
-private struct AuditLogLink: View {
-    @Environment(\.rxSettings) private var rx
-
-    private typealias RX = Theme.RX
-
-    var body: some View {
-        NavigationLink {
-            AuditLogView()
-        } label: {
-            HStack(spacing: RX.Space.m) {
-                ToolHeading(Text("developer.auditLog")) {
-                    PageTile(symbol: "list.bullet.rectangle", color: .gray, size: toolTileSize)
-                }
-                if rx {
-                    Image(systemName: "chevron.right")
-                        .font(RX.Glyph.font(RX.Glyph.macSmall, weight: .semibold))
-                        .foregroundStyle(RX.Palette.textTertiary.color)
-                        .accessibilityHidden(true)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(rx ? AnyButtonStyle.plain : AnyButtonStyle.automatic)
-        .accessibilityIdentifier("settings.developer.audit")
-    }
-}
-
-/// `.plain` or `.automatic` picked at run time (`buttonStyle` takes one concrete type).
-private struct AnyButtonStyle: PrimitiveButtonStyle {
-    static let plain = AnyButtonStyle(isPlain: true)
-    static let automatic = AnyButtonStyle(isPlain: false)
-    let isPlain: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        if isPlain {
-            Button(configuration).buttonStyle(.plain)
-        } else {
-            Button(configuration).buttonStyle(.automatic)
-        }
-    }
-}
-
 /// The scopes of one vault, as a menu of checkmarks. Empty: not exposed. `fill` is offered only when
 /// asked (a client, on a vault whose policy has it); a `fill` already selected is kept either way,
 /// the vault's own one being set by its toggle in the agent web fill section.
 private struct ScopeMenu: View {
+    let vault: String
     let selected: [String]
     var offersFill = false
     let onChange: ([String]) -> Void
 
-    static let all: [(String, LocalizedStringKey)] = [
-        ("metadata", "Métadonnées"), ("use", "Utiliser"), ("write", "Créer"),
-        ("totp", "Codes à usage unique"), ("reveal", "Révéler"), ("fill", "developer.webFillScope"),
-    ]
-
-    private var offered: [(String, LocalizedStringKey)] {
-        offersFill ? Self.all : Self.all.filter { $0.0 != "fill" }
+    private var offered: [(key: String, title: LocalizedStringResource)] {
+        offersFill ? AgentScope.all : AgentScope.all.filter { $0.key != "fill" }
     }
 
     var body: some View {
         Menu {
-            ForEach(offered, id: \.0) { scope, title in
+            ForEach(offered, id: \.key) { scope, title in
                 Toggle(isOn: Binding(
                     get: { selected.contains(scope) },
                     set: { on in
@@ -799,13 +608,15 @@ private struct ScopeMenu: View {
                         if on { next.insert(scope) } else { next.remove(scope) }
                         if on, scope != "metadata" { next.insert("metadata") }
                         if !on, scope == "metadata" { next.removeAll() }
-                        onChange(Self.all.map(\.0).filter(next.contains))
+                        onChange(AgentScope.all.map(\.key).filter(next.contains))
                     })) { Text(title) }
             }
         } label: {
             Text(summary)
         }
         .fixedSize()
+        .accessibilityLabel(Text(verbatim: vault))
+        .accessibilityValue(Text(verbatim: summary))
     }
 
     private var summary: String {

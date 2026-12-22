@@ -1,3 +1,4 @@
+import DesignKit
 import SwiftUI
 import VaultKit
 
@@ -73,12 +74,10 @@ struct PrivacyPage: View {
             PrivacyMandateSheet(privacy: privacy)
         }
         .alert(
-            Text("privacy.error.title"),
+            Text(verbatim: privacy.errorText ?? ""),
             isPresented: Binding(get: { privacy.errorText != nil }, set: { if !$0 { privacy.errorText = nil } })
         ) {
             Button("privacy.ok", role: .cancel) {}
-        } message: {
-            Text(privacy.errorText ?? "")
         }
     }
 
@@ -91,12 +90,12 @@ struct PrivacyPage: View {
             case .loading:
                 ProgressView()
             case .unavailable:
-                Text("privacy.breach.unavailable").foregroundStyle(.secondary)
+                Text("privacy.breach.unavailable").foregroundStyle(.secondaryInk)
             case .available(let config) where !config.hibp:
-                Text("privacy.breach.unavailable").foregroundStyle(.secondary)
+                Text("privacy.breach.unavailable").foregroundStyle(.secondaryInk)
             case .available:
                 if privacy.emails.isEmpty {
-                    Text("privacy.breach.noEmails").foregroundStyle(.secondary)
+                    Text("privacy.breach.noEmails").foregroundStyle(.secondaryInk)
                 }
                 ForEach(privacy.emails, id: \.address) { email in
                     emailRow(privacy, email)
@@ -105,7 +104,7 @@ struct PrivacyPage: View {
         } header: {
             Text("privacy.breach.header")
         } footer: {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
                 Text("privacy.breach.footer")
                 Link(destination: Self.hibpURL) { Text("privacy.breach.attribution") }
                     .accessibilityIdentifier("privacy.breach.attribution")
@@ -114,11 +113,11 @@ struct PrivacyPage: View {
     }
 
     private func emailRow(_ privacy: PrivacyModel, _ email: FfiVaultEmail) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: email.address).font(.body)
-                    Text("privacy.breach.items \(Int(email.items))").font(.footnote).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    Text(verbatim: email.address)
+                    Text("privacy.breach.items \(Int(email.items))").font(.footnote).foregroundStyle(.secondaryInk)
                 }
                 Spacer()
                 Button {
@@ -148,16 +147,13 @@ struct PrivacyPage: View {
             }
             .onChange(of: privacy.residence) { Task { await privacy.loadBrokers() } }
             if privacy.residence == .california {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("privacy.drop.title").font(.headline)
-                    Text("privacy.drop.body").font(.subheadline).foregroundStyle(.secondary)
-                    Button {
-                        openURL(Self.dropURL)
-                    } label: {
-                        Label("privacy.drop.open", systemImage: "arrow.up.right.square")
-                    }
-                    .accessibilityIdentifier("privacy.drop.open")
+                Text("privacy.drop.body")
+                Button {
+                    openURL(Self.dropURL)
+                } label: {
+                    Label("privacy.drop.open", systemImage: "arrow.up.right.square")
                 }
+                .accessibilityIdentifier("privacy.drop.open")
             }
             TextField(text: $brokerSearch) { Text("privacy.brokers.search") }
             let shown = filteredBrokers(privacy)
@@ -188,12 +184,15 @@ struct PrivacyPage: View {
 
     private func brokerRow(_ broker: FfiBroker) -> some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(verbatim: broker.name)
-                Text(Self.categoryTitle(broker.category)).font(.footnote).foregroundStyle(.secondary)
+                Text(Self.categoryTitle(broker.category)).font(.footnote).foregroundStyle(.secondaryInk)
             }
             Spacer()
-            Image(systemName: "chevron.forward").font(.footnote).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondaryInk)
+                .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
     }
@@ -212,16 +211,21 @@ struct PrivacyPage: View {
     private func requestSection(_ privacy: PrivacyModel) -> some View {
         Section {
             ForEach(privacy.requests, id: \.id) { request in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
                     HStack {
-                        Text(verbatim: request.targetName).font(.body.weight(.medium))
+                        Text(verbatim: request.targetName)
                         Spacer()
-                        Text(Self.statusTitle(request.status)).font(.footnote).foregroundStyle(.secondary)
+                        Text(Self.statusTitle(request.status)).font(.footnote).foregroundStyle(.secondaryInk)
                     }
                     if let next = privacy.nextDeadline(request) {
-                        Text(next.overdue ? "privacy.requests.overdue \(next.due)" : "privacy.requests.due \(next.due)")
-                            .font(.footnote)
-                            .foregroundStyle(next.overdue ? .orange : .secondary)
+                        Group {
+                            if next.overdue {
+                                StateNote(Text("privacy.requests.overdue \(Self.readable(next.due))"), tone: .warning)
+                            } else {
+                                Text("privacy.requests.due \(Self.readable(next.due))").foregroundStyle(.secondaryInk)
+                            }
+                        }
+                        .font(.footnote)
                     }
                 }
                 .contextMenu { requestMenu(privacy, request) }
@@ -229,9 +233,15 @@ struct PrivacyPage: View {
             }
         } header: {
             Text("privacy.requests.header")
-        } footer: {
-            Text("privacy.requests.footer")
         }
+    }
+
+    /// A day of the core ("2026-12-21") as the person writes dates.
+    private static func readable(_ day: String) -> String {
+        guard let date = try? Date(day, strategy: .iso8601.year().month().day()) else { return day }
+        var style = Date.FormatStyle(date: .long, time: .omitted)
+        style.timeZone = .gmt
+        return date.formatted(style)
     }
 
     @ViewBuilder
@@ -262,22 +272,22 @@ struct PrivacyPage: View {
     private func managedSection(_ privacy: PrivacyModel) -> some View {
         let mandates = Array(Set(privacy.requests.compactMap { $0.mode == .managed ? $0.managedRef : nil })).sorted()
         return Section {
-            Button {
+            Button("privacy.managed.start") {
                 guard model.unlock(.privacySuite) else { return }
                 mandating = true
-            } label: {
-                Label("privacy.managed.start", systemImage: "person.badge.shield.checkmark")
             }
             .accessibilityIdentifier("privacy.managed.start")
             ForEach(mandates, id: \.self) { id in
                 Button("privacy.managed.revoke", role: .destructive) {
                     Task {
-                        do { try await privacy.revoke(id) } catch { privacy.errorText = String(localized: "privacy.error.network") }
+                        do {
+                            try await privacy.revoke(id)
+                        } catch {
+                            privacy.errorText = String(localized: "privacy.managed.revokeFailed")
+                        }
                     }
                 }
             }
-        } header: {
-            Text("privacy.managed.header")
         } footer: {
             Text("privacy.managed.footer")
         }
@@ -288,17 +298,16 @@ struct PrivacyPage: View {
     private func oversharingSection(_ privacy: PrivacyModel) -> some View {
         Section {
             if privacy.oversharing.isEmpty {
-                Text("privacy.oversharing.empty").foregroundStyle(.secondary)
+                Text("privacy.oversharing.empty").foregroundStyle(.secondaryInk)
             }
             ForEach(privacy.oversharing, id: \.site) { site in
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
                     HStack {
-                        Text(verbatim: site.site).font(.body.weight(.medium))
+                        Text(verbatim: site.site)
                         Spacer()
                         if site.flagged > 0 {
-                            Text("privacy.oversharing.flagged \(Int(site.flagged))")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.orange)
+                            StateNote(Text("privacy.oversharing.flagged \(Int(site.flagged))"), tone: .warning)
+                                .font(.footnote)
                         }
                     }
                     PrivacyRoleChips(roles: site.roles) { role in
@@ -335,22 +344,23 @@ struct PrivacyBreachSummary: View {
     var body: some View {
         switch result {
         case .pending:
-            Text("privacy.breach.pending").font(.footnote).foregroundStyle(.secondary)
+            Text("privacy.breach.pending").font(.footnote).foregroundStyle(.secondaryInk)
         case .checked(_, let findings) where findings.isEmpty:
-            Label("privacy.breach.none", systemImage: "checkmark.shield").font(.footnote).foregroundStyle(.green)
+            Text("privacy.breach.none").font(.footnote).foregroundStyle(.secondaryInk)
         case .checked(_, let findings):
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
                 ForEach(findings, id: \.name) { f in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("privacy.breach.appeared \(f.title)").font(.footnote.weight(.medium))
-                        Text(verbatim: f.dataClasses.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                        Text("privacy.breach.appeared \(f.title)")
+                        Text(verbatim: f.dataClasses.joined(separator: ", ")).foregroundStyle(.secondaryInk)
                         if f.changePassword && !f.items.isEmpty {
-                            Text("privacy.breach.changePassword").font(.caption).foregroundStyle(.orange)
+                            StateNote(Text("privacy.breach.changePassword"), tone: .warning)
                         }
                     }
                 }
-                Text("privacy.breach.sensitiveNote").font(.caption2).foregroundStyle(.secondary)
+                Text("privacy.breach.sensitiveNote").foregroundStyle(.secondaryInk)
             }
+            .font(.footnote)
         }
     }
 }
@@ -362,29 +372,33 @@ struct PrivacyRoleChips: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) { chips }
-            VStack(alignment: .leading, spacing: 4) { chips }
+            HStack(spacing: Theme.Space.s) { chips }
+            VStack(alignment: .leading, spacing: Theme.Space.s) { chips }
         }
     }
 
     @ViewBuilder private var chips: some View {
         ForEach(roles, id: \.role) { role in
-            HStack(spacing: 4) {
+            HStack(spacing: Theme.Space.xs) {
                 Text(PrivacyRoleChips.title(role.role))
                 if role.flagged {
                     Button {
                         dismiss(role.role)
                     } label: {
+                        // The touch target is wider than the chip.
                         Image(systemName: "xmark.circle.fill")
+                            .contentShape(Rectangle().inset(by: Platform.isMac ? -8 : -14))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("privacy.oversharing.dismiss"))
                 }
             }
-            .font(.caption)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(role.flagged ? Color.orange.opacity(0.18) : Color.secondary.opacity(0.12)))
+            .font(.footnote)
+            .padding(.horizontal, Theme.Space.s)
+            .padding(.vertical, Theme.Space.xs)
+            .background(
+                Capsule().fill(
+                    role.flagged ? Theme.RX.Palette.warning.color.opacity(0.18) : Color.secondary.opacity(0.12)))
         }
     }
 
