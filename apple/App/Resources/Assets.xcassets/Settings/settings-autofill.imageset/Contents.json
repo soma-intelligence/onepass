@@ -3,6 +3,16 @@
     {
       "filename": "settings-autofill.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "settings-autofill-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

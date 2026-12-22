@@ -3,6 +3,16 @@
     {
       "filename": "settings-crypto.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "settings-crypto-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

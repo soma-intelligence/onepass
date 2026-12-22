@@ -3,6 +3,16 @@
     {
       "filename": "settings-vaults.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "settings-vaults-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {

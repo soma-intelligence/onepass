@@ -3,6 +3,16 @@
     {
       "filename": "settings-general.png",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "settings-general-dark.png",
+      "idiom": "universal"
     }
   ],
   "info": {
