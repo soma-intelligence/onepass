@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:63 -->
+<!-- board v1 prefix:OP next:64 -->
 
 ## Roadmap
 
@@ -90,7 +90,7 @@
   Bloqué : quoi suspendre sur le Mac pour les builds (Blender, simulateurs Karla, Soma Flight, Cleon, sessions agents) ; réponse de Quentin attendue, sans elle les builds restent en file.
 - OP-58 P1 Passe finale : détection du compte partout, reprise de page, icônes verre indigo, finition UI Mac/iPhone/extension `since:2026-12-21`
   Bloqué : Quentin tranche l'ordre pour OP-54 et OP-55. Chemin 1 : relire et merger PR #49 et #51, puis merger le design. Chemin 2 : merger le design sans elles, combinaison non testée (chiffrement, pont extension). Avant tout commit.
-  Reste : Détection (core, extension) écrite, vérifs restantes. Passe premium écrite, non commitée : partage, comptes, offre (50 fichiers, écarts 63 puis 20 justifiés) ; fiches et coffres (types OK Mac et iPhone, pas vu à l'écran, éditeur à 16 mots pour budget 15). Non faits : DesignKit (agent coupé par ECONNRESET, à relancer seul), AutoFill, widgets, Watch (agent lancé, résultat non vérifié), accueil et scan, iPhone et cryptos, réglages et développeur (agents à finir), Browse/Mac et Root. Build Mac OK le 21/12 à 20 h 37 (noyau dev). Build iOS échoué à l'édition de liens (fichier écrit pendant le build), à relancer. VaultKit : 1 500 tests en parallèle, résultat invalide, relancer en largeur 3 (SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH). Tests Safari (menu Ajouter plus) non exécutés. 51 fichiers core/ modifiés à 20 h 23, à vérifier avant tout commit. Aucune vérif à l'écran. Capture Cléon : attendre « ferme » de Fondation (iPhone prêté jusqu'à 22 h 30).
+  Reste : Passe premium écrite dans le working tree, rien commité. Faits (compilé et typé, aucun écran vu) : fiches et coffres (page d'un identifiant 61 à 30 mots sur Mac, 56 à 27 sur iPhone, budget 45 ; éditeur à 16 mots pour budget 15, un mot de trop), accueil et scan (14 étapes à 10, écarts charte 119 à 8, tests d'interface mis à jour), navigateurs intégrés (relu côté sécurité), iPhone et cryptos (écarts 46 à 9 ; alerte de phrase de récupération et carte crypto de l'accueil corrigées, elles ne chargeaient pas tant que cachées), réglages et Developer (Profil : carte Sécurité et ligne Synchronisation remises, approuvées le 14 novembre). Non faits : DesignKit (agent coupé par ECONNRESET, retouches en cours), AutoFill, widgets, Watch (agent lancé, résultat non vérifié), Browse/Mac et Root. Build Mac OK le 21/12 à 20 h 37 (noyau dev). Build iOS à relancer (échec à l'édition de liens, fichier écrit pendant le build). VaultKit : 2 échecs ; relancer en largeur 3 (SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=3). Tests UI accueil et scan, Safari (menu Ajouter plus), `make -C apple test` non lancés. Aucune vérif à l'écran. 51 fichiers core/ modifiés à 20 h 23, à vérifier avant tout commit. Traductions : `python3 -I scripts/i18n/i18n.py check`. Capture Cléon : attendre « ferme » de Fondation (iPhone prêté jusqu'à 22 h 30).
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
@@ -105,6 +105,8 @@
   Reste : Cause probable : ordre des étapes du test (session 2026-12-21). Relancé séparément, résultat inconnu. Vérifier l'ordre, relancer le test isolé plusieurs fois, puis corriger.
 - OP-62 P2 Page qui explique le calcul du score sur 100 `since:2026-12-21`
   Le widget de score ne garde que la note sur 100 ; l'app n'explique nulle part comment elle est calculée. Ajouter une page d'explication.
+- OP-63 P1 Dépendances Rust : avis de sécurité du 21 décembre (serde_json, url, curve25519-dalek)
+  Reste : cargo deny échoue (avis publiés depuis le dernier passage, même résultat sans OP-58) : serde_json 1.0.154 vers >= 1.0.157 (pile saturée par un JSON hostile), url 2.5.8 vers >= 2.5.9, curve25519-dalek vers >= 5.1.0 (AVX-512 seulement, à relire car crypto), versions retirées ecdsa, pin-project-lite, serde ; chrono non maintenu : remplacer ou exception datée.
 
 ## Later
 
