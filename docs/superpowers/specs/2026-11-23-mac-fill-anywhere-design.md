@@ -63,9 +63,9 @@ Each unit has one job and can be tested alone.
 |---|---|---|
 | `FocusWatcher` | Follows the focused element of the frontmost app through `AXObserver` (`kAXFocusedUIElementChangedNotification`). Emits a `FieldContext` when the focused element is a password field, or a text field right above one. | Accessibility |
 | `FieldClassifier` | Decides whether an element is a password, username or one-time code field: `AXSecureTextField` role, subrole, placeholder, title, label of the element above, `AXDOMIdentifier` and `AXDOMClassList` in web views. Pure function over a snapshot of attributes. | none |
-| `TargetResolver` | Turns a `FieldContext` into a match target: page URL when the app exposes `AXURL` or `AXDocument` (web areas), else the app's bundle ID, else nothing (free search). | none |
-| `Pill` | A small borderless `NSPanel` glued to the field's frame (`AXFrame`), follows moves and scrolls, hides when the field loses focus. A click opens the picker. | `FocusWatcher` |
-| `Picker` | The account list, opened by the pill or the shortcut. Same rows and order as the extension's popup (`plan_candidates`). Search field. "Remember for this app" is on by default. | bridge |
+| `TargetResolver` | Turns a `FieldContext` into a match target: the page URL in a browser its maker signed, or in an app the person approved for web pages (see Security), else the app's bundle ID, else nothing (free search). | `CodeSigner` |
+| `Pill` | A small borderless `NSPanel` glued to the field's frame (`AXFrame`), follows moves and scrolls, hides when the field loses focus. A click opens the picker. When one login clearly fits, the pill names it. | `FocusWatcher` |
+| `Picker` | The account list, opened by the pill or the shortcut. Same rows and order as the extension's popup (`plan_candidates`), with the account the page shows first (spec of 2026-12-21, 3.5). Search field. "Remember for this app" is on by default. | bridge |
 | `Filler` | Fills one value with the first strategy that works (see below) and checks the target before each step. | Accessibility, `CGEvent` |
 | `BridgeClient` | Pairing, session and the encrypted channel, reused from the browser relay through `onepass-ffi`. New request context `Ctx::Desktop`. | `onepass-bridge` |
 | `HotKey` | Global shortcut, default ⌥⌘\\, through `RegisterEventHotKey` (no Input Monitoring needed). | Carbon |
@@ -88,6 +88,10 @@ logins only.
 
 Known apps that are browsers without the extension (Arc, Orion, Tor Browser, DuckDuckGo) are
 matched by URL first. When the URL cannot be read, the picker says so and searches by window title.
+
+A web page inside another app (an Electron app, a sign-in window) is matched by URL only once the
+person approved that app (see Security). Until then the picker offers the app's own logins, and
+never guesses from the title of the page.
 
 ### Fill strategies
 
@@ -121,6 +125,16 @@ Typing never starts while a secure input session belongs to another process
 - Confirmation as in the browser: Touch ID when the vault is locked or the item asks for
   `reprompt`; the account pick is always explicit.
 - The helper asks for a value only after the pick, and only the field it is filling.
+- Any app can report any address through Accessibility. The address counts in two cases only:
+  - the app is a browser of `KnownBrowsers` and its running code is signed by that browser's maker
+    (team pinned in `CodeSigner.swift`, `anchor apple` for Safari). An app that carries a browser's
+    bundle ID without that signature gets its own logins only, and no question;
+  - the person answered yes to "This app shows <site>. Offer the accounts of every site it opens?".
+    The answer is pinned to the bundle ID and the signing team, kept in `fill.webApps`, and removed
+    in Settings. An unsigned app, or one signed ad hoc, is never asked about. A browser whose team
+    is not pinned (Chromium, Vivaldi, Zen) is asked about like any other app.
+- The page, the signature and the answer are read again before each value. A change stops the fill.
+- The address shown next to the field is sent to the core as a salted hash, never logged.
 - Excluded apps: a list in Settings where the pill never shows (default: Terminal, iTerm, OnePass
   itself). The shortcut still works there.
 - Every fill is written to the existing key usage log (`key_use.rs`) with the app name, bundle ID
@@ -134,7 +148,8 @@ Typing never starts while a secure input session belongs to another process
   System Settings and detects the grant (`AXIsProcessTrusted`), then turns the helper on.
 - Input Monitoring is not needed: the shortcut uses `RegisterEventHotKey` and posting events
   needs only Accessibility.
-- Settings: pill on or off, shortcut on or off and its keys, excluded apps, typing delay.
+- Settings: pill on or off, shortcut on or off and its keys, excluded apps, apps approved for
+  web pages, typing delay.
 
 ### Errors
 

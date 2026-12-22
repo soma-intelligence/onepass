@@ -30,6 +30,7 @@ python3 -I scripts/broker_pack.py build --source data/brokers/brokers.json --ver
 python3 -I scripts/test_broker_pack.py
 ```
 
-A signed pack for download needs `BROKER_PACK_ED_PRIVATE_KEY` (its own key, never the site pack,
-icon pack or Sparkle key) and `broker_pack.py sign`; until that key exists the app uses only the
-bundled pack. Quarterly: re-read the registry, check every `optout_url`, rebuild.
+A signed pack for download needs its own hybrid key (never the site pack, icon pack or Sparkle
+key), made with `pack_sign keygen`, then `pack_sign sign --kind broker` with that key in
+`PACK_SIGNING_KEY` (see `core/onepass-core/examples/pack_sign.rs`). Until that key exists the app
+uses only the bundled pack. Quarterly: re-read the registry, check every `optout_url`, rebuild.

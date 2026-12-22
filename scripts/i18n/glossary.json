@@ -153,7 +153,7 @@
       "de": "Master-Passwort",
       "ko": "마스터 암호",
       "zh-Hans": "主密码",
-      "note": "The account password that unlocks OnePass.",
+      "note": "The account password that unlocks Cléon.",
       "forms": {
         "en": [
           "master password"
