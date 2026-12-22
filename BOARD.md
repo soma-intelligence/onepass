@@ -65,8 +65,7 @@
 - OP-58 P1 Passe finale : détection du compte partout, reprise de page, icônes verre indigo, finition UI Mac/iPhone/extension `since:2026-12-21`
   Reste : Icônes faites (44, Azure, style verre indigo choisi par Quentin). Spec et règles premium écrites (docs/superpowers/specs/2026-12-21-account-environment-and-polish-design.md, docs/design-rules.md). Rien n'est commité. En cours : détection, reprise après verrouillage, finition UI (workflow), passe premium sur AutoFill, widgets, Watch, partage, comptes, offre (2 agents). Ensuite : passe premium sur Item, Vaults, DesignKit, iPhone, Onboarding, Crypto, Scan ; nom Cléon partout ; traductions de, ko, zh ; revue croisée ; vérification complète et captures. Relancer les tests UI échoués sur iPhone entre 15 h 25 et 15 h 31 et refaire les captures de ce créneau. Donner un créneau de 5 min sur iPhone à la session demo.nouveautes.app avant nos propres essais. Session 2026-12-21 : sous-agent design lancé sur AutoFill (apple/AutoFill/**, apple/AutoFillHost/), rapport absent du log, statut inconnu. Conflit sur le simulateur iPhone avec une autre session, non résolu.
 - OP-59 P2 Nouvelles directions d'icône Cléon (3 styles, modèles image Azure) `since:2026-12-19`
-  Reste : 3 directions générées sur Azure et montrées à Quentin, choix pas encore fait ; intégration dans l'asset catalog non faite.
-  Bloqué : Quentin choisit une des 3 directions d'icône avant toute intégration dans l'asset catalog.
+  Reste : direction choisie par Quentin (style verre indigo, voir OP-58). 44 icônes générées sur Azure et placées dans l'app (clair et sombre) ; rien commité ; revue sur appareil à faire.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
