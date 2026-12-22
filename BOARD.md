@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:69 -->
+<!-- board v1 prefix:OP next:70 -->
 
 ## Roadmap
 
@@ -63,9 +63,9 @@
 - OP-59 P2 Nouvelles directions d'icône Cléon (3 styles, modèles image Azure) `since:2026-12-19`
   Reste : direction choisie par Quentin (style verre indigo, voir OP-58). 44 icônes générées sur Azure et placées dans l'app (clair et sombre) ; commit b85a82967 (OP-59). Revue sur appareil à faire.
 - OP-60 P1 Installer le nouveau Cleon sur le Mac et réparer la mise à jour nocturne `since:2026-12-21`
-  Reste : PR #49 (OP-54) et #51 (OP-55) fusionnées dans origin/main (1d78b08c5), fait. Main local encore à f72db9511, en retard : fast-forward avant le merge du design. Merge du design dans main après build Mac signé et revue OK, puis installation ; pas de push du design sans accord. Avant d'installer : vérifier l'effet de la clé de prod OP-54 pas encore créée et le format du coffre. L'app en place est encore le build du 9 décembre. Mise à jour nocturne : la tâche de 04 h démarre encore, mais macOS bloque la lecture de ~/Desktop (Operation not permitted, journal vide depuis le 15 déc). La réparer demande le choix de Quentin : accès complet au disque pour la tâche, ou sortir la tâche de ~/Desktop. Sandbox : pas de quit ni d'ouverture d'app, donc Quentin lance la commande finale.
+  Reste : Design fusionné dans le main local (b50e49b79), rien poussé. Build signé prêt (Release-CloudKit, noyau livré, mêmes droits que l'app en place plus le calendrier). Relecture des commits avant installation : aucun défaut bloquant. Quentin lance build/op58/install-mac.sh (copie du coffre, échange de l'app, retour à l'ancienne si la nouvelle ne démarre pas). Ensuite vérifier : verrouillage auto, « Quand l'écran se verrouille », Touch ID, extension. Mise à jour de 04 h : la tâche démarre chaque nuit mais macOS lui refuse l'accès à ~/Desktop (« Operation not permitted » dans onepass-update.launchd.log) ; choix de Quentin : accès complet au disque pour /bin/bash, ou lancement à la main.
 - OP-58 P1 Passe finale : détection du compte partout, reprise de page, icônes verre indigo, finition UI Mac/iPhone/extension `since:2026-12-21`
-  Reste : 5 commits signés sur feat/op-58-premium-pass (a45c59d31, 7d47c7381, 9387c2483, b85a82967, 96b7bfa94), pas mergés dans main, pas installés. Build Mac signé et revue lecture seule des commits en cours en fin de session, résultat inconnu ; le build du 05:12 est antérieur aux derniers correctifs. Tests : Rust slices 1, 2, 4, 5, 6 sur 6 OK (slice 3 non confirmée), extension 3 035 OK (6 tests navigateur non confirmés). UI tests non lancés : SafariAutofillUITests, OpenAndSignInUITests, AutoFillUITests, NoSaveSheetUITests, MacSettingsUITests, FillAnywhereUITests. Merge dans main après build et revue OK. Décisions attendues de Quentin : voir le bilan du fil OP-58.
+  Reste : Commité (96b7bfa94, b85a82967, 9387c2483, 7d47c7381, a45c59d31) et fusionné dans le main local (b50e49b79), rien poussé. Reste : installation Mac (OP-60), puis revue de Quentin sur l'app installée. Tests jamais lancés : SafariAutofillUITests, OpenAndSignInUITests, AutoFillUITests, NoSaveSheetUITests, MacSettingsUITests, FillAnywhereUITests. 16 défauts iPhone : OP-67.
 - OP-63 P1 Dépendances Rust : avis de sécurité du 21 décembre (serde_json, url, curve25519-dalek) `since:2026-12-21`
   Reste : cargo deny échoue (avis publiés depuis le dernier passage, même résultat sans OP-58) : serde_json 1.0.154 vers >= 1.0.157 (pile saturée par un JSON hostile), url 2.5.8 vers >= 2.5.9, curve25519-dalek vers >= 5.1.0 (AVX-512 seulement, à relire car crypto), versions retirées ecdsa, pin-project-lite, serde ; chrono non maintenu : remplacer ou exception datée.
 
@@ -112,6 +112,8 @@
   Reste : Réglé dans le working tree d'OP-58 : passe du 22/12 à 07:40, 12 sur 12 en clair et en sombre. Les commits OP-58 (a45c59d31 à 96b7bfa94) ne citent pas OP-64 : vérifier qu'ils contiennent ce correctif avant de fermer.
 - OP-67 P1 Audit iPhone, deuxième partie : 17 défauts à corriger après le commit d'OP-58
   Reste : 16 défauts sur 17 restent. Page du plan corrigée dans le commit 9387c2483 (OP-58, OP-52, OP-67). Liste et fichiers : build/op58/iphone2/report.md. Les autres attendent l'installation. Non couverts : iPad, paysage, VoiceOver, autres langues, widgets, Watch.
+- OP-69 P2 Agent SSH et MCP restent arrêtés après un déverrouillage Touch ID depuis le navigateur, fenêtre principale fermée
+  Reste : Trouvé en relecture le 2026-12-22, défaut antérieur à OP-58, pas reproduit. unlockOverBrowser() (apple/App/Root/AppModel.swift:1661) ouvre le coffre, mais developer.sessionUnlocked n'est appelé que par RootView (onChange) et par resume. Contournement : verrouiller puis déverrouiller avec la fenêtre ouverte. Aucun secret exposé.
 
 ## Later
 - OP-68 P3 Tests instables sur Mac chargé : concurrentTriesMigrateOnce, retryAfterHonoured, auto_request_without_a_voucher
