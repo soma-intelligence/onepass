@@ -102,7 +102,7 @@
 - OP-51 P2 Page Statistiques : même disposition qu'Aujourd'hui, mieux agencée
   Reste : Demande de Quentin notée le 2026-12-03 sous l'ancien ID OP-34 (clone land) ; pas commencée.
 - OP-61 P2 DesignKit : test d'image instable (échec une fois, puis réussite sans changement) `since:2026-12-21`
-  Reste : Pas investigué. Relancer le test isolé plusieurs fois, trouver la cause (rendu, délai ou ordre) avant de le corriger.
+  Reste : Cause probable : ordre des étapes du test (session 2026-12-21). Relancé séparément, résultat inconnu. Vérifier l'ordre, relancer le test isolé plusieurs fois, puis corriger.
 - OP-62 P2 Page qui explique le calcul du score sur 100 `since:2026-12-21`
   Le widget de score ne garde que la note sur 100 ; l'app n'explique nulle part comment elle est calculée. Ajouter une page d'explication.
 
