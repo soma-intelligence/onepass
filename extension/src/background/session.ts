@@ -182,6 +182,13 @@ function orStall<T>(p: Promise<T>, ms: number): Promise<T | typeof STALLED> {
   return Promise.race([p, stall]).finally(() => clearTimeout(timer));
 }
 
+/**
+ * Stated in `status` by an app that takes the account hints: `preferred_vault` in `client_info`,
+ * `account_domain_hash` and `shown_username_hash` in a page context, `typed_username_hash` in
+ * `list_for_origin`. An older app refuses a request with a field it does not know, so none is sent without it.
+ */
+export const CAP_ACCOUNT_HINTS = "account_hints";
+
 /** An opening overtaken by `adopt` or `close`: its waiters ask again. */
 const SUPERSEDED = Symbol("superseded");
 
@@ -202,6 +209,8 @@ export class Session {
   private readonly lockedListeners = new Set<() => void>();
   /** `fill_salt` of `client`'s session. */
   private salt: { client: BridgeLike; value: string } | undefined;
+  /** What the app of `client`'s session stated in `status`. */
+  private stated: { client: BridgeLike; value: Promise<ReadonlySet<string>> } | undefined;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly now: () => number;
   /** When the host was last found missing (cleared by a connection). */
@@ -323,6 +332,32 @@ export class Session {
     if (!/^[0-9a-f]{64}$/.test(salt)) throw new BgError("internal");
     this.salt = { client, value: salt };
     return salt;
+  }
+
+  /**
+   * Whether the app of this session states `capability`. Asked once per session; false when it
+   * does not answer (asked again next time), as for an app from before capabilities.
+   */
+  async supports(capability: string, again = true): Promise<boolean> {
+    try {
+      const client = await this.getClient();
+      if (this.stated?.client !== client) {
+        const value = client.request({ op: "status" }).then((s) => new Set(Array.isArray(s.capabilities) ? s.capabilities : []));
+        const entry = { client, value };
+        this.stated = entry;
+        value.catch(() => {
+          if (this.stated === entry) this.stated = undefined;
+        });
+      }
+      try {
+        return (await this.stated.value).has(capability);
+      } catch (e) {
+        // A read like any other: once more on a fresh session when this one died under it.
+        return again && this.diedUnder(client, e) ? await this.supports(capability, false) : false;
+      }
+    } catch {
+      return false;
+    }
   }
 
   /** Called whenever the host answers `locked` (e.g. to clear UI caches). */

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { BridgeError } from "../../src/bridge/bytes";
 import { BridgeAppError } from "../../src/bridge/client";
 import { PairingFlow } from "../../src/background/pairing";
-import { BgError, MISSING_QUIET_MS, PASSIVE_DELAYS_MS, RECONNECT_DELAYS_MS, Session, toBgError } from "../../src/background/session";
+import { BgError, CAP_ACCOUNT_HINTS, MISSING_QUIET_MS, PASSIVE_DELAYS_MS, RECONNECT_DELAYS_MS, Session, toBgError } from "../../src/background/session";
 import { MemoryPairingStore, Store } from "../../src/background/store";
-import { FakeClient, record } from "./fake-client";
+import { type Answer, FakeClient, record } from "./fake-client";
 import { FakeExt } from "./fake-ext";
 
 async function paired(): Promise<{ ext: FakeExt; store: Store }> {
@@ -515,5 +515,67 @@ describe("Session: a session that stalls under a read (stallMs)", () => {
     expect(settled).toBe(false);
     expect(clients).toHaveLength(1);
     expect(clients[0]?.closed).toBe(false);
+  });
+});
+
+describe("supports: what the app states in `status`", () => {
+  it("a session that dies under the question is asked again on a fresh one, once", async () => {
+    const made: FakeClient[] = [];
+    const dies: Answer = () => {
+      made.at(-1)?.drop();
+      return new BridgeError("closed");
+    };
+    const { s, clients } = await session([dies, status([CAP_ACCOUNT_HINTS])], made);
+    expect(await Promise.all([s.supports(CAP_ACCOUNT_HINTS), s.supports(CAP_ACCOUNT_HINTS)])).toEqual([true, true]);
+    expect(clients.map(asked)).toEqual([1, 1]);
+    const dead = await session([dies], made);
+    expect(await dead.s.supports(CAP_ACCOUNT_HINTS)).toBe(false);
+    expect(dead.clients).toHaveLength(2);
+  });
+
+  async function session(answers: Answer[], clients: FakeClient[] = []) {
+    const { store } = await paired();
+    clients.length = 0;
+    const s = new Session({
+      store,
+      newClient: () => {
+        const c = new FakeClient(answers[Math.min(clients.length, answers.length - 1)]);
+        clients.push(c);
+        return c;
+      },
+      sleep: async () => undefined,
+    });
+    return { s, clients };
+  }
+  const status = (capabilities?: unknown): Answer => () => ({ locked: false, account: "A", vaults: 1, ...(capabilities !== undefined ? { capabilities } : {}) });
+  const asked = (c: FakeClient | undefined) => c?.requests.length;
+
+  it("asked once per session, however many ask", async () => {
+    const { s, clients } = await session([status(["other", CAP_ACCOUNT_HINTS])]);
+    expect(await Promise.all([s.supports(CAP_ACCOUNT_HINTS), s.supports(CAP_ACCOUNT_HINTS), s.supports("nope")])).toEqual([true, true, false]);
+    expect(await s.supports(CAP_ACCOUNT_HINTS)).toBe(true);
+    expect(asked(clients[0])).toBe(1);
+  });
+
+  it("an app from before capabilities, a malformed list: false", async () => {
+    for (const c of [undefined, "account_hints", { account_hints: true }, null, []]) {
+      const { s } = await session([status(c)]);
+      expect(await s.supports(CAP_ACCOUNT_HINTS)).toBe(false);
+    }
+  });
+
+  it("no answer is no, and asked again next time; another session is asked anew", async () => {
+    let fails = true;
+    const { s, clients } = await session([
+      (r) => (fails ? new BridgeAppError("internal", "x") : status([CAP_ACCOUNT_HINTS])(r)),
+      status(),
+    ]);
+    expect(await s.supports(CAP_ACCOUNT_HINTS)).toBe(false);
+    fails = false;
+    expect(await s.supports(CAP_ACCOUNT_HINTS)).toBe(true);
+    // The app was replaced by an older one: what the first stated does not hold.
+    clients[0]?.drop();
+    expect(await s.supports(CAP_ACCOUNT_HINTS)).toBe(false);
+    expect(asked(clients[1])).toBe(1);
   });
 });

@@ -58,7 +58,7 @@ export function mountGhost(root: HTMLElement, deps: FrameDeps): GhostHandle {
     );
     const pill = h("span", { class: "ghost-pill" }, use, more);
     const text = h("span", { class: p.metrics.fontFamily === null ? "ghost-text mono" : "ghost-text" }, p.password);
-    const box = h("div", { class: "ghost" }, text, pill);
+    const box = h("div", { class: p.metrics.onDark ? "ghost on-dark" : "ghost" }, text, pill);
     applyMetrics(box, p.metrics);
     mount(root, box);
     (deps.observe ?? observeVisibility)(pill, (v) => guard.setVisibility(v));

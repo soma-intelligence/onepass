@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BridgeAppError } from "../../src/bridge/client";
 import { createBackground } from "../../src/background/app";
 import { parseCsToBg, parseUiToBg } from "../../src/background/router";
+import { CAP_ACCOUNT_HINTS } from "../../src/background/session";
 import { MemoryPairingStore, Store } from "../../src/background/store";
 import { FORMS_ROLES } from "../../src/shared/messages";
 import { MAX_CLASSIFY_FIELDS } from "../../src/shared/model-labels";
@@ -131,7 +132,7 @@ describe("router", () => {
       ok: { origin: string; items: unknown[] };
     };
     expect(init.ok.origin).toBe(SITE);
-    expect(client.requests).toEqual([{ op: "list_for_origin", ctx: "menu", origin: SITE }]);
+    expect(client.requests).toEqual([{ op: "status" }, { op: "list_for_origin", ctx: "menu", origin: SITE }]);
     // A page analysis claiming another URL changes nothing either.
     expect(parseCsToBg({ type: "open_menu", fieldRef: "e1", formRef: "f1", formKind: "login", origin: "x" })).toEqual({
       type: "open_menu",
@@ -148,7 +149,7 @@ describe("router", () => {
     const ui = uiSender(`menu.html#${token}`, 7);
     await ext.send({ type: "menu_init", token }, ui);
     expect(await ext.send({ type: "menu_pick", token, itemId: "it_01" }, ui)).toEqual({ ok: {} });
-    expect(client.requests[1]).toEqual({
+    expect(client.requests.at(-1)).toEqual({
       op: "fill_login",
       ctx: "menu",
       item_id: "it_01",
@@ -174,6 +175,52 @@ describe("router", () => {
     expect(notes.map((r) => r.action)).toEqual(["shown", "picked"]);
     expect(notes[1]).toEqual({ op: "note_autofill", ctx: "menu", origin: SITE, action: "picked", item_id: "it_01", rank: 0 });
     expect(JSON.stringify(client.history)).not.toContain("pw-1");
+  });
+
+  describe("the account of the page orders the menu", () => {
+    const SALT = "5a".repeat(32);
+    const HASH = "c3".repeat(32);
+    const hints: Answer = (r) =>
+      r.op === "status"
+        ? { locked: false, account: "alex@atlas.dev", vaults: 2, capabilities: [CAP_ACCOUNT_HINTS] }
+        : r.op === "fill_salt"
+          ? { salt: SALT }
+          : r.op === "list_for_origin"
+            ? { items: r.typed_username_hash === HASH ? [login("it_02", "Pro"), login("it_01", "Perso")] : [login("it_01", "Perso"), login("it_02", "Pro")] }
+            : defaultAnswer(r);
+    const init = async (t: Awaited<ReturnType<typeof setup>>) => {
+      const token = await openMenu(t.ext);
+      const r = (await t.ext.send({ type: "menu_init", token }, uiSender(`menu.html#${token}`, 7))) as { ok: { items: { item_id: string }[] } };
+      return r.ok.items.map((x) => x.item_id);
+    };
+    const list = (t: Awaited<ReturnType<typeof setup>>) => t.client.requests.filter((r) => r.op === "list_for_origin");
+    const asked = (t: Awaited<ReturnType<typeof setup>>) => t.ext.sentToTabs.filter((m) => (m.message as { type: string }).type === "account_request");
+
+    it("its hash goes with the list, and the menu keeps the order the app returns", async () => {
+      const t = await setup(hints);
+      t.ext.tabReply = (_tab, m) => ((m as { type: string }).type === "account_request" ? { ok: true, typed_username_hash: HASH } : undefined);
+      expect(await init(t)).toEqual(["it_02", "it_01"]);
+      // Asked of the very document the menu was opened in, with the salt of the session.
+      expect(asked(t)).toEqual([{ tabId: 7, message: { type: "account_request", origin: SITE, salt: SALT }, options: { documentId: "doc-1" } }]);
+      expect(list(t)).toEqual([{ op: "list_for_origin", ctx: "menu", origin: SITE, typed_username_hash: HASH }]);
+    });
+
+    it("an app that does not state the capability never gets the field, and the page is not asked", async () => {
+      const t = await setup((r) => (r.op === "status" ? { locked: false, account: "alex@atlas.dev", vaults: 2, capabilities: ["other"] } : hints(r)));
+      t.ext.tabReply = () => ({ ok: true, typed_username_hash: HASH });
+      expect(await init(t)).toEqual(["it_01", "it_02"]);
+      expect(asked(t)).toEqual([]);
+      expect(list(t)).toEqual([{ op: "list_for_origin", ctx: "menu", origin: SITE }]);
+    });
+
+    it("no account, a malformed reply, a page that does not answer: the list as it is", async () => {
+      for (const reply of [{ ok: true }, { ok: true, typed_username_hash: "alex@atlas.dev" }, { ok: true, typed_username_hash: 7 }, null, new Promise(() => undefined)]) {
+        const t = await setup(hints);
+        t.ext.tabReply = (_tab, m) => ((m as { type: string }).type === "account_request" ? reply : undefined);
+        expect(await init(t)).toEqual(["it_01", "it_02"]);
+        expect(list(t)).toEqual([{ op: "list_for_origin", ctx: "menu", origin: SITE }]);
+      }
+    });
   });
 
   it("a menu closed without a pick is a dismissal of its first entry", async () => {
@@ -562,6 +609,7 @@ describe("ghost and preview messages (task 5)", () => {
     paddingRight: 8,
     textAlign: "left",
     fontFamily: "Inter",
+    onDark: false,
     box: { x: 10, y: 20, width: 300, height: 40 },
   };
   /** A host whose every draw is a new password; a custom profile's length is honoured. */
@@ -687,6 +735,7 @@ describe("ghost and preview messages (task 5)", () => {
       { ...METRICS, fontSize: Number.NaN },
       { ...METRICS, fontSize: -1 },
       { ...METRICS, fontFamily: "x".repeat(300) },
+      { ...METRICS, onDark: "yes" },
       { ...METRICS, box: { x: 0, y: 0, width: "1", height: 2 } },
     ]) {
       expect(parseCsToBg({ type: "ghost_open", fieldRef: "e1", formRef: "f1", formKind: "signup", metrics: bad })).toBeNull();

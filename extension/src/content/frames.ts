@@ -36,8 +36,8 @@ export const SHEET_MAX_VIEWPORT = 600;
 export const SHEET_MAX_WIDTH = 480;
 /** Under this much room below its field, the sheet goes above the field instead (it never covers it). */
 export const SHEET_MIN_HEIGHT = 160;
-/** Smallest height a page may ask for. */
-export const FRAME_MIN_HEIGHT = 44;
+/** Smallest height a page may ask for: the folded save pill (--control-m). */
+export const FRAME_MIN_HEIGHT = 36;
 /** Smallest width a page may ask for (the folded save pill). */
 export const FRAME_MIN_WIDTH = 40;
 /**
@@ -201,7 +201,7 @@ const STYLE = `
   position: fixed;
   box-sizing: border-box;
   border-radius: ${DARK["r-chip"]};
-  box-shadow: 0 0 0 ${DARK["space-xs"]} ${DARK["accent-ring"]};
+  box-shadow: 0 0 0 2px ${DARK["accent-ring"]};
   pointer-events: none;
 }
 .ring[hidden] { display: none; }
@@ -219,28 +219,24 @@ iframe {
   color-scheme: light dark;
   pointer-events: auto;
   box-shadow: ${DARK["frame-shadow"]};
+  /* A frame fades in, in place: no movement, no bounce. */
   opacity: 0;
-  transform: translateY(-${DARK["space-xs"]}) scale(.98);
-  transform-origin: top left;
-  transition: opacity 160ms cubic-bezier(.23, 1, .32, 1), transform 200ms cubic-bezier(.23, 1, .32, 1);
+  transition: opacity 140ms ease;
 }
-iframe.corner { transform-origin: top right; }
-/* The save card: quiet, a light shadow, no movement beyond a fade. */
-iframe.quiet { border-radius: ${DARK["r-control"]}; box-shadow: ${DARK["frame-shadow-quiet"]}; transform: none; transition: opacity 140ms ease; }
+/* The save card: a light shadow. */
+iframe.quiet { box-shadow: ${DARK["frame-shadow-quiet"]}; }
 /* The one-click card draws its own shape and shadow inside a transparent frame. */
 iframe.bare { border-radius: 0; box-shadow: none; }
-iframe.top-center { transform-origin: top center; transform: translateY(-${DARK["space-m"]}) scale(.96); transition: opacity 180ms cubic-bezier(.23, 1, .32, 1), transform 380ms cubic-bezier(.34, 1.56, .64, 1), border-radius 200ms ease; }
-iframe.top-center.shown { transform: none; }
-iframe.shown { opacity: 1; transform: none; }
+iframe.shown { opacity: 1; }
 /* Narrow touch screens: the menu rises from the bottom edge as a sheet. */
-iframe.sheet { border-radius: ${DARK["r-card"]} ${DARK["r-card"]} 0 0; transform-origin: bottom center; transform: translateY(${DARK["space-xl"]}); box-shadow: ${DARK["frame-shadow-sheet"]}; }
+iframe.sheet { border-radius: ${DARK["r-sheet"]} ${DARK["r-sheet"]} 0 0; transform: translateY(${DARK["space-xl"]}); transition: opacity 140ms ease, transform 200ms cubic-bezier(.23, 1, .32, 1); box-shadow: ${DARK["frame-shadow-sheet"]}; }
 iframe.sheet.shown { transform: none; }
 /* The ghost: transparent over its field, no shape of its own, no movement. It lets the pointer
    through to the field (the caret goes where the user clicks) except over its pill, which
    createFrames opens to the pointer inline while the pointer is on it. */
-iframe.ghost { border-radius: 0; box-shadow: none; transform: none; pointer-events: none; transition: opacity 120ms ease; }
+iframe.ghost { border-radius: 0; box-shadow: none; pointer-events: none; }
 @media (prefers-color-scheme: light) {
-  .ring { box-shadow: 0 0 0 ${LIGHT["space-xs"]} ${LIGHT["accent-ring"]}; }
+  .ring { box-shadow: 0 0 0 2px ${LIGHT["accent-ring"]}; }
   iframe { box-shadow: ${LIGHT["frame-shadow"]}; }
   iframe.quiet { box-shadow: ${LIGHT["frame-shadow-quiet"]}; }
   iframe.sheet { box-shadow: ${LIGHT["frame-shadow-sheet"]}; }
@@ -248,7 +244,7 @@ iframe.ghost { border-radius: 0; box-shadow: none; transform: none; pointer-even
   iframe.ghost { box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  iframe { transform: none; transition: opacity 120ms ease; }
+  iframe.sheet { transform: none; transition: opacity 140ms ease; }
 }
 `;
 
@@ -896,11 +892,9 @@ export function createFrames(opts: FramesOptions): Frames {
     }
     // The setup card sits where the save card does and looks like it.
     iframe.classList.toggle("quiet", kind === "save" || kind === "setup");
-    iframe.classList.toggle("top-center", kind === "overlay");
     iframe.classList.toggle("bare", kind === "overlay");
     iframe.classList.toggle("sheet", asSheet);
     iframe.classList.toggle("ghost", kind === "ghost");
-    iframe.classList.toggle("corner", !sheet(kind) && kind !== "overlay" && !(anchor && kind !== "save"));
     const s = iframe.style;
     const prevHeight = parseFloat(s.getPropertyValue("height")) || 0;
     const prevLeft = parseFloat(s.getPropertyValue("left")) || 0;
@@ -965,7 +959,7 @@ export function createFrames(opts: FramesOptions): Frames {
       iframe.setAttribute("referrerpolicy", "no-referrer");
       iframe.setAttribute("scrolling", "no");
       // Named for assistive technologies only: a `title` shows as a tooltip over the frame.
-      iframe.setAttribute("aria-label", "Cleon");
+      iframe.setAttribute("aria-label", "Cléon");
       iframe.setAttribute("src", url);
       const height = maxHeight(kind);
       place(kind, iframe, anchor, height);

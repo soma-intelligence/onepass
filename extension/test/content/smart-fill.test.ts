@@ -2,8 +2,9 @@
 // `fill_salt` and `plan_context`, the menu as the fallback, the worker's
 // `smart_fill` and `plan_request`, and the re-check of a plan's submit.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { FormInfo, PageAnalysis } from "../../src/shared/messages";
-import { EXT_BASE, flush, input, setPage, start, type Started, TOKEN, userClick, userClickIcon } from "./harness";
+import { hashTypedUsername } from "../../src/content/context";
+import type { FormInfo, PageAnalysis, PlanContextBody } from "../../src/shared/messages";
+import { EXT_BASE, EXT_ID, flush, input, setPage, start, type Started, TOKEN, userClick, userClickIcon } from "./harness";
 
 const ORIGIN = "https://atlas-cloud.test";
 const SALT = "ab".repeat(32);
@@ -238,6 +239,79 @@ describe("triggers", () => {
     expect(r.context.typed_username_hash).toBeNull();
     expect(JSON.stringify(r)).not.toMatch(/alex@atlas\.dev|pw-Secret-1/);
     expect(smartSent(s)).toEqual([]);
+  });
+});
+
+describe("the account of the page", () => {
+  const PRO = "alex.pro@example.com";
+  const STEP = `<main><p id="who">${PRO}</p><form id="login"><input id="p" type="password" autocomplete="current-password"><button type="submit">Next</button></form></main>`;
+  /** `m` delivered as the worker does, its reply awaited. */
+  const ask = async (st: Started, m: unknown): Promise<unknown> => {
+    let out: unknown;
+    for (const l of st.ext.listeners) l(m, { id: EXT_ID }, (r) => (out = r));
+    await settle();
+    return out;
+  };
+  const bytes = async (text: string) => (await hashTypedUsername(SALT, text))!.match(/../g)!.map((h) => parseInt(h, 16));
+
+  it("an icon click on a password step sends the hash of the address the page shows", async () => {
+    setPage(STEP);
+    s = start("https://accounts.google.com/signin/password?hd=example.com");
+    worker(s, { ok: { outcome: "filled" } });
+    userClickIcon(icons(s)[0]!);
+    await settle();
+    const sent = s.ext.ofType("plan_context")[0]!.context as PlanContextBody;
+    expect(sent.typed_username_hash).toEqual(await bytes(PRO));
+    expect("shown_username_hash" in sent).toBe(false);
+    expect(sent.account_domain_hash).toBe(await hashTypedUsername(SALT, "example.com"));
+    // Neither the address nor its domain leaves in clear, in any message.
+    expect(JSON.stringify(s.ext.sent.filter((m) => (m as { type: string }).type !== "page_analysis"))).not.toMatch(/alex|example\.com/i);
+  });
+
+  it("no domain in the URL: no field for it", async () => {
+    setPage(STEP);
+    s = start();
+    worker(s, { ok: { outcome: "filled" } });
+    userClickIcon(icons(s)[0]!);
+    await settle();
+    expect("account_domain_hash" in (s.ext.ofType("plan_context")[0]!.context as object)).toBe(false);
+  });
+
+  it("plan_request with a salt: the account the page shows, never what was typed", async () => {
+    setPage(STEP);
+    s = start();
+    const shown = (await ask(s, { type: "plan_request", salt: SALT })) as { ok: boolean; context: PlanContextBody };
+    expect(shown.ok).toBe(true);
+    // It orders the logins only: nobody clicked.
+    expect(shown.context.shown_username_hash).toBe(await hashTypedUsername(SALT, PRO));
+    expect(shown.context.typed_username_hash).toBeNull();
+    s.cs.stop();
+    setPage(LOGIN);
+    s = start(`https://atlas-cloud.test/login?login_hint=${PRO}`);
+    // Typed: no gesture in the page backs this request, so neither it nor another account is told.
+    input("u").value = "alex@atlas.dev";
+    const typed = (await ask(s, { type: "plan_request", salt: SALT })) as { context: PlanContextBody };
+    expect(typed.context.typed_username_hash).toBeNull();
+    expect("shown_username_hash" in typed.context).toBe(false);
+    input("u").value = "";
+    const hinted = (await ask(s, { type: "plan_request", salt: SALT })) as { context: PlanContextBody };
+    expect(hinted.context.shown_username_hash).toBe(await hashTypedUsername(SALT, PRO));
+    expect(hinted.context.typed_username_hash).toBeNull();
+    expect(smartSent(s)).toEqual([]);
+  });
+
+  it("account_request: the hash of the account typed or shown, only at its origin", async () => {
+    setPage(STEP);
+    s = start();
+    expect(await ask(s, { type: "account_request", origin: ORIGIN, salt: SALT })).toEqual({ ok: true, typed_username_hash: await hashTypedUsername(SALT, PRO) });
+    expect(await ask(s, { type: "account_request", origin: "https://other.test", salt: SALT })).toEqual({ ok: false });
+    expect(await ask(s, { type: "account_request", origin: ORIGIN })).toEqual({ ok: false });
+    s.cs.stop();
+    setPage(LOGIN);
+    s = start();
+    expect(await ask(s, { type: "account_request", origin: ORIGIN, salt: SALT })).toEqual({ ok: true });
+    input("u").value = " Alex@Atlas.dev ";
+    expect(await ask(s, { type: "account_request", origin: ORIGIN, salt: SALT })).toEqual({ ok: true, typed_username_hash: await hashTypedUsername(SALT, "alex@atlas.dev") });
   });
 });
 

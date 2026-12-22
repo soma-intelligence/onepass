@@ -12,7 +12,7 @@
 import type { FillField, Summary } from "../bridge/client";
 import { parseOrigin } from "../shared/domain";
 import type { FormInfo, FormKind, PlanOut } from "../shared/messages";
-import type { GeneratorEntry, PopupItem, PopupPlanLine, PopupStatus, PopupSuggestions } from "../shared/ui";
+import type { GeneratorEntry, PopupItem, PopupPlanLine, PopupStatus, PopupSuggestions, ProfileVaults } from "../shared/ui";
 import type { PageAnalyses } from "./analyses";
 import type { BgExt, StorageArea } from "./ext";
 import { type FillTarget, type Filler, ownerRoles } from "./fill";
@@ -22,7 +22,7 @@ import type { PairingFlow } from "./pairing";
 import type { NativeVault, NativeVaultCall } from "./safari";
 import type { Handlers } from "./router";
 import { HostCompat } from "./host-compat";
-import { BgError, type Session } from "./session";
+import { BgError, CAP_ACCOUNT_HINTS, type Session } from "./session";
 
 /** Key an earlier version used in `storage.session`; removed at startup. */
 export const HISTORY_KEY = "genHistory";
@@ -39,10 +39,10 @@ export function resetGeneratorHistoryForTests(): void {
 export interface PopupDeps {
   ext: Pick<BgExt, "tabs">;
   area: StorageArea;
-  session: Pick<Session, "request" | "onLocked"> & Partial<Pick<Session, "withWake">>;
+  session: Pick<Session, "request" | "onLocked"> & Partial<Pick<Session, "withWake" | "supports">>;
   /** `unlock` with its origin, whatever the app's age (shared by the worker). */
   host?: HostCompat;
-  /** Brings the app forward for "Déverrouiller dans Cleon" (native.ts `openApp`). */
+  /** Brings the app forward for "Déverrouiller dans Cléon" (native.ts `openApp`). */
   openApp?: () => Promise<boolean>;
   /**
    * The native vault of the iOS Safari handler (IOSSAF-01): the popup's unlock sheet. Rejects
@@ -73,8 +73,8 @@ export interface PopupDeps {
   smartFill?: (tabId: number) => Promise<void>;
   /** The site memory of `origin`'s site was forgotten (the penalty goes too). */
   onForgetSite?: (origin: string) => Promise<void>;
-  /** The on-device autofill history: suggestions shown, the one filled (history.ts). */
-  history?: Pick<AutofillHistory, "shown" | "picked">;
+  /** The on-device autofill history: suggestions shown, the one filled, this profile's vault (history.ts). */
+  history?: Pick<AutofillHistory, "shown" | "picked"> & Partial<Pick<AutofillHistory, "preferredVault" | "setPreferredVault">>;
   now?: () => number;
   /** Tests: STATUS_STALL_MS. */
   statusStallMs?: number;
@@ -278,6 +278,27 @@ export class PopupBackend {
     return { domain: tab.host, items: r.items };
   }
 
+  /** The vaults "Vault first in this profile" offers; none where the app cannot rank by vault. */
+  async profileVaults(): Promise<ProfileVaults> {
+    const history = this.deps.history;
+    if (!history?.preferredVault || (await this.deps.session.supports?.(CAP_ACCOUNT_HINTS)) !== true) return { vaults: [], preferred: null };
+    const { vaults } = await (this.deps.host ?? new HostCompat(this.deps.session)).vaults();
+    const chosen = await history.preferredVault().catch(() => null);
+    return {
+      vaults: vaults.map((v) => ({ id: v.id, name: v.name, ...(v.account !== undefined ? { account: v.account } : {}) })),
+      // A vault that is gone, or put away for a trip, is not named: the list reads "Auto".
+      preferred: vaults.some((v) => v.id === chosen) ? chosen : null,
+    };
+  }
+
+  /** The user's pick in it: one of the vaults the app lists now, or "Auto" (null). */
+  async preferVault(vaultId: string | null): Promise<ProfileVaults> {
+    const now = await this.profileVaults();
+    if (vaultId !== null && !now.vaults.some((v) => v.id === vaultId)) throw new BgError("not_found");
+    await this.deps.history?.setPreferredVault?.(vaultId);
+    return { ...now, preferred: vaultId };
+  }
+
   async search(query: string): Promise<{ items: Summary[] }> {
     if (query.trim() === "") return { items: [] };
     const { items } = await this.deps.session.request({ op: "search", ctx: "popup", query });
@@ -404,6 +425,8 @@ export class PopupBackend {
       popup_forget: async () => this.forget(),
       popup_smart_fill: async () => this.smartFill(),
       popup_forget_site: async () => this.forgetSite(),
+      popup_profile_vaults: async () => this.profileVaults(),
+      popup_prefer_vault: async (m) => this.preferVault(m.vaultId),
     };
   }
 }

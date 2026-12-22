@@ -1,14 +1,14 @@
 {
   "extDescription": {
-    "message": "Remplis tes logins, cartes et identités depuis l'app Cleon.",
+    "message": "Remplis tes logins, cartes et identités depuis l'app Cléon.",
     "description": "Description of the extension in the store and the extensions page."
   },
   "fillSmartCommand": {
-    "message": "Remplir la page en un clic avec Cleon",
+    "message": "Remplir la page avec Cléon",
     "description": "Description of the keyboard shortcut that runs smart fill in the active tab."
   },
   "actionTitle": {
-    "message": "Cleon",
+    "message": "Cléon",
     "description": "Tooltip of the toolbar button."
   }
 }

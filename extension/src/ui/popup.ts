@@ -28,6 +28,7 @@ import {
   type Send,
   type Timers,
   call,
+  displayName,
   errorHelp,
   errorText,
   h,
@@ -36,11 +37,13 @@ import {
   mark,
   mount,
   realTimers,
+  rowName,
   UNLOCK_POLL_MS,
   UNLOCK_WAIT_TRIES,
   siteIcon,
   siteTile,
   srOnly,
+  vaultDot,
 } from "./components";
 import {
   parseEmpty,
@@ -56,6 +59,7 @@ import {
   parseOutcome,
   parsePaired,
   parsePending,
+  parseProfileVaults,
   parseSas,
   parseSetupScan,
   parseStatus,
@@ -98,7 +102,7 @@ const MASK = "••••••••••••";
 const TOAST_MS = 1600;
 /**
  * A copied password or one-time code leaves the clipboard this long after the copy: the rule of
- * the Cleon app itself (VaultKit `Clipboard`, 90 s, cleared only if unchanged). The clipboard is
+ * the Cléon app itself (VaultKit `Clipboard`, 90 s, cleared only if unchanged). The clipboard is
  * never read (that needs a permission and makes browsers prompt): while the timer lives, the popup
  * is the only writer it knows of, so it clears only when its own last copy is still that secret.
  * Any later copy from the popup, a username included, cancels the clear. Limit: the timer lives in the
@@ -108,6 +112,11 @@ const TOAST_MS = 1600;
  */
 export const CLIPBOARD_CLEAR_MS = 90_000;
 const SEARCH_DEBOUNCE_MS = 150;
+/**
+ * The worker takes a search this long at most (router.ts). The field itself takes any text: a cap
+ * there cuts a paste without a word, then refuses what is typed next.
+ */
+export const SEARCH_MAX = 256;
 /** TOTP period drawn by the ring (the bridge sends the seconds left only). */
 const TOTP_PERIOD = 30;
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -221,7 +230,11 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
   const timers = deps.timers ?? realTimers;
   const copyText = deps.copy ?? ((t: string) => navigator.clipboard.writeText(t));
   const container = h("div", { class: "pp" });
-  mount(root, container);
+  // Outside the view, which every state mounts again: a live region speaks only if it was there
+  // before its text.
+  const said = h("div", { class: "toasts", attrs: { role: "status", "aria-live": "polite" } });
+  const alerted = h("div", { class: "toasts", attrs: { role: "alert" } });
+  mount(root, h("div", { class: "pp-root" }, container, said, alerted));
   let pending: Promise<unknown> = Promise.resolve();
   const track = <T>(p: Promise<T>): Promise<T> => {
     pending = pending.then(() => p).catch(() => undefined);
@@ -236,12 +249,12 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
     if (toastTimer !== null) timers.clearTimeout(toastTimer);
     const el = h(
       "div",
-      { class: `toast ${tone}`, attrs: { role: tone === "error" ? "alert" : "status" } },
+      { class: `toast ${tone}` },
       h("span", { class: "toast-mark", attrs: { "aria-hidden": "true" } }, icon(tone === "ok" ? "check" : "alert", tone === "ok" ? 11 : 18)),
       h("span", null, text),
     );
     toastEl = el;
-    container.append(el);
+    (tone === "error" ? alerted : said).append(el);
     toastTimer = timers.setTimeout(() => el.remove(), TOAST_MS);
   };
   let clearTimer: unknown = null;
@@ -299,7 +312,7 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
   }
 
   /**
-   * "Pair with Cleon": first without a code (the app vouches for this browser by its
+   * "Pair with Cléon": first without a code (the app vouches for this browser by its
    * signature), then the code comparison when the app cannot.
    */
   async function connect(): Promise<void> {
@@ -363,22 +376,101 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
     await load();
   }
 
-  const forgetButton = () => button(t("popup.forgetPairing"), "btn-link", () => confirmForget());
+  const forgetButton = (): HTMLButtonElement => {
+    const b: HTMLButtonElement = button(t("popup.forgetPairing"), "btn-link", () => confirmForget(b));
+    return b;
+  };
 
-  /** Confirmation step; "Annuler" goes back to the current state. */
-  function confirmForget(): void {
-    stopTotp();
-    center(
-      mark("l"),
-      h("h1", null, t("popup.forgetPairing2")),
-      h("p", null, t("popup.willHaveToPair")),
+  /**
+   * The confirmation, over the view: the view stays as it is under it (search, open item, scroll),
+   * so "Annuler" and Escape give back exactly what was there, the focus on `from`.
+   */
+  function confirmForget(from: HTMLElement): void {
+    const under = [...container.children];
+    const cancel = button(t("common.cancel"), "btn", () => close());
+    const sheet = h(
+      "div",
+      { class: "pp-scrim" },
       h(
         "div",
-        { class: "actions" },
-        button(t("common.cancel"), "btn", () => void track(load())),
-        button(t("popup.forget"), "btn btn-primary", () => void track(forget())),
+        { class: "pp-sheet", attrs: { role: "alertdialog", "aria-modal": "true", "aria-labelledby": "forget-title", "aria-describedby": "forget-what" } },
+        h("h2", { attrs: { id: "forget-title" } }, t("popup.forgetPairing2")),
+        h("p", { attrs: { id: "forget-what" } }, t("popup.willHaveToPair")),
+        h("div", { class: "actions" }, cancel, button(t("popup.forget"), "btn btn-danger", () => void track(forget()))),
       ),
     );
+    const close = () => {
+      sheet.remove();
+      for (const x of under) x.removeAttribute("inert");
+      from.focus({ preventScroll: true });
+    };
+    sheet.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    });
+    for (const x of under) x.setAttribute("inert", "");
+    container.append(sheet);
+    cancel.focus();
+  }
+
+  /** Who the extension is paired with: a chip whose menu names the account in full and holds the one action on the pairing. */
+  function accountChip(account: string): HTMLElement {
+    const name = displayName(account);
+    const chip = h(
+      "button",
+      { class: "account", attrs: { type: "button", "aria-label": name || t("popup.account"), "aria-haspopup": "menu", "aria-expanded": "false" }, on: { click: () => (menu.hidden ? open() : close()) } },
+      h("span", { class: "avatar", attrs: { "aria-hidden": "true" } }, initials(account)),
+      h("span", { class: "account-name" }, name),
+      icon("chevron", 10),
+    );
+    const forgetItem = h(
+      "button",
+      {
+        class: "account-item",
+        attrs: { type: "button", role: "menuitem" },
+        on: {
+          click: () => {
+            close();
+            confirmForget(chip);
+          },
+        },
+      },
+      t("popup.forgetPairing"),
+    );
+    const menu = h(
+      "div",
+      { class: "account-menu", attrs: { role: "menu", "aria-label": name || t("popup.account"), hidden: "" } },
+      name ? h("p", { class: "account-full", attrs: { role: "presentation" } }, displayName(account, 320)) : null,
+      forgetItem,
+    );
+    const away = (e: Event) => {
+      if (!wrap.contains(e.target as Node)) close(false);
+    };
+    const open = () => {
+      menu.hidden = false;
+      chip.setAttribute("aria-expanded", "true");
+      wrap.ownerDocument.addEventListener("pointerdown", away, { capture: true });
+      forgetItem.focus({ preventScroll: true });
+    };
+    const close = (focus = true) => {
+      menu.hidden = true;
+      chip.setAttribute("aria-expanded", "false");
+      wrap.ownerDocument.removeEventListener("pointerdown", away, { capture: true });
+      if (focus) chip.focus({ preventScroll: true });
+    };
+    const wrap = h("div", { class: "account-wrap" }, chip, menu);
+    wrap.addEventListener("keydown", (e) => {
+      if (menu.hidden || (e.key !== "Escape" && e.key !== "Tab")) return;
+      if (e.key === "Escape") {
+        // The menu closes, not the popup.
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      } else close(false);
+    });
+    return wrap;
   }
 
   async function forget(): Promise<void> {
@@ -422,7 +514,7 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
 
   /**
    * Locked. iOS (IOSSAF-01): the native vault of the Safari handler answers, and the popup turns
-   * into the unlock sheet (the menu's). Elsewhere it has none: "Déverrouiller dans Cleon".
+   * into the unlock sheet (the menu's). Elsewhere it has none: "Déverrouiller dans Cléon".
    */
   function renderLocked(): Promise<void> {
     deps.cache?.write({ shell: "locked", rows: 0 });
@@ -604,7 +696,7 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
   let view: "detail" | "gen" | "none" = "none";
   let totpTimer: unknown = null;
   let searchTimer: unknown = null;
-  const side = h("aside", { class: "pp-side glass" });
+  const side = h("aside", { class: "pp-side" });
   const main = h("section", { class: "pp-main" });
 
   const stopTotp = () => {
@@ -615,7 +707,7 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
   function renderMain(): void {
     const placeholder = t("popup.searchOnepass");
     const input = h("input", {
-      attrs: { type: "search", placeholder, "aria-label": placeholder, maxlength: "256" },
+      attrs: { type: "search", placeholder, "aria-label": placeholder },
     });
     input.addEventListener("input", () => {
       if (searchTimer !== null) timers.clearTimeout(searchTimer);
@@ -626,34 +718,26 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
     const early = container.querySelector<HTMLInputElement>("input[data-early]");
     const typed = early?.value ?? "";
     const hadFocus = early !== null && early.ownerDocument.activeElement === early;
-    const genLabel = t("popup.passwordGenerator");
     const genBtn = h(
       "button",
       {
-        class: `btn-icon gen-toggle${view === "gen" ? " on" : ""}`,
-        attrs: { type: "button", "aria-label": genLabel, title: genLabel },
+        class: `gen-toggle${view === "gen" ? " on" : ""}`,
+        attrs: { type: "button" },
         on: { click: () => void track(openGenerator()) },
       },
-      icon("key", 18),
+      icon("key", 16),
+      t("popup.generate"),
     );
-    const account = status?.account ?? "";
     compact(false);
     mount(
       container,
       h(
         "div",
         { class: "pp-head" },
-        h("span", { class: "brand" }, mark("m"), "Cleon"),
+        h("span", { class: "brand" }, mark("m"), "Cléon"),
         h("label", { class: "search glass" }, icon("search", 14), input),
         genBtn,
-        // The account chip also holds "Oublier cet appairage", out of the way.
-        h(
-          "button",
-          { class: "account", attrs: { type: "button", title: account }, on: { click: () => confirmForget() } },
-          h("span", { class: "avatar", attrs: { "aria-hidden": "true" } }, initials(account)),
-          h("span", null, account),
-          srOnly(t("popup.forgetPairing")),
-        ),
+        accountChip(status?.account ?? ""),
       ),
       h("div", { class: "pp-body" }, side, main),
     );
@@ -667,16 +751,8 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
   }
 
   function renderIdleMain(): void {
-    mount(
-      main,
-      h(
-        "div",
-        { class: "center" },
-        h("h2", null, t("popup.pickItem")),
-        h("p", null, t("popup.orOpenGeneratorTo")),
-      ),
-    );
-    void track(renderPillSetting());
+    mount(main, h("div", { class: "center" }, h("h2", null, t("popup.pickItem"))));
+    void track(renderPillSetting().then(renderVaultSetting));
   }
 
   /**
@@ -697,10 +773,10 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
     // The idle view may have been replaced meanwhile (a row picked, the generator).
     const center = main.querySelector(":scope > .center");
     if (view !== "none" || !center) return;
-    const box = h("input", { attrs: { type: "checkbox", "aria-label": t("popup.signInPill") } }) as HTMLInputElement;
+    const box = h("input", { attrs: { type: "checkbox", role: "switch", "aria-label": t("popup.signInPill"), "aria-description": t("popup.signInPillHelp") } }) as HTMLInputElement;
     box.checked = enabled;
     box.addEventListener("change", () => void track(storage.set({ [AUTO_PILL_KEY]: box.checked })));
-    const card = h("div", { class: "card pill-setting" }, h("label", { class: "gen-line" }, t("popup.signInPill"), box), h("p", { class: "gen-help" }, t("popup.signInPillHelp")));
+    const card = h("div", { class: "card pill-setting" }, h("label", { class: "gen-line", attrs: { title: t("popup.signInPillHelp") } }, t("popup.signInPill"), box));
     if (never.length > 0) {
       const list = h("ul", { class: "history-list", attrs: { "aria-label": t("popup.pillNeverSites") } });
       const fill = () => {
@@ -709,7 +785,7 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
             h(
               "li",
               { class: "gen-line" },
-              site,
+              h("span", { class: "gen-site" }, site),
               iconButton(t("popup.removeSite", { site }), "close", () => {
                 never = never.filter((x) => x !== site);
                 void track(removeNever(storage, site));
@@ -728,6 +804,42 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
       card.append(heading, list);
     }
     center.append(card);
+  }
+
+  /**
+   * "Vault first in this profile": Auto (what is used here), or the vault whose logins come first in
+   * this browser profile. Only where it changes something: several vaults, and an app that ranks by them.
+   */
+  async function renderVaultSetting(): Promise<void> {
+    const r = await call(deps.send, { type: "popup_profile_vaults" }, parseProfileVaults);
+    const center = main.querySelector(":scope > .center");
+    if (!r.ok || r.value.vaults.length < 2 || view !== "none" || !center) return;
+    const { vaults } = r.value;
+    let { preferred } = r.value;
+    const several = new Set(vaults.map((v) => v.account ?? "")).size > 1;
+    const pick = h("select", { class: "select", attrs: { "aria-label": t("popup.vaultFirst") } });
+    pick.append(h("option", { attrs: { value: "" } }, t("popup.vaultFirstAuto")));
+    for (const v of vaults) pick.append(h("option", { attrs: { value: v.id } }, several && v.account ? `${displayName(v.name)}, ${displayName(v.account)}` : displayName(v.name)));
+    pick.value = preferred ?? "";
+    pick.addEventListener("change", () => void track(choose(pick.value === "" ? null : pick.value)));
+    const choose = async (vaultId: string | null): Promise<void> => {
+      const done = await call(deps.send, { type: "popup_prefer_vault", vaultId }, parseProfileVaults);
+      if (!done.ok) {
+        pick.value = preferred ?? "";
+        return handleError(done.code);
+      }
+      preferred = done.value.preferred;
+      // The list beside it follows at once.
+      const s = await call(deps.send, { type: "popup_suggestions" }, parseSuggestions);
+      if (!s.ok) return;
+      suggestions = s.value.items;
+      plan = s.value.plan ?? null;
+      renderSide();
+    };
+    // One card of settings, with the pill's when it is shown.
+    let card = center.querySelector(":scope > .pill-setting");
+    if (!card) center.append((card = h("div", { class: "card" })));
+    card.append(h("label", { class: "gen-line" }, t("popup.vaultFirst"), pick));
   }
 
   function renderSide(): void {
@@ -769,7 +881,7 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
                   "span",
                   { class: "stack" },
                   h("span", { class: "t1" }, w.status === "update" ? t("save.updatePasswordFor", { site: w.site }) : t("save.saveLoginFor", { site: w.site })),
-                  h("span", { class: "t2" }, w.vault !== undefined ? `${w.username} · ${w.vault}` : w.username),
+                  h("span", { class: "line2" }, h("span", { class: "t2" }, displayName(w.username)), w.vault !== undefined ? h("span", { class: "meta" }, displayName(w.vault)) : null),
                 ),
                 button(t("save.notNow"), "btn-text sc-quiet", () => void track(decideWaiting(w, "dismiss"))),
                 button(w.status === "update" ? t("save.update") : t("common.save"), "btn-text sc-primary", () =>
@@ -780,23 +892,30 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
           )
         : null;
     for (const it of items) {
+      const notes = accountNotes(it);
       list.append(
         h(
           "button",
           {
             class: "row",
-            attrs: { type: "button", role: "option", "aria-selected": String(view === "detail" && selected === it.item_id) },
+            attrs: {
+              type: "button",
+              role: "option",
+              "aria-label": rowName(it.title, it.subtitle, ...notes.map((n) => n.textContent)),
+              "aria-selected": String(view === "detail" && selected === it.item_id),
+            },
             on: { click: () => void track(openItem(it.item_id)) },
           },
           results || !domain ? itemArt(it, "m") : siteIcon(`https://${domain}`, itemArt(it, "m")),
-          h("span", { class: "stack" }, h("span", { class: "t1" }, it.title), h("span", { class: "t2" }, it.subtitle, ...accountNotes(it))),
+          h("span", { class: "stack" }, h("span", { class: "t1" }, displayName(it.title)), h("span", { class: "line2" }, h("span", { class: "t2" }, displayName(it.subtitle)), ...notes)),
         ),
       );
     }
     mount(
       side,
       toSave,
-      h("h1", { class: "pp-side-title" }, icon(results ? "search" : "star", 13), title),
+      // Over results the filled search field says it: the title stays for screen readers only.
+      h("h1", { class: results ? "sr-only" : "pp-side-title" }, results ? null : icon("star", 13), title),
       line,
       list,
       empty ? h("p", { class: "pp-empty" }, empty) : null,
@@ -866,7 +985,9 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
       renderSide();
       return;
     }
-    const r = await call(deps.send, { type: "popup_search", query: q }, parseItems);
+    // Never half a character at the cut.
+    const query = q.slice(0, SEARCH_MAX).replace(/[\uD800-\uDBFF]$/, "");
+    const r = await call(deps.send, { type: "popup_search", query }, parseItems);
     if (seq !== searchSeq) return;
     if (!r.ok) return handleError(r.code);
     results = r.value.items;
@@ -1010,7 +1131,7 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
         "div",
         { class: "pp-bar" },
         siteIcon(website, itemArt(s, 52), 52),
-        h("div", { class: "pp-title" }, h("h2", null, s.title), h("span", { class: "vault" }, s.vault_name)),
+        h("div", { class: "pp-title" }, h("h2", null, displayName(s.title)), h("span", { class: "vault" }, vaultDot(s.vault_id), h("span", { class: "vault-name" }, displayName(s.vault_name)))),
         fill,
       ),
       h("div", { class: "pp-detail" }, card),
@@ -1087,7 +1208,8 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
   }
 
   async function renderGenerator(): Promise<void> {
-    const select = h("select", { class: "select", attrs: { "aria-label": t("popup.passwordType") } });
+    const help = GENERATOR_TYPES.find((t) => t.kind === genKind)?.help ?? "";
+    const select = h("select", { class: "select", attrs: { "aria-label": t("popup.passwordType"), "aria-description": help, title: help } });
     for (const t of GENERATOR_TYPES) {
       const o = h("option", { attrs: { value: t.kind } }, t.label);
       if (t.kind === genKind) o.selected = true;
@@ -1156,9 +1278,13 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
             attrs: { type: "button", "aria-label": t("popup.closeGenerator") },
             on: {
               click: () => {
+                // Only this pane: the search and its results stay.
                 view = "none";
                 historyOpen = false;
-                renderMain();
+                container.querySelector(".pp-head .gen-toggle")?.classList.remove("on");
+                renderSide();
+                renderIdleMain();
+                container.querySelector<HTMLElement>(".pp-head .gen-toggle")?.focus({ preventScroll: true });
               },
             },
           },
@@ -1200,7 +1326,6 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
           ),
         ),
         settings,
-        h("p", { class: "gen-help" }, GENERATOR_TYPES.find((t) => t.kind === genKind)?.help ?? ""),
         h(
           "button",
           {
@@ -1278,7 +1403,7 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
     }
     const placeholder = t("popup.searchOnepass");
     const input = h("input", {
-      attrs: { type: "search", placeholder, "aria-label": placeholder, maxlength: "256", "data-early": "" },
+      attrs: { type: "search", placeholder, "aria-label": placeholder, "data-early": "" },
     });
     const rows = Math.min(Math.max(last.rows, 1), SKELETON_MAX_ROWS);
     compact(false);
@@ -1287,7 +1412,7 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
       h(
         "div",
         { class: "pp-head" },
-        h("span", { class: "brand" }, mark("m"), "Cleon"),
+        h("span", { class: "brand" }, mark("m"), "Cléon"),
         h("label", { class: "search glass" }, icon("search", 14), input),
       ),
       h(
@@ -1295,7 +1420,7 @@ export function mountPopup(root: HTMLElement, deps: PopupDeps): PopupHandle {
         { class: "pp-body", attrs: { "aria-busy": "true" } },
         h(
           "aside",
-          { class: "pp-side glass" },
+          { class: "pp-side" },
           h("div", { class: "pp-side-title" }, h("span", { class: "sk sk-title" })),
           h(
             "div",

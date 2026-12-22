@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BridgeError } from "../../src/bridge/bytes";
 import { BridgeAppError } from "../../src/bridge/client";
 import { createBackground } from "../../src/background/app";
+import { PREFERRED_VAULT_KEY } from "../../src/background/history";
 import { HISTORY_KEY, resetGeneratorHistoryForTests } from "../../src/background/popup";
+import { CAP_ACCOUNT_HINTS } from "../../src/background/session";
 import { MemoryPairingStore, Store } from "../../src/background/store";
 import { type Answer, FakeClient, record } from "./fake-client";
-import { FakeExt, csSender, uiSender } from "./fake-ext";
+import { FakeExt, NO_REPLY, csSender, uiSender } from "./fake-ext";
 
 const SITE = "https://atlas-cloud.test";
 
@@ -97,7 +99,7 @@ async function setup(
 }
 
 describe("popup background", () => {
-  it("Déverrouiller dans Cleon with the app running: the unlock alone, Touch ID over the browser", async () => {
+  it("Déverrouiller dans Cléon with the app running: the unlock alone, Touch ID over the browser", async () => {
     const { send, client, opened } = await setup();
     expect(await send({ type: "popup_unlock" })).toHaveProperty("ok");
     // The launch link would bring the window forward before Touch ID: the app does it only when refused.
@@ -106,14 +108,14 @@ describe("popup background", () => {
     expect(client.requests.at(-1)).toEqual({ op: "unlock", origin: SITE });
   });
 
-  it("Déverrouiller dans Cleon with the app not running: the launch link opens it, then the unlock goes", async () => {
+  it("Déverrouiller dans Cléon with the app not running: the launch link opens it, then the unlock goes", async () => {
     const { send, client, opened } = await setup(answer, { appDown: true });
     expect(await send({ type: "popup_unlock" })).toHaveProperty("ok");
     expect(opened.n).toBe(1);
     expect(client.requests.at(-1)).toEqual({ op: "unlock", origin: SITE });
   });
 
-  it("Déverrouiller dans Cleon with no page to fill in front (a browser page, plain http): the unlock names no origin", async () => {
+  it("Déverrouiller dans Cléon with no page to fill in front (a browser page, plain http): the unlock names no origin", async () => {
     const { ext, send, client } = await setup();
     for (const tab of [null, { id: 7, url: "chrome://extensions/" }, { id: 7, url: "http://atlas.dev/login" }]) {
       ext.activeTab = tab;
@@ -128,7 +130,47 @@ describe("popup background", () => {
   it("suggestions for the active tab origin, from the browser", async () => {
     const { send, client } = await setup();
     expect(await send({ type: "popup_suggestions" })).toEqual({ ok: { domain: "atlas-cloud.test", items: [summary("it_01")] } });
-    expect(client.requests).toEqual([{ op: "list_for_origin", ctx: "popup", origin: SITE }]);
+    // The salt goes to the page with the plan's request; the list itself is asked as before.
+    expect(client.requests.filter((r) => r.op !== "fill_salt")).toEqual([{ op: "list_for_origin", ctx: "popup", origin: SITE }]);
+  });
+
+  describe("the vault first in this profile", () => {
+    const vaults = [
+      { id: "v1", name: "Personnel", color: null },
+      { id: "v2", name: "Atlas", color: "#34C759", account: "alex@atlas.dev", shared: true },
+    ];
+    const ranking: Answer = (r) => (r.op === "status" ? { ...STATUS_OK, capabilities: [CAP_ACCOUNT_HINTS] } : r.op === "vaults" ? { vaults } : answer(r));
+    const listed = [{ id: "v1", name: "Personnel" }, { id: "v2", name: "Atlas", account: "alex@atlas.dev" }];
+    const told = (client: FakeClient) => client.history.filter((r) => r.op === "client_info").map((r) => r.preferred_vault);
+
+    it("lists the app's vaults; a pick is kept in this profile and told at once, Auto takes it back", async () => {
+      const { ext, send, client } = await setup(ranking);
+      expect(await send({ type: "popup_profile_vaults" })).toEqual({ ok: { vaults: listed, preferred: null } });
+      expect(await send({ type: "popup_prefer_vault", vaultId: "v2" })).toEqual({ ok: { vaults: listed, preferred: "v2" } });
+      expect(await ext.storage.local.get(PREFERRED_VAULT_KEY)).toEqual({ [PREFERRED_VAULT_KEY]: "v2" });
+      expect(await send({ type: "popup_profile_vaults" })).toEqual({ ok: { vaults: listed, preferred: "v2" } });
+      expect(await send({ type: "popup_prefer_vault", vaultId: null })).toEqual({ ok: { vaults: listed, preferred: null } });
+      expect(await ext.storage.local.get(PREFERRED_VAULT_KEY)).toEqual({});
+      expect(told(client)).toEqual(["v2", undefined]);
+    });
+
+    it("an app that cannot rank by vault: no list, and nothing about it on the wire", async () => {
+      const { ext, send, client } = await setup();
+      expect(await send({ type: "popup_profile_vaults" })).toEqual({ ok: { vaults: [], preferred: null } });
+      expect(await send({ type: "popup_prefer_vault", vaultId: "v2" })).toEqual({ err: "not_found" });
+      expect(await ext.storage.local.get(PREFERRED_VAULT_KEY)).toEqual({});
+      expect(client.requests.some((r) => r.op === "vaults")).toBe(false);
+      expect(JSON.stringify([...client.requests, ...client.history])).not.toContain("preferred_vault");
+    });
+
+    it("a vault that is gone reads as Auto, an id the app does not list is refused", async () => {
+      const { ext, send } = await setup(ranking);
+      await ext.storage.local.set({ [PREFERRED_VAULT_KEY]: "v9" });
+      expect(await send({ type: "popup_profile_vaults" })).toEqual({ ok: { vaults: listed, preferred: null } });
+      expect(await send({ type: "popup_prefer_vault", vaultId: "v9" })).toEqual({ err: "not_found" });
+      expect(await send({ type: "popup_prefer_vault", vaultId: "x".repeat(4096) })).toBe(NO_REPLY);
+      expect(await send({ type: "popup_prefer_vault" })).toBe(NO_REPLY);
+    });
   });
 
   it("no suggestions on a non-HTTPS tab", async () => {

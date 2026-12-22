@@ -131,9 +131,10 @@ export const END_SHOWN_MS = 10_000;
 export interface OverlayPort {
   /**
    * Shows the overlay in the top frame `cs`, under the field `anchorRef` when given. `generic`: a
-   * card for a locked vault, which names no account and holds nothing of the vault.
+   * card for a locked vault, which names no account and holds nothing of the vault. `offer`: no
+   * chain runs, the card only proposes; the page refuses it while its menu is up (one surface).
    */
-  open(cs: CsContext, anchorRef?: string, generic?: boolean): Promise<string>;
+  open(cs: CsContext, anchorRef?: string, generic?: boolean, offer?: boolean): Promise<string>;
   hasTab(tabId: number): Promise<boolean>;
   /**
    * The chain of `tabId` stopped `locked`: the app is asked to unlock and the tab's overlay
@@ -288,6 +289,8 @@ export class ChainRunner implements ChainDriver {
   private readonly waits = new Set<number>();
   /** `waits` was read from storage (a worker restart may have left some behind). */
   private waitsKnown = false;
+  /** Tabs whose chain acts on its page now (fetching, filling, submitting), its queue held. */
+  private readonly busy = new Set<number>();
   /** Popup tabs followed, by tab id: the tab of the chain that opened each (`ChainState.popupTabId`). */
   private readonly popups = new Map<number, number>();
   /** Per tab: the chain as it was before its last `domain` stop, and the document it left for. */
@@ -401,12 +404,16 @@ export class ChainRunner implements ChainDriver {
       });
       await this.save(s);
       this.deps.onChain?.(tabId, "start");
-      // The page the click came from: act on it now.
+      // The page the click came from: act on it now, the progress on screen first. A page slow to
+      // fill or to submit says that the sign-in runs, nobody presses its button meanwhile.
       const view = await this.view(tabId, viaProvider);
+      const top = view?.top ?? { tabId, frameId: 0, origin };
+      await this.showOverlay(top, opts.anchorRef);
       if (view?.at && view.top.origin === origin) {
         s = await this.advance(s, step(s, view.at.analysis, view.at.cs.origin, this.now(), view.at.cs.frameId), view.at.cs);
       }
-      await this.showOverlay(view?.top ?? { tabId, frameId: 0, origin }, opts.anchorRef);
+      // The page could not show it a moment ago (its script was starting): once more.
+      await this.showOverlay(top, opts.anchorRef);
       this.arm(s);
     });
   }
@@ -424,6 +431,12 @@ export class ChainRunner implements ChainDriver {
   }
 
   async state(tabId: number, opening = false, documentId?: string): Promise<ChainView | null> {
+    // A card opening while its chain acts does not wait for the end of the step: the state was
+    // written before it began.
+    if (opening && this.busy.has(tabId)) {
+      const live = await this.load(tabId);
+      if (live?.status === "running") return chainView(live);
+    }
     return this.serial(tabId, async () => {
       let s = await this.load(tabId);
       if (!s) return null;
@@ -463,13 +476,12 @@ export class ChainRunner implements ChainDriver {
    * only the logins linked to one of them.
    */
   async providerOnly(tabId: number, documentId?: string): Promise<ProviderId[] | null> {
-    return this.serial(tabId, async () => {
-      const view = await this.view(tabId);
-      const a = view?.at?.analysis;
-      if (!view || !a || !sameDoc(view.top.documentId, documentId) || signInShape(a) !== null) return null;
-      const sso = providerShape(a);
-      return sso ? [...sso.providers] : null;
-    });
+    // Reads the page only, nothing of the chain: not behind the tab's queue.
+    const view = await this.view(tabId);
+    const a = view?.at?.analysis;
+    if (!view || !a || !sameDoc(view.top.documentId, documentId) || signInShape(a) !== null) return null;
+    const sso = providerShape(a);
+    return sso ? [...sso.providers] : null;
   }
 
   async providersShown(tabId: number, documentId?: string): Promise<ProviderId[]> {
@@ -501,6 +513,11 @@ export class ChainRunner implements ChainDriver {
   /** A chain is running in this tab (the save and link proposals stay quiet). */
   async isRunning(tabId: number): Promise<boolean> {
     return (await this.load(tabId))?.status === "running";
+  }
+
+  async holdsPage(tabId: number): Promise<boolean> {
+    const s = await this.load(tabId);
+    return s !== null && chainView(s).status === "running";
   }
 
   /**
@@ -549,7 +566,8 @@ export class ChainRunner implements ChainDriver {
       }
       let n = s;
       if (view.at) n = await this.advance(s, step(s, view.at.analysis, view.at.cs.origin, this.now(), view.at.cs.frameId), view.at.cs);
-      await this.showOverlay(view.top);
+      // Said signed in already: the watch for a late code form shows nothing.
+      if (n.quietAt === undefined && !(s.quietAt !== undefined && n.status === "done")) await this.showOverlay(view.top);
       this.arm(n);
       return;
     }
@@ -811,7 +829,12 @@ export class ChainRunner implements ChainDriver {
     if (r.state !== prev) await this.save(r.state);
     try {
       let missed = false;
-      for (const a of r.actions) if ((await this.run(r.state, a, cs)) === "missed") missed = true;
+      this.busy.add(prev.tabId);
+      try {
+        for (const a of r.actions) if ((await this.run(r.state, a, cs)) === "missed") missed = true;
+      } finally {
+        this.busy.delete(prev.tabId);
+      }
       let n = await this.exactRoles(prev, r, cs);
       if (!missed) return n;
       // The content script found no form to submit (re-rendered meanwhile).
@@ -930,12 +953,12 @@ export class ChainRunner implements ChainDriver {
   // ---- overlay ----
 
   /** True when the overlay is (now) in the tab; `cs` is the top frame. */
-  private async showOverlay(cs: CsContext, anchorRef?: string, generic = false): Promise<boolean> {
+  private async showOverlay(cs: CsContext, anchorRef?: string, generic = false, offer = false): Promise<boolean> {
     try {
-      if (!(await this.deps.overlays.hasTab(cs.tabId))) await this.deps.overlays.open(cs, anchorRef, generic);
+      if (!(await this.deps.overlays.hasTab(cs.tabId))) await this.deps.overlays.open(cs, anchorRef, generic, offer);
       return true;
     } catch {
-      // Content script not there (yet): the next analysis retries.
+      // Content script not there (yet), or the user in the menu (an offer): the next analysis retries.
       return false;
     }
   }
@@ -987,14 +1010,14 @@ export class ChainRunner implements ChainDriver {
     let shown = true;
     try {
       const { items } = await this.deps.session.request({ op: "list_for_origin", ctx: "overlay", origin: cs.origin });
-      if (items.some(offers)) shown = await this.showOverlay(cs);
+      if (items.some(offers)) shown = await this.showOverlay(cs, undefined, false, true);
     } catch (e) {
       // Unpaired, host missing: no overlay. Locked: the vault cannot say who matches, so a
       // generic card (no account, nothing of the vault) whose click unlocks; never where the user
       // set "never offer here".
       shown = false;
       const site = parseOrigin(cs.origin)?.site;
-      if (toBgError(e).code === "locked" && site !== undefined && !(await this.neverOffer(site))) shown = await this.showOverlay(cs, undefined, true);
+      if (toBgError(e).code === "locked" && site !== undefined && !(await this.neverOffer(site))) shown = await this.showOverlay(cs, undefined, true, true);
     }
     // Not shown for want of the host or the content script: the next analysis may retry.
     if (!shown) seen.shapes.delete(shape);
@@ -1027,6 +1050,8 @@ export class ChainRunner implements ChainDriver {
     const prev = this.mem.get(s.tabId);
     this.mem.set(s.tabId, s);
     await this.deps.area.set({ [PREFIX + s.tabId]: s });
+    // Said signed in while it still watched: its end is no news for the next page.
+    if (prev?.quietAt !== undefined && s.status === "done" && s.endedAt !== undefined) this.endSeen.set(s.tabId, { endedAt: s.endedAt, doc: "" });
     // The chain just ended (this very chain: same start).
     if (prev?.status === "running" && s.status !== "running" && prev.startedAt === s.startedAt) await this.ended(s);
     if (s.status !== "running") for (const [popup, owner] of this.popups) if (owner === s.tabId) this.popups.delete(popup);

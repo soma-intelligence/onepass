@@ -2,9 +2,10 @@
 // The menu asks the service worker for its summaries with its token and
 // asks it to fill; it never sees a secret.
 //
-// One row per way to sign in, each with one action: a password login fills
-// the form ("Remplir"); a login through a provider runs the one-click chain
-// ("Continuer"), and says which provider account it uses. When the vault has
+// One row per way to sign in, each with one action: a password login signs in
+// on a sign-in form ("Se connecter") and fills any other ("Remplir"); a login
+// through a provider runs the one-click chain ("Continuer"), its provider on
+// the row's badge and in its accessible name. When the vault has
 // several accounts of that provider, "Autre compte <fournisseur>" unfolds
 // them inline. The frame is sized to the content (the page reports its
 // height), and the keyboard works from the page's field: the content script
@@ -14,13 +15,14 @@ import { ext } from "../shared/browser";
 import type { MenuKey, ProviderId, SignupMode, MenuPreview, UiToBg } from "../shared/messages";
 import { NEW_PASSWORD_FORMS } from "../shared/messages";
 import { t, tn } from "../shared/i18n";
-import { CUSTOM_MAX_LENGTH, CUSTOM_MIN_LENGTH, type MenuInit, type ProviderChoice, type SignInChoice, type Summary } from "../shared/ui";
+import { CUSTOM_MAX_LENGTH, CUSTOM_MIN_LENGTH, type MenuInit, type ProviderChoice, type SignInChoice } from "../shared/ui";
 import {
   ClickGuard,
   type FrameDeps,
   accountNotes,
   autosize,
   call,
+  displayName,
   errorHelp,
   errorText,
   h,
@@ -37,6 +39,7 @@ import {
   providerGlyph,
   providerLabel,
   realTimers,
+  rowName,
   UNLOCK_POLL_MS,
   UNLOCK_WAIT_TRIES,
   siteTile,
@@ -52,17 +55,13 @@ export interface MenuHandle {
 }
 
 const LOGIN_FORMS = new Set(["login", "signup", "change_password", "otp"]);
+/** Forms where a picked login signs in to the end (app.ts `CHAIN_FORMS`), not just fills. */
+const SIGN_IN_FORMS = new Set(["login", "otp"]);
 
 function emptyText(init: MenuInit): string {
   if (init.formKind === "card") return t("menu.noCardInOnepass");
   if (init.formKind === "identity" || init.formKind === "address") return t("menu.noIdentityInOnepass");
   return t("menu.noLoginForHost", { host: hostOf(init.origin) });
-}
-
-/** How a password login signs in, after its username. */
-function methodOf(it: Summary): string {
-  if (it.kind !== "login") return "";
-  return it.has_totp ? t("menu.passwordAndCode") : t("menu.password");
 }
 
 /** An empty `menu_keys` answer sooner than this: ask again only after it. */
@@ -163,14 +162,13 @@ export function mountMenu(root: HTMLElement, deps: FrameDeps): MenuHandle {
   };
   document.addEventListener("keydown", keydown);
 
-  /** The Cleon mark and the site on the left, how many logins it has on the right. */
-  const header = (origin: string | null, logins?: number) =>
+  /** The Cléon mark and the site. */
+  const header = (origin: string | null) =>
     h(
       "h1",
       { class: "menu-head" },
       mark("s"),
-      h("span", { class: "menu-host" }, origin ? hostOf(origin) : "Cleon"),
-      logins ? h("span", { class: "menu-count" }, tn("menu.loginCount", logins, { n: logins })) : null,
+      h("span", { class: "menu-host" }, origin ? hostOf(origin) : "Cléon"),
     );
   const glyphTile = (name: IconName, size: number) => h("span", { class: "glyph-wrap", attrs: { "aria-hidden": "true" } }, icon(name, size));
 
@@ -184,14 +182,14 @@ export function mountMenu(root: HTMLElement, deps: FrameDeps): MenuHandle {
 
   interface OptionSpec {
     label: string;
-    /** Second line: `sub` (the account) after an optional muted `pre` ("Google · "), then `post` (" · mot de passe"). */
+    /** Second line: the account, which tells two logins of a site apart. */
     sub?: string;
-    pre?: string;
-    post?: string;
-    /** After `post`: the account label, the associated-site hint (`accountNotes`). */
-    notes?: Node[];
+    /** How it signs in ("Avec Google"): shown by the badge, said to screen readers. */
+    how?: string;
+    /** After `sub`: the account label, the associated-site hint (`accountNotes`). */
+    notes?: HTMLElement[];
     lead: Element;
-    /** What the row does ("Remplir", "Continuer"), or a hint ("Utilisé pour …"). */
+    /** What the row does ("Remplir", "Continuer"), or a hint ("Pour …"). */
     act?: string;
     accent?: boolean;
     cls?: string;
@@ -201,28 +199,21 @@ export function mountMenu(root: HTMLElement, deps: FrameDeps): MenuHandle {
 
   const option = (o: OptionSpec): HTMLButtonElement => {
     const fire = () => void o.run();
+    const notes = o.notes ?? [];
+    const name = rowName(o.label, o.sub, o.how, ...notes.map((n) => n.textContent), o.act);
     const b = h(
       "button",
       {
         class: `row${o.cls ? ` ${o.cls}` : ""}`,
-        attrs: { type: "button", role: "option", "data-opt": "", "aria-selected": "false", ...o.attrs },
+        attrs: { type: "button", role: "option", "data-opt": "", "aria-selected": "false", "aria-label": name, ...o.attrs },
         on: { click: guard.wrap(fire) },
       },
       o.lead,
       h(
         "span",
         { class: "stack" },
-        h("span", { class: "t1" }, o.label),
-        o.sub !== undefined || o.pre
-          ? h(
-              "span",
-              { class: "line2" },
-              o.pre ? h("span", { class: "meta" }, o.pre) : null,
-              o.sub !== undefined ? h("span", { class: "t2" }, o.sub) : null,
-              o.post ? h("span", { class: "meta" }, o.post) : null,
-              ...(o.notes ?? []),
-            )
-          : null,
+        h("span", { class: "t1" }, displayName(o.label)),
+        o.sub || notes.length > 0 ? h("span", { class: "line2" }, o.sub ? h("span", { class: "t2" }, displayName(o.sub)) : null, ...notes) : null,
       ),
       o.act ? h("span", { class: o.accent ? "act hint" : "act" }, o.act) : null,
     );
@@ -508,7 +499,7 @@ export function mountMenu(root: HTMLElement, deps: FrameDeps): MenuHandle {
     waitSeq++;
     const errLine = h("p", { class: "error-line", attrs: { role: "alert" } });
     lastErr = errLine;
-    pwEl = barEl = lineEl = lenEl = null;
+    pwEl = lineEl = lenEl = null;
     // A plan opened this menu because the page refused every generated password.
     if (init.notice) errLine.textContent = errorText(init.notice);
     const list = h("div", { class: "menu-group menu-list" });
@@ -561,16 +552,15 @@ export function mountMenu(root: HTMLElement, deps: FrameDeps): MenuHandle {
       const providerOnly = it.kind === "login" && !it.has_password && it.methods.length > 0;
       if (!providerOnly) {
         const isLinked = linked?.itemId === it.item_id;
-        const post = methodOf(it);
+        const signs = it.kind === "login" && SIGN_IN_FORMS.has(init.formKind);
         list.append(
           option({
             label: it.title,
             sub: it.subtitle,
-            ...(post ? { post: ` · ${post}` } : {}),
             notes: accountNotes(it),
             // Logins show the site's icon (the pill's source); cards and identities their art.
             lead: it.kind === "login" ? siteTile(init.origin, it.icon_letter, 32) : wayArt(it, undefined),
-            act: isLinked ? t("menu.usedForSite", { site: linked.site }) : fill,
+            act: isLinked ? t("menu.usedForSite", { site: linked.site }) : signs ? t("popup.signIn") : fill,
             // The best item of a plan that could not choose (listed first by the worker).
             accent: isLinked || init.best === it.item_id,
             run: pick(it.item_id),
@@ -585,7 +575,7 @@ export function mountMenu(root: HTMLElement, deps: FrameDeps): MenuHandle {
         list.append(
           option({
             label: it.title,
-            pre: t("menu.withName", { name }),
+            how: t("menu.withName", { name }),
             sub: def?.email ?? m.account_email,
             notes: accountNotes(it),
             lead: wayTile(init.origin, it.icon_letter, m.provider, 32),
@@ -688,18 +678,19 @@ export function mountMenu(root: HTMLElement, deps: FrameDeps): MenuHandle {
         }),
       );
     }
-    // Only options inside the listbox: the logins in one inset group, the other actions in a second.
-    const groups = [
-      lead.length > 0 ? h("div", { class: "menu-group menu-lead" }, ...lead) : null,
-      list.childElementCount > 0 ? list : null,
-      extras.length > 0 ? h("div", { class: "menu-group menu-foot" }, ...extras) : null,
+    // Only options inside a listbox: the logins in one inset group, the other actions in a second.
+    // The suggestion of a sign-up form has its own, so the length settings sit right under it.
+    const listbox = (label: string, ...groups: HTMLElement[]) =>
+      groups.length > 0 ? h("div", { class: "menu-options", attrs: { role: "listbox", "aria-label": label } }, ...groups) : null;
+    const rest = [
+      ...(list.childElementCount > 0 ? [list] : []),
+      ...(extras.length > 0 ? [h("div", { class: "menu-group menu-foot" }, ...extras)] : []),
     ];
-    const listbox =
-      lead.length + list.childElementCount + extras.length > 0
-        ? h("div", { class: "menu-options", attrs: { role: "listbox", "aria-label": t("menu.onepassSuggestions") } }, ...groups)
-        : null;
-    const logins = init.items.filter((x) => x.kind === "login").length;
-    mount(container, header(init.origin, logins), empty, listbox, toggle, panel, errLine);
+    const leading = lead.length > 0 ? [h("div", { class: "menu-group menu-lead" }, ...lead)] : [];
+    const parts = leading.length > 0 && toggle
+      ? [listbox(t("menu.generatePassword"), ...leading), toggle, panel, listbox(t("menu.onepassSuggestions"), ...rest)]
+      : [listbox(t("menu.onepassSuggestions"), ...leading, ...rest), toggle, panel];
+    mount(container, header(init.origin), empty, ...parts, errLine);
     active = -1;
     guard.reset();
     remeasure();
@@ -713,21 +704,19 @@ export function mountMenu(root: HTMLElement, deps: FrameDeps): MenuHandle {
   /** Newest redraw only: an older answer never overwrites a newer one. */
   let drawSeq = 0;
   let pwEl: HTMLElement | null = null;
-  let barEl: HTMLElement | null = null;
   let lineEl: HTMLElement | null = null;
   let lenEl: HTMLElement | null = null;
   /** The error line of the list on screen. */
   let lastErr: HTMLElement | null = null;
 
   const strengthLine = (p: MenuPreview) =>
-    p.strength >= 3 ? t("menu.suggestStrong", { n: p.length }) : `${t(p.strength === 0 ? "popup.weak" : "popup.fair")}, ${p.length}`;
+    p.strength >= 3 ? t("popup.strong") : `${t(p.strength === 0 ? "popup.weak" : "popup.fair")}, ${p.length}`;
 
   /** Writes the current suggestion into the row's parts (the row itself stays, so does the focus). */
   const paint = () => {
     const p = suggestion;
     if (!p) return;
     if (pwEl) pwEl.replaceChildren(...passwordRuns(p.password));
-    if (barEl) [...barEl.children].forEach((seg, i) => seg.classList.toggle("on", i < p.strength));
     if (lineEl) lineEl.textContent = strengthLine(p);
     if (lenEl) lenEl.textContent = String(profile.length);
   };
@@ -752,10 +741,9 @@ export function mountMenu(root: HTMLElement, deps: FrameDeps): MenuHandle {
     if (token) void redraw({ type: "menu_profile", token, length: profile.length, symbols: profile.symbols });
   };
 
-  /** The suggestion row: the password in mono, four strength segments, the strength line, Use. */
+  /** The suggestion row: the password in mono, its strength in a word, Use. */
   function suggestRow(run: () => Promise<void>, first: boolean): HTMLButtonElement {
     pwEl = h("span", { class: "suggest-pw mono" });
-    barEl = h("span", { class: "strength-bar", attrs: { "aria-hidden": "true" } }, ...[0, 1, 2, 3].map(() => h("span", { class: "strength-seg" })));
     lineEl = h("span", { class: "suggest-line", attrs: { "aria-live": "polite" } });
     const row = h(
       "button",
@@ -764,8 +752,8 @@ export function mountMenu(root: HTMLElement, deps: FrameDeps): MenuHandle {
         attrs: { type: "button", role: "option", "data-opt": "", "aria-selected": "false", "aria-label": t("menu.generatePassword") },
         on: { click: guard.wrap(() => void run()) },
       },
-      h("span", { class: "stack" }, pwEl, barEl, lineEl),
-      h("span", { class: first ? "act hint" : "act" }, t("menu.use")),
+      h("span", { class: "stack" }, pwEl, lineEl),
+      h("span", { class: "act" }, t("menu.use")),
     );
     row.addEventListener("op-activate", () => void run());
     paint();
@@ -814,8 +802,9 @@ export function mountMenu(root: HTMLElement, deps: FrameDeps): MenuHandle {
   const accountOption = (a: ProviderChoice, p: ProviderId, name: string, run: () => Promise<void>) =>
     option({
       label: a.email,
-      pre: `${name} · `,
-      sub: a.title,
+      how: t("menu.withName", { name }),
+      // The title of the provider's login, when it says more than the provider.
+      ...(a.title !== name ? { sub: a.title } : {}),
       lead: h("span", { class: "way-glyph", attrs: { "aria-hidden": "true" } }, providerGlyph(p, 14)),
       act: t("common.continue"),
       cls: "row-sub",

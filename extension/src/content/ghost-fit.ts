@@ -1,10 +1,10 @@
 // Whether the ghost (spec 3.2) can lie over a new-password field, or the menu with its preview row
 // opens instead (spec 3.4). The rules run in the spec's order and the first that holds names the
 // reason. On a fit, the field's text metrics as the ghost page needs them (`GhostMetrics`): sizes,
-// alignment and font, never a value of the field.
+// alignment, font and whether its background is dark, never a value of the field.
 import type { GhostMetrics } from "../shared/messages";
 import { DESIGN_TOKENS } from "../shared/design-tokens";
-import { readLayout } from "./frames";
+import { glyphTheme, readLayout } from "./frames";
 
 /** Narrower than this, a field gets the menu (spec 3.4). */
 export const MIN_GHOST_WIDTH = 120;
@@ -185,6 +185,7 @@ export function fitGhost(field: HTMLInputElement, view: Window, occluded: (el: E
       paddingRight: insetRight,
       textAlign: alignOf(cs),
       fontFamily: familyOf(cs, field.ownerDocument),
+      onDark: glyphTheme(field, view) === "dark",
       box: { x: r.left, y: r.top, width: r.width, height: r.height },
     },
   };

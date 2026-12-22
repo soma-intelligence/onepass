@@ -67,13 +67,21 @@ paired("pill_other_logins_are_reachable", async ({ ext }) => {
   // The site has exactly one other login: the tab under the capsule is that login itself, named,
   // and one click signs in with it (9b7731354); a searchable list only with more.
   await expect(others).toHaveClass(/\bov-other\b/);
+  // The app decides which of the two comes first, in the capsule; the tab holds the other one.
+  const logins = [
+    { email: FX.atlas.email, title: "Atlas Cloud" },
+    { email: FX.ops.email, title: "Atlas Cloud (multi)" },
+  ];
+  const shown = await overlay.locator(".ov-pill .t1").textContent();
+  expect(logins.map((l) => l.email)).toContain(shown);
+  const other = logins.find((l) => l.email !== shown)!;
   // The row names the account; the login's title is its tooltip.
-  await expect(others.locator(".t1")).toHaveText(FX.ops.email);
-  await expect(others.locator(".t1")).toHaveAttribute("title", "Atlas Cloud (multi)");
-  await expect(others).toHaveAttribute("aria-label", `Se connecter avec ${FX.ops.email}`);
+  await expect(others.locator(".t1")).toHaveText(other.email);
+  await expect(others.locator(".t1")).toHaveAttribute("title", other.title);
+  await expect(others).toHaveAttribute("aria-label", `Se connecter avec ${other.email}`);
   await others.click();
   await expect(page.locator("#status")).toHaveText("Connecté", { timeout: 30_000 });
-  await expect(page.locator("#detail")).toHaveText(FX.ops.email);
+  await expect(page.locator("#detail")).toHaveText(other.email);
 });
 
 /** Atlas pages, dark, that declare only a light scheme (as some sign-in pages do). */

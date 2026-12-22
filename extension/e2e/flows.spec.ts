@@ -7,11 +7,11 @@ import { FX } from "./server";
 
 const ATLAS = "https://atlas-cloud.test";
 
-/** The toast of a login saved by itself (fill UI spec 4.1): "Login pour atlas-cloud.test enregistré". */
+/** The toast of a login saved by itself (fill UI spec 4.1): "Login enregistré". */
 async function expectSavedToast(save: Frame, identifier: string): Promise<void> {
   const toast = save.locator(".save-toast");
   await expect(toast).toBeVisible({ timeout: 15_000 });
-  await expect(toast.locator(".t1")).toHaveText("Login pour atlas-cloud.test enregistré");
+  await expect(toast.locator(".t1")).toHaveText("Login enregistré");
   await expect(toast.locator(".t2")).toHaveText(identifier);
 }
 
@@ -23,14 +23,16 @@ test("pairing_shows_same_code", async ({ ext }) => {
   // The popup now shows the paired state (suggestions or search), not the pairing one.
   const popup = await ext.context.newPage();
   await popup.goto(`chrome-extension://${ext.id}/popup.html`);
-  await expect(popup.getByPlaceholder("Rechercher dans Cleon")).toBeVisible();
+  await expect(popup.getByPlaceholder("Rechercher dans Cléon")).toBeVisible();
   // "Oublier cet appairage" (spec 6.4): confirmed, the popup is unpaired, and stays so.
-  await popup.getByRole("button", { name: "Oublier cet appairage" }).click();
+  // It is in the menu of the account the popup is paired with.
+  await popup.locator("button.account").click();
+  await popup.getByRole("menuitem", { name: "Oublier cet appairage" }).click();
   await expect(popup.getByRole("heading", { name: "Oublier cet appairage ?" })).toBeVisible();
   await popup.getByRole("button", { name: "Oublier", exact: true }).click();
-  await expect(popup.getByRole("button", { name: "Appairer avec Cleon" })).toBeVisible();
+  await expect(popup.getByRole("button", { name: "Appairer avec Cléon" })).toBeVisible();
   await popup.reload();
-  await expect(popup.getByRole("button", { name: "Appairer avec Cleon" })).toBeVisible();
+  await expect(popup.getByRole("button", { name: "Appairer avec Cléon" })).toBeVisible();
   await popup.close();
 });
 
@@ -46,7 +48,7 @@ paired("menu_fill_login", async ({ ext }) => {
   const records = Object.entries(await ext.sessionStorage()).filter(([k]) => k.startsWith("menu:"));
   expect(records).toHaveLength(1);
   expect((records[0]?.[1] as { documentId?: unknown }).documentId).toEqual(expect.any(String));
-  // Remplir on a sign-in form signs in: filled, then sent by Cleon.
+  // Remplir on a sign-in form signs in: filled, then sent by Cléon.
   await ext.pickRow(menu, "Atlas Cloud");
   await expect(page.locator("#status")).toHaveText("Connecté", { timeout: 30_000 });
   await expect(page.locator("#detail")).toHaveText(FX.atlas.email);
@@ -118,7 +120,7 @@ paired("save_new_login_then_fill", async ({ ext }) => {
   await expect(page.locator("#detail")).toHaveText("alex.new@atlas.dev");
 });
 
-// ---- founder bug 2026-11-03: no prompt after signing in with credentials Cleon did not know ----
+// ---- founder bug 2026-11-03: no prompt after signing in with credentials Cléon did not know ----
 
 paired("save_after_identifier_then_password", async ({ ext }) => {
   const { page } = ext;
@@ -257,7 +259,7 @@ paired("save_card_after_checkout", async ({ ext }) => {
   await typeCard();
   const card = await ext.extFrame(page, "save");
   await expect(card.getByText("Enregistrer cette carte ?")).toBeVisible();
-  await expect(card.getByText("Carte •••• 4444 · exp. 07/31")).toBeVisible();
+  await expect(card.getByText("Carte •••• 4444, exp. 07/31")).toBeVisible();
   await ext.settle();
   await card.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(card.getByText("Carte enregistrée")).toBeVisible();
@@ -272,7 +274,7 @@ paired("save_card_after_checkout", async ({ ext }) => {
   await expect(again.getByText("Enregistrer cette carte ?")).toBeVisible();
   await ext.settle();
   await again.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(again.getByText("Déjà dans Cleon")).toBeVisible();
+  await expect(again.getByText("Déjà dans Cléon")).toBeVisible();
   expect(saves()).toBe(1);
 });
 
@@ -334,7 +336,7 @@ paired("chain_stops_on_captcha", async ({ ext }) => {
   const overlay = await ext.overlayStart(page, "Atlas Cloud");
   await expect.poll(async () => await ext.chainState(), { timeout: 20_000 }).toMatchObject({ status: "handoff", reason: "captcha" });
   await expect(overlay.locator(".ov-stop")).toHaveAttribute("data-tone", "handoff");
-  await expect(overlay.locator(".ov-stop .t1")).toHaveText("CAPTCHA détecté, à toi de jouer");
+  await expect(overlay.locator(".ov-stop .t1")).toHaveText("CAPTCHA détecté, termine-le dans la page");
   await expect(page.locator("#email")).toHaveValue("");
   await expect(page.locator("#password")).toHaveValue("");
 });
@@ -406,11 +408,16 @@ paired("menu_keyboard_from_the_field", async ({ ext }) => {
   await page.goto(`${ATLAS}/login`);
   const menu = await ext.openMenu(page, "#email");
   await ext.settle();
+  // Two logins match alike: the app decides which is first, the keyboard follows the rows.
+  const emails: Record<string, string> = { "Atlas Cloud": FX.atlas.email, "Atlas Cloud (multi)": FX.ops.email };
+  await expect(menu.locator("button.row .t1").first()).toHaveText(/\S/);
+  const [first = "", second = ""] = await menu.locator("button.row .t1").allTextContents();
+  expect([first, second].sort()).toEqual(Object.keys(emails));
   // Arrows move the menu's highlight while the focus stays in the page's field.
   await page.keyboard.press("ArrowDown");
-  await expect(menu.locator("button.row.active .t1")).toHaveText("Atlas Cloud");
+  await expect(menu.locator("button.row.active .t1")).toHaveText(first);
   await page.keyboard.press("ArrowDown");
-  await expect(menu.locator("button.row.active .t1")).toHaveText("Atlas Cloud (multi)");
+  await expect(menu.locator("button.row.active .t1")).toHaveText(second);
   expect(await page.evaluate(() => document.activeElement?.id)).toBe("email");
   // Return follows the click guard: a highlight that scrolled the list, or a
   // visibility change, re-arms its delay. Wait past it, as the click tests do.
@@ -418,7 +425,7 @@ paired("menu_keyboard_from_the_field", async ({ ext }) => {
   await page.keyboard.press("Enter");
   // Return picked the highlighted row (not the page's empty form): signed in as that login.
   await expect(page.locator("#status")).toHaveText("Connecté", { timeout: 30_000 });
-  await expect(page.locator("#detail")).toHaveText(FX.ops.email);
+  await expect(page.locator("#detail")).toHaveText(emails[second] ?? "");
   // Escape closes; the focus stays where it was.
   await page.goto(`${ATLAS}/logout`);
   await ext.openMenu(page, "#email");
@@ -461,8 +468,8 @@ paired("provider_link_offered_after_a_manual_google_sign_in", async ({ ext }) =>
   await page.locator("#next").click();
   await expect(page).toHaveURL(/^https:\/\/atlas-cloud\.test\/oauth\/callback/);
   const save = await ext.extFrame(page, "save");
-  await expect(save.locator(".link-card .t1")).toHaveText("atlas-cloud.test ↔ Google");
-  await expect(save.locator(".link-card .line2")).toHaveText(`${FX.googlePerso.email} · Google perso`);
+  await expect(save.locator(".link-card .t1")).toHaveText("atlas-cloud.test avec Google");
+  await expect(save.locator(".link-card .line2")).toHaveText(`${FX.googlePerso.email} Google perso`);
   // One compact prompt, not a sheet.
   await expect.poll(async () => save.evaluate(() => innerHeight)).toBeLessThan(300);
   await ext.settle();
@@ -482,7 +489,7 @@ paired("passkey_sign_in", async ({ ext }) => {
   await page.goto(`${ATLAS}/passkey`);
   await expect(page.locator("onepass-root")).toHaveCount(1);
 
-  // The site's passkey button: Cleon's window lists the account holding a passkey of atlas-cloud.test.
+  // The site's passkey button: Cléon's window lists the account holding a passkey of atlas-cloud.test.
   let opened = passkeyWindow();
   await page.locator("#signin").click();
   let win = await opened;
@@ -509,7 +516,7 @@ paired("passkey_sign_in", async ({ ext }) => {
   await win.getByRole("button", { name: "Annuler" }).click();
   await expect(page.locator("#result")).toHaveAttribute("data-status", "error:NotAllowedError");
 
-  // Creation: a new passkey saved in Cleon, then offered at the next sign-in.
+  // Creation: a new passkey saved in Cléon, then offered at the next sign-in.
   await page.goto(`${ATLAS}/passkey`);
   opened = passkeyWindow();
   await page.locator("#register").click();
@@ -539,7 +546,7 @@ paired("passkey_sign_in", async ({ ext }) => {
 paired("passkey_other_device_hands_off_to_the_browser", async ({ ext }) => {
   const { page } = ext;
   // The browser's own authenticator (Chromium's virtual one, with a key of its
-  // own for this site): what answers once Cleon hands the call back.
+  // own for this site): what answers once Cléon hands the call back.
   const cdp = await ext.context.newCDPSession(page);
   await cdp.send("WebAuthn.enable", { enableUI: false });
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
@@ -561,7 +568,7 @@ paired("passkey_other_device_hands_off_to_the_browser", async ({ ext }) => {
   await page.locator("#signin").click();
   const win = await opened;
   await ext.settle();
-  // "Autre appareil": Cleon's window closes, the site's tab is focused again
+  // "Autre appareil": Cléon's window closes, the site's tab is focused again
   // first, so the browser's own call is not refused for an unfocused document.
   await win.getByRole("button", { name: "Autre appareil" }).click();
   await expect.poll(() => win.isClosed()).toBe(true);
@@ -569,7 +576,7 @@ paired("passkey_other_device_hands_off_to_the_browser", async ({ ext }) => {
   await expect.poll(() => nativeAsserted, { timeout: 15_000, message: "the browser's own authenticator never answered" }).toBe(1);
   await expect(page.locator("#result")).toHaveAttribute("data-status", /.+/, { timeout: 15_000 });
   await expect(page.locator("#result")).not.toHaveAttribute("data-status", "error:NotAllowedError");
-  // Cleon signed nothing.
+  // Cléon signed nothing.
   expect(ext.audit()).not.toContain("passkey_get");
   await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
 });

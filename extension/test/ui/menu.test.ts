@@ -56,13 +56,16 @@ describe("inline menu", () => {
     const { r, handle, worker } = setup(def);
     await handle.ready;
     expect(worker.sent[0]).toEqual({ type: "menu_init", token: TOKEN });
-    // The site and how many logins it has (the provider-only login counts).
+    // The site alone: the list says how many logins it has.
     expect(r.querySelector(".menu-host")!.textContent).toBe("atlas-cloud.test");
-    expect(r.querySelector(".menu-count")!.textContent).toBe("2 logins");
+    expect(r.querySelector(".menu-head")!.textContent).toBe("atlas-cloud.test");
     const opts = [...r.querySelectorAll("[role=option]")];
-    // Each row says how it signs in and what a click does.
-    expect(says(opts[0]!)).toBe("Atlas Cloud | alex@atlas.dev · mot de passe | Remplir");
-    expect(says(opts[1]!)).toBe("Atlas Perso | Avec Google · alex.perso@example.com | Continuer");
+    // Each row says whose login it is and what a click does: on a sign-in form it signs in.
+    expect(says(opts[0]!)).toBe("Atlas Cloud | alex@atlas.dev | Se connecter");
+    expect(says(opts[1]!)).toBe("Atlas Perso | alex.perso@example.com | Continuer");
+    // The provider is the badge, said to screen readers.
+    expect(opts[0]!.getAttribute("aria-label")).toBe("Atlas Cloud, alex@atlas.dev, Se connecter");
+    expect(opts[1]!.getAttribute("aria-label")).toBe("Atlas Perso, alex.perso@example.com, Avec Google, Continuer");
     expect(opts[1]!.querySelector(".way-badge svg.glyph-p_google")).not.toBeNull();
     // A provider-only login has no password row; then "Enregistrer un nouveau login".
     expect(opts).toHaveLength(3);
@@ -91,6 +94,15 @@ describe("inline menu", () => {
     expect(rows[1]).toContain("Site associé");
     expect(rows[2]).not.toContain("Site associé");
     expect(r.querySelectorAll(".row-account")).toHaveLength(2);
+  });
+
+  it("a username of thousands of characters: a short row that keeps its accessible name", async () => {
+    const { r, handle } = setup(() => ok({ origin: SITE, formKind: "signup", items: [login("it_01", { subtitle: "a\u202e".repeat(500) })] }), "signup");
+    await handle.ready;
+    const row = r.querySelector(".menu-list button.row")!;
+    const shown = `${"a".repeat(63)}…`;
+    expect(says(row)).toBe(`Atlas Cloud | ${shown} | Remplir`);
+    expect(row.getAttribute("aria-label")).toBe(`Atlas Cloud, ${shown}, Remplir`);
   });
 
   it("refuses a summary whose new optional fields are malformed", async () => {
@@ -128,7 +140,7 @@ describe("inline menu", () => {
     expect(text(r)).not.toContain("Enregistrer un nouveau login");
   });
 
-  it("on a provider's chooser, the account linked to the site says Utilisé pour <site>", async () => {
+  it("on a provider's chooser, the account linked to the site says Pour <site>", async () => {
     const { r, handle } = setup(() =>
       ok({
         origin: "https://accounts.google.com",
@@ -140,8 +152,8 @@ describe("inline menu", () => {
     await handle.ready;
     const rows = [...r.querySelectorAll("[role=option]")].map((x) => text(x));
     expect(rows[0]).toContain("alex.pro@example.com");
-    expect(rows[0]).toContain("Utilisé pour atlas-cloud.test");
-    expect(rows[1]).not.toContain("Utilisé pour");
+    expect(rows[0]).toContain("Pour atlas-cloud.test");
+    expect(rows[1]).not.toContain("Pour ");
   });
 
   it("menu_ignores_click_within_300ms", async () => {
@@ -231,7 +243,7 @@ describe("inline menu", () => {
     const { r, handle, worker, clock } = setup(def);
     await handle.ready;
     clock.advance(300);
-    button(r, "Avec Google").click();
+    r.querySelector<HTMLButtonElement>('button.row[data-provider="google"]:not(.row-sub)')!.click();
     await Promise.resolve();
     expect(worker.sent.at(-1)).toEqual({ type: "menu_signin", token: TOKEN, itemId: "it_02", provider: "google" });
   });
@@ -243,14 +255,14 @@ describe("inline menu", () => {
     clock.advance(300);
     button(r, "Autre compte Google").click();
     const sub = r.querySelector<HTMLButtonElement>('button.row-sub[data-account="g_pro"]')!;
-    expect(says(sub)).toBe("alex.pro@example.com | Google · Google pro | Continuer");
+    expect(says(sub)).toBe("alex.pro@example.com | Google pro | Continuer");
     expect(r.querySelector("button.row-fold")!.getAttribute("aria-expanded")).toBe("true");
     clock.advance(300);
     sub.click();
     await Promise.resolve();
     expect(worker.sent.at(-1)).toEqual({ type: "menu_signin", token: TOKEN, itemId: "it_02", provider: "google", accountId: "g_pro" });
     clock.advance(300);
-    button(r, "Avec Google").click();
+    r.querySelector<HTMLButtonElement>('button.row[data-provider="google"]:not(.row-sub)')!.click();
     await Promise.resolve();
     expect(worker.sent.at(-1)).toEqual({ type: "menu_signin", token: TOKEN, itemId: "it_02", provider: "google", accountId: "g_perso" });
   });
@@ -338,9 +350,9 @@ describe("inline menu", () => {
     });
     await handle.ready;
     await flush();
-    expect(text(r)).toContain("Cleon est verrouillé");
+    expect(text(r)).toContain("Cléon est verrouillé");
     clock.advance(300);
-    button(r, "Déverrouiller dans Cleon").click();
+    button(r, "Déverrouiller dans Cléon").click();
     await flush();
     await flush();
     expect(worker.types()).toEqual(["menu_init", "menu_vault", "menu_resume", "menu_unlock", "menu_resume", "menu_init"]);
@@ -357,19 +369,19 @@ describe("inline menu", () => {
     await flush();
     // Never a bare header: the wait says what it is.
     timers.runTimeouts();
-    expect(text(r)).toContain("Connexion à Cleon…");
+    expect(text(r)).toContain("Connexion à Cléon…");
     answer({ err: "host_missing" });
     await handle.ready;
     await flush();
-    expect(text(r)).toContain("App Cleon introuvable");
-    expect(text(r)).not.toContain("Connexion à Cleon…");
+    expect(text(r)).toContain("App Cléon introuvable");
+    expect(text(r)).not.toContain("Connexion à Cléon…");
   });
 
   it("a quick answer never shows the wait", async () => {
     const { r, handle, timers } = setup(def);
     await handle.ready;
     expect(timers.timeouts.size).toBe(0);
-    expect(text(r)).not.toContain("Connexion à Cleon…");
+    expect(text(r)).not.toContain("Connexion à Cléon…");
   });
 
   it("one gesture: the menu of a click that already asked the unlock opens waiting, no button, and resumes by itself", async () => {
@@ -384,11 +396,11 @@ describe("inline menu", () => {
     await handle.ready;
     await flush();
     await flush();
-    expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+    expect(text(r)).toContain("Déverrouille Cléon pour continuer");
     expect(r.querySelector("button")).toBeNull();
     timers.runTimeouts();
     await flush();
-    expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+    expect(text(r)).toContain("Déverrouille Cléon pour continuer");
     locked = false;
     timers.runTimeouts();
     await flush();
@@ -415,12 +427,12 @@ describe("inline menu", () => {
     await handle.ready;
     await flush();
     clock.advance(300);
-    button(r, "Déverrouiller dans Cleon").click();
+    button(r, "Déverrouiller dans Cléon").click();
     await flush();
-    expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+    expect(text(r)).toContain("Déverrouille Cléon pour continuer");
     timers.runTimeouts();
     await flush();
-    expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+    expect(text(r)).toContain("Déverrouille Cléon pour continuer");
     locked = false;
     timers.runTimeouts();
     await flush();
@@ -444,18 +456,18 @@ describe("inline menu", () => {
     await handle.ready;
     await flush();
     clock.advance(300);
-    button(r, "Déverrouiller dans Cleon").click();
+    button(r, "Déverrouiller dans Cléon").click();
     await flush();
     expect(UNLOCK_WAIT_TRIES * UNLOCK_POLL_MS).toBe(UNLOCK_WAIT_MS);
     for (let i = 0; i < UNLOCK_WAIT_TRIES - 1; i++) {
       timers.runTimeouts();
       await flush();
     }
-    expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+    expect(text(r)).toContain("Déverrouille Cléon pour continuer");
     timers.runTimeouts();
     await flush();
-    expect(text(r)).toContain("Cleon est verrouillé");
-    expect(button(r, "Déverrouiller dans Cleon")).toBeTruthy();
+    expect(text(r)).toContain("Cléon est verrouillé");
+    expect(button(r, "Déverrouiller dans Cléon")).toBeTruthy();
     // The wait is over: nothing polls any more.
     expect(timers.timeouts.size).toBe(0);
     expect(worker.types().filter((t) => t === "menu_resume")).toHaveLength(UNLOCK_WAIT_TRIES + 1);
@@ -470,12 +482,12 @@ describe("inline menu", () => {
     });
     await handle.ready;
     await flush();
-    expect(text(r)).toContain("Ouverture de Cleon…");
+    expect(text(r)).toContain("Ouverture de Cléon…");
     expect(r.querySelector("button")).toBeNull();
     state = "locked";
     timers.runTimeouts();
     await flush();
-    expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+    expect(text(r)).toContain("Déverrouille Cléon pour continuer");
     state = "open";
     timers.runTimeouts();
     await flush();
@@ -483,7 +495,7 @@ describe("inline menu", () => {
     expect(timers.timeouts.size).toBe(0);
   });
 
-  it("the app is not running and no gesture launched it: Open Cleon launches it, then waits; the button comes back after 90 s", async () => {
+  it("the app is not running and no gesture launched it: Open Cléon launches it, then waits; the button comes back after 90 s", async () => {
     let asked = false;
     const { r, handle, worker, clock, timers } = setup((m) => {
       if (m.type === "menu_init") return { err: "host_missing" };
@@ -496,22 +508,22 @@ describe("inline menu", () => {
     });
     await handle.ready;
     await flush();
-    expect(text(r)).toContain("App Cleon introuvable");
+    expect(text(r)).toContain("App Cléon introuvable");
     clock.advance(300);
-    button(r, "Ouvrir Cleon").click();
+    button(r, "Ouvrir Cléon").click();
     await flush();
     expect(worker.types()).toEqual(["menu_init", "menu_resume", "menu_unlock"]);
-    expect(text(r)).toContain("Ouverture de Cleon…");
+    expect(text(r)).toContain("Ouverture de Cléon…");
     for (let i = 0; i < UNLOCK_WAIT_TRIES; i++) {
       timers.runTimeouts();
       await flush();
     }
-    expect(text(r)).toContain("App Cleon introuvable");
-    expect(button(r, "Ouvrir Cleon")).toBeTruthy();
+    expect(text(r)).toContain("App Cléon introuvable");
+    expect(button(r, "Ouvrir Cléon")).toBeTruthy();
     expect(timers.timeouts.size).toBe(0);
   });
 
-  it("the app does not answer: what to check, Ouvrir Cleon, and Réessayer that loads again", async () => {
+  it("the app does not answer: what to check, Ouvrir Cléon, and Réessayer that loads again", async () => {
     let silent = true;
     const { r, handle, worker, clock } = setup((m) => {
       if (m.type === "menu_init") return silent ? { err: "timeout" } : def();
@@ -519,9 +531,9 @@ describe("inline menu", () => {
     });
     await handle.ready;
     await flush();
-    expect(text(r)).toContain("L'app Cleon ne répond pas.");
-    expect(text(r)).toContain("Vérifie que l'app Cleon est ouverte et déverrouillée, puis réessaie.");
-    expect(button(r, "Ouvrir Cleon")).toBeTruthy();
+    expect(text(r)).toContain("L'app Cléon ne répond pas.");
+    expect(text(r)).toContain("Vérifie que l'app Cléon est ouverte et déverrouillée, puis réessaie.");
+    expect(button(r, "Ouvrir Cléon")).toBeTruthy();
     silent = false;
     clock.advance(300);
     button(r, "Réessayer").click();
@@ -530,7 +542,7 @@ describe("inline menu", () => {
     expect(r.querySelectorAll("[role=option]").length).toBeGreaterThan(0);
   });
 
-  it("the app does not answer: Ouvrir Cleon asks it to come forward", async () => {
+  it("the app does not answer: Ouvrir Cléon asks it to come forward", async () => {
     const { r, handle, worker, clock } = setup((m) => {
       if (m.type === "menu_init") return { err: "timeout" };
       if (m.type === "menu_unlock") return ok({ locked: true });
@@ -540,18 +552,18 @@ describe("inline menu", () => {
     await handle.ready;
     await flush();
     clock.advance(300);
-    button(r, "Ouvrir Cleon").click();
+    button(r, "Ouvrir Cléon").click();
     await flush();
     expect(worker.types()).toContain("menu_unlock");
-    expect(text(r)).toContain("Ouverture de Cleon…");
+    expect(text(r)).toContain("Ouverture de Cléon…");
   });
 
   it("version mismatch: names the side to update, with Réessayer", async () => {
     const { r, handle } = setup((m) => (m.type === "menu_init" ? { err: "version_update_app" } : ok()));
     await handle.ready;
     await flush();
-    expect(text(r)).toContain("L'extension et l'app Cleon ne sont pas à la même version.");
-    expect(text(r)).toContain("L'extension est plus récente : mets à jour l'app Cleon, puis réessaie.");
+    expect(text(r)).toContain("L'extension et l'app Cléon ne sont pas à la même version.");
+    expect(text(r)).toContain("L'extension est plus récente : mets à jour l'app Cléon, puis réessaie.");
     expect(button(r, "Réessayer")).toBeTruthy();
   });
 
@@ -563,11 +575,11 @@ describe("inline menu", () => {
     await handle.ready;
     await flush();
     clock.advance(300);
-    button(r, "Ouvrir Cleon").click();
+    button(r, "Ouvrir Cléon").click();
     await flush();
-    expect(text(r)).toContain("App Cleon introuvable");
-    expect(text(r)).toContain("Ouvre l'app Cleon sur cet ordinateur, puis réessaie.");
-    expect(button(r, "Ouvrir Cleon")).toBeTruthy();
+    expect(text(r)).toContain("App Cléon introuvable");
+    expect(text(r)).toContain("Ouvre l'app Cléon sur cet ordinateur, puis réessaie.");
+    expect(button(r, "Ouvrir Cléon")).toBeTruthy();
   });
 
   it("iOS: the unlock sheet runs Face ID once by itself, then loads the menu", async () => {
@@ -644,7 +656,7 @@ describe("inline menu", () => {
     await handle.ready;
     await flush();
     clock.advance(300);
-    button(r, "Déverrouiller dans Cleon").click();
+    button(r, "Déverrouiller dans Cléon").click();
     await flush();
     locked = false;
     timers.runTimeouts();
@@ -711,18 +723,18 @@ describe("inline menu", () => {
   it("unpaired, host missing and malformed replies", async () => {
     let s = setup(() => ({ err: "unpaired" }));
     await s.handle.ready;
-    expect(text(s.r)).toContain("Cleon n'est pas appairé");
+    expect(text(s.r)).toContain("Cléon n'est pas appairé");
     s = setup((m) => (m.type === "menu_resume" ? { err: "invalid" } : { err: "host_missing" }));
     await s.handle.ready;
     await flush();
-    expect(text(s.r)).toContain("App Cleon introuvable");
+    expect(text(s.r)).toContain("App Cléon introuvable");
     s = setup(() => ok({ origin: SITE, formKind: "login", items: [{ item_id: 3 }] }));
     await s.handle.ready;
-    expect(text(s.r)).toContain("Erreur interne de Cleon.");
+    expect(text(s.r)).toContain("Erreur interne de Cléon.");
     // A raw host message is never shown.
     s = setup(() => ({ err: "<b>raw host text</b>" }));
     await s.handle.ready;
-    expect(text(s.r)).toContain("Erreur interne de Cleon.");
+    expect(text(s.r)).toContain("Erreur interne de Cléon.");
     expect(s.r.querySelector("b")).toBeNull();
   });
 
@@ -739,8 +751,8 @@ describe("inline menu", () => {
     const opts = [...r.querySelectorAll("[role=option]")];
     expect(opts[0]?.getAttribute("data-signup")).toBe("password");
     expect(opts[1]?.getAttribute("data-signup")).toBe("passkey");
-    expect(says(opts[0]!)).toContain("Créer le compte avec un mot de passe fort");
-    expect(says(opts[1]!)).toContain("Créer une passkey à la place");
+    expect(says(opts[0]!)).toContain("Créer un mot de passe fort");
+    expect(says(opts[1]!)).toContain("Créer une passkey");
     clock.advance(300);
     (opts[1] as HTMLButtonElement).click();
     await Promise.resolve();
@@ -760,11 +772,11 @@ describe("inline menu", () => {
     }
   });
 
-  it("unpaired: Appairer avec Cleon asks the worker to open the popup", async () => {
+  it("unpaired: Appairer avec Cléon asks the worker to open the popup", async () => {
     const { r, handle, worker, clock } = setup((m) => (m.type === "menu_init" ? { err: "unpaired" } : ok()));
     await handle.ready;
     clock.advance(300);
-    button(r, "Appairer avec Cleon").click();
+    button(r, "Appairer avec Cléon").click();
     await Promise.resolve();
     expect(worker.sent.at(-1)).toEqual({ type: "menu_pair", token: TOKEN });
   });
@@ -844,7 +856,7 @@ describe("inline menu", () => {
     };
     const pwText = (r: Element) => r.querySelector(".suggest-pw")!.textContent;
 
-    it("previews the password with colored digits and symbols, a four segment bar and the strength line", async () => {
+    it("previews the password with colored digits and symbols, and its strength in a word", async () => {
       const { r, handle, worker } = suggest();
       await handle.ready;
       expect(worker.types()).toEqual(["menu_init", "menu_preview"]);
@@ -853,9 +865,7 @@ describe("inline menu", () => {
       expect(pw.textContent).toBe(POOL[0]);
       expect([...pw.querySelectorAll(".digit")].map((x) => x.textContent).join("")).toBe("0439");
       expect([...pw.querySelectorAll(".symbol")].map((x) => x.textContent).join("")).toBe("&!");
-      expect(r.querySelectorAll(".strength-seg")).toHaveLength(4);
-      expect(r.querySelectorAll(".strength-seg.on")).toHaveLength(4);
-      expect(r.querySelector(".suggest-line")!.textContent).toBe("Fort, 18 caractères, règles du site respectées");
+      expect(r.querySelector(".suggest-line")!.textContent).toBe("Fort");
       // The row keeps its accessible name.
       expect(r.querySelector(".row-suggest")!.getAttribute("aria-label")).toBe("Générer un mot de passe");
     });
@@ -865,7 +875,8 @@ describe("inline menu", () => {
       await s.handle.ready;
       const rows = [...s.r.querySelectorAll("[role=option]")];
       expect(rows[0]!.classList.contains("row-suggest")).toBe(true);
-      expect(rows[0]!.querySelector(".act.hint")).not.toBeNull();
+      expect(rows[0]!.closest(".menu-lead")).not.toBeNull();
+      expect(rows[0]!.querySelector(".act")!.textContent).toBe("Utiliser");
       const c = suggest("change_password", { items: [login("it_01")] });
       await c.handle.ready;
       const crows = [...c.r.querySelectorAll("[role=option]")];
@@ -924,7 +935,7 @@ describe("inline menu", () => {
       expect(worker.sent.at(-1)).toEqual({ type: "menu_profile", token: TOKEN, length: 20, symbols: false });
       expect([...pwText(r)!]).toHaveLength(20);
       expect(pwText(r)).not.toMatch(/[$%^]/);
-      expect(r.querySelector(".suggest-line")!.textContent).toContain("20 caractères");
+      expect(r.querySelector(".suggest-line")!.textContent).toBe("Fort");
     });
 
     it("the stepper stays within CUSTOM_MIN_LENGTH and CUSTOM_MAX_LENGTH", async () => {
@@ -970,6 +981,8 @@ describe("inline menu", () => {
       await handle.ready;
       const toggle = () => r.querySelector<HTMLButtonElement>(".length-toggle")!;
       expect(toggle().closest("[role=listbox]")).toBeNull();
+      // Right under the suggestion it changes, before the logins.
+      expect(toggle().previousElementSibling!.querySelector(".row-suggest")).not.toBeNull();
       expect(toggle().getAttribute("role")).toBeNull();
       expect(toggle().getAttribute("aria-expanded")).toBe("false");
       expect(toggle().getAttribute("aria-pressed")).toBeNull();

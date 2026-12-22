@@ -35,7 +35,7 @@ import type { FormGenerator } from "./generate";
 import type { CsContext } from "./frames";
 import type { FilledNote } from "./notes";
 import { penalized } from "./penalty";
-import { BgError, type Session, toBgError } from "./session";
+import { BgError, CAP_ACCOUNT_HINTS, type Session, toBgError } from "./session";
 
 /** What a run did: values written, a chain started, the menu to open instead, or nothing. */
 export type RunOutcome = "filled" | "chain" | "menu" | "nothing";
@@ -128,7 +128,7 @@ export class Planner {
   private readonly made = new WeakMap<PlanOut, Made>();
 
   constructor(
-    private readonly session: Pick<Session, "request">,
+    private readonly session: Pick<Session, "request"> & Partial<Pick<Session, "supports">>,
     private readonly filler: Pick<Filler, "fillLogin" | "fillCard" | "fillIdentity" | "fillGenerated">,
     private readonly chain: Pick<ChainDriver, "start">,
     private readonly saveFlow: Pick<SaveFlow, "rememberGenerated" | "savePending">,
@@ -149,6 +149,12 @@ export class Planner {
     else throw new BgError("cross_site_frame");
     // A same-origin child's top is at its very origin.
     const context: PageContext = { ...ctx, origin: t.origin, top_origin: t.origin, frame_kind: frame };
+    // An app from before these fields refuses a context that holds one.
+    const hinted = context.account_domain_hash !== undefined || context.shown_username_hash !== undefined;
+    if (hinted && (await this.session.supports?.(CAP_ACCOUNT_HINTS)) !== true) {
+      delete context.account_domain_hash;
+      delete context.shown_username_hash;
+    }
     await this.hooks.beforePlan?.();
     // `from`: where the plan is asked from (the in-page gesture, the popup, the card, a running chain).
     const reply = await this.session.request({ op: "plan_fill", ctx: from, origin: t.origin, context });

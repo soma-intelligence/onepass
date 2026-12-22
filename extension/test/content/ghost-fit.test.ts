@@ -46,9 +46,19 @@ describe("fitGhost", () => {
         paddingRight: 6,
         textAlign: "left",
         fontFamily: "Georgia, serif",
+        onDark: false,
         box: { x: 10, y: 20, width: 240, height: 36 },
       },
     });
+  });
+
+  it("says whether the field's own background is dark, from the field up", () => {
+    const dark = field(`<input id="f" type="password" style="font-size: 13px; background-color: rgb(20, 20, 24)">`);
+    const a = fitGhost(dark, view(), never);
+    expect(a.ok && a.metrics.onDark).toBe(true);
+    const light = field(`<input id="f" type="password" style="font-size: 13px; background-color: rgb(255, 255, 255)">`);
+    const b = fitGhost(light, view(), never);
+    expect(b.ok && b.metrics.onDark).toBe(false);
   });
 
   it("a web font of the page is not the ghost's: the system font instead", () => {

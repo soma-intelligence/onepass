@@ -128,9 +128,9 @@ describe("shell placement", () => {
     const css = shell.root.querySelector("style")!.textContent!;
     const rule = /iframe \{[^}]*\}/.exec(css)?.[0] ?? "";
     expect(rule).toMatch(/color-scheme:\s*light dark/);
-    // A `title` shows as a "Cleon" tooltip over the frame's corner: named for assistive tech only.
+    // A `title` shows as a "Cléon" tooltip over the frame's corner: named for assistive tech only.
     expect(iframe.hasAttribute("title")).toBe(false);
-    expect(iframe.getAttribute("aria-label")).toBe("Cleon");
+    expect(iframe.getAttribute("aria-label")).toBe("Cléon");
     frames.destroy();
   });
 
@@ -164,7 +164,8 @@ describe("shell placement", () => {
     const right = parseFloat(iframe.style.left) + parseFloat(iframe.style.width);
     frames.resize("save", 40, 180);
     expect(iframe.style.width).toBe("180px");
-    expect(iframe.style.height).toBe("44px");
+    // The pill's own height, or its line would sit above the middle of the capsule.
+    expect(iframe.style.height).toBe("40px");
     expect(parseFloat(iframe.style.left) + parseFloat(iframe.style.width)).toBe(right);
     // Never wider than the card, never a sliver.
     frames.resize("save", 40, 5000);
@@ -590,8 +591,6 @@ describe("shell placement", () => {
     const width = parseFloat(iframe.style.width);
     expect(iframe.style.left).toBe(`${Math.round((1024 - width) / 2)}px`);
     expect(iframe.style.top).toBe("12px");
-    expect(iframe.classList.contains("top-center")).toBe(true);
-    expect(iframe.classList.contains("corner")).toBe(false);
     // The field went away: the overlay stays where it is.
     field.remove();
     frames.reposition();
@@ -800,7 +799,6 @@ describe("ghost frame (spec 3.2)", () => {
     const iframe = shell.root.querySelector("iframe")!;
     expect([iframe.style.left, iframe.style.top, iframe.style.width, iframe.style.height]).toEqual(["10px", "20px", "240px", "36px"]);
     expect(iframe.classList.contains("ghost")).toBe(true);
-    expect(iframe.classList.contains("corner")).toBe(false);
     frames.showFrame("ghost", ghostUrl, document.getElementById("w"));
     const wide = shell.root.querySelector("iframe")!;
     expect(shell.root.querySelectorAll("iframe")).toHaveLength(1);

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AUTO_PILL_KEY, AUTO_PILL_NEVER_KEY } from "../../src/shared/auto-pill";
 import type { UiToBg } from "../../src/shared/messages";
 import { UNLOCK_WAIT_TRIES } from "../../src/ui/components";
-import { CLIPBOARD_CLEAR_MS, GENERATOR_TYPES, mountPopup } from "../../src/ui/popup";
+import { CLIPBOARD_CLEAR_MS, GENERATOR_TYPES, SEARCH_MAX, mountPopup } from "../../src/ui/popup";
 import { FakeWorker, ManualTimers, type Reply, button, login, root, text } from "./helpers";
 
 
@@ -83,18 +83,19 @@ describe("popup", () => {
     const { r, handle } = setup(w);
     await handle.ready;
     const rows = [...r.querySelectorAll("button.row")];
+    expect(rows[0]!.getAttribute("aria-label")).toBe("Atlas Cloud, alex@atlas.dev, Soma Labs, Site associé");
     expect(rows[0]!.textContent).toContain("Soma Labs");
     expect(rows[0]!.textContent).toContain("Site associé");
     expect(rows[1]!.textContent).not.toContain("Site associé");
     expect(r.querySelectorAll(".row-account")).toHaveLength(1);
   });
 
-  it("unpaired: Appairer avec Cleon, then the code and its two buttons", async () => {
+  it("unpaired: Appairer avec Cléon, then the code and its two buttons", async () => {
     const w = worker((m) => (m.type === "popup_status" ? { err: "unpaired" } : null));
     const { r, handle } = setup(w);
     await handle.ready;
-    expect(text(r)).toContain("Cleon n'est pas appairé");
-    button(r, "Appairer avec Cleon").click();
+    expect(text(r)).toContain("Cléon n'est pas appairé");
+    button(r, "Appairer avec Cléon").click();
     await handle.settled();
     expect(text(r)).toContain("123 456");
     expect(button(r, "Les codes sont identiques")).toBeTruthy();
@@ -102,7 +103,7 @@ describe("popup", () => {
     button(r, "Annuler").click();
     await handle.settled();
     expect(w.types()).toContain("popup_pair_cancel");
-    expect(text(r)).toContain("Appairer avec Cleon");
+    expect(text(r)).toContain("Appairer avec Cléon");
   });
 
   it("re-pairing is offered on unpaired even when a record exists, and approval reloads", async () => {
@@ -118,7 +119,7 @@ describe("popup", () => {
     });
     const { r, handle } = setup(w);
     await handle.ready;
-    button(r, "Appairer avec Cleon").click();
+    button(r, "Appairer avec Cléon").click();
     await handle.settled();
     button(r, "Les codes sont identiques").click();
     await handle.settled();
@@ -133,6 +134,8 @@ describe("popup", () => {
       "popup_status",
       "popup_suggestions",
       "popup_pending",
+      // The idle view's setting, on the open vault.
+      "popup_profile_vaults",
     ]);
     expect(text(r)).toContain("Suggestions pour atlas-cloud.test");
   });
@@ -154,11 +157,11 @@ describe("popup", () => {
     });
     const { r, handle } = setup(w);
     await handle.ready;
-    button(r, "Appairer avec Cleon").click();
+    button(r, "Appairer avec Cléon").click();
     await handle.settled();
     expect(w.types()).not.toContain("popup_pair_start");
     expect(text(r)).not.toContain("123 456");
-    expect(text(r)).toContain("Connectée à Cleon");
+    expect(text(r)).toContain("Connectée à Cléon");
     expect(text(r)).toContain("Suggestions pour atlas-cloud.test");
   });
 
@@ -171,12 +174,12 @@ describe("popup", () => {
     });
     const { r, handle, timers } = setup(w);
     await handle.ready;
-    button(r, "Déverrouiller dans Cleon").click();
+    button(r, "Déverrouiller dans Cléon").click();
     await handle.settled();
-    expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+    expect(text(r)).toContain("Déverrouille Cléon pour continuer");
     timers.runTimeouts();
     await handle.settled();
-    expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+    expect(text(r)).toContain("Déverrouille Cléon pour continuer");
     locked = false;
     timers.runTimeouts();
     await handle.settled();
@@ -238,22 +241,22 @@ describe("popup", () => {
     });
     const { r, handle, timers } = setup(w);
     await handle.ready;
-    button(r, "Déverrouiller dans Cleon").click();
+    button(r, "Déverrouiller dans Cléon").click();
     await handle.settled();
     for (let i = 0; i < UNLOCK_WAIT_TRIES - 1; i++) {
       timers.runTimeouts();
       await handle.settled();
     }
     // Still waiting just before the shared deadline.
-    expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+    expect(text(r)).toContain("Déverrouille Cléon pour continuer");
     timers.runTimeouts();
     await handle.settled();
-    expect(text(r)).toContain("Cleon est verrouillé");
-    expect(button(r, "Déverrouiller dans Cleon")).toBeTruthy();
+    expect(text(r)).toContain("Cléon est verrouillé");
+    expect(button(r, "Déverrouiller dans Cléon")).toBeTruthy();
     expect(w.types().filter((t) => t === "popup_status").length).toBeLessThanOrEqual(UNLOCK_WAIT_TRIES + 2);
   });
 
-  it("locked: Déverrouiller dans Cleon", async () => {
+  it("locked: Déverrouiller dans Cléon", async () => {
     let locked = true;
     const w = worker((m) => {
       if (m.type === "popup_status") return { ok: { ...STATUS, locked } };
@@ -265,8 +268,8 @@ describe("popup", () => {
     });
     const { r, handle } = setup(w);
     await handle.ready;
-    expect(text(r)).toContain("Cleon est verrouillé");
-    button(r, "Déverrouiller dans Cleon").click();
+    expect(text(r)).toContain("Cléon est verrouillé");
+    button(r, "Déverrouiller dans Cléon").click();
     await handle.settled();
     expect(text(r)).toContain("Suggestions pour atlas-cloud.test");
   });
@@ -285,7 +288,7 @@ describe("popup", () => {
     await handle.ready;
     button(r, "Oublier cet appairage").click();
     await handle.settled();
-    expect(r.querySelector("h1")?.textContent).toBe("Oublier cet appairage ?");
+    expect(r.querySelector("[role=alertdialog] h2")?.textContent).toBe("Oublier cet appairage ?");
     expect(text(r)).toContain("Il faudra appairer à nouveau.");
     expect(w.types()).not.toContain("popup_forget");
     button(r, "Annuler").click();
@@ -296,36 +299,79 @@ describe("popup", () => {
     button(r, "Oublier").click();
     await handle.settled();
     expect(w.types().filter((t) => t === "popup_forget")).toHaveLength(1);
-    expect(text(r)).toContain("Cleon n'est pas appairé");
-    expect(button(r, "Appairer avec Cleon")).toBeTruthy();
+    expect(text(r)).toContain("Cléon n'est pas appairé");
+    expect(button(r, "Appairer avec Cléon")).toBeTruthy();
+  });
+
+  it("the account chip names the account; its menu holds Oublier cet appairage; Escape closes it", async () => {
+    const { r, handle } = setup();
+    await handle.ready;
+    const chip = r.querySelector<HTMLButtonElement>("button.account")!;
+    const menu = r.querySelector<HTMLElement>("[role=menu]")!;
+    expect(chip.getAttribute("aria-label")).toBe(STATUS.account);
+    expect(menu.hidden).toBe(true);
+    chip.click();
+    expect(menu.hidden).toBe(false);
+    expect(chip.getAttribute("aria-expanded")).toBe("true");
+    expect(r.querySelector("[role=alertdialog]")).toBeNull();
+    const item = menu.querySelector<HTMLElement>("[role=menuitem]")!;
+    expect(document.activeElement).toBe(item);
+    item.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(menu.hidden).toBe(true);
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it("Annuler, or Escape, gives back the search, its results and the open item", async () => {
+    const { r, handle, w } = setup();
+    await handle.ready;
+    const input = r.querySelector<HTMLInputElement>("input[type=search]")!;
+    input.value = "atlas";
+    r.querySelector<HTMLButtonElement>("button.row")!.click();
+    await handle.settled();
+    expect(r.querySelector(".pp-title h2")!.textContent).toBe("Atlas Cloud");
+    const asked = w.sent.length;
+    for (const leave of ["click", "Escape"]) {
+      button(r, "Oublier cet appairage").click();
+      const sheet = r.querySelector<HTMLElement>("[role=alertdialog]")!;
+      expect(r.querySelector(".pp-body")!.hasAttribute("inert")).toBe(true);
+      if (leave === "click") button(sheet, "Annuler").click();
+      else sheet.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(r.querySelector("[role=alertdialog]")).toBeNull();
+      expect(r.querySelector(".pp-body")!.hasAttribute("inert")).toBe(false);
+      expect(r.querySelector("input[type=search]")).toBe(input);
+      expect(input.value).toBe("atlas");
+      expect(r.querySelector(".pp-title h2")!.textContent).toBe("Atlas Cloud");
+      expect(r.querySelectorAll('.pp-list [aria-selected="true"]')).toHaveLength(1);
+    }
+    expect(w.sent.length).toBe(asked);
   });
 
   it("Oublier cet appairage is reachable while locked", async () => {
     const w = worker((m) => (m.type === "popup_status" ? { ok: { ...STATUS, locked: true } } : null));
     const { r, handle } = setup(w);
     await handle.ready;
-    expect(text(r)).toContain("Cleon est verrouillé");
+    expect(text(r)).toContain("Cléon est verrouillé");
     button(r, "Oublier cet appairage").click();
     await handle.settled();
     button(r, "Annuler").click();
     await handle.settled();
-    expect(text(r)).toContain("Cleon est verrouillé");
+    expect(text(r)).toContain("Cléon est verrouillé");
     button(r, "Oublier cet appairage").click();
     await handle.settled();
     button(r, "Oublier").click();
     await handle.settled();
     expect(w.types()).toContain("popup_forget");
-    expect(text(r)).toContain("Appairer avec Cleon");
+    expect(text(r)).toContain("Appairer avec Cléon");
   });
 
-  it("host missing: App Cleon introuvable", async () => {
+  it("host missing: App Cléon introuvable", async () => {
     const { r, handle } = setup(worker((m) => (m.type === "popup_status" ? { err: "host_missing" } : null)));
     await handle.ready;
-    expect(text(r)).toContain("App Cleon introuvable");
+    expect(text(r)).toContain("App Cléon introuvable");
     expect(button(r, "Réessayer")).toBeTruthy();
   });
 
-  it("host missing: Ouvrir Cleon asks the app to come forward, then the popup loads", async () => {
+  it("host missing: Ouvrir Cléon asks the app to come forward, then the popup loads", async () => {
     let up = false;
     const w = worker((m) => {
       if (m.type === "popup_status") return up ? null : { err: "host_missing" };
@@ -337,34 +383,34 @@ describe("popup", () => {
     });
     const { r, handle } = setup(w);
     await handle.ready;
-    button(r, "Ouvrir Cleon").click();
+    button(r, "Ouvrir Cléon").click();
     await handle.settled();
     expect(w.types()).toContain("popup_unlock");
     expect(text(r)).toContain("Suggestions pour atlas-cloud.test");
   });
 
-  it("app not responding: says what to check, offers Ouvrir Cleon and Réessayer", async () => {
+  it("app not responding: says what to check, offers Ouvrir Cléon and Réessayer", async () => {
     const { r, handle, w } = setup(worker((m) => (m.type === "popup_status" ? { err: "timeout" } : m.type === "popup_unlock" ? { ok: { locked: true } } : null)));
     await handle.ready;
-    expect(text(r)).toContain("L'app Cleon ne répond pas.");
-    expect(text(r)).toContain("Vérifie que l'app Cleon est ouverte et déverrouillée, puis réessaie.");
+    expect(text(r)).toContain("L'app Cléon ne répond pas.");
+    expect(text(r)).toContain("Vérifie que l'app Cléon est ouverte et déverrouillée, puis réessaie.");
     expect(button(r, "Réessayer")).toBeTruthy();
-    button(r, "Ouvrir Cleon").click();
+    button(r, "Ouvrir Cléon").click();
     await handle.settled();
     expect(w.types()).toContain("popup_unlock");
-    expect(text(r)).toContain("Déverrouille Cleon pour continuer");
+    expect(text(r)).toContain("Déverrouille Cléon pour continuer");
   });
 
   it("version mismatch: names the side to update", async () => {
     const cases: [string, string][] = [
       ["version_update_extension", "mets à jour l'extension depuis la boutique de ton navigateur"],
-      ["version_update_app", "mets à jour l'app Cleon, puis réessaie."],
-      ["version", "Mets à jour l'app Cleon et l'extension, puis réessaie."],
+      ["version_update_app", "mets à jour l'app Cléon, puis réessaie."],
+      ["version", "Mets à jour l'app Cléon et l'extension, puis réessaie."],
     ];
     for (const [code, help] of cases) {
       const { r, handle } = setup(worker((m) => (m.type === "popup_status" ? { err: code } : null)));
       await handle.ready;
-      expect(text(r)).toContain("L'extension et l'app Cleon ne sont pas à la même version.");
+      expect(text(r)).toContain("L'extension et l'app Cléon ne sont pas à la même version.");
       expect(text(r)).toContain(help);
       expect(button(r, "Réessayer")).toBeTruthy();
       expect(r.querySelector("button.btn-primary")!.textContent).toBe("Réessayer");
@@ -379,7 +425,7 @@ describe("popup", () => {
     expect(r.querySelector("img.site-icon")!.getAttribute("src")).toBe("https://atlas-cloud.test/favicon.ico");
     expect(text(r)).toContain("Atlas Cloud");
     expect(text(r)).toContain("alex@atlas.dev");
-    expect(r.querySelector("input[type=search]")!.getAttribute("placeholder")).toBe("Rechercher dans Cleon");
+    expect(r.querySelector("input[type=search]")!.getAttribute("placeholder")).toBe("Rechercher dans Cléon");
   });
 
   it("detail with masked password, reveal on click, TOTP countdown, Remplir toast", async () => {
@@ -495,7 +541,15 @@ describe("popup", () => {
     timers.runTimeouts();
     await handle.settled();
     expect(w.sent.at(-1)).toEqual({ type: "popup_search", query: "git" });
-    expect(text(r)).toContain("Résultats");
+    // The field takes any text; the worker gets what it accepts, never half a character.
+    expect(input.hasAttribute("maxlength")).toBe(false);
+    input.value = `${"a".repeat(SEARCH_MAX - 1)}\u{1F511}${"b".repeat(5_000)}`;
+    input.dispatchEvent(new Event("input"));
+    timers.runTimeouts();
+    await handle.settled();
+    expect(w.sent.at(-1)).toEqual({ type: "popup_search", query: "a".repeat(SEARCH_MAX - 1) });
+    // The title of the results, for screen readers only.
+    expect(r.querySelector("h1.sr-only")!.textContent).toBe("Résultats");
     expect(text(r)).toContain("GitHub (Atlas)");
     input.value = "";
     input.dispatchEvent(new Event("input"));
@@ -507,14 +561,14 @@ describe("popup", () => {
   it("generator: types, length, copy, fill, history", async () => {
     const { r, handle, w, copied } = setup();
     await handle.ready;
-    r.querySelector<HTMLButtonElement>("button[aria-label='Générateur de mot de passe']")!.click();
+    r.querySelector<HTMLButtonElement>(".gen-toggle")!.click();
     await handle.settled();
     expect(w.sent.at(-1)).toEqual({ type: "popup_generate", kind: "smart" });
     expect(text(r)).toContain("Générateur de mot de passe");
     expect(r.querySelector(".gen-out")!.textContent).toBe("abcd7e.XYZ.wxyz4kq");
     const select = r.querySelector<HTMLSelectElement>("select[aria-label='Type de mot de passe']")!;
     expect([...select.options].map((o) => [o.value, o.textContent])).toEqual(GENERATOR_TYPES.map((t) => [t.kind, t.label]));
-    expect([...select.options].map((o) => o.textContent)).toEqual(["Intelligent", "Aléatoire", "Mémorisable", "Code PIN"]);
+    expect([...select.options].map((o) => o.textContent)).toEqual(["Recommandé", "Aléatoire", "Mémorisable", "Code PIN"]);
     select.value = "random";
     select.dispatchEvent(new Event("change"));
     await handle.settled();
@@ -537,6 +591,8 @@ describe("popup", () => {
     await handle.settled();
     expect(w.sent.at(-1)).toEqual({ type: "popup_fill_generated", password: "482913" });
     expect(r.querySelector(".toast")!.textContent).toBe("Rempli sur atlas-cloud.test");
+    // Said by a live region that was there before it, outside the view.
+    expect(r.querySelector(".toast")!.closest("[role=status][aria-live=polite]")!.closest(".pp")).toBeNull();
     button(r, "Historique du générateur").click();
     await handle.settled();
     expect(w.sent.at(-1)).toEqual({ type: "popup_history" });
@@ -554,7 +610,7 @@ describe("popup", () => {
     const r = root();
     const handle = mountPopup(r, { send: worker().send, timers: new ManualTimers(), storage });
     await handle.ready;
-    r.querySelector<HTMLButtonElement>("button[aria-label='Générateur de mot de passe']")!.click();
+    r.querySelector<HTMLButtonElement>(".gen-toggle")!.click();
     await handle.settled();
     const profile = () => r.querySelector<HTMLSelectElement>("select[aria-label='Profil sur les sites']")!;
     expect([...profile().options].map((o) => [o.value, o.textContent])).toEqual([
@@ -587,7 +643,7 @@ describe("popup", () => {
     const r2 = root();
     const h2 = mountPopup(r2, { send: worker().send, timers: new ManualTimers(), storage });
     await h2.ready;
-    r2.querySelector<HTMLButtonElement>("button[aria-label='Générateur de mot de passe']")!.click();
+    r2.querySelector<HTMLButtonElement>(".gen-toggle")!.click();
     await h2.settled();
     expect(r2.querySelector<HTMLSelectElement>("select[aria-label='Profil sur les sites']")!.value).toBe("custom");
     expect(r2.querySelector<HTMLInputElement>("input[type=range]")!.value).toBe("40");
@@ -598,7 +654,7 @@ describe("popup", () => {
     await handle.ready;
     button(r, "Atlas Cloud").click();
     await handle.settled();
-    expect(text(r)).toContain("Cleon est verrouillé");
+    expect(text(r)).toContain("Cléon est verrouillé");
   });
 
   it("renders data as text only", async () => {
@@ -743,7 +799,7 @@ describe("popup clipboard (security review L2)", () => {
     const read = vi.fn();
     Object.defineProperty(navigator, "clipboard", { value: { readText: read }, configurable: true });
     const p = await popup();
-    await click(p, byLabel(p.r, "Générateur de mot de passe"));
+    await click(p, p.r.querySelector<HTMLButtonElement>(".gen-toggle")!);
     await click(p, button(p.r, "Copier"));
     expect(p.writes).toEqual(["abcd7e.XYZ.wxyz4kq"]);
     p.timers.fire(CLIPBOARD_CLEAR_MS);
@@ -824,5 +880,77 @@ describe("popup: the sign-in pill setting", () => {
     await handle.ready;
     await handle.settled();
     expect(text(r)).not.toContain("Jamais sur ces sites");
+  });
+});
+
+describe("popup: the vault first in this profile", () => {
+  const vaults = [
+    { id: "v1", name: "Personnel" },
+    { id: "v2", name: "Atlas" },
+  ];
+  const ranked = (list: unknown[], over: (m: UiToBg) => Reply | null = () => null) => {
+    let preferred: string | null = null;
+    return worker((m) => {
+      const x = over(m);
+      if (x) return x;
+      if (m.type === "popup_profile_vaults") return { ok: { vaults: list, preferred } };
+      if (m.type === "popup_prefer_vault") return { ok: { vaults: list, preferred: (preferred = m.vaultId) } };
+      if (m.type === "popup_suggestions") return { ok: { domain: "atlas-cloud.test", items: preferred === "v2" ? [...items].reverse() : items } };
+      return null;
+    });
+  };
+  const control = (r: ParentNode) => r.querySelector<HTMLSelectElement>("select[aria-label='Coffre en premier dans ce profil']");
+  const pick = (el: HTMLSelectElement, value: string) => {
+    el.value = value;
+    el.dispatchEvent(new Event("change"));
+  };
+  const rows = (r: ParentNode) => [...r.querySelectorAll("button.row")].map((x) => x.textContent ?? "");
+
+  it("Auto or a vault: labelled, reachable by keyboard; a pick is sent and the list follows", async () => {
+    const { r, w, handle } = setup(ranked(vaults));
+    await handle.ready;
+    await handle.settled();
+    const el = control(r)!;
+    expect([...el.options].map((o) => [o.value, o.textContent])).toEqual([["", "Auto"], ["v1", "Personnel"], ["v2", "Atlas"]]);
+    expect(el.value).toBe("");
+    // A native select, in the tab order, named by a visible label too.
+    expect(el.tabIndex).toBe(0);
+    expect(el.closest("label")!.textContent).toContain("Coffre en premier dans ce profil");
+    const before = rows(r);
+    pick(el, "v2");
+    await handle.settled();
+    expect(w.sent.filter((m) => m.type === "popup_prefer_vault")).toEqual([{ type: "popup_prefer_vault", vaultId: "v2" }]);
+    expect(rows(r)).toEqual([...before].reverse());
+    pick(control(r)!, "");
+    await handle.settled();
+    expect(w.sent.filter((m) => m.type === "popup_prefer_vault").at(-1)).toEqual({ type: "popup_prefer_vault", vaultId: null });
+    expect(rows(r)).toEqual(before);
+  });
+
+  it("nothing to choose (one vault, an app that cannot rank, no answer): no control", async () => {
+    for (const w of [ranked(vaults.slice(0, 1)), ranked([]), ranked(vaults, (m) => (m.type === "popup_profile_vaults" ? { err: "internal" } : null)), worker()]) {
+      const { r, handle } = setup(w);
+      await handle.ready;
+      await handle.settled();
+      expect(control(r)).toBeNull();
+      expect(text(r)).not.toContain("Coffre en premier");
+    }
+  });
+
+  it("vaults of several accounts carry their account's name", async () => {
+    const { r, handle } = setup(ranked([{ ...vaults[0], account: "alex@atlas.dev" }, { ...vaults[0], id: "v3", account: "Soma Labs" }]));
+    await handle.ready;
+    await handle.settled();
+    expect([...control(r)!.options].map((o) => o.textContent)).toEqual(["Auto", "Personnel, alex@atlas.dev", "Personnel, Soma Labs"]);
+  });
+
+  it("a refused pick goes back to what holds", async () => {
+    const { r, handle } = setup(ranked(vaults, (m) => (m.type === "popup_prefer_vault" ? { err: "not_found" } : null)));
+    await handle.ready;
+    await handle.settled();
+    const el = control(r)!;
+    pick(el, "v2");
+    await handle.settled();
+    expect(el.value).toBe("");
   });
 });

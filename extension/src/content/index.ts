@@ -8,11 +8,14 @@
 //
 // Smart fill: a trusted click on a field's icon, and the worker's
 // `smart_fill` (popup Fill, `fill-smart` command), build the page context
-// here (no value in it, the typed username only as a salted hash), and send
-// it as `plan_context`; the worker plans and fills. These are the only
-// senders of `fill_salt` and `plan_context`: never a focus, a click into a
-// field (`auto`), a page load or a mutation. When the worker answers "menu",
+// here (no value in it, the account typed or shown only as a salted hash),
+// and send it as `plan_context`; the worker plans and fills. These are the
+// only senders of `fill_salt` and `plan_context`: never a focus, a click into
+// a field (`auto`), a page load or a mutation. When the worker answers "menu",
 // fails or does not answer, the menu opens instead (never a blind fill).
+// The worker may ask for the page's account itself (`plan_request`,
+// `account_request`), with the salt: what was typed counts only for a menu
+// the user opened here.
 //
 // Shadow roots (spec D1, D2): each analysis walks the page for the shadow
 // roots of its web components and reads their forms as the document's.
@@ -30,9 +33,9 @@
 import { ext as browserExt, openOrClosedShadowRoot } from "../shared/browser";
 import { hasVisibilityV2 } from "../shared/click-guard";
 import { parseOrigin } from "../shared/domain";
-import type { BgToCs, CsToBg, FieldRole, FillHints, FrameKind, PageAnalysis } from "../shared/messages";
+import type { BgToCs, CsToBg, FieldRole, FillHints, FrameKind, PageAnalysis, PageContext, PlanContextBody } from "../shared/messages";
 import { NEW_PASSWORD_FORMS } from "../shared/messages";
-import { buildPageContext, findTypedUsername, withTypedUsernameHash } from "./context";
+import { buildPageContext, findAccount, hashTypedUsername, withAccountHashes } from "./context";
 import { classifierFor, createModelHook, type ModelHook, remoteSession } from "./detect/classifier";
 import { analyzeDocument } from "./detect/forms";
 import { FormLineage, RefRegistry } from "./detect/refs";
@@ -153,6 +156,14 @@ function okField(r: unknown, k: string): unknown {
   return typeof ok === "object" && ok !== null ? (ok as Record<string, unknown>)[k] : undefined;
 }
 
+/** What leaves of a page context: everything but the origins, which are the worker's. */
+function contextBody(ctx: PageContext): PlanContextBody {
+  const body: PlanContextBody = { forms: ctx.forms, typed_username_hash: ctx.typed_username_hash };
+  if (ctx.shown_username_hash !== undefined) body.shown_username_hash = ctx.shown_username_hash;
+  if (ctx.account_domain_hash !== undefined) body.account_domain_hash = ctx.account_domain_hash;
+  return body;
+}
+
 /** The URL in an `open_menu` reply (`{ok: {url}}`), or null. */
 function replyUrl(r: unknown): string | null {
   const ok = (r as { ok?: unknown } | null)?.ok;
@@ -262,6 +273,8 @@ export function createContentScript(o: ContentOptions): ContentScript {
   };
 
   let menuSeq = 0;
+  /** Menus asked of the worker, not answered yet. */
+  let menuAsked = 0;
   let lastKeyAnalysis = Number.NEGATIVE_INFINITY;
   /** An arrow key moved the menu's highlight: Return now picks it (and not the page's form). */
   let menuArmed = false;
@@ -282,7 +295,9 @@ export function createContentScript(o: ContentOptions): ContentScript {
     const req: CsToBg = { type: "open_menu", fieldRef: t.fieldRef, formRef: t.form.ref, formKind: t.form.kind };
     if (auto) req.auto = true;
     if (t.form.signupStep && req.type === "open_menu") req.signupStep = true;
+    menuAsked++;
     const reply = await send(req);
+    menuAsked--;
     if (seq !== menuSeq || !parts || stopped || !t.el.isConnected) return;
     const raw = replyUrl(reply);
     // The very URL the worker returned for this request: vouched.
@@ -312,9 +327,9 @@ export function createContentScript(o: ContentOptions): ContentScript {
     const salt = okField(await send({ type: "fill_salt" }), "salt");
     if (seq !== smartSeq || !parts || stopped) return;
     let ctx = buildPageContext(doc, refs, a, { origin, topOrigin: origin, frame: "top" }, geometry);
-    // No salt (bridge down): no hash; the plan just does without the typed username.
-    if (typeof salt === "string") ctx = await withTypedUsernameHash(ctx, salt, findTypedUsername(a, refs));
-    const msg: CsToBg = { type: "plan_context", context: { forms: ctx.forms, typed_username_hash: ctx.typed_username_hash } };
+    // No salt (bridge down): no hash; the plan just does without the page's account.
+    if (typeof salt === "string") ctx = await withAccountHashes(ctx, salt, { chosen: findAccount(doc, a, refs, { url: o.href(), geometry }) }, o.href());
+    const msg: CsToBg = { type: "plan_context", context: contextBody(ctx) };
     if (t) {
       msg.formRef = t.form.ref;
       msg.fieldRef = t.fieldRef;
@@ -436,12 +451,33 @@ export function createContentScript(o: ContentOptions): ContentScript {
         break;
       }
       case "plan_request": {
-        // A context to plan with (popup line, chain replan): no hash, nothing typed leaves.
+        // A context to plan with (popup line, card, chain replan): no gesture here, so nothing
+        // typed leaves, not even hashed; the account the page itself shows does, with a salt, in the
+        // field that only orders the logins (a chain's replan may send a plan that is sure).
         const origin = currentOrigin();
         if (origin === null) break;
-        const ctx = buildPageContext(doc, refs, parts.observer.refresh(), { origin, topOrigin: origin, frame: "top" }, geometry);
-        sendResponse({ ok: true, context: { forms: ctx.forms, typed_username_hash: null } });
-        return undefined;
+        const a = parts.observer.refresh();
+        const ctx = buildPageContext(doc, refs, a, { origin, topOrigin: origin, frame: "top" }, geometry);
+        if (typeof m.salt !== "string") {
+          sendResponse({ ok: true, context: contextBody(ctx) });
+          return undefined;
+        }
+        const shown = findAccount(doc, a, refs, { url: o.href(), geometry, typed: false });
+        void withAccountHashes(ctx, m.salt, { shown }, o.href()).then(
+          (c) => sendResponse({ ok: true, context: contextBody(c) }),
+          () => sendResponse({ ok: true, context: contextBody(ctx) }),
+        );
+        return true;
+      }
+      case "account_request": {
+        // For the list of a menu the user opened in this frame: the account typed or shown, hashed.
+        if (!pinned(m.origin) || typeof m.salt !== "string") break;
+        const account = findAccount(doc, parts.observer.refresh(), refs, { url: o.href(), geometry });
+        void hashTypedUsername(m.salt, account ?? "").then(
+          (hash) => sendResponse(hash === undefined ? { ok: true } : { ok: true, typed_username_hash: hash }),
+          () => sendResponse({ ok: false }),
+        );
+        return true;
       }
       case "password_context": {
         // The page's rules for its new password fields: attributes and nearby text, never a value.
@@ -483,6 +519,8 @@ export function createContentScript(o: ContentOptions): ContentScript {
         const anchor = typeof m.ref === "string" ? refs.get(m.ref) : null;
         // The menu and the ghost belong to a field: no field, no frame.
         if ((kind === "menu" || kind === "ghost") && !anchor) break;
+        // One surface: the user is in the menu, or just clicked for it. The worker may offer again later.
+        if (kind === "overlay" && m.offer === true && (menuAsked > 0 || parts.frames.has("menu"))) break;
         parts.frames.showFrame(kind, url, anchor);
         if (kind === "overlay") {
           autoCard = m.auto === true;

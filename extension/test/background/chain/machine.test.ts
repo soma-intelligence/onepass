@@ -120,9 +120,40 @@ describe("a login that holds a one-time code and has sent its password", () => {
     expect(tick(s, T0 + 500 + UNKNOWN_MS + DONE_SETTLE_MS + 100).state.status).toBe("running");
     const late = step(s, page([otpForm()], {}, `${SITE}/otp`), SITE, T0 + 500 + 4_200);
     expect(late.actions).toEqual([{ type: "fill", formRef: "f3", fields: ["totp"] }, { type: "submit", formRef: "f3" }]);
-    // The site asked no code this time: done once the wait is over.
+  });
+
+  it("is said signed in when any other login would be, and watches on unseen for a late code form", () => {
+    const r = step(withTotp(), page([loginForm()]), SITE, T0 + 100);
+    let s = settled(navigated(r.state, `${SITE}/home`, T0 + 400), T0 + 500);
+    s = step(s, page([], {}, `${SITE}/home`), SITE, T0 + 600).state;
+    // Nobody reads "Connexion…" ten seconds over a page that is already open.
+    expect(chainView(s)).toMatchObject({ status: "running", phase: expect.any(String) });
+    expect(nextDue(s)).toBe(T0 + 500 + UNKNOWN_MS);
+    s = tick(s, T0 + 500 + UNKNOWN_MS).state;
+    expect(s.status).toBe("running");
+    expect(chainView(s).status).toBe("done");
+    expect(chainView(s).phase).toBeUndefined();
+    // Kept through storage.
+    expect(parseChainState(JSON.parse(JSON.stringify(s)))?.quietAt).toBe(T0 + 500 + UNKNOWN_MS);
+    // The code form came after all: filled, and the card says so.
+    const late = step(s, page([otpForm()], {}, `${SITE}/home`), SITE, T0 + 500 + 5_000);
+    expect(late.actions).toEqual([{ type: "fill", formRef: "f3", fields: ["totp"] }, { type: "submit", formRef: "f3" }]);
+    expect(chainView(late.state).status).toBe("running");
+    // No code asked: the watch ends when it always did.
     expect(nextDue(s)).toBe(T0 + 500 + PASSWORD_WAIT_MS);
     expect(tick(s, T0 + 500 + PASSWORD_WAIT_MS).state.status).toBe("done");
+  });
+
+  it("once said signed in, leaving the site is no failure", () => {
+    const r = step(withTotp(), page([loginForm()]), SITE, T0 + 100);
+    let s = settled(navigated(r.state, `${SITE}/home`, T0 + 400), T0 + 500);
+    s = step(s, page([], {}, `${SITE}/home`), SITE, T0 + 600).state;
+    // Before: the page left the site in the middle of a sign-in.
+    expect(navigated(s, "https://elsewhere.test/", T0 + 700)).toMatchObject({ status: "handoff", reason: "domain" });
+    s = tick(s, T0 + 500 + UNKNOWN_MS).state;
+    const gone = navigated(s, "https://elsewhere.test/", T0 + 6_000);
+    expect(gone.status).toBe("done");
+    expect(gone.reason).toBeUndefined();
   });
 
   it("is done after DONE_SETTLE_MS when the next page shows the open session", () => {
@@ -137,7 +168,8 @@ describe("a login that holds a one-time code and has sent its password", () => {
     expect(parseChainState(JSON.parse(JSON.stringify(s)))?.page.signedIn).toBe(true);
     // The same page without the control again: the wait for a late code form is back.
     const back = step(s, page([], {}, `${SITE}/home`), SITE, T0 + 700).state;
-    expect(nextDue(back)).toBe(T0 + 500 + PASSWORD_WAIT_MS);
+    expect(tick(back, T0 + 600 + DONE_SETTLE_MS).state.status).toBe("running");
+    expect(nextDue(back)).toBe(T0 + 500 + UNKNOWN_MS);
   });
 
   it("a login without a code, and a chain whose code already went, are done as before", () => {

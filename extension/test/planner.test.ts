@@ -5,7 +5,7 @@ import { Frames } from "../src/background/frames";
 import { FormGenerator } from "../src/background/generate";
 import { PLAN_FILL_CTX, Planner, framesFromSender, loginFieldsFor } from "../src/background/planner";
 import { parseCsToBg } from "../src/background/router";
-import { BgError, Session } from "../src/background/session";
+import { BgError, CAP_ACCOUNT_HINTS, Session } from "../src/background/session";
 import { MemoryPairingStore, Store } from "../src/background/store";
 import type { FieldRole, FormContext, PageContext, PlanOut } from "../src/shared/messages";
 import { type Answer, FakeClient, record } from "./background/fake-client";
@@ -65,9 +65,10 @@ interface Calls {
 }
 
 /** Fake session, filler, chain, save flow and generator; `answer` scripts the bridge, `refuse` the page's pattern. */
-function fakes(answer: (r: Record<string, unknown>) => unknown, failLogin = false, refuse = false) {
+function fakes(answer: (r: Record<string, unknown>) => unknown, failLogin = false, refuse = false, capabilities: string[] = []) {
   const calls: Calls = { requests: [], filler: [], chain: [], remembered: [], pending: [], generated: [], refused: [] };
   const session = {
+    supports: async (c: string) => capabilities.includes(c),
     request: async (r: Record<string, unknown>) => {
       calls.requests.push(r);
       return answer(r);
@@ -437,6 +438,22 @@ describe("planner fix round 1", () => {
     expect(chain2.calls.chain).toEqual([]);
   });
 
+  it("what the page says of the account goes only to an app that states it takes it", async () => {
+    const answer = (r: Record<string, unknown>) => (r.op === "plan_fill" ? { plan: plan({}) } : {});
+    const domain = "ab".repeat(32);
+    const ctx: PageContext = { ...context([form("f1", ["current_password"])]), account_domain_hash: domain, shown_username_hash: domain };
+    const older = fakes(answer);
+    await older.planner.plan(target(), ctx);
+    const sent = older.calls.requests[0]!.context as PageContext;
+    expect("account_domain_hash" in sent || "shown_username_hash" in sent).toBe(false);
+    expect(sent.forms).toEqual(ctx.forms);
+    // What the page said is not lost for the caller.
+    expect(ctx.account_domain_hash).toBe(domain);
+    const newer = fakes(answer, false, false, [CAP_ACCOUNT_HINTS]);
+    await newer.planner.plan(target(), ctx);
+    expect(newer.calls.requests[0]!.context).toMatchObject({ account_domain_hash: domain, shown_username_hash: domain });
+  });
+
   it("a plan runs only in the frame and document it was made for", async () => {
     const f = fakes((r) => (r.op === "plan_fill" ? { plan: plan({ action: "fill", groups: [loginGroup()] }) } : {}));
     const got = await f.planner.plan(target(), context([form("f1", ["username", "current_password"])]));
@@ -510,6 +527,12 @@ describe("plan_context message", () => {
     });
   });
 
+  it("carries the hashes of the announced domain and of the account shown", () => {
+    const said = { account_domain_hash: "0a".repeat(32), shown_username_hash: "0b".repeat(32) };
+    const m = parseCsToBg({ ...good, context: { ...good.context, ...said } }) as { context: unknown } | null;
+    expect(m?.context).toEqual({ forms: good.context.forms, typed_username_hash: Array(32).fill(7), ...said });
+  });
+
   it("carries a passkey button (one-click signup)", () => {
     const f = form("f1", ["email", "new_password"], [{ button_ref: "b1", class: "passkey" }]);
     const m = parseCsToBg({ ...good, context: { ...good.context, forms: [f] } }) as { context: { forms: FormContext[] } } | null;
@@ -529,6 +552,12 @@ describe("plan_context message", () => {
       { ...good.context, forms: [{ ...f, form_ref: "a b" }] },
       { ...good.context, typed_username_hash: Array(31).fill(1) },
       { ...good.context, typed_username_hash: Array(32).fill(256) },
+      { ...good.context, account_domain_hash: "example.com" },
+      { ...good.context, account_domain_hash: "AB".repeat(32) },
+      { ...good.context, account_domain_hash: Array(32).fill(7) },
+      { ...good.context, account_domain_hash: null },
+      { ...good.context, shown_username_hash: "alex@example.com" },
+      { ...good.context, shown_username_hash: Array(32).fill(7) },
     ];
     for (const c of bad) expect(parseCsToBg({ ...good, context: c })).toBeNull();
     expect(parseCsToBg({ type: "fill_salt" })).toEqual({ type: "fill_salt" });

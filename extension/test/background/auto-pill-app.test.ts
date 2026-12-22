@@ -141,6 +141,8 @@ describe("auto sign-in pill: appears by itself", () => {
     expect(t.cards()[0]).toMatchObject({ tabId: 7, options: { documentId: "doc-1" }, message: { type: "show_frame", kind: "overlay", auto: true } });
     expect(t.chainCalls).toEqual([]);
     expect(t.ops().some((op) => op.startsWith("fill_") || op === "generate")).toBe(false);
+    // The look at the form before it shows is the page's own: no salt, no account asked for.
+    expect(t.toTab("plan_request").map((m) => m.message)).toEqual([{ type: "plan_request" }, { type: "plan_request" }]);
     expect(t.toTab("fill")).toEqual([]);
     const token = t.tokenOf();
     const ui = uiSender(`overlay.html#${token}`, 7);
@@ -265,14 +267,14 @@ describe("auto sign-in pill: goes away", () => {
   it("when the ghost of a new password field opens", async () => {
     const t = await setup();
     await t.ready("signup");
-    await t.ext.send({ type: "ghost_open", fieldRef: "f2e1", formRef: "f2", formKind: "signup", metrics: { fontSize: 16, lineHeight: 20, paddingLeft: 4, paddingRight: 4, textAlign: "left", fontFamily: null, box: { x: 0, y: 0, width: 200, height: 30 } } }, t.top);
+    await t.ext.send({ type: "ghost_open", fieldRef: "f2e1", formRef: "f2", formKind: "signup", metrics: { fontSize: 16, lineHeight: 20, paddingLeft: 4, paddingRight: 4, textAlign: "left", fontFamily: null, onDark: false, box: { x: 0, y: 0, width: 200, height: 30 } } }, t.top);
     expect(t.toTab("remove_frame").map((m) => m.message)).toContainEqual({ type: "remove_frame", kind: "overlay" });
   });
 
   it("a ghost request the worker refuses (not a new-password form, a frame of another site) leaves it", async () => {
     const t = await setup();
     await t.ready("login");
-    const metrics = { fontSize: 16, lineHeight: 20, paddingLeft: 4, paddingRight: 4, textAlign: "left", fontFamily: null, box: { x: 0, y: 0, width: 200, height: 30 } };
+    const metrics = { fontSize: 16, lineHeight: 20, paddingLeft: 4, paddingRight: 4, textAlign: "left", fontFamily: null, onDark: false, box: { x: 0, y: 0, width: 200, height: 30 } };
     expect(await t.ext.send({ type: "ghost_open", fieldRef: "f1e1", formRef: "f1", formKind: "login", metrics }, t.top)).toEqual({ err: "invalid" });
     t.ext.setFrame(7, 4, "https://ads.test/x", "doc-4");
     expect(await t.ext.send({ type: "ghost_open", fieldRef: "f1e1", formRef: "f1", formKind: "signup", metrics }, csSender("https://ads.test/x", 7, 4, { documentId: "doc-4" }))).toEqual({ err: "cross_site_frame" });

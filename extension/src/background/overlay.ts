@@ -75,7 +75,7 @@ export interface OverlayRecord extends BoundRecord {
   auto?: OverlayAuto;
 }
 
-/** The face of a card that appeared by itself: the sign-in pill (or the generic card), or "Create with Cleon". */
+/** The face of a card that appeared by itself: the sign-in pill (or the generic card), or "Create with Cléon". */
 export type OverlayAuto = "signin" | "signup";
 
 function parsePending(raw: unknown): OverlayPending | null {
@@ -235,8 +235,8 @@ export interface OverlayDeps {
    */
   resumePage?: (rec: Pick<OverlayRecord, "tabId" | "origin" | "documentId">) => Promise<void>;
   /**
-   * The login the page's plan would sign in with in this top document (planner.ts `signIn`), if
-   * it chooses one: the card's first account. Absent or null: the order of the list.
+   * The login the page's plan would sign in with in this top document (planner.ts `signIn`), else
+   * the first it hesitates between: the card's first account. Absent or null: the order of the list.
    */
   primary?: (tabId: number, origin: string, documentId: string | undefined) => Promise<string | null>;
   /**
@@ -272,9 +272,10 @@ export class Overlays {
   /**
    * Shows the overlay in the top frame `cs`: under the field `anchorRef` of
    * that document when given (the progress of a chain started from the
-   * menu shows where the user clicked), else at the top right.
+   * menu shows where the user clicked), else at the top right. `offer`: the
+   * card only proposes; the page refuses it while its menu is up or on its way.
    */
-  async open(cs: CsContext, anchorRef?: string, generic = false, pending?: OverlayPending, auto?: OverlayAuto): Promise<string> {
+  async open(cs: CsContext, anchorRef?: string, generic = false, pending?: OverlayPending, auto?: OverlayAuto, offer = false): Promise<string> {
     if (cs.frameId !== 0) throw new BgError("invalid");
     const rec: Omit<OverlayRecord, "createdAt"> = { tabId: cs.tabId, frameId: 0, origin: cs.origin };
     if (cs.documentId !== undefined) rec.documentId = cs.documentId;
@@ -285,6 +286,7 @@ export class Overlays {
     const msg: BgToCs = { type: "show_frame", kind: "overlay", url: `${this.deps.ext.runtime.getURL("overlay.html")}#${token}` };
     if (anchorRef !== undefined) msg.ref = anchorRef;
     if (auto) msg.auto = true;
+    if (offer || auto) msg.offer = true;
     // No document id (Firefox, Safari): shown only by a top frame still at this origin.
     if (cs.documentId === undefined) msg.origin = cs.origin;
     const opts = cs.documentId !== undefined ? { documentId: cs.documentId } : { frameId: 0 };
@@ -642,10 +644,12 @@ export class Overlays {
   async yieldTo(tabId: number): Promise<boolean> {
     const live = await this.tokens.forTab(tabId);
     if (!live) return false;
-    if ((await this.deps.chain.state(tabId))?.status === "running") return true;
+    // Not behind the tab's queue: the menu a click asked for must not wait for the card's own look.
+    const chain = this.deps.chain;
+    if (chain.holdsPage ? await chain.holdsPage(tabId) : (await chain.state(tabId))?.status === "running") return true;
     await this.tokens.drop(live.token);
     await removeFrame(this.deps.ext.tabs, live.rec, "overlay");
-    await this.deps.chain.closed?.(tabId, live.rec.origin, live.rec.documentId);
+    void chain.closed?.(tabId, live.rec.origin, live.rec.documentId).catch(() => undefined);
     return false;
   }
 

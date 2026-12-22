@@ -1,14 +1,14 @@
 {
   "extDescription": {
-    "message": "Compila login, carte e identità dall'app Cleon.",
+    "message": "Compila login, carte e identità dall'app Cléon.",
     "description": "Description of the extension in the store and the extensions page."
   },
   "fillSmartCommand": {
-    "message": "Compila la pagina con un clic con Cleon",
+    "message": "Compila la pagina con Cléon",
     "description": "Description of the keyboard shortcut that runs smart fill in the active tab."
   },
   "actionTitle": {
-    "message": "Cleon",
+    "message": "Cléon",
     "description": "Tooltip of the toolbar button."
   }
 }
