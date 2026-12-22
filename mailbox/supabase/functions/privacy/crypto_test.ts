@@ -1,37 +1,66 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
-import { agentKey, b64url, hmac, openAtRest, openSealed, sealAtRest, sealTo, unb64 } from "./crypto.ts";
+import {
+  agentKey,
+  b64,
+  b64url,
+  hmac,
+  newAgentSecret,
+  openAtRest,
+  openSealed,
+  sealAtRest,
+  sealTo,
+  unb64,
+} from "./crypto.ts";
 import { mapBreach, plainText } from "./hibp.ts";
 
 const enc = new TextEncoder();
 
+const AGENT = newAgentSecret(new Uint8Array(64).fill(5), new Uint8Array(32).fill(5));
+
 Deno.test("seal to the agent key opens with the agent key", async () => {
-  const agent = await agentKey(new Uint8Array(32).fill(5));
+  const agent = await agentKey(AGENT);
+  assertEquals(agent.publicKey.length, 1600);
   const blob = await sealTo(agent.publicKey, enc.encode("profile"));
-  assertEquals(blob[0], 1);
+  assertEquals(blob[0], 2);
   assertEquals(new TextDecoder().decode(await openSealed(agent, blob)), "profile");
 });
 
 Deno.test("sealed blob does not open with another key or when altered", async () => {
-  const agent = await agentKey(new Uint8Array(32).fill(5));
-  const other = await agentKey(new Uint8Array(32).fill(6));
+  const agent = await agentKey(AGENT);
+  const other = await agentKey(newAgentSecret(new Uint8Array(64).fill(6), new Uint8Array(32).fill(5)));
   const blob = await sealTo(agent.publicKey, enc.encode("profile"));
+  // Same X25519 key, other ML-KEM key: the ML-KEM half alone keeps it closed.
   await assertRejects(() => openSealed(other, blob));
-  const bad = blob.slice();
-  bad[bad.length - 1] ^= 1;
-  await assertRejects(() => openSealed(agent, bad));
-  const head = blob.slice();
-  head[0] = 2;
-  await assertRejects(() => openSealed(agent, head));
+  for (const at of [0, 1, 1568, 1600, 1601, blob.length - 1]) {
+    const bad = blob.slice();
+    bad[at] ^= 1;
+    await assertRejects(() => openSealed(agent, bad), Error, undefined, `byte ${at}`);
+  }
+  // The old X25519-only key (32 bytes) is refused.
+  await assertRejects(() => agentKey(new Uint8Array(32).fill(5)));
 });
 
-Deno.test("agent public key follows RFC 7748 (scalar 1..32 vector)", async () => {
-  // RFC 7748 section 6.1, Alice's private key and public key.
+Deno.test("a blob sealed by the core opens here (testdata/seal-v2.json)", async () => {
+  const v = JSON.parse(await Deno.readTextFile(new URL("./testdata/seal-v2.json", import.meta.url)));
+  const agent = await agentKey(unb64(v.secret));
+  assertEquals(b64(agent.publicKey), v.public);
+  assertEquals(new TextDecoder().decode(await openSealed(agent, unb64(v.blob))), v.plaintext);
+});
+
+Deno.test("agent secret from a seed matches the core's ML-KEM key (same vector)", async () => {
+  const v = JSON.parse(await Deno.readTextFile(new URL("./testdata/seal-v2.json", import.meta.url)));
+  assertEquals(b64(newAgentSecret(new Uint8Array(64).fill(7), new Uint8Array(32).fill(9))), v.secret);
+});
+
+Deno.test("agent X25519 public key follows RFC 7748 (section 6.1 vector)", async () => {
+  // RFC 7748 section 6.1, Alice's private key and public key, after an ML-KEM key.
   const priv = new Uint8Array(
     "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a".match(/../g)!.map((h) => parseInt(h, 16)),
   );
-  const { publicKey } = await agentKey(priv);
-  const hex = Array.from(publicKey, (b) => b.toString(16).padStart(2, "0")).join("");
+  const { x25519Public, publicKey } = await agentKey(newAgentSecret(new Uint8Array(64).fill(5), priv));
+  const hex = Array.from(x25519Public, (b) => b.toString(16).padStart(2, "0")).join("");
   assertEquals(hex, "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a");
+  assertEquals(publicKey.slice(1568), x25519Public);
 });
 
 Deno.test("at-rest seal is bound to its AAD", async () => {

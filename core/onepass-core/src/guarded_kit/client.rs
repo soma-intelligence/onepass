@@ -9,18 +9,20 @@ use super::descriptor::{Locator, Placement};
 use super::oprf;
 use super::shamir::{self, SECRET_LEN, Share};
 use super::wire::{
-    GuardId, Request, ResponseBody, delete_message, encode_request, open_response, status_message,
+    GuardId, OWNER_DOMAIN, Request, ResponseBody, delete_message, encode_request, open_response,
+    status_message,
 };
 use super::{GuardError, GuardSecret, RealmInfo};
 use crate::Id;
 use crate::crypto::key::hkdf32;
-use crate::crypto::sign::{ed25519_public_of, ed25519_sign};
+use crate::crypto::sign::HybridSigningKey;
 use crate::crypto::{Aad, BlobKind, SymmetricKey, open, random_array, seal};
 
 const TAG_KEY_INFO: &[u8] = b"onepass/guard/tag-key/v1";
 const TAG_INFO: &[u8] = b"onepass/guard/tag/v1";
 const SHARE_KEY_INFO: &[u8] = b"onepass/guard/share-key/v1";
-const OWNER_INFO: &[u8] = b"onepass/guard/owner/v1";
+const OWNER_MLDSA_INFO: &[u8] = b"onepass/guard/owner/v2/ml-dsa";
+const OWNER_ED25519_INFO: &[u8] = b"onepass/guard/owner/v2/ed25519";
 const SHARE_SCHEMA: u16 = 1;
 
 /// Carries one request to one realm and returns its raw response.
@@ -28,12 +30,17 @@ pub trait RealmTransport {
     fn call(&self, realm: &RealmInfo, request: &[u8]) -> Result<Vec<u8>, GuardError>;
 }
 
-/// The owner key of a guard: `HKDF(G, "onepass/guard/owner/v1")` as an
-/// Ed25519 seed. Every device that holds `G` may poll, re-register and
-/// delete; a kit holder without `G` may not.
-fn owner_seed(guard: &GuardSecret) -> Result<Zeroizing<[u8; 32]>, GuardError> {
-    let k = hkdf32(&[], guard.expose(), &[OWNER_INFO]).map_err(|_| GuardError::Crypto)?;
-    Ok(Zeroizing::new(*k.expose()))
+/// The owner key of a guard: a hybrid ML-DSA-87 + Ed25519 key whose seeds
+/// are `HKDF(G, "onepass/guard/owner/v2/ml-dsa")` and `HKDF(G,
+/// "onepass/guard/owner/v2/ed25519")`. Every device that holds `G` may
+/// poll, re-register and delete; a kit holder without `G` may not.
+fn owner_key(guard: &GuardSecret) -> Result<HybridSigningKey, GuardError> {
+    let mldsa = hkdf32(&[], guard.expose(), &[OWNER_MLDSA_INFO]).map_err(|_| GuardError::Crypto)?;
+    let ed = hkdf32(&[], guard.expose(), &[OWNER_ED25519_INFO]).map_err(|_| GuardError::Crypto)?;
+    let mut seeds = Zeroizing::new(Vec::with_capacity(64));
+    seeds.extend_from_slice(mldsa.expose());
+    seeds.extend_from_slice(ed.expose());
+    HybridSigningKey::from_bytes(&seeds).map_err(|_| GuardError::Crypto)
 }
 
 fn binding(realm_id: &[u8; 16], index: u8, version: u32) -> Vec<u8> {
@@ -115,8 +122,9 @@ pub fn register(
     let key_shares = oprf::split_key(&k, threshold, n)?;
     let y = oprf::evaluate_full(&k, input)?;
     drop(k);
-    let owner = owner_seed(guard)?;
-    let owner_pub = ed25519_public_of(&owner).map_err(|_| GuardError::Crypto)?;
+    let owner_pub = owner_key(guard)?
+        .verifying_key()
+        .map_err(|_| GuardError::Crypto)?;
 
     let mut placements = Vec::with_capacity(realms.len());
     for ((realm, share), ks) in realms.iter().zip(shares.iter()).zip(key_shares.iter()) {
@@ -139,7 +147,7 @@ pub fn register(
             transport,
             realm,
             &Request::Register {
-                owner: owner_pub,
+                owner: owner_pub.clone(),
                 version,
                 key_share: *ks.key,
                 tag,
@@ -286,17 +294,18 @@ pub fn status(
     guard_id: &GuardId,
     guard: &GuardSecret,
 ) -> Result<GuardStatus, GuardError> {
-    let owner = owner_seed(guard)?;
+    let owner = owner_key(guard)?;
     let nonce = random_array::<16>().map_err(|_| GuardError::Crypto)?;
-    let sig =
-        ed25519_sign(&owner, &status_message(guard_id, &nonce)).map_err(|_| GuardError::Crypto)?;
+    let sig = owner
+        .sign(OWNER_DOMAIN, &status_message(guard_id, &nonce))
+        .map_err(|_| GuardError::Crypto)?;
     match call(
         transport,
         realm,
         &Request::Status {
             guard_id: *guard_id,
             nonce,
-            sig: sig.to_vec(),
+            sig,
         },
     )? {
         ResponseBody::Status {
@@ -323,20 +332,21 @@ pub fn delete(
     locator: &Locator,
     guard: &GuardSecret,
 ) -> Result<usize, GuardError> {
-    let owner = owner_seed(guard)?;
+    let owner = owner_key(guard)?;
     let mut done = 0;
     for p in &locator.placements {
         let Some(realm) = pinned.iter().find(|r| r.id == p.realm_id) else {
             continue;
         };
-        let sig =
-            ed25519_sign(&owner, &delete_message(&p.guard_id)).map_err(|_| GuardError::Crypto)?;
+        let sig = owner
+            .sign(OWNER_DOMAIN, &delete_message(&p.guard_id))
+            .map_err(|_| GuardError::Crypto)?;
         if let Ok(ResponseBody::Deleted | ResponseBody::Gone) = call(
             transport,
             realm,
             &Request::Delete {
                 guard_id: p.guard_id,
-                sig: sig.to_vec(),
+                sig,
             },
         ) {
             done += 1;

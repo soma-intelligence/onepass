@@ -1,6 +1,8 @@
 {
   "imports": {
     "postgres": "npm:postgres@3.4.9",
+    "@noble/post-quantum/": "npm:/@noble/post-quantum@0.7.1/",
+    "@noble/hashes/": "npm:/@noble/hashes@2.4.0/",
     "@std/assert": "jsr:@std/assert@1.0.19"
   },
   "lock": false,

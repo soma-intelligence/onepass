@@ -5,7 +5,7 @@
 import { checkRequest, edVerify, verifySignature } from "../mailbox/verify.ts";
 import { clientAddress, ipKeyer, type IpSource } from "../mailbox/ip.ts";
 import { cronAuthorized } from "../_shared/cron.ts";
-import { b64, equal, hex, hmac, openAtRest, openSealed, sealAtRest, sha256, unb64 } from "./crypto.ts";
+import { type AgentKey, b64, equal, hex, hmac, openAtRest, openSealed, sealAtRest, sha256, unb64 } from "./crypto.ts";
 import type { Hibp } from "./hibp.ts";
 import { agentFollowUp, agentLetter, codeMail, nextFollowUp, parseProfile } from "./letters.ts";
 import type { Mailer } from "./mailer.ts";
@@ -27,7 +27,7 @@ const MAX_BROKERS = 700;
 
 export interface AgentConfig {
   enabled: boolean;
-  key: { privateKey: CryptoKey; publicKey: Uint8Array } | null;
+  key: AgentKey | null;
   from: string;
   replyTo: string;
   postal: string;

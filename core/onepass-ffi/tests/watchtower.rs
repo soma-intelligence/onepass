@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use onepass_ffi::watchtower::{
-    FfiPwnedStatus, FfiRangeResponse, FfiWatchtowerOptions, site_pack_version, verify_site_pack,
+    FfiPwnedStatus, FfiRangeResponse, FfiWatchtowerOptions, site_pack_manifest_signed,
+    site_pack_version, verify_site_pack,
 };
 use onepass_ffi::*;
 use tempfile::TempDir;
@@ -265,6 +266,26 @@ fn verify_site_pack_accepts_the_signed_vector() {
     .unwrap();
     assert_eq!(version, 2026112001);
     assert_eq!(site_pack_version(signed_pack()).unwrap(), 2026112001);
+}
+
+#[test]
+fn manifest_signature_is_checked_before_download() {
+    let manifest = signed("site-pack-manifest.json");
+    let sig = signed("site-pack-manifest.json.sig");
+    assert!(site_pack_manifest_signed(
+        manifest.clone(),
+        sig.clone(),
+        signed_key()
+    ));
+    let mut forged = manifest.clone();
+    forged.push(b' ');
+    assert!(!site_pack_manifest_signed(
+        forged,
+        sig.clone(),
+        signed_key()
+    ));
+    // The old raw Ed25519 key length is refused outright.
+    assert!(!site_pack_manifest_signed(manifest, sig, vec![7u8; 32]));
 }
 
 #[test]

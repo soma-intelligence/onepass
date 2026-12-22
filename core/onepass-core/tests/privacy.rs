@@ -5,7 +5,6 @@
 mod common;
 
 use aws_lc_rs::digest::{SHA256, digest};
-use aws_lc_rs::signature::{Ed25519KeyPair, KeyPair};
 use common::*;
 use data_encoding::{BASE64, HEXLOWER};
 use onepass_core::fill_plan::context::FieldRole;
@@ -154,33 +153,87 @@ fn signed_request_verifies_with_the_public_key() {
     assert_eq!(h.privacy_key.len(), 43);
 }
 
+/// The service's seal secret of the shared vector: ML-KEM-1024 from the seed `07 * 64`
+/// (FIPS 203 `d || z`), then the X25519 key `09 * 32`. Never a real key.
+fn vector_service_secret() -> Vec<u8> {
+    let pair = libcrux_ml_kem::mlkem1024::generate_key_pair([7u8; 64]);
+    let mut secret = pair.private_key().as_slice().to_vec();
+    secret.extend_from_slice(&[9u8; 32]);
+    secret
+}
+
+fn seal_public(secret: &[u8]) -> Vec<u8> {
+    onepass_core::crypto::HybridKemSecret::from_bytes(secret)
+        .unwrap()
+        .public()
+        .unwrap()
+        .to_bytes()
+}
+
+/// `mailbox/supabase/functions/privacy/testdata/seal-v2.json`: a blob sealed here that the
+/// service's own code (crypto_test.ts) must open.
+fn seal_vector_path() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../mailbox/supabase/functions/privacy/testdata/seal-v2.json")
+}
+
 #[test]
 fn sealed_profile_opens_with_the_service_key_only() {
-    let service = [9u8; 32];
-    let private =
-        aws_lc_rs::agreement::PrivateKey::from_private_key(&aws_lc_rs::agreement::X25519, &service)
-            .unwrap();
-    let public: [u8; 32] = private
-        .compute_public_key()
-        .unwrap()
-        .as_ref()
-        .try_into()
-        .unwrap();
+    let service = vector_service_secret();
+    let public = seal_public(&service);
+    assert_eq!(public.len(), onepass_core::privacy::key::SEAL_PUBLIC_LEN);
     let blob = seal_to(&public, b"{\"full_name\":\"Ann\"}").unwrap();
-    assert_eq!(blob[0], 1);
+    assert_eq!(blob[0], 2);
     assert!(!String::from_utf8_lossy(&blob).contains("Ann"));
     assert_eq!(
         &open_sealed(&service, &blob).unwrap()[..],
         b"{\"full_name\":\"Ann\"}"
     );
-    assert!(open_sealed(&[8u8; 32], &blob).is_err());
-    let mut tampered = blob.clone();
-    *tampered.last_mut().unwrap() ^= 1;
-    assert!(open_sealed(&service, &tampered).is_err());
-    // Two seals of the same text differ (ephemeral key, nonce).
+    let other = onepass_core::crypto::HybridKemSecret::generate()
+        .unwrap()
+        .to_bytes();
+    assert!(open_sealed(&other, &blob).is_err());
+    // Any changed byte fails: version, ML-KEM ciphertext, ephemeral key, nonce, body.
+    for at in [0, 1, 1568, 1569 + 31, 1601, blob.len() - 1] {
+        let mut tampered = blob.clone();
+        tampered[at] ^= 1;
+        assert!(open_sealed(&service, &tampered).is_err(), "byte {at}");
+    }
+    // The X25519 half alone (a 32-byte key, the old format) is refused.
+    assert!(seal_to(&public[1568..], b"x").is_err());
+    // Two seals of the same text differ (encapsulation, ephemeral key, nonce).
     assert_ne!(
         seal_to(&public, b"x").unwrap(),
         seal_to(&public, b"x").unwrap()
+    );
+}
+
+#[test]
+fn seal_vector_opens() {
+    let service = vector_service_secret();
+    let path = seal_vector_path();
+    if std::env::var_os("ONEPASS_WRITE_SEAL_VECTOR").is_some() {
+        let blob = seal_to(&seal_public(&service), b"{\"full_name\":\"Ann\"}").unwrap();
+        let v = json!({
+            "secret": BASE64.encode(&service),
+            "public": BASE64.encode(&seal_public(&service)),
+            "blob": BASE64.encode(&blob),
+            "plaintext": "{\"full_name\":\"Ann\"}",
+        });
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, serde_json::to_string_pretty(&v).unwrap() + "\n").unwrap();
+    }
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        // Away from the source tree (the Android emulator run): the vector is not there.
+        return;
+    };
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let b = |k: &str| BASE64.decode(v[k].as_str().unwrap().as_bytes()).unwrap();
+    assert_eq!(b("secret"), service);
+    assert_eq!(b("public"), seal_public(&service));
+    assert_eq!(
+        &open_sealed(&service, &b("blob")).unwrap()[..],
+        v["plaintext"].as_str().unwrap().as_bytes()
     );
 }
 
@@ -313,9 +366,8 @@ fn broker_pack_skips_bad_brokers_and_keeps_good_ones() {
 
 #[test]
 fn signed_broker_pack_verifies_and_refuses_tampering() {
-    let seed = HEXLOWER.decode(SEED.as_bytes()).unwrap();
-    let pair = Ed25519KeyPair::from_seed_unchecked(&seed).unwrap();
-    let public = pair.public_key().as_ref().to_vec();
+    let key = onepass_core::crypto::sign::HybridSigningKey::generate().unwrap();
+    let public = key.verifying_key().unwrap().to_raw();
     let pack = pack_json(2026120401, json!([good_broker("acme-com")]));
     let manifest = json!({
         "format": 1, "version": 2026120401,
@@ -324,7 +376,9 @@ fn signed_broker_pack_verifies_and_refuses_tampering() {
     })
     .to_string()
     .into_bytes();
-    let sig = format!("{}\n", BASE64.encode(pair.sign(&manifest).as_ref()));
+    let sig =
+        onepass_core::crypto::sign::sign_pack_manifest(&key, brokers::MANIFEST_DOMAIN, &manifest)
+            .unwrap();
     let ok = brokers::verify_signed(&manifest, sig.as_bytes(), &pack, &public).unwrap();
     assert_eq!(ok.brokers.len(), 1);
     let mut other = pack.clone();

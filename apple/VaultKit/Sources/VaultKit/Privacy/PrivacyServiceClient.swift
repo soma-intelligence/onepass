@@ -7,7 +7,8 @@ public struct PrivacyServiceConfig: Equatable, Sendable, Decodable {
     public var hibp: Bool
     /// The managed service is switched on.
     public var agent: Bool
-    /// X25519 public key (base64) the managed profile is sealed to.
+    /// Hybrid public key (base64) the managed profile is sealed to: ML-KEM-1024 encapsulation key
+    /// (1568 bytes) then X25519 public key (32).
     public var agentSealKey: String?
     public var mandateVersion: String
     public var attribution: String
@@ -19,9 +20,13 @@ public struct PrivacyServiceConfig: Equatable, Sendable, Decodable {
         case attribution
     }
 
-    /// The 32-byte seal key, nil when absent or malformed.
+    /// Length of the hybrid seal key (core `privacy::key::SEAL_PUBLIC_LEN`).
+    public static let sealKeyLength = 1600
+
+    /// The 1600-byte hybrid seal key, nil when absent or malformed. A 32-byte X25519 key alone (the
+    /// old format) is refused: the profile never leaves sealed to X25519 only.
     public var sealKey: Data? {
-        agentSealKey.flatMap { Data(base64Encoded: $0) }.flatMap { $0.count == 32 ? $0 : nil }
+        agentSealKey.flatMap { Data(base64Encoded: $0) }.flatMap { $0.count == Self.sealKeyLength ? $0 : nil }
     }
 }
 

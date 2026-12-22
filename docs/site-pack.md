@@ -42,7 +42,7 @@ Jamais embarqués : bitwarden/passkeys-index, passkeys.directory, les icônes de
 - `additional_domains` : l'union des `additional-domains` des deux jeux et de la carte à la main.
 - `setup_totp`, `setup_passkey` : seulement depuis `data/site-setup/<domaine>.json`. `steps` peut être vide (l'adresse de la page de réglages seule). `browser` vaut `chromium`, `firefox` ou `safari`.
 
-Le manifeste `site-pack-manifest.json` donne la version, la date, le fichier du pack avec sa taille et son SHA-256, le nombre de sites et les commits amont (avec le SHA-256 de chaque archive). `site-pack-manifest.json.sig` est la signature Ed25519 (base64, puis une fin de ligne) de ses octets exacts.
+Le manifeste `site-pack-manifest.json` donne la version, la date, le fichier du pack avec sa taille et son SHA-256, le nombre de sites et les commits amont (avec le SHA-256 de chaque archive). `site-pack-manifest.json.sig` est la signature hybride ML-DSA-87 + Ed25519 (base64, puis une fin de ligne) de ses octets exacts (voir « Clé de signature »).
 
 ## Règles des recettes
 
@@ -71,16 +71,18 @@ Dans l'app, `SitePackStore` (VaultKit, `apple/VaultKit/Sources/VaultKit/Support/
 
 ### Clé de signature
 
-Créée le 2026-12-04 (OP-9). Clé publique : `VcY/3aJaRwI68z4XiYTBeBDFRKc8hrlfro4uUABoLy4=`, écrite dans `SitePackStore.publicKey` et dans la variable `SITE_PACK_ED_PUBLIC_KEY` de l'environnement `site-pack`. La graine privée existe à un seul endroit : le secret `SITE_PACK_ED_PRIVATE_KEY` du même environnement, limité à la branche `main`. Elle a été générée en mémoire et passée à `gh secret set` par l'entrée standard, jamais écrite sur disque ni affichée. Un secret GitHub ne se relit pas : si un jour il faut signer hors de la CI, ou si le secret est perdu ou fuit, on ne le récupère pas, on fait une rotation (procédure ci-dessous avec une nouvelle graine, puis une version de l'app). Rien ne casse en attendant : une signature fausse laisse le pack en place.
+Le manifeste est signé par une clé hybride ML-DSA-87 + Ed25519 (`crypto::sign::HybridSigningKey`, la même construction que les signatures du coffre) sous le domaine `onepass/site-pack/manifest/v2`. Le fichier `.sig` est le base64 de `signature ML-DSA (4627 octets) || signature Ed25519 (64)`, puis un saut de ligne ; la clé publique épinglée dans l'app est `clé ML-DSA (2592 octets) || clé Ed25519 (32)` en base64. Les deux moitiés doivent se vérifier : casser Ed25519 seul (voir l'avis NSA de décembre 2026 et l'issue #47) ne suffit plus pour forger un pack.
 
-Ruling: seed only in the GitHub environment secret, no copy in a vault - one place to leak, the CI is the only signer, and the OnePass vault was locked when the key was made - cost if wrong: a rotation and an app release, and the pack shipped in the app keeps working meanwhile.
+La clé Ed25519 seule du 2026-12-04 (OP-9, `VcY/3aJaRwI68z4XiYTBeBDFRKc8hrlfro4uUABoLy4=`, secret `SITE_PACK_ED_PRIVATE_KEY`) est retirée : l'app ne l'accepte plus. Tant que la clé hybride n'existe pas, `SitePackStore.publicKey` est vide : l'app ne télécharge rien et garde le pack qu'elle embarque, et le workflow échoue à l'étape de signature.
 
-Une clé à part, jamais la clé Sparkle ni celle du pack d'icônes : une fuite de l'une ne doit rien donner sur les autres. Procédure de création ou de rotation :
+Le signataire est le code du noyau (`core/onepass-core/examples/pack_sign.rs`), pas Python : la CI signe et vérifie avec le code même que l'app exécute. La graine existe à un seul endroit : le secret `SITE_PACK_SIGNING_KEY` de l'environnement `site-pack`, limité à la branche `main`. Un secret GitHub ne se relit pas : s'il est perdu ou s'il fuit, on fait une rotation (procédure ci-dessous, puis une version de l'app). Rien ne casse en attendant : une signature fausse laisse le pack en place.
 
-1. `openssl genpkey -algorithm ed25519 -outform DER | tail -c 32 | base64` donne la graine (32 octets, base64). La ranger dans le gestionnaire de mots de passe de l'équipe.
-2. `SITE_PACK_ED_PRIVATE_KEY=<graine> python3 -I scripts/site_pack.py public-key` donne la clé publique.
-3. Dépôt public, Settings, Environments, New environment `site-pack` (relecteur obligatoire conseillé, références limitées à `main`) : secret `SITE_PACK_ED_PRIVATE_KEY`, variable `SITE_PACK_ED_PUBLIC_KEY`.
-4. Écrire la clé publique dans `SitePackStore.publicKey` et livrer une version de l'app.
+Une clé à part, jamais la clé Sparkle, celle du pack d'icônes ou celle du pack de courtiers : une fuite de l'une ne doit rien donner sur les autres. Procédure de création ou de rotation, par le fondateur, jamais par un agent :
+
+1. `cd core && cargo run --release -q -p onepass-core --example pack_sign -- keygen | gh secret set SITE_PACK_SIGNING_KEY --env site-pack` : la clé privée (64 octets, base64) passe par l'entrée standard sans être écrite ni affichée ; la clé publique s'affiche sur la sortie d'erreur.
+2. `gh variable set SITE_PACK_PUBLIC_KEY --env site-pack --body '<clé publique>'`.
+3. Écrire la clé publique dans `SitePackStore.publicKey` et livrer une version de l'app.
+4. Supprimer l'ancien secret `SITE_PACK_ED_PRIVATE_KEY` et la variable `SITE_PACK_ED_PUBLIC_KEY`.
 
 ### CC-BY-4.0 dans l'App Store
 

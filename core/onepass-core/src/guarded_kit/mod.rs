@@ -37,8 +37,8 @@ pub const DEFAULT_REALMS: usize = 3;
 pub struct RealmInfo {
     pub id: [u8; 16],
     pub url: String,
-    /// Ed25519 key the realm signs its responses with.
-    pub response_key: [u8; 32],
+    /// Hybrid ML-DSA-87 + Ed25519 key the realm signs its responses with.
+    pub response_key: crate::crypto::sign::HybridVerifyingKey,
 }
 
 /// The realms pinned in this build. Empty until the three Soma realms are

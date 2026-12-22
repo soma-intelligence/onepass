@@ -156,7 +156,36 @@ impl fmt::Debug for HybridSigningKey {
     }
 }
 
+/// Length of [`HybridVerifyingKey::to_raw`]: `mldsa (2592) || ed25519 (32)`.
+pub const HYBRID_PUBLIC_RAW_LEN: usize = MLDSA_PUBLIC_LEN + 32;
+/// Length of [`HybridSignature::to_raw`]: `mldsa (4627) || ed25519 (64)`.
+pub const HYBRID_SIG_RAW_LEN: usize = MLDSA_SIG_LEN + 64;
+
 impl HybridVerifyingKey {
+    /// Fixed-length encoding `mldsa (2592) || ed25519 (32)`, for keys pinned
+    /// outside postcard (signed packs, realm pins).
+    pub fn to_raw(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(HYBRID_PUBLIC_RAW_LEN);
+        out.extend_from_slice(&self.mldsa);
+        out.extend_from_slice(&self.ed25519);
+        out
+    }
+
+    /// Inverse of [`to_raw`](Self::to_raw): any other length is
+    /// `InvalidFormat`.
+    pub fn from_raw(b: &[u8]) -> Result<HybridVerifyingKey> {
+        if b.len() != HYBRID_PUBLIC_RAW_LEN {
+            return Err(Error::InvalidFormat("hybrid public key length"));
+        }
+        let (mldsa, ed) = b.split_at(MLDSA_PUBLIC_LEN);
+        Ok(HybridVerifyingKey {
+            mldsa: mldsa.to_vec(),
+            ed25519: ed
+                .try_into()
+                .map_err(|_| Error::InvalidFormat("hybrid public key length"))?,
+        })
+    }
+
     /// Both halves must verify. Malformed signatures fail as `Signature`,
     /// a malformed key as `InvalidFormat`.
     pub fn verify(&self, domain: &[u8], msg: &[u8], sig: &HybridSignature) -> Result<()> {
@@ -179,6 +208,60 @@ impl HybridVerifyingKey {
             Err(bad_signature())
         }
     }
+}
+
+impl HybridSignature {
+    /// Fixed-length encoding `mldsa (4627) || ed25519 (64)`.
+    pub fn to_raw(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(HYBRID_SIG_RAW_LEN);
+        out.extend_from_slice(&self.mldsa);
+        out.extend_from_slice(&self.ed25519);
+        out
+    }
+
+    /// Inverse of [`to_raw`](Self::to_raw): any other length fails as
+    /// `Signature`, like a signature that does not verify.
+    pub fn from_raw(b: &[u8]) -> Result<HybridSignature> {
+        if b.len() != HYBRID_SIG_RAW_LEN {
+            return Err(bad_signature());
+        }
+        let (mldsa, ed) = b.split_at(MLDSA_SIG_LEN);
+        Ok(HybridSignature {
+            mldsa: mldsa.to_vec(),
+            ed25519: ed.try_into().map_err(|_| bad_signature())?,
+        })
+    }
+}
+
+/// Verifies a signed pack manifest (site pack, broker pack): `signature` is
+/// the `.sig` file, base64 of [`HybridSignature::to_raw`] then a newline,
+/// over `manifest` under `domain`; `public_key` is
+/// [`HybridVerifyingKey::to_raw`]. Every failure is `Signature`.
+pub fn verify_pack_manifest(
+    domain: &[u8],
+    manifest: &[u8],
+    signature: &[u8],
+    public_key: &[u8],
+) -> Result<()> {
+    use data_encoding::BASE64;
+    let key = HybridVerifyingKey::from_raw(public_key).map_err(|_| bad_signature())?;
+    let text = std::str::from_utf8(signature).map_err(|_| bad_signature())?;
+    let raw = BASE64
+        .decode(text.trim().as_bytes())
+        .map_err(|_| bad_signature())?;
+    let sig = HybridSignature::from_raw(&raw)?;
+    key.verify(domain, manifest, &sig)
+        .map_err(|_| bad_signature())
+}
+
+/// The `.sig` file of [`verify_pack_manifest`]: base64 then a newline.
+pub fn sign_pack_manifest(
+    key: &HybridSigningKey,
+    domain: &[u8],
+    manifest: &[u8],
+) -> Result<String> {
+    let sig = key.sign(domain, manifest)?;
+    Ok(format!("{}\n", data_encoding::BASE64.encode(&sig.to_raw())))
 }
 
 /// ML-DSA-87 key pair rebuilt from its 32-byte seed (pure signing).

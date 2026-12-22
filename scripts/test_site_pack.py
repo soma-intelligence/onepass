@@ -6,12 +6,10 @@ or OPENSSL=/path/to/openssl). The fixtures in core/onepass-core/tests/fixtures/s
 shared with the Rust core, which validates the same recipes.
 """
 
-import base64
 import contextlib
 import hashlib
 import io
 import json
-import os
 import shutil
 import sys
 import tempfile
@@ -21,22 +19,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import appcast  # noqa: E402
 import site_pack  # noqa: E402
 
 FIXTURES = ROOT / "core" / "onepass-core" / "tests" / "fixtures" / "site-pack"
 
-# RFC 8032, section 7.1, TEST 1.
-RFC_SEED = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
-RFC_PUBLIC = bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
-
-
-def has_openssl():
-    try:
-        appcast.openssl()
-        return True
-    except appcast.AppcastError:
-        return False
 
 
 def write(path, obj):
@@ -167,8 +153,7 @@ class Build(unittest.TestCase):
         self.assertIn("destructive word 'delete'", err.getvalue())
         self.assertFalse((root / "out" / "onepass-sites-1.json").exists())
 
-    @unittest.skipUnless(has_openssl(), "needs OpenSSL 3 (set OPENSSL=...)")
-    def test_verify_refuses_a_signed_pack_with_a_bad_recipe(self):
+    def test_check_refuses_a_pack_with_a_bad_recipe(self):
         tmp = self.tmp()
         bad = {"format": 1, "version": 3, "sites": {"example.com": {"additional_domains": [], "setup_totp": {
             "url": "https://example.com/security", "verified": {"date": "2026-11-20", "browser": "safari"},
@@ -178,12 +163,8 @@ class Build(unittest.TestCase):
         manifest = tmp / "site-pack-manifest.json"
         manifest.write_text(json.dumps({"format": 1, "version": 3, "sites": 1, "pack": {
             "file": "onepass-sites-3.json", "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}}))
-        os.environ["SITE_PACK_ED_PRIVATE_KEY"] = base64.b64encode(RFC_SEED).decode()
-        self.addCleanup(os.environ.pop, "SITE_PACK_ED_PRIVATE_KEY", None)
-        self.assertEqual(site_pack.main(["sign", "--manifest", str(manifest)]), 0)
-        public = base64.b64encode(RFC_PUBLIC).decode()
         with self.assertRaisesRegex(site_pack.SitePackError, "destructive"):
-            site_pack.verify_files(manifest, tmp / "onepass-sites-3.json", public)
+            site_pack.check_files(manifest, tmp / "onepass-sites-3.json")
 
     def test_map_file_name_must_match_domain(self):
         root = self.tmp()
@@ -233,9 +214,10 @@ class Build(unittest.TestCase):
         self.assertNotIn("passkey", pack["sites"]["c.com"])
 
 
-@unittest.skipUnless(has_openssl(), "needs OpenSSL 3 (set OPENSSL=...)")
-class Signing(unittest.TestCase):
-    def test_sign_then_verify(self):
+class Check(unittest.TestCase):
+    """The manifest check; the signature is the core's (`pack_sign`, tests/site_pack.rs)."""
+
+    def test_check_matches_size_hash_and_version(self):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
         pack = site_pack.pack_bytes({"format": 1, "version": 9, "sites": {"a.com": {"additional_domains": []}}})
@@ -243,32 +225,24 @@ class Signing(unittest.TestCase):
         manifest = tmp / "site-pack-manifest.json"
         manifest.write_text(json.dumps({"format": 1, "version": 9, "sites": 1, "pack": {
             "file": "onepass-sites-9.json", "size": len(pack), "sha256": hashlib.sha256(pack).hexdigest()}}))
-        os.environ["SITE_PACK_ED_PRIVATE_KEY"] = base64.b64encode(RFC_SEED).decode()
-        self.addCleanup(os.environ.pop, "SITE_PACK_ED_PRIVATE_KEY", None)
-        self.assertEqual(site_pack.main(["sign", "--manifest", str(manifest)]), 0)
-        public = base64.b64encode(RFC_PUBLIC).decode()
-        self.assertEqual(site_pack.verify_files(manifest, tmp / "onepass-sites-9.json", public)["version"], 9)
+        self.assertEqual(site_pack.check_files(manifest, tmp / "onepass-sites-9.json")["version"], 9)
         # a tampered pack
         (tmp / "onepass-sites-9.json").write_bytes(pack + b" ")
         with self.assertRaises(site_pack.SitePackError):
-            site_pack.verify_files(manifest, tmp / "onepass-sites-9.json", public)
+            site_pack.check_files(manifest, tmp / "onepass-sites-9.json")
         (tmp / "onepass-sites-9.json").write_bytes(pack)
-        # a changed size, then a changed version (the signature no longer matches)
+        # a changed size, then a changed version
         original = manifest.read_text()
         manifest.write_text(original.replace(f'"size": {len(pack)}', f'"size": {len(pack) + 1}'))
         with self.assertRaises(site_pack.SitePackError):
-            site_pack.verify_files(manifest, tmp / "onepass-sites-9.json", public)
+            site_pack.check_files(manifest, tmp / "onepass-sites-9.json")
         manifest.write_text(original.replace('"version": 9', '"version": 10'))
         with self.assertRaises(site_pack.SitePackError):
-            site_pack.verify_files(manifest, tmp / "onepass-sites-9.json", public)
+            site_pack.check_files(manifest, tmp / "onepass-sites-9.json")
 
-    def test_public_key_command(self):
-        os.environ["SITE_PACK_ED_PRIVATE_KEY"] = base64.b64encode(RFC_SEED).decode()
-        self.addCleanup(os.environ.pop, "SITE_PACK_ED_PRIVATE_KEY", None)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self.assertEqual(site_pack.main(["public-key"]), 0)
-        self.assertEqual(out.getvalue().strip(), base64.b64encode(RFC_PUBLIC).decode())
+    def test_no_signing_command_left(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            site_pack.main(["sign", "--manifest", "x"])
 
 
 if __name__ == "__main__":

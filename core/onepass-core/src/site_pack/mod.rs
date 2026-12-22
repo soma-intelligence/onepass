@@ -12,8 +12,7 @@ pub mod recipe;
 use std::collections::BTreeMap;
 
 use aws_lc_rs::digest::{SHA256, digest};
-use aws_lc_rs::signature::{ED25519, UnparsedPublicKey};
-use data_encoding::{BASE64, HEXLOWER};
+use data_encoding::HEXLOWER;
 use serde_json::{Map, Value};
 
 use crate::{Error, IntegrityError, Result};
@@ -23,7 +22,10 @@ pub const FORMAT: u64 = 1;
 pub const MAX_PACK_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_SITES: usize = 100_000;
 const MAX_MANIFEST_BYTES: usize = 64 * 1024;
-const MAX_SIGNATURE_BYTES: usize = 256;
+/// Base64 of a hybrid signature (4691 bytes) is 6256 characters, plus a newline.
+const MAX_SIGNATURE_BYTES: usize = 6400;
+/// Signature domain of the manifest (`crypto::sign::verify_pack_manifest`).
+pub const MANIFEST_DOMAIN: &[u8] = b"onepass/site-pack/manifest/v2";
 const MAX_DOMAIN_LEN: usize = 253;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -241,9 +243,10 @@ fn manifest_pack_name_ok(name: &str) -> bool {
     (1..=12).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// Verifies a signed pack and returns it. `signature` is the `.sig` file (base64 of the 64-byte
-/// Ed25519 signature over the exact manifest bytes, then a newline); `public_key` is the raw
-/// 32-byte key. Checks the signature, the manifest's file name, the pack's size and SHA-256, and
+/// Verifies a signed pack and returns it. `signature` is the `.sig` file: base64 of the hybrid
+/// ML-DSA-87 + Ed25519 signature over the exact manifest bytes under [`MANIFEST_DOMAIN`], then a
+/// newline; `public_key` is the raw 2624-byte hybrid key (`HybridVerifyingKey::to_raw`). Both
+/// halves must verify, so a break of Ed25519 alone cannot forge a pack. Checks the signature, the manifest's file name, the pack's size and SHA-256, and
 /// that the pack's version is the manifest's.
 pub fn verify_signed(
     manifest: &[u8],
@@ -255,14 +258,7 @@ pub fn verify_signed(
     if signature.len() > MAX_SIGNATURE_BYTES || manifest.len() > MAX_MANIFEST_BYTES {
         return Err(sig_error);
     }
-    let text =
-        std::str::from_utf8(signature).map_err(|_| Error::Integrity(IntegrityError::Signature))?;
-    let sig = BASE64
-        .decode(text.trim().as_bytes())
-        .map_err(|_| Error::Integrity(IntegrityError::Signature))?;
-    UnparsedPublicKey::new(&ED25519, public_key)
-        .verify(manifest, &sig)
-        .map_err(|_| sig_error)?;
+    crate::crypto::sign::verify_pack_manifest(MANIFEST_DOMAIN, manifest, signature, public_key)?;
 
     let manifest: Value =
         serde_json::from_slice(manifest).map_err(|_| bad("site pack manifest is not JSON"))?;

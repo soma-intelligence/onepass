@@ -124,7 +124,7 @@ struct WatchtowerTests {
         _ = await fetcher.breachCatalog(allowNetwork: true)
         let store = SitePackStore(
             baseline: nil, directory: dir.appending(path: "SitePack"),
-            publicKey: Curve25519.Signing.PrivateKey().publicKey.rawRepresentation.base64EncodedString(),
+            publicKey: try testPackPublicKey(signingKey: Data(repeating: 3, count: 64)).base64EncodedString(),
             session: session)
         _ = await store.refreshIfDue(force: true)
         let hosts = WatchtowerStubProtocol.hosts()

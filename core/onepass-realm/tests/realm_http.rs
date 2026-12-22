@@ -89,8 +89,8 @@ impl Disk {
 
     fn boot_with(&self, anchor: Box<dyn Anchor>, max_records: usize) -> Result<Node, StoreError> {
         let store = self.open_store(anchor)?;
-        let seed = derive32(&self.master, onepass_realm::config::RESPONSE_KEY_INFO);
-        let shared = Arc::new(Shared::new(self.id, *seed, LIMIT, max_records, store).unwrap());
+        let key = onepass_realm::config::response_key(&self.master);
+        let shared = Arc::new(Shared::new(self.id, key, LIMIT, max_records, store).unwrap());
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let server = start(listener, shared.clone(), None, 4).unwrap();
         let info = RealmInfo {
@@ -425,7 +425,10 @@ fn http_hygiene() {
     let (code, body) = http(addr, "GET", "/v1/info", b"");
     assert_eq!(code, 200);
     let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
-    assert_eq!(v["response_key"], HEXLOWER.encode(&node.info.response_key));
+    assert_eq!(
+        v["response_key"],
+        HEXLOWER.encode(&node.info.response_key.to_raw())
+    );
     assert_eq!(v["realm_id"], HEXLOWER.encode(&disk.id));
     assert_eq!(v["limit"], LIMIT);
 

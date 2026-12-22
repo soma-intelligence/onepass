@@ -422,8 +422,27 @@ impl Session {
     }
 }
 
+/// Whether `signature` (the `.sig` file) is the hybrid ML-DSA-87 + Ed25519
+/// signature of `manifest` under the 2624-byte site pack `public_key`. The app
+/// checks it before it downloads the pack; `verify_site_pack` checks it again.
+#[uniffi::export]
+pub fn site_pack_manifest_signed(
+    manifest: Vec<u8>,
+    signature: Vec<u8>,
+    public_key: Vec<u8>,
+) -> bool {
+    onepass_core::crypto::sign::verify_pack_manifest(
+        site_pack::MANIFEST_DOMAIN,
+        &manifest,
+        &signature,
+        &public_key,
+    )
+    .is_ok()
+}
+
 /// Verifies a downloaded site pack against the manifest, its signature and
-/// the 32-byte Ed25519 `public_key`, and returns its version. A bad
+/// the 2624-byte hybrid ML-DSA-87 + Ed25519 `public_key`, and returns its
+/// version. A bad
 /// signature, size or hash is `Integrity { kind: "site_pack" }`; a pack that
 /// is signed but malformed is `InvalidInput { what: "site_pack" }`.
 #[uniffi::export]

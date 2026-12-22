@@ -24,7 +24,7 @@ When the managed service is turned on (it is off until a legal review is done), 
 
 ## Where the broker list comes from
 
-The catalog is built from the California data broker registry, a public record (587 brokers), plus 6 brokers whose facts were read on their own privacy pages. The registry's contact email is the one the broker declared, not always a confirmed deletion channel, so Cleon shows the opt-out page first when there is one. Community lists under a non-commercial licence, and rows that could not be checked again, are never included (see `data/brokers/README.md`). The catalog ships inside the app and is verified with an Ed25519 signature before use. Cleon never asks a broker's site anything on its own: the list is a local file.
+The catalog is built from the California data broker registry, a public record (587 brokers), plus 6 brokers whose facts were read on their own privacy pages. The registry's contact email is the one the broker declared, not always a confirmed deletion channel, so Cleon shows the opt-out page first when there is one. Community lists under a non-commercial licence, and rows that could not be checked again, are never included (see `data/brokers/README.md`). The catalog ships inside the app and is verified with a hybrid ML-DSA-87 + Ed25519 signature (both halves must verify) before use. Cleon never asks a broker's site anything on its own: the list is a local file.
 
 ## Related
 
