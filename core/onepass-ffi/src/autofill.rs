@@ -1046,7 +1046,12 @@ impl Session {
                 }
                 None => new_passkey_login(vault_id, &request, now),
             };
-            let cred = webauthn::new_credential(
+            let alg = webauthn::PasskeyAlgorithm::choose(
+                request.algorithms.as_deref().unwrap_or_default(),
+            )
+            .ok_or_else(|| invalid("passkey algorithm"))?;
+            let cred = webauthn::new_credential_with(
+                alg,
                 &request.rp_id,
                 &request.user_name,
                 &request.user_handle,

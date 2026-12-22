@@ -2492,6 +2492,7 @@ dependencies = [
  "bcrypt-pbkdf",
  "crypto-bigint",
  "data-encoding",
+ "libcrux-ml-dsa",
  "onepass-core",
  "onepass-guard",
  "onepass-peer",

@@ -157,7 +157,7 @@ export interface PasskeyAssertion {
 
 /**
  * `passkey_create` reply: values unpadded base64url but `item_id` and `public_key_algorithm`
- * (always -7, ES256); `public_key` is the DER SubjectPublicKeyInfo.
+ * (-7 ES256, or -35 ES384); `public_key` is the DER SubjectPublicKeyInfo.
  */
 export interface PasskeyRegistration {
   item_id: string;
@@ -443,6 +443,8 @@ interface Ops {
       challenge: string;
       exclude: string[];
       vault_id?: string;
+      /** The page's `pubKeyCredParams` algorithms, in its order: ES384 when listed before ES256. */
+      algs?: number[];
     };
     res: PasskeyRegistration;
   };

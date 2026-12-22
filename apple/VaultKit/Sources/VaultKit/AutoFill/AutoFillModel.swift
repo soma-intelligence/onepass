@@ -143,7 +143,7 @@ public final class AutoFillModel {
             Self.keepDraft(save, in: drafts, now: session.environment.clock.now)
             finish(.saved)
             return
-        case .passkeyRegistration(let registration) where !registration.supportsES256:
+        case .passkeyRegistration(let registration) where !registration.canCreate:
             finish(.cancelled(.failed))
             return
         default:
@@ -745,7 +745,8 @@ public final class AutoFillModel {
             let created = try await session.createPasskey(FfiPasskeyCreation(
                 vaultId: vaultID, itemId: itemID, rpId: registration.rpID, userName: registration.userName,
                 userHandle: registration.userHandle, clientDataHash: registration.clientDataHash,
-                excludedCredentialIds: registration.excludedCredentialIDs), prf: registration.prf)
+                excludedCredentialIds: registration.excludedCredentialIDs,
+                algorithms: registration.algorithms.isEmpty ? nil : registration.algorithms), prf: registration.prf)
             wrote = true
             await session.publishAutofillIdentitiesNow()
             finish(.passkeyRegistration(created, rpID: registration.rpID, clientDataHash: registration.clientDataHash))

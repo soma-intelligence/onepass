@@ -187,9 +187,9 @@ describe("passkey request routing", () => {
     expect(t.windows.created).toHaveLength(0);
   });
 
-  it("falls back on create without ES256", async () => {
+  it("falls back on create without ES256 or ES384", async () => {
     const t = setup();
-    expect(await t.pk.request(cs(), "r1", { ...CREATE, algs: [-257] }, true)).toEqual({ kind: "fallback" });
+    expect(await t.pk.request(cs(), "r1", { ...CREATE, algs: [-257, -8] }, true)).toEqual({ kind: "fallback" });
     expect(t.windows.created).toHaveLength(0);
   });
 
@@ -498,6 +498,23 @@ describe("passkey creation", () => {
       exclude: [],
       vault_id: "v2",
     });
+  });
+
+  it("asks the host for ES384 only when the page lists it before ES256", async () => {
+    for (const [algs, sent] of [
+      [[-8, -35, -7], [-8, -35, -7]],
+      [[-35], [-35]],
+      [[-7, -35], undefined],
+    ] as const) {
+      const t = setup({ passkeys: [] });
+      const p = t.pk.request(cs(), "r1", { ...CREATE, rpId: "atlas-cloud.test", algs: [...algs] }, true);
+      await flush();
+      await t.pk.init(t.tokenOf(), t.ui());
+      await t.pk.save(t.tokenOf(), t.ui(), "v2");
+      await p;
+      const body = t.requests.find((x) => x.op === "passkey_create") as Record<string, unknown>;
+      expect(body.algs).toEqual(sent);
+    }
   });
 
   it("an excluded credential already in Cleon gives InvalidStateError after consent", async () => {

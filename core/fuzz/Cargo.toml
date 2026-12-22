@@ -155,6 +155,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "ssh_private_key"
+path = "fuzz_targets/ssh_private_key.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "plan_fill"
 path = "fuzz_targets/plan_fill.rs"
 test = false

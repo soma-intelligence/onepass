@@ -794,6 +794,7 @@ fn public_grant_strips_history_and_passkeys() {
                 user_handle: vec![1, 2, 3, 4],
                 client_data_hash: vec![9; 32],
                 excluded_credential_ids: Vec::new(),
+                algorithms: None,
             },
             None,
         )

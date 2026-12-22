@@ -28,14 +28,9 @@ pub const MAX_USER_HANDLE: usize = 64;
 pub const MAX_CREDENTIAL_ID: usize = 1023;
 /// Most credential ids `passkey_create` takes in `exclude`.
 pub const MAX_EXCLUDE: usize = 64;
-/// COSE algorithm of every OnePass passkey: ES256.
-pub const ES256: i64 = -7;
-/// DER header of a P-256 `SubjectPublicKeyInfo`, before the 65 bytes of
-/// the uncompressed point.
-const P256_SPKI_HEADER: [u8; 26] = [
-    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a,
-    0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
-];
+/// Most COSE algorithms `passkey_create` takes in `algs` (as the
+/// extension's `PASSKEY_MAX_ALGS`).
+pub const MAX_ALGS: usize = 32;
 
 type OpResult<T> = std::result::Result<T, AppErrorCode>;
 
@@ -198,17 +193,6 @@ pub fn from_b64url(s: &str, max: usize) -> OpResult<Vec<u8>> {
         return Err(AppErrorCode::Invalid);
     }
     Ok(bytes)
-}
-
-/// DER `SubjectPublicKeyInfo` of an uncompressed P-256 point, as
-/// `AuthenticatorAttestationResponse.getPublicKey()` gives it.
-pub fn p256_spki(point: &[u8]) -> OpResult<Vec<u8>> {
-    if point.len() != 65 || point[0] != 0x04 {
-        return Err(AppErrorCode::Internal);
-    }
-    let mut out = P256_SPKI_HEADER.to_vec();
-    out.extend_from_slice(point);
-    Ok(out)
 }
 
 #[cfg(test)]

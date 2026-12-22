@@ -13,7 +13,7 @@ Cleon wraps every vault key with a hybrid of **ML-KEM-1024** (FIPS 203) and **X2
 | Manifests, backups, MCP policy, audit log head | ML-DSA-87 + Ed25519 hybrid signature | `crypto/sign.rs` |
 | Account root identity | SLH-DSA-SHA2-256s | `crypto/sign.rs` |
 | Browser extension channel | ML-KEM-1024 + X25519, then AES-256-GCM per direction | `core/onepass-bridge` |
-| Passkeys | ECDSA P-256 (ES256), as WebAuthn requires | `onepass-core::webauthn` |
+| Passkeys | ECDSA P-256 (ES256), or P-384 (ES384) when the site lists it first: the site picks | `onepass-core::webauthn` |
 | Biometric unlock | Secure Enclave P-256 key, ECIES | Apple apps |
 
 ## How the hybrid KEM combines both halves

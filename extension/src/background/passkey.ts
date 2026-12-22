@@ -54,8 +54,14 @@ import { type CsContext, type Frames, type UiContext, contentSender, extensionSe
 import { HostCompat } from "./host-compat";
 import { BgError, type Session, toBgError } from "./session";
 
-/** COSE ES256: the only algorithm the host signs with. */
+/** COSE ES256 and ES384: the algorithms the host creates passkeys with. */
 export const ES256 = -7;
+export const ES384 = -35;
+
+/** The first algorithm of the page's `pubKeyCredParams` the host creates, `undefined` when none. */
+export function passkeyAlgorithm(algs: readonly number[]): number | undefined {
+  return algs.find((a) => a === ES256 || a === ES384);
+}
 /** A request waits at most this long for the user; the page's `timeout` may shorten it, not below the floor. */
 export const PASSKEY_MAX_WAIT_MS = 5 * 60 * 1000;
 export const PASSKEY_MIN_WAIT_MS = 30 * 1000;
@@ -429,7 +435,7 @@ export class Passkeys {
   }
 
   private async create(c: Ctx, reqId: string, req: PasskeyCreateRequest, listed: PasskeyAccount[], canOpen: boolean): Promise<PasskeyResult> {
-    if (!req.algs.includes(ES256) || !canOpen) return FALLBACK;
+    if (passkeyAlgorithm(req.algs) === undefined || !canOpen) return FALLBACK;
     return this.open(c, reqId, req, listed);
   }
 
@@ -589,6 +595,9 @@ export class Passkeys {
         exclude: [...req.exclude],
       };
       if (vaultId !== undefined) body.vault_id = vaultId;
+      // Sent only when ES384 comes first: a host without `algs` (it refuses unknown fields)
+      // keeps creating every ES256 passkey.
+      if (passkeyAlgorithm(req.algs) === ES384) body.algs = [...req.algs];
       let r;
       try {
         r = await this.deps.session.request(body as unknown as RequestFor<"passkey_create">);

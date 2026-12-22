@@ -71,9 +71,10 @@ const ALLOWED: &[(&str, usize, &str)] = &[
     ),
     (
         "core/onepass-ssh-agent/src/keys.rs",
-        4,
-        "SystemRandom passed to ECDSA/RSA sign (aws-lc ignores it and draws inside the \
-         operation), and RsaKeyPair::generate: aws-lc draws RSA primes itself and takes no \
+        5,
+        "SystemRandom passed to ECDSA/RSA sign, including the P-384 half of a composite \
+         ML-DSA key (aws-lc ignores it and draws inside the operation), and \
+         RsaKeyPair::generate: aws-lc draws RSA primes itself and takes no \
          outside randomness (Ed25519 and ECDSA keys use the hedged source)",
     ),
     (

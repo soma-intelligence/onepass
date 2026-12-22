@@ -30,7 +30,7 @@ The export steps below are the hints the app itself shows in its import sheet (`
 
 ## Passkeys
 
-A passkey can only move if the other manager hands over its private key. Cleon keeps a passkey only when that key signs the way its own passkeys do (ES256, PKCS#8); any other key is kept hidden in the item's "Imported" section and counted as "unsupported key", so AutoFill never offers a passkey that cannot sign in.
+A passkey can only move if the other manager hands over its private key. Cleon keeps a passkey only when that key signs the way its own passkeys do (ES256 or ES384, PKCS#8); any other key is kept hidden in the item's "Imported" section and counted as "unsupported key", so AutoFill never offers a passkey that cannot sign in.
 
 | Source | Passkeys come over? | How |
 |---|---|---|
