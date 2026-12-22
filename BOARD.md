@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:60 -->
+<!-- board v1 prefix:OP next:61 -->
 
 ## Roadmap
 
@@ -63,7 +63,7 @@
 - OP-57 P2 Mac verre liquide : pages dans le panneau de contenu `since:2026-12-19`
   Reste : Revue et merge de fix/mac-glass-pages
 - OP-58 P1 Passe finale : détection du compte partout, reprise de page, icônes verre indigo, finition UI Mac/iPhone/extension `since:2026-12-21`
-  Reste : Icônes faites (44, Azure, style verre indigo choisi par Quentin). Spec et règles premium écrites (docs/superpowers/specs/2026-12-21-account-environment-and-polish-design.md, docs/design-rules.md). Rien n'est commité. En cours : détection, reprise après verrouillage, finition UI (workflow), passe premium sur AutoFill, widgets, Watch, partage, comptes, offre (2 agents). Ensuite : passe premium sur Item, Vaults, DesignKit, iPhone, Onboarding, Crypto, Scan ; nom Cléon partout ; traductions de, ko, zh ; revue croisée ; vérification complète et captures. Relancer les tests UI échoués sur iPhone entre 15 h 25 et 15 h 31 et refaire les captures de ce créneau. Donner un créneau de 5 min sur iPhone à la session demo.nouveautes.app avant nos propres essais. Session 2026-12-21 : sous-agent design lancé sur AutoFill (apple/AutoFill/**, apple/AutoFillHost/), rapport absent du log, statut inconnu. Conflit sur le simulateur iPhone avec une autre session, non résolu.
+  Reste : Icônes faites (44, Azure, style verre indigo choisi par Quentin). Spec et règles premium écrites (docs/superpowers/specs/2026-12-21-account-environment-and-polish-design.md, docs/design-rules.md). Rien n'est commité. En cours : détection, reprise après verrouillage, finition UI (workflow), passe premium sur AutoFill, widgets, Watch, partage, comptes, offre, DesignKit (3 agents). Ensuite : passe premium avec docs/design-rules.md, dans cet ordre quand aucun agent ne tient les fichiers : DesignKit, Onboarding, Browse (Mac et iPhone), Item, Settings, puis Root, Developer, Vaults, Crypto, Scan ; extension écran par écran ; nom Cléon partout ; traductions de, ko, zh ; revue croisée ; vérification complète et captures. Relancer les tests UI échoués sur iPhone entre 15 h 25 et 15 h 31 et entre 16 h 19 et 16 h 38, et refaire les captures de ces créneaux. Ne rien lancer sur iPhone avant 20 h 30 le 21/12 (publication de Fondation), prévenir le fil 769abb0c quand les agents fiches et iPhone ont rendu. Donner un créneau de 5 min sur iPhone à la session demo.nouveautes.app avant nos propres essais. Session 2026-12-21 : sous-agent design lancé sur AutoFill (apple/AutoFill/**, apple/AutoFillHost/), rapport absent du log, statut inconnu. Conflit sur le simulateur iPhone avec une autre session, non résolu. Prévenir le fil T3 19207554-0fc8-4074-b13d-46cda6c71fd6 (demande de Quentin) quand tout est vrai : chaque zone a eu sa passe avec docs/design-rules.md et son rapport (AutoFill, widgets, Watch, partage, comptes, offre, DesignKit, Item, Vaults, Onboarding, Browse Mac et iPhone, Settings, Root, Developer, Crypto, Scan, extension) ; contrôle écran par écran fait par un agent neuf ; builds Mac, iOS et extension réussis ; captures avant/après et nombre de mots par écran faits. Y mettre écarts restants et exceptions, ce qui n'est pas fait, résultats des builds et tests, chemin des captures. Le prévenir aussi si le travail s'arrête ou attend Quentin. Captures d'avant : build/op58/before et build/ux-bench/2026-12-20-1/shots.
 - OP-59 P2 Nouvelles directions d'icône Cléon (3 styles, modèles image Azure) `since:2026-12-19`
   Reste : direction choisie par Quentin (style verre indigo, voir OP-58). 44 icônes générées sur Azure et placées dans l'app (clair et sombre) ; rien commité ; revue sur appareil à faire.
 
@@ -87,6 +87,9 @@
   Question : Quentin confirme le nom Cleon (renommage du 2026-11-26) et lance la recherche INPI/USPTO ; puis renommer App Store Connect, la page /onepass et le dépôt.
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
   Bloqué : recherche INPI, EUIPO et WIPO à faire à la main ou par un conseil (USPTO propre en classes 9/42/45, marques CLEO proches) ; rapport docs/naming/2026-12-04-cleon-name-check.md. Renommage store et dépôt suspendu d'ici là
+- OP-60 P1 Installer le nouveau Cleon sur le Mac et réparer la mise à jour nocturne `since:2026-12-21`
+  Bloqué : Quentin choisit après la passe OP-58 : commit et merge du design dans main, ou installation sans commit (la mise à jour nocturne n'installe que depuis un main propre).
+  Reste : Build signé et installation à faire (l'app à jour est encore le build du 9 décembre). Dernière install Mac enregistrée par la mise à jour nocturne : 34ff2f257 (fichier d'état du 27 nov), journal vide depuis le 15 déc. Vérifier si la tâche de 04 h tourne encore. Sandbox : pas de quit ni d'ouverture d'app, donc Quentin lance la commande finale.
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
