@@ -6,7 +6,7 @@ use onepass_bridge::pending::PendingStore;
 use onepass_bridge::service::{AccountTag, VaultAccess, VaultInfo, VaultStatus};
 use onepass_bridge::{AppErrorCode, BridgeError, Result};
 use onepass_core::Id;
-use onepass_core::autofill_history::{AutofillEvent, ClientContext};
+use onepass_core::autofill_history::{AutofillEvent, ClientContext, MAX_CHOICES};
 use onepass_core::fill_plan::context::FieldRole;
 use onepass_core::fill_plan::intent::Intent;
 use onepass_core::model::usage::SiteUsage;
@@ -72,6 +72,8 @@ pub struct FakeVault {
     pub items: Vec<Item>,
     /// The autofill history, as `Repository::record_autofill_event` keeps it.
     pub history: Vec<AutofillEvent>,
+    /// The switch of the history, off: events are dropped.
+    pub history_off: bool,
     /// Key of the account every host routes to (`items_for`), once the
     /// vaults are tagged with `two_accounts`.
     pub routed: String,
@@ -334,6 +336,7 @@ impl FakeVault {
             locked: false,
             approve_reprompt: false,
             history: Vec::new(),
+            history_off: false,
             routed: PRIMARY_KEY.to_owned(),
             unlocks: Vec::new(),
             reprompts: Vec::new(),
@@ -635,6 +638,9 @@ impl VaultAccess for FakeVault {
         let ev = ev
             .validated()
             .map_err(|_| BridgeError::App(AppErrorCode::Invalid))?;
+        if self.history_off {
+            return Ok(false);
+        }
         self.history.push(ev);
         Ok(true)
     }
@@ -654,5 +660,25 @@ impl VaultAccess for FakeVault {
         Ok(onepass_core::fill_plan::learned::affinity(
             &evs, client, now,
         ))
+    }
+
+    fn autofill_choices(
+        &mut self,
+        client: &ClientContext,
+        _: OffsetDateTime,
+    ) -> Result<Vec<AutofillEvent>> {
+        // As `Repository::autofill_choices`: newest first, bounded.
+        Ok(self
+            .history
+            .iter()
+            .rev()
+            .filter(|e| e.is_choice() && e.client.same_context(client))
+            .take(MAX_CHOICES)
+            .cloned()
+            .collect())
+    }
+
+    fn autofill_history_records(&mut self) -> Result<bool> {
+        Ok(!self.history_off)
     }
 }

@@ -35,6 +35,8 @@ time = { version = "0.3", default-features = false, features = ["std"] }
 # the login keychain on macOS (same crate and version as onepass-peer)...
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = { version = "3.7", default-features = false }
+# Reads whether the screen is locked (screen.rs), as in onepass-peer.
+core-foundation = "0.10"
 
 # ...and the Secret Service over the session D-Bus on Linux (links
 # libdbus-1: building needs libdbus-1-dev and pkg-config). No crypto

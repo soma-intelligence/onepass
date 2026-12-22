@@ -137,6 +137,7 @@ jobs:
           - ssh_agent_frame
           - ssh_private_key
           - plan_fill
+          - bridge_request
           - pack_manifest_signature
     defaults:
       run:

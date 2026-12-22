@@ -261,6 +261,9 @@ pub struct Repository<S: RecordStore> {
     /// Gate keys of the hardware-key vaults unlocked in this session
     /// (`hwgate`, OP-17). In memory only, never persisted.
     pub(crate) gate_keys: BTreeMap<Id, crate::hwgate::GateKey>,
+    /// The choices of the browser profiles read last (`autofill_choices`).
+    /// In memory only.
+    pub(crate) choices: autofill_history::ChoicesCache,
 }
 
 /// A restore epoch record, verified, and the SHA-256 of its data.
@@ -706,6 +709,7 @@ impl<S: RecordStore> Repository<S> {
             lineage_lock: None,
             contact_alerts: Vec::new(),
             gate_keys: BTreeMap::new(),
+            choices: Default::default(),
         };
         let (manifest, seen) = repo.manifest_record(&vault, None, vec![])?;
         let me = device_id.map(|d| self_entry(d, v2.map(|(_, r)| r), at));
@@ -869,6 +873,7 @@ impl<S: RecordStore> Repository<S> {
             lineage_lock: None,
             contact_alerts: Vec::new(),
             gate_keys: BTreeMap::new(),
+            choices: Default::default(),
         };
         // K9: an unlock never follows a rotation; it reports a pending one,
         // and the session is read-only until the user answers.

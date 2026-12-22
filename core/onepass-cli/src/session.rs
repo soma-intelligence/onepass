@@ -52,6 +52,8 @@ pub const SERVER_RUNNING: &str =
     "a long-running onepass server (mcp or ssh-agent) is running; stop it first";
 /// Refusal of a server request once `travel.bin` appeared or vanished.
 pub const TRAVEL_CHANGED: &str = "Travel Mode changed while this server was running; restart it";
+/// Refusal of a server request while the screen is locked.
+pub const SCREEN_LOCKED: &str = "the screen is locked; unlock this Mac";
 
 /// The global option keeping the Secret Key in clear in `device.bin`.
 pub const INSECURE_FILE_KEY_OPTION: &str = "--insecure-file-secret-key";
@@ -2321,12 +2323,24 @@ impl LongSession {
         &self.session.repo
     }
 
-    /// One request: lock, check Travel Mode did not change since unlock
+    /// One request of a client, refused while the screen is locked
+    /// ([`SCREEN_LOCKED`], the next one is served again once it is not).
+    pub fn with_repo<T>(
+        &mut self,
+        f: impl FnOnce(&mut Repository<SqliteStore>) -> Result<T, CliError>,
+    ) -> Result<T, CliError> {
+        if crate::screen::locked() {
+            return Err(CliError::usage(SCREEN_LOCKED));
+        }
+        self.run(f)
+    }
+
+    /// One pass: lock, check Travel Mode did not change since unlock
     /// (else [`TRAVEL_CHANGED`], and every later request too), merge
     /// `device.bin`, run `f`, save the state
     /// (even when `f` fails, reads move the last seen manifests too),
     /// unlock.
-    pub fn with_repo<T>(
+    fn run<T>(
         &mut self,
         f: impl FnOnce(&mut Repository<SqliteStore>) -> Result<T, CliError>,
     ) -> Result<T, CliError> {
@@ -2377,7 +2391,7 @@ impl LongSession {
     /// passed since the last flush. Best effort.
     pub fn flush_key_uses_if_due(&mut self) {
         if self.flushed_at.elapsed() >= KEY_USE_FLUSH_EVERY {
-            let _ = self.with_repo(|_| Ok(()));
+            let _ = self.run(|_| Ok(()));
         }
     }
 }

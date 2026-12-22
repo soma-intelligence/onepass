@@ -62,6 +62,7 @@ use zeroize::Zeroizing;
 
 use crate::convert::{id_hex, parse_id};
 use crate::error::{OnePassError, invalid};
+use crate::screen::{Asked, is_screen_locked};
 use crate::session::{Repo, Session, find_vault};
 
 /// A stored pairing, as the keychain keeps it (spec 6.4).
@@ -238,8 +239,12 @@ struct Open {
 impl Shared {
     /// The listed accounts that have a session, in order. An agents-only
     /// session does not count: the browsers see a session opened from the
-    /// phone as locked (spec 6.3).
+    /// phone as locked (spec 6.3). Behind a locked screen no account has
+    /// one: every read and write of the vault starts here.
     fn open_accounts(&self) -> Vec<Open> {
+        if is_screen_locked() {
+            return Vec::new();
+        }
         let everywhere = lock(&self.excluded).clone();
         lock(&self.accounts)
             .iter()
@@ -806,16 +811,19 @@ impl VaultAccess for AppVault<'_> {
     fn approve_reprompt(&mut self, item_id: Id, origin_host: Option<&str>) -> bool {
         // The item's account and vault, for the app to name it; no lock is
         // held while the delegate waits for the user.
-        match self.home_of(item_id) {
-            Some((account, vault_id)) => self.shared.delegate.confirm_reprompt(
-                account.slot.as_str().to_owned(),
-                id_hex(vault_id),
-                id_hex(item_id),
-                self.pairing_id.clone(),
-                origin_host.map(str::to_owned),
-            ),
-            None => false,
-        }
+        let Some((account, vault_id)) = self.home_of(item_id) else {
+            return false;
+        };
+        let Some(asked) = Asked::of(&account.session) else {
+            return false;
+        };
+        self.shared.delegate.confirm_reprompt(
+            account.slot.as_str().to_owned(),
+            id_hex(vault_id),
+            id_hex(item_id),
+            self.pairing_id.clone(),
+            origin_host.map(str::to_owned),
+        ) && asked.still_holds(&account.session)
     }
 
     fn record_usage(
@@ -965,6 +973,29 @@ impl VaultAccess for AppVault<'_> {
             .into_iter()
             .flat_map(|(_, learned)| learned)
             .collect())
+    }
+
+    fn autofill_choices(
+        &mut self,
+        client: &ClientContext,
+        now: OffsetDateTime,
+    ) -> onepass_bridge::Result<Vec<AutofillEvent>> {
+        // One person, one browser profile: the choices of every open account
+        // make its environment.
+        Ok(self
+            .each(|_, repo| Ok(repo.autofill_choices(client, now)?.to_vec()))?
+            .into_iter()
+            .flat_map(|(_, events)| events)
+            .collect())
+    }
+
+    fn autofill_history_records(&mut self) -> onepass_bridge::Result<bool> {
+        // One open account that keeps nothing, and the history no longer
+        // knows every choice made here.
+        Ok(self
+            .each(|_, repo| Ok(repo.autofill_history_records()?))?
+            .into_iter()
+            .all(|(_, records)| records))
     }
 
     fn take_pending_sign_in(&mut self, origin: &str, top_origin: &str, now: u64) -> Option<Id> {
@@ -1234,8 +1265,9 @@ impl BridgeServer {
     }
 
     /// The user's answer to a pairing request. An unknown or finished
-    /// request is ignored.
+    /// request is ignored; behind a locked screen the answer is a refusal.
     pub fn answer_pairing(&self, request_id: u64, approved: bool) {
+        let approved = approved && !is_screen_locked();
         if let Some(slot) = lock(&self.shared.answers).get_mut(&request_id)
             && slot.is_none()
         {

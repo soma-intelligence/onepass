@@ -180,7 +180,7 @@ Au jalon 1 la CLI fonctionne en **mode développement autonome**. C'est un écar
 - Pour les tests seulement (build debug) : `ONEPASS_DEV_SECRET_STORE=dir:<dossier>` remplace le magasin du système par un fichier par entrée dans `<dossier>`, et `ONEPASS_DEV_SECRET_STORE=none` simule une machine sans magasin ; refusé dans un build release.
 - Chaque commande qui touche au dossier de données affiche la bannière `DEV MODE` sur stderr.
 - Le mot de passe est lu sur le terminal, masqué. Il n'existe pas de mode non interactif réel. Pour les tests seulement, `ONEPASS_DEV_ALLOW_ENV_PASSWORD=1` autorise `ONEPASS_PASSWORD`, et `ONEPASS_DEV_FAST_KDF=1` abaisse le coût d'Argon2id (refusé dans un build release). Ce plancher rapide n'existe que si la CLI est construite avec sa feature `dev-fast-kdf`, désactivée par défaut (`cargo run -p onepass-cli --features dev-fast-kdf`) ; `cargo test` l'active pour les tests de la CLI. Sans elle, `ONEPASS_DEV_FAST_KDF=1` est refusé avec un message qui nomme la feature, et un `cargo build -p onepass-cli` ne lie pas le plancher de développement.
-- Variables de développement du jalon 7, acceptées seulement dans un build avec assertions de debug : `ONEPASS_DEV_AUTO_APPROVE=once|session|deny` (approbateur à réponse fixe, pour les tests de bout en bout ; refusé dans un build release), `ONEPASS_DEV_NO_TTY=1` (se comporte comme s'il n'y avait pas de terminal), `ONEPASS_DEV_SSH_PASSPHRASE` (phrase de passe d'une clé importée par `ssh-key import`, lue seulement avec `ONEPASS_DEV_ALLOW_ENV_PASSWORD=1`).
+- Variables de développement du jalon 7, acceptées seulement dans un build avec assertions de debug : `ONEPASS_DEV_AUTO_APPROVE=once|session|deny` (approbateur à réponse fixe, pour les tests de bout en bout ; refusé dans un build release), `ONEPASS_DEV_NO_TTY=1` (se comporte comme s'il n'y avait pas de terminal), `ONEPASS_DEV_SCREEN_LOCK_FILE=<fichier>` (l'écran compte comme verrouillé tant que ce fichier existe), `ONEPASS_DEV_SSH_PASSPHRASE` (phrase de passe d'une clé importée par `ssh-key import`, lue seulement avec `ONEPASS_DEV_ALLOW_ENV_PASSWORD=1`).
 - Pas de verrouillage automatique, pas de biométrie, pas de synchronisation, pas de `mlock` des pages secrètes.
 - Ne mettez pas de vrais secrets dans un compte de développement.
 
@@ -234,7 +234,7 @@ Les règles de sécurité de la sync (ce que voit le serveur, rebase, réinitial
 
 ## Serveur MCP
 
-`onepass mcp` lance un serveur MCP local (JSON-RPC 2.0 sur stdio, un message JSON par ligne) qui laisse un agent IA utiliser des vaults sans voir les secrets. Versions du protocole acceptées : `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Une ligne de plus de 1 MiB est ignorée (`-32700`).
+`onepass mcp` lance un serveur MCP local (JSON-RPC 2.0 sur stdio, un message JSON par ligne) qui laisse un agent IA utiliser des vaults sans voir les secrets. Versions du protocole acceptées : `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Une ligne de plus de 1 MiB est ignorée (`-32700`). Sur un Mac dont l'écran est verrouillé, `onepass mcp` et `onepass ssh-agent` refusent toute requête qui lit le coffre (`the screen is locked; unlock this Mac`) et servent de nouveau au retour.
 
 ```sh
 onepass vault create "Agents" --mcp-access      # seuls les vaults créés ainsi existent pour le serveur

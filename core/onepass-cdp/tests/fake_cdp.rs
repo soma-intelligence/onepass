@@ -242,6 +242,8 @@ fn page_context_matches_a_login_form_fixture() {
             }],
         }],
         typed_username_hash: None,
+        shown_username_hash: None,
+        account_domain_hash: None,
     };
     assert_eq!(ctx, expected);
     assert_eq!(ctx.validate(), Ok(()));

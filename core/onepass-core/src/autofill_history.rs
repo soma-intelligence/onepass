@@ -24,6 +24,7 @@ use time::OffsetDateTime;
 
 use crate::crypto::aead::{Aad, BlobKind, open, seal};
 use crate::crypto::key::SymmetricKey;
+use crate::fill_plan::app_entry::{APP_SCHEME, valid_bundle_id};
 use crate::id::Id;
 use crate::{Error, Result, ValidationError};
 
@@ -39,6 +40,9 @@ pub const MAX_PROFILE_ID: usize = 64;
 pub const MAX_PROFILE_NAME: usize = 64;
 /// Most item ids a `Shown` event lists.
 pub const MAX_SHOWN: usize = 8;
+/// Choices the environment of a profile is learned from, newest first
+/// (`fill_plan::environment`).
+pub const MAX_CHOICES: usize = 500;
 /// Longest site kept (a DNS name).
 pub const MAX_SITE: usize = 253;
 
@@ -52,6 +56,7 @@ const TAG_INFO: &[u8] = b"site-tag";
 
 /// The browser an event came from. `SystemAutoFill`: the iOS or macOS
 /// AutoFill (the credential provider), which never learns the calling app.
+/// `DesktopApp`: the Mac fill helper, in an app that is no browser.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BrowserKind {
@@ -66,6 +71,7 @@ pub enum BrowserKind {
     Vivaldi,
     Chromium,
     SystemAutoFill,
+    DesktopApp,
 }
 
 /// What the user did with the suggestions.
@@ -168,7 +174,8 @@ pub struct AutofillEvent {
     pub at: OffsetDateTime,
     pub action: AutofillAction,
     pub source: EventSource,
-    /// Registrable domain (eTLD+1), lower case.
+    /// Registrable domain (eTLD+1), or `macapp://<bundle id>` for a Mac
+    /// app; lower case.
     pub site: String,
     pub item_id: Option<Id>,
     /// Position of `item_id` in the list shown, 0 first, when known.
@@ -185,8 +192,9 @@ impl AutofillEvent {
     /// `Shown`, at most `MAX_SHOWN` shown items, a valid client.
     pub fn validated(mut self) -> Result<AutofillEvent> {
         let site = self.site.trim().to_ascii_lowercase();
-        if site.is_empty() || site.len() > MAX_SITE || site.contains(['/', ':', ' ']) {
-            return Err(invalid("site", "not a registrable domain"));
+        let domain = !site.is_empty() && site.len() <= MAX_SITE && !site.contains(['/', ':', ' ']);
+        if !domain && !is_app_site(&site) {
+            return Err(invalid("site", "not a registrable domain or an app"));
         }
         self.site = site;
         if self.action != AutofillAction::Shown && self.item_id.is_none() {
@@ -208,6 +216,13 @@ impl AutofillEvent {
             AutofillAction::Picked | AutofillAction::Submitted
         )
     }
+}
+
+/// The site key of a Mac app: `macapp://<bundle id>`.
+pub fn is_app_site(site: &str) -> bool {
+    site.strip_prefix(APP_SCHEME)
+        .and_then(|s| s.strip_prefix("://"))
+        .is_some_and(valid_bundle_id)
 }
 
 fn invalid(field: &str, reason: &'static str) -> Error {
@@ -362,6 +377,23 @@ mod tests {
         let mut e = ev(AutofillAction::Picked);
         e.site = "https://x.com/".into();
         assert!(e.validated().is_err());
+        for bad in [
+            "macapp://",
+            "macapp://slack",
+            "macapp://com.evil/../x",
+            "macapp:com.a.b",
+            "https://com.a.b",
+        ] {
+            let mut e = ev(AutofillAction::Picked);
+            e.site = bad.into();
+            assert!(e.validated().is_err(), "{bad}");
+        }
+        let mut e = ev(AutofillAction::Picked);
+        e.site = "macapp://com.tinyspeck.SlackMacGap".into();
+        assert_eq!(
+            e.validated().unwrap().site,
+            "macapp://com.tinyspeck.slackmacgap"
+        );
         let mut e = ev(AutofillAction::Picked);
         e.client.profile_id = Some("  ".into());
         assert_eq!(e.validated().unwrap().client.profile_id, None);
@@ -375,6 +407,7 @@ mod tests {
         assert_eq!(b(BrowserKind::Safari), 1);
         assert_eq!(b(BrowserKind::Chrome), 2);
         assert_eq!(b(BrowserKind::SystemAutoFill), 10);
+        assert_eq!(b(BrowserKind::DesktopApp), 11);
         let a = |v: AutofillAction| postcard::to_allocvec(&v).unwrap()[0];
         assert_eq!(a(AutofillAction::Shown), 0);
         assert_eq!(a(AutofillAction::PickedOther), 5);

@@ -805,6 +805,8 @@ fn build_context(doc: &Doc, origin: &str, url: &str) -> (PageContext, HashSet<i6
         frame_kind: FrameKind::Top,
         forms,
         typed_username_hash: None,
+        shown_username_hash: None,
+        account_domain_hash: None,
     };
     (ctx, field_ids, button_ids)
 }

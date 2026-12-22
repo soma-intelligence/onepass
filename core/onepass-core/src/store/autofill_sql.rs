@@ -85,11 +85,44 @@ pub(crate) fn rows(conn: &Connection, tag: Option<&[u8; 32]>) -> Result<Vec<Auto
                 .map_err(err)?
         }
     };
-    // A file may have been edited: a tag of another length is dropped.
-    Ok(raw
-        .into_iter()
+    Ok(tagged(raw))
+}
+
+/// A file may have been edited: a row with a tag of another length is
+/// dropped.
+fn tagged(raw: Vec<(i64, Vec<u8>, Vec<u8>)>) -> Vec<AutofillRow> {
+    raw.into_iter()
         .filter_map(|(seq, tag, data)| Some((seq, <[u8; 32]>::try_from(tag).ok()?, data)))
-        .collect())
+        .collect()
+}
+
+/// `RecordStore::autofill_rows_before`.
+pub(crate) fn rows_before(conn: &Connection, before: i64, n: usize) -> Result<Vec<AutofillRow>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT seq, site_tag, data FROM autofill_events WHERE seq < ?1
+                 ORDER BY seq DESC LIMIT ?2",
+        )
+        .map_err(err)?;
+    let raw: Vec<(i64, Vec<u8>, Vec<u8>)> = stmt
+        .query_map(params![before, limit(n)], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .map_err(err)?
+        .collect::<rusqlite::Result<_>>()
+        .map_err(err)?;
+    Ok(tagged(raw))
+}
+
+/// `RecordStore::autofill_mark`.
+pub(crate) fn mark(conn: &Connection) -> Result<(i64, usize)> {
+    conn.query_row(
+        "SELECT COALESCE(MAX(seq), 0), COUNT(*) FROM autofill_events",
+        [],
+        |r| Ok((r.get(0)?, r.get::<_, i64>(1)?)),
+    )
+    .map(|(seq, n)| (seq, usize::try_from(n).unwrap_or(0)))
+    .map_err(err)
 }
 
 pub(crate) fn delete(conn: &Connection, seqs: &[i64]) -> Result<()> {

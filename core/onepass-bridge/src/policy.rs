@@ -85,6 +85,7 @@ pub fn to_candidate(item: &Item, q: PlanQuality) -> Candidate {
         usage: None,
         has_totp: item.item_type == ItemType::Login && otp_field(item).is_some(),
         affinity: 0,
+        hint: 0,
         // The caller says when it knows the vault (`plan_fill`).
         private_vault: false,
     }

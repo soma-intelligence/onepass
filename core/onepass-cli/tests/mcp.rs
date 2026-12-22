@@ -23,6 +23,9 @@ use serde_json::{Value, json};
 /// The development secret store of every test run (`secret_store.rs`):
 /// a directory standing in for the keychain or the Secret Service.
 const SECRET_STORE: &str = concat!("dir:", env!("CARGO_TARGET_TMPDIR"), "/secret-store");
+/// The screen counts as locked while this file of the data directory
+/// exists, whatever the screen of this Mac does.
+const SCREEN_LOCKED: &str = "screen-locked";
 
 const PASSWORD: &str = "correct horse battery";
 const SERVER_PW: &str = "s3cr3t-server-value-42";
@@ -39,6 +42,7 @@ fn onepass(dir: &Path) -> Command {
         .env("ONEPASS_PASSWORD", PASSWORD)
         .env("ONEPASS_DEV_FAST_KDF", "1")
         .env("ONEPASS_DEV_SECRET_STORE", SECRET_STORE)
+        .env("ONEPASS_DEV_SCREEN_LOCK_FILE", dir.join(SCREEN_LOCKED))
         .env("ONEPASS_DEV_AUTO_APPROVE", "once")
         .env("ONEPASS_DEV_STRONG_AUTH", "allow")
         .arg("--data-dir")
@@ -133,6 +137,7 @@ impl Server {
             .env("ONEPASS_DEV_ALLOW_ENV_PASSWORD", "1")
             .env("ONEPASS_PASSWORD", PASSWORD)
             .env("ONEPASS_DEV_SECRET_STORE", SECRET_STORE)
+            .env("ONEPASS_DEV_SCREEN_LOCK_FILE", dir.join(SCREEN_LOCKED))
             .env("ONEPASS_DEV_AUTO_APPROVE", "once")
             .env("ONEPASS_DEV_STRONG_AUTH", "allow")
             .arg("--data-dir")
@@ -215,6 +220,27 @@ impl Server {
             String::from_utf8(out.stderr).unwrap(),
         )
     }
+}
+
+#[test]
+fn a_locked_screen_refuses_until_it_opens() {
+    let tmp = fresh();
+    let d = tmp.path();
+    let mut s = Server::start(d, &[]);
+    assert_eq!(s.call("list_vaults", json!({}))["isError"], false);
+    fs::write(d.join(SCREEN_LOCKED), "").unwrap();
+    for (tool, args) in [
+        ("list_vaults", json!({})),
+        ("search_items", json!({"query": "a"})),
+    ] {
+        let r = s.call(tool, args);
+        assert_eq!(r["isError"], true, "{r}");
+        assert!(r.to_string().contains("the screen is locked"), "{r}");
+    }
+    fs::remove_file(d.join(SCREEN_LOCKED)).unwrap();
+    assert_eq!(s.call("list_vaults", json!({}))["isError"], false);
+    let (code, err) = s.finish();
+    assert_eq!(code, 0, "{err}");
 }
 
 #[test]

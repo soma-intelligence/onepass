@@ -33,6 +33,7 @@ use super::{
 };
 use crate::convert::parse_id;
 use crate::error::{OnePassError, invalid};
+use crate::screen::serves_agents;
 use crate::session::{Session, find_vault};
 
 /// How the app runs its agent.
@@ -58,20 +59,30 @@ pub struct FfiSshAgentConfig {
 struct SessionKeys(Arc<Session>, Arc<AtomicBool>);
 
 #[cfg(unix)]
-impl KeySource for SessionKeys {
-    fn list(&mut self) -> Result<Vec<KeyInfo>, String> {
+impl SessionKeys {
+    /// Why no key is given now: stopped, or behind a locked screen.
+    fn closed(&self) -> Result<(), String> {
         if self.1.load(Ordering::SeqCst) {
             return Err("agent stopped".into());
         }
+        if !serves_agents(&self.0) {
+            return Err(OnePassError::Locked.to_string());
+        }
+        Ok(())
+    }
+}
+
+#[cfg(unix)]
+impl KeySource for SessionKeys {
+    fn list(&mut self) -> Result<Vec<KeyInfo>, String> {
+        self.closed()?;
         self.0
             .with(|repo| Ok(ssh_keys_of(repo)?))
             .map_err(|e| e.to_string())
     }
 
     fn load(&mut self, item_id: &str) -> Result<AgentKey, String> {
-        if self.1.load(Ordering::SeqCst) {
-            return Err("agent stopped".into());
-        }
+        self.closed()?;
         let mut out = None;
         self.0
             .with(|repo| {
@@ -124,8 +135,12 @@ impl SshAgentHost {
         // answers need Touch ID whatever the setting.
         let presence = config.require_presence || session.agent_window().is_some();
         let agent = Agent::new(
-            SessionKeys(session, stop.clone()),
-            Arc::new(UiApprover { ui, presence }),
+            SessionKeys(session.clone(), stop.clone()),
+            Arc::new(UiApprover {
+                session: session.clone(),
+                ui,
+                presence,
+            }),
             Box::new(sink),
             AgentConfig {
                 allow_forwarded: config.allow_forwarded,

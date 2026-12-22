@@ -14,6 +14,7 @@
 
 mod commands;
 mod parent;
+mod screen;
 mod secret_store;
 mod session;
 mod signer;

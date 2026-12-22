@@ -14,6 +14,9 @@ use assert_cmd::Command;
 /// The development secret store of every test run (`secret_store.rs`):
 /// a directory standing in for the keychain or the Secret Service.
 const SECRET_STORE: &str = concat!("dir:", env!("CARGO_TARGET_TMPDIR"), "/secret-store");
+/// The screen counts as locked while this file of the data directory
+/// exists, whatever the screen of this Mac does.
+const SCREEN_LOCKED: &str = "screen-locked";
 
 const PASSWORD: &str = "correct horse battery";
 
@@ -29,6 +32,7 @@ fn onepass(dir: &Path) -> Command {
         .env("ONEPASS_PASSWORD", PASSWORD)
         .env("ONEPASS_DEV_FAST_KDF", "1")
         .env("ONEPASS_DEV_SECRET_STORE", SECRET_STORE)
+        .env("ONEPASS_DEV_SCREEN_LOCK_FILE", dir.join(SCREEN_LOCKED))
         .arg("--data-dir")
         .arg(dir);
     c
@@ -407,6 +411,7 @@ impl AgentProc {
             .env("ONEPASS_DEV_ALLOW_ENV_PASSWORD", "1")
             .env("ONEPASS_PASSWORD", PASSWORD)
             .env("ONEPASS_DEV_SECRET_STORE", SECRET_STORE)
+            .env("ONEPASS_DEV_SCREEN_LOCK_FILE", dir.join(SCREEN_LOCKED))
             .env("ONEPASS_DEV_AUTO_APPROVE", "once")
             .env("HOME", &home)
             .env_remove("SSH_AUTH_SOCK")

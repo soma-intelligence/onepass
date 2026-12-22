@@ -10,7 +10,7 @@ use super::context::{
 use super::intent::{Intent, intent_of};
 use super::origin::same_origin;
 use super::score::{
-    Candidate, Confidence, MatchQuality, Tiebreak, confidence, order, score, sole_exact,
+    Candidate, Confidence, MatchQuality, Tiebreak, ceiling, confidence, order, score, sole_exact,
 };
 use super::weights::{ROLE_MIN, TYPED_USERNAME};
 use crate::id::Id;
@@ -203,6 +203,9 @@ struct Slot {
     scores: Vec<i64>,
     /// Picked by a rule (default card, identity of the country), not ranking.
     by_rule: bool,
+    /// Most confidence of a ranking moved by hints (`score::ceiling`),
+    /// without and with roles that are sure enough.
+    ceiling: [Confidence; 2],
 }
 
 impl Slot {
@@ -216,6 +219,7 @@ impl Slot {
     ) -> Slot {
         order(&mut ranked, typed, now, Tiebreak::FavoriteThenRecent);
         let mut scores: Vec<i64> = ranked.iter().map(|c| score(c, typed, now)).collect();
+        let ceiling = ceiling(&ranked, typed, now, Tiebreak::FavoriteThenRecent);
         let remembered = ranked
             .first()
             .is_some_and(|c| c.usage.is_some_and(|u| u.last_on_site));
@@ -245,6 +249,7 @@ impl Slot {
             ranked,
             scores,
             by_rule,
+            ceiling,
         }
     }
 
@@ -253,7 +258,8 @@ impl Slot {
     }
 
     fn confidence(&self, role_min_ok: bool) -> Confidence {
-        let c = confidence(&self.ranked, &self.scores, role_min_ok);
+        let c = confidence(&self.ranked, &self.scores, role_min_ok)
+            .min(self.ceiling[usize::from(role_min_ok)]);
         // A rule pick is a valid fill even among tied candidates.
         if self.by_rule && !self.ranked.is_empty() {
             c.max(Confidence::Medium)

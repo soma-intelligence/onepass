@@ -21,6 +21,9 @@ use serde_json::Value;
 /// The development secret store of every test run (`secret_store.rs`):
 /// a directory standing in for the keychain or the Secret Service.
 const SECRET_STORE: &str = concat!("dir:", env!("CARGO_TARGET_TMPDIR"), "/secret-store");
+/// The screen counts as locked while this file of the data directory
+/// exists, whatever the screen of this Mac does.
+const SCREEN_LOCKED: &str = "screen-locked";
 
 const PASSWORD: &str = "correct horse battery";
 const PASSPHRASE: &str = "key pass phrase 7";
@@ -38,6 +41,7 @@ fn onepass(dir: &Path, home: &Path) -> Command {
         .env("ONEPASS_PASSWORD", PASSWORD)
         .env("ONEPASS_DEV_FAST_KDF", "1")
         .env("ONEPASS_DEV_SECRET_STORE", SECRET_STORE)
+        .env("ONEPASS_DEV_SCREEN_LOCK_FILE", dir.join(SCREEN_LOCKED))
         .env("ONEPASS_DEV_NO_TTY", "1")
         .env_remove("ONEPASS_DEV_SSH_PASSPHRASE")
         .env_remove("SSH_AUTH_SOCK")
@@ -650,6 +654,7 @@ impl AgentProc {
             .env("ONEPASS_DEV_ALLOW_ENV_PASSWORD", "1")
             .env("ONEPASS_PASSWORD", PASSWORD)
             .env("ONEPASS_DEV_SECRET_STORE", SECRET_STORE)
+            .env("ONEPASS_DEV_SCREEN_LOCK_FILE", e.path().join(SCREEN_LOCKED))
             .env("ONEPASS_DEV_AUTO_APPROVE", "once")
             .env("HOME", e.home.path())
             .env_remove("SSH_AUTH_SOCK")
@@ -749,6 +754,28 @@ fn identities(socket: &Path) -> Vec<String> {
     }
     assert_eq!(at, body.len());
     comments
+}
+
+#[test]
+fn a_locked_screen_offers_no_key_until_it_opens() {
+    let e = fresh();
+    e.ok(&["ssh-key", "generate", "--title", "Agent key", "--agent"]);
+    let agent = AgentProc::start(&e);
+    assert_eq!(identities(&agent.socket).len(), 1);
+    let locked = e.path().join(SCREEN_LOCKED);
+    fs::write(&locked, "").unwrap();
+    // A failure or an empty list: never a key.
+    let mut s = UnixStream::connect(&agent.socket).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
+    s.write_all(&[0, 0, 0, 1, 11]).unwrap();
+    let mut len = [0u8; 4];
+    s.read_exact(&mut len).unwrap();
+    let mut body = vec![0u8; u32::from_be_bytes(len) as usize];
+    s.read_exact(&mut body).unwrap();
+    assert!(body == [5] || body[1..5] == [0, 0, 0, 0], "{body:?}");
+    drop(s);
+    fs::remove_file(&locked).unwrap();
+    assert_eq!(identities(&agent.socket).len(), 1);
 }
 
 #[test]

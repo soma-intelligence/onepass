@@ -4,6 +4,7 @@
 pub mod app_entry;
 pub mod compose;
 pub mod context;
+pub mod environment;
 pub mod intent;
 pub mod learned;
 pub mod origin;
