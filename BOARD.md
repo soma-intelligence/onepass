@@ -88,8 +88,8 @@
   Réponse : Décide toi-même : prends l'option la plus prudente et réversible, explique ton choix dans le commit.
   Bloqué : recherche INPI, EUIPO et WIPO à faire à la main ou par un conseil (USPTO propre en classes 9/42/45, marques CLEO proches) ; rapport docs/naming/2026-12-04-cleon-name-check.md. Renommage store et dépôt suspendu d'ici là
 - OP-60 P1 Installer le nouveau Cleon sur le Mac et réparer la mise à jour nocturne `since:2026-12-21`
-  Bloqué : Quentin choisit après la passe OP-58 : commit et merge du design dans main, ou installation sans commit (la mise à jour nocturne n'installe que depuis un main propre).
-  Reste : Build signé et installation à faire (l'app à jour est encore le build du 9 décembre). Dernière install Mac enregistrée par la mise à jour nocturne : 34ff2f257 (fichier d'état du 27 nov), journal vide depuis le 15 déc. Vérifier si la tâche de 04 h tourne encore. Sandbox : pas de quit ni d'ouverture d'app, donc Quentin lance la commande finale.
+  Reste : Décision de Quentin (2026-12-21) : commit et merge du design dans main quand il est prêt, puis installation. Attend le signal du fil OP-58 (797d96ea-6814-4c08-a587-cc0bd274b915) : agents finis, build Mac avec le noyau livré, tests. Ensuite, par le fil d'installation (ffcc1b4f-f52b-44d3-b0db-cf16d4b7ce08) : commits par carte, merge dans le main local sans OP-54 ni OP-55 (PR #49 et #51 pas relues), pas de push sans accord, build signé, installation. L'app en place est encore le build du 9 décembre. Dernière install Mac enregistrée par la mise à jour nocturne : 34ff2f257 (fichier d'état du 27 nov), journal vide depuis le 15 déc : vérifier si la tâche de 04 h tourne encore. Sandbox : pas de quit ni d'ouverture d'app, donc Quentin lance la commande finale.
+  Bloqué : quoi suspendre sur le Mac pour les builds (Blender, simulateurs Karla, Soma Flight, Cleon, sessions agents) ; réponse de Quentin attendue, sans elle les builds restent en file.
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
