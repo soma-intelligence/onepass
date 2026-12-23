@@ -15,7 +15,7 @@ DRY="${UX_BENCH_DRY:-0}"
 CLEON_UDID="DFD80D8C-0B24-48E4-BF7E-69F3E173345C"
 BUNDLE_ID="me.somalabs.onepass"
 EXT_PORT=47950
-# shellcheck source=lib/lock.sh
+# shellcheck source=scripts/ux-bench/lib/lock.sh
 . "$HERE/lib/lock.sh"
 
 PLATFORMS="ios,mac,ext"

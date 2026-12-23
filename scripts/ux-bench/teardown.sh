@@ -6,7 +6,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=lib/lock.sh
+# shellcheck source=scripts/ux-bench/lib/lock.sh
 . "$HERE/lib/lock.sh"
 RUN="${1:?usage: teardown.sh <runDir>}"
 RUN="${RUN%/}"

@@ -27,6 +27,7 @@ run() {
   if [ "$DRY" = 1 ]; then return 0; fi
   "$@"
 }
+# shellcheck disable=SC2329  # called through run
 heavy() { "$ROOT/scripts/heavy.sh" "$@"; }
 
 note "design pass: iOS only (Mac reviewed from persona captures)"
