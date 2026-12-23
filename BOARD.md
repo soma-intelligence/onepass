@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:72 -->
+<!-- board v1 prefix:OP next:73 -->
 
 ## Roadmap
 
@@ -92,6 +92,9 @@
 - OP-66 P2 Terme unique du mot de passe maître (extension « Mot de passe principal », apps « Mot de passe maître ») `since:2026-12-22`
   Bloqué : quel terme garder partout, « Mot de passe maître » ou « Mot de passe principal » ? Choix à faire avant de changer l'extension, les apps et les chaînes FR, EN, ES, IT dans le même commit.
   Reste : Commit 7d47c7381 (OP-58, OP-66) : l'extension dit « Mot de passe maître » comme les apps (extension/src/shared/l10n/fr.json). À fermer quand Quentin tranche le terme et que les chaînes FR, EN, ES, IT sont alignées.
+- OP-72 P2 Accueil Cleon : retour à l'ancien look (hero, couleur, boutons verre), statut honnête, Scanner à la place de Partager `since:2026-12-23`
+  Bloqué : Quentin valide la direction des maquettes d'accueil (hero haut, statut « N à risque » seulement si des comptes sont exposés, « Tout va bien » sinon) et nomme le second écran à refaire (absent du log).
+  Reste : Maquettes faites le 2026-12-22, pas approuvées. Aucun code touché (apple/, core/, extension/ inchangés). Après validation : restaurer le hero et la mise en page d'avant 9387c2483 en gardant ses corrections, couleur et boutons verre ronds, Récents avant Favoris. Charte-design à charger avant d'écrire l'écran. Ne pas committer build/, cleon-home-hero-keep.png, cleon-home-hero-options.png (git add ciblé).
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
