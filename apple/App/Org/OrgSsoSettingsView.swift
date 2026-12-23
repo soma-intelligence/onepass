@@ -64,20 +64,20 @@ struct OrgSsoSettingsView: View {
                 .accessibilityIdentifier("org.sso.provider")
                 switch provider {
                 case .entra:
-                    TextField("org.sso.tenant", text: $tenant, prompt: Text(verbatim: "00000000-0000-0000-0000-000000000000"))
+                    TextField("org.sso.tenant", text: $tenant, prompt: Text(verbatim: "00000000-0000-0000-0000-000000000000").inkPrompt)
                         .accessibilityIdentifier("org.sso.tenant")
                 case .okta, .generic:
-                    TextField("org.sso.issuer", text: $issuer, prompt: Text(verbatim: "https://acme.okta.com"))
+                    TextField("org.sso.issuer", text: $issuer, prompt: Text(verbatim: "https://acme.okta.com").inkPrompt)
                         .accessibilityIdentifier("org.sso.issuer")
                 case .google:
                     EmptyView()
                 }
-                TextField("org.sso.clientID", text: $clientID)
+                TextField(ink: "org.sso.clientID", text: $clientID)
                     .accessibilityIdentifier("org.sso.clientID")
-                TextField("org.sso.domains", text: $domains, prompt: Text(verbatim: "acme.com"))
+                TextField("org.sso.domains", text: $domains, prompt: Text(verbatim: "acme.com").inkPrompt)
                     .accessibilityIdentifier("org.sso.domains")
             } footer: {
-                Text("org.sso.redirect \(OrgSso.redirectURI)")
+                SettingsFootnote("org.sso.redirect \(OrgSso.redirectURI)")
             }
             .autocorrectionDisabled()
             #if os(iOS) || os(visionOS)
@@ -87,7 +87,7 @@ struct OrgSsoSettingsView: View {
                 Toggle("org.sso.joinRequired", isOn: $joinRequired)
                     .accessibilityIdentifier("org.sso.joinRequired")
             } footer: {
-                Text("org.sso.joinRequired.footer")
+                SettingsFootnote("org.sso.joinRequired.footer")
             }
             Section {
                 Toggle("org.sso.sessionRequired", isOn: $sessionRequired)
@@ -99,7 +99,7 @@ struct OrgSsoSettingsView: View {
                     .accessibilityIdentifier("org.sso.sessionHours")
                 }
             } footer: {
-                Text("org.sso.sessionRequired.footer")
+                SettingsFootnote("org.sso.sessionRequired.footer")
             }
             Section {
                 Button("org.sso.publish", action: publish)
@@ -107,9 +107,9 @@ struct OrgSsoSettingsView: View {
                     .accessibilityIdentifier("org.sso.publish")
             } footer: {
                 if let config = org.sso {
-                    Text("org.sso.published \(Int(config.seq))")
+                    SettingsFootnote("org.sso.published \(Int(config.seq))")
                 } else {
-                    Text("org.sso.zeroKnowledge")
+                    SettingsFootnote("org.sso.zeroKnowledge")
                 }
             }
         }
@@ -181,9 +181,9 @@ struct OrgSsoMemberSection: View {
                 .accessibilityIdentifier(joining ? "org.sso.prove" : "org.sso.session")
             } footer: {
                 if let message {
-                    Text(message)
+                    SettingsFootnote(Text(message))
                 } else {
-                    Text(joining ? "org.sso.prove.footer" : "org.sso.session.footer")
+                    SettingsFootnote(Text(joining ? "org.sso.prove.footer" : "org.sso.session.footer"))
                 }
             }
         }

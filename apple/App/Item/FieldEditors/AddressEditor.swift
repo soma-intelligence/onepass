@@ -25,26 +25,26 @@ struct AddressEditor: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
-            TextField("item.line1", text: part(\.line1))
+            TextField(ink: "item.line1", text: part(\.line1))
                 .accessibilityLabel(Text("item.line1"))
                 .addressContent(.line1)
                 .accessibilityIdentifier("editor.field.\(field.id)")
-            TextField("item.line2", text: part(\.line2))
+            TextField(ink: "item.line2", text: part(\.line2))
                 .accessibilityLabel(Text("item.line2"))
                 .addressContent(.line2)
             HStack {
-                TextField("item.postalCode", text: part(\.postalCode))
+                TextField(ink: "item.postalCode", text: part(\.postalCode))
                     .accessibilityLabel(Text("item.postalCode"))
                     .addressContent(.postalCode)
                     .frame(maxWidth: 120)
-                TextField("item.city", text: part(\.city))
+                TextField(ink: "item.city", text: part(\.city))
                     .accessibilityLabel(Text("item.city"))
                     .addressContent(.city)
             }
-            TextField("item.region", text: part(\.region))
+            TextField(ink: "item.region", text: part(\.region))
                 .accessibilityLabel(Text("item.region"))
                 .addressContent(.region)
-            TextField("item.country", text: part(\.country))
+            TextField(ink: "item.country", text: part(\.country))
                 .accessibilityLabel(Text("item.country"))
                 .addressContent(.country)
         }

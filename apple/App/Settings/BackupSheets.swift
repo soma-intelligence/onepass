@@ -63,6 +63,7 @@ struct RestoreSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(done == nil ? LocalizedStringKey("Annuler") : "Fermer") { dismiss() }.disabled(busy)
+                        .tint(.primary)
                 }
                 if done == nil, let preview {
                     ToolbarItem(placement: .confirmationAction) {
@@ -96,7 +97,7 @@ struct RestoreSheet: View {
             Button("settings.chooseBackup", systemImage: "doc.badge.arrow.up") { picking = true }
                 .accessibilityIdentifier("restore.choose")
         } footer: {
-            Text("settings.chooseOnepassFileEncrypted")
+            SettingsFootnote("settings.chooseOnepassFileEncrypted")
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -119,7 +120,7 @@ struct RestoreSheet: View {
 
     @ViewBuilder private var passphraseSection: some View {
         Section {
-            SecureField("app.backupPassphrase", text: $passphrase)
+            SecureField(ink: "app.backupPassphrase", text: $passphrase)
                 .privacySensitive()
                 .onSubmit { Task { await open() } }
                 .accessibilityIdentifier("restore.passphrase")
@@ -127,7 +128,7 @@ struct RestoreSheet: View {
                 .disabled(passphrase.isEmpty || busy)
                 .accessibilityIdentifier("restore.open")
         } footer: {
-            Text("settings.backupNotForAccount")
+            SettingsFootnote("settings.backupNotForAccount")
         }
     }
 
@@ -151,9 +152,9 @@ struct RestoreSheet: View {
                     .foregroundStyle(.secondary)
             }
         } header: {
-            Text("Contenu")
+            SettingsHeader("Contenu")
         } footer: {
-            Text("settings.itemsKeepTheirIdentifier")
+            SettingsFootnote("settings.itemsKeepTheirIdentifier")
         }
     }
 
@@ -316,6 +317,7 @@ struct PlaintextExportSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(csv == nil ? LocalizedStringKey("Annuler") : "Fermer") { dismiss() }.disabled(busy)
+                        .tint(.primary)
                 }
                 if csv == nil {
                     ToolbarItem(placement: .confirmationAction) {
@@ -363,7 +365,7 @@ struct PlaintextExportSheet: View {
             NamedToggle("settings.iUnderstandFileNot", isOn: $understood)
                 .accessibilityIdentifier("plaintext.understood")
         }
-        Section("Coffres") {
+        Section {
             ForEach(model.session.vaults, id: \.id) { vault in
                 NamedToggle("\(vault.meta.name)", isOn: Binding(
                     get: { !excludedVaults.contains(vault.id) },
@@ -371,14 +373,16 @@ struct PlaintextExportSheet: View {
                         if on { excludedVaults.remove(vault.id) } else { excludedVaults.insert(vault.id) }
                     }))
             }
+        } header: {
+            SettingsHeader("Coffres")
         }
         Section {
-            SecureField("Mot de passe maître", text: $password)
+            SecureField(ink: "Mot de passe maître", text: $password)
                 .privacySensitive()
                 .onSubmit(export)
                 .accessibilityIdentifier("plaintext.password")
         } footer: {
-            Text("settings.itemsInRecentlyDeleted")
+            SettingsFootnote("settings.itemsInRecentlyDeleted")
         }
     }
 
@@ -390,7 +394,7 @@ struct PlaintextExportSheet: View {
             Button("settings.saveFile", action: saveFile)
                 .accessibilityIdentifier("plaintext.save")
         } footer: {
-            Text("settings.deleteFileAsSoon")
+            SettingsFootnote("settings.deleteFileAsSoon")
         }
     }
 

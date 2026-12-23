@@ -96,7 +96,7 @@ struct FamilyView: View {
                         .accessibilityIdentifier("recovery.enroll")
                 }
             } header: {
-                Text("recovery.section")
+                SettingsHeader("recovery.section")
             }
         }
     }
@@ -134,7 +134,7 @@ private struct FamilyInviteSheet: View {
             .formStyle(.grouped)
             .navigationTitle(Text("family.invite"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() }.tint(.primary) }
             }
         }
     }

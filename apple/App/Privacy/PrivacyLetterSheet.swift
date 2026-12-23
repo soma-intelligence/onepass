@@ -84,23 +84,23 @@ struct PrivacyLetterSheet: View {
                     }
                 }
                 Section {
-                    TextField(text: $fullName) { Text("privacy.letter.fullName") }
+                    TextField(ink: "privacy.letter.fullName", text: $fullName)
                         .textContentType(.name)
                     Picker(selection: $email) {
                         ForEach(privacy.emails, id: \.address) { Text(verbatim: $0.address).tag($0.address) }
                     } label: {
                         Text("privacy.letter.email")
                     }
-                    TextField(text: $identifiers) { Text("privacy.letter.identifiers") }
-                    TextField(text: $contact) { Text("privacy.letter.contact") }
-                    TextField(text: $to) { Text("privacy.letter.to") }
+                    TextField(ink: "privacy.letter.identifiers", text: $identifiers)
+                    TextField(ink: "privacy.letter.contact", text: $contact)
+                    TextField(ink: "privacy.letter.to", text: $to)
                         #if os(iOS)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         #endif
                         .autocorrectionDisabled()
                 } footer: {
-                    Text("privacy.letter.localOnly")
+                    SettingsFootnote("privacy.letter.localOnly")
                 }
                 Section {
                     Button("privacy.letter.preview") { render() }
@@ -134,6 +134,7 @@ struct PrivacyLetterSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("privacy.cancel") { dismiss() }
+                        .tint(.primary)
                 }
             }
             .onAppear(perform: prefill)

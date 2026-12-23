@@ -30,7 +30,7 @@ struct EmergencyMarksSheet: View {
                     Toggle("emergency.toggle", isOn: $on)
                         .accessibilityIdentifier("emergency.toggle")
                 } footer: {
-                    Text("emergency.toggle.footer")
+                    SettingsFootnote("emergency.toggle.footer")
                 }
                 if on {
                     Section {
@@ -47,7 +47,7 @@ struct EmergencyMarksSheet: View {
                             .accessibilityIdentifier("emergency.field.\(field.id)")
                         }
                     } header: {
-                        Text("emergency.fields.header")
+                        SettingsHeader("emergency.fields.header")
                     }
                 }
                 SharingErrorSection(message: errorMessage)
@@ -60,6 +60,7 @@ struct EmergencyMarksSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("common.cancel") { dismiss() }
+                        .tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("common.done") { save() }

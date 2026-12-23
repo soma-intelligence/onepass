@@ -340,7 +340,7 @@ struct VaultEditorView: View {
                 Section {
                     VStack(spacing: Theme.Space.m) {
                         VaultIconTile(icon: stored, colorName: color, size: 76)
-                        TextField("vaults.vaultName", text: $name)
+                        TextField(ink: "vaults.vaultName", text: $name)
                             .labelsHidden()
                             .textFieldStyle(.plain)
                             .multilineTextAlignment(.center)
@@ -356,7 +356,7 @@ struct VaultEditorView: View {
                     .padding(.vertical, Theme.Space.m)
                 } footer: {
                     if vault == nil {
-                        Text("vaults.editor.about").accessibilityIdentifier("vault.editor.about")
+                        SettingsFootnote("vaults.editor.about").accessibilityIdentifier("vault.editor.about")
                     }
                 }
                 if let vault { shareSection(vault) }
@@ -365,7 +365,7 @@ struct VaultEditorView: View {
                     NamedToggle("app.safeForTravel", isOn: $travelSafe)
                         .accessibilityIdentifier("vault.editor.travelSafe")
                 } footer: {
-                    Text("vaults.inTravelModeVaults")
+                    SettingsFootnote("vaults.inTravelModeVaults")
                 }
                 // The looks need no title: each row shows what it changes.
                 Section {
@@ -483,9 +483,9 @@ struct VaultEditorView: View {
                 .accessibilityIdentifier("vault.editor.delete")
         } footer: {
             if last {
-                Text("vaults.lastVaultCantDeleted")
+                SettingsFootnote("vaults.lastVaultCantDeleted")
             } else if !empty {
-                Text("vaults.emptyVaultBeforeDeleting")
+                SettingsFootnote("vaults.emptyVaultBeforeDeleting")
             }
         }
         .confirmationDialog(

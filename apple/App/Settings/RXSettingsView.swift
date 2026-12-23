@@ -538,6 +538,7 @@ struct RXProfileQRSheet: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(role: .close) { dismiss() }
                             .accessibilityIdentifier("rx.profileQR.done")
+                            .tint(.primary)
                     }
                 }
         }

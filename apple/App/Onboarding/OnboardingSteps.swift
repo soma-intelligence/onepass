@@ -390,6 +390,11 @@ struct OnboardingSwitchOnRow: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Scrolls the current step until the view with this id sits whole above the bottom bar.
+    @Entry var onboardingReveal: @MainActor (OnboardingFocus) -> Void = { _ in }
+}
+
 /// The fields of a step that pass the focus along (return goes to the next one).
 enum OnboardingFocus: Hashable {
     case password, confirm
@@ -435,7 +440,7 @@ struct OnboardingField: View {
                         .accessibilityLabel(Text(label))
                 } else {
                     // Without a prompt the system would write the label again inside the field.
-                    TextField(text: $text, prompt: prompt.map { Text($0) } ?? Text(verbatim: "")) { Text(label) }
+                    TextField(text: $text, prompt: prompt.map { Text($0).inkPrompt } ?? Text(verbatim: "")) { Text(label) }
                 }
             }
             .labelsHidden()
@@ -600,6 +605,8 @@ private struct DeviceStep: View {
 private struct PasswordStep: View {
     @Bindable var model: OnboardingModel
     @State private var focus: OnboardingFocus?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.onboardingReveal) private var reveal
 
     var body: some View {
         #if os(iOS)
@@ -611,6 +618,13 @@ private struct PasswordStep: View {
         #else
         fields
         #endif
+    }
+
+    /// Both fields above the bottom bar. At the accessibility sizes they do not fit together: only the
+    /// one being filled.
+    private func revealFields() {
+        guard let focus else { return }
+        reveal(typeSize.isAccessibilitySize ? focus : .confirm)
     }
 
     @ViewBuilder private var fields: some View {
@@ -629,16 +643,24 @@ private struct PasswordStep: View {
                 label: "Mot de passe maître", prompt: "Cinq mots tirés au hasard", showsLabel: Platform.isMac,
                 text: $model.password, secure: true, identifier: "onboarding.password",
                 focus: $focus, focusValue: .password, submitNext: true, onSubmit: { focus = .confirm })
-            if !model.password.isEmpty {
-                MasterStrengthMeter(password: model.password, bits: model.passwordBits)
+                .id(OnboardingFocus.password)
+            // One row at the usual text sizes: with the keyboard up, both fields stay in view.
+            let row = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.m))
+                : AnyLayout(HStackLayout(spacing: Theme.Space.l))
+            row {
+                Button {
+                    model.generateMasterPassword()
+                } label: {
+                    Text("Générer").glassLabel()
+                }
+                .neutralGlass()
+                .fixedSize()
+                .accessibilityIdentifier("onboarding.generate")
+                if !model.password.isEmpty {
+                    MasterStrengthMeter(password: model.password, bits: model.passwordBits)
+                }
             }
-            Button {
-                model.generateMasterPassword()
-            } label: {
-                Text("Générer").glassLabel()
-            }
-            .neutralGlass()
-            .accessibilityIdentifier("onboarding.generate")
             if let generated = model.generatedPassword, generated == model.password {
                 Text(verbatim: generated)
                     .font(.system(.body, design: .monospaced))
@@ -661,6 +683,17 @@ private struct PasswordStep: View {
             }
         }
         .id(OnboardingFocus.confirm)
+        #if !os(macOS)
+        // The keyboard and the strength bar take the room of the second field: bring it back whole.
+        // The secure field is UIKit, so SwiftUI does not scroll to it by itself.
+        .onChange(of: focus) { _, now in if now != nil { revealFields() } }
+        .onChange(of: model.password.isEmpty) { _, empty in
+            if !empty { revealFields() }
+        }
+        .onChange(of: model.confirmationMismatch) { _, wrong in
+            if wrong { revealFields() }
+        }
+        #endif
         if model.mailboxSignupEnabled {
             OnboardingRows {
                 OnboardingLinkRow(
@@ -780,6 +813,22 @@ private struct SecretKeyStep: View {
                     .accessibilityIdentifier("onboarding.kitCopied")
             }
         }
+        .onAppear { model.prepareKit() }
+        .onDisappear { model.deleteKit() }
+        .alert("onboarding.saveEmergencyKitTo", isPresented: $saveWarning) {
+            Button("common.continue") { saveFile() }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text(Platform.text(
+                mac: "onboarding.fileCanLeaveDevice",
+                phone: "Un fichier peut quitter cet appareil sans que tu le voies : iCloud Drive, Photos, les messageries et les captures d'écran synchronisent la Secret Key ailleurs. Préfère l'impression, ou enregistre sur un support hors ligne que tu ranges en lieu sûr."))
+        }
+        #if os(iOS) || os(visionOS)
+        .sheet(item: $sharedFile, onDismiss: { model.sharingFinished() }) { file in
+            KitShareController(url: file.url) { sharedFile = nil }
+                .ignoresSafeArea()
+        }
+        #endif
         if let problem = model.kitProblem {
             ErrorNote(
                 message: problem, messageID: "onboarding.kitProblem", actionID: "onboarding.kitRetry",
@@ -789,23 +838,12 @@ private struct SecretKeyStep: View {
                 // A new card per attempt: "Réessayer" visibly answers, and its announcement repeats.
                 .id(model.kitAttempts)
         }
-        stored
-            .onAppear { model.prepareKit() }
-            .onDisappear { model.deleteKit() }
-            .alert("onboarding.saveEmergencyKitTo", isPresented: $saveWarning) {
-                Button("common.continue") { saveFile() }
-                Button("Annuler", role: .cancel) {}
-            } message: {
-                Text(Platform.text(
-                    mac: "onboarding.fileCanLeaveDevice",
-                    phone: "Un fichier peut quitter cet appareil sans que tu le voies : iCloud Drive, Photos, les messageries et les captures d'écran synchronisent la Secret Key ailleurs. Préfère l'impression, ou enregistre sur un support hors ligne que tu ranges en lieu sûr."))
-            }
-            #if os(iOS) || os(visionOS)
-            .sheet(item: $sharedFile, onDismiss: { model.sharingFinished() }) { file in
-                KitShareController(url: file.url) { sharedFile = nil }
-                    .ignoresSafeArea()
-            }
-            #endif
+        #if os(macOS)
+        // iPhone and iPad: `KitStoredRow`, in the bottom bar above Continuer.
+        NamedToggle("Je l'ai rangée hors ligne", isOn: $model.kitStoredOffline)
+            .toggleStyle(.checkbox)
+            .accessibilityIdentifier("onboarding.kitStored")
+        #endif
     }
 
     private func action(_ title: LocalizedStringResource, run: @escaping () -> Void) -> some View {
@@ -814,22 +852,6 @@ private struct SecretKeyStep: View {
         }
         .onboardingRowStyle()
         .visionHoverEffect()
-    }
-
-    /// "Je l'ai rangée hors ligne": what "Continuer" waits for.
-    @ViewBuilder private var stored: some View {
-        #if os(macOS)
-        NamedToggle("Je l'ai rangée hors ligne", isOn: $model.kitStoredOffline)
-            .toggleStyle(.checkbox)
-            .accessibilityIdentifier("onboarding.kitStored")
-        #else
-        OnboardingRows {
-            OnboardingChoiceRow(title: Text("Je l'ai rangée hors ligne"), on: model.kitStoredOffline) {
-                model.kitStoredOffline.toggle()
-            }
-            .accessibilityIdentifier("onboarding.kitStored")
-        }
-        #endif
     }
 
     private func saveFile() {
@@ -849,6 +871,20 @@ private struct SecretKeyStep: View {
     }
 }
 
+/// "Je l'ai rangée hors ligne": what "Continuer" waits for, always in view right above it.
+struct KitStoredRow: View {
+    @Bindable var model: OnboardingModel
+
+    var body: some View {
+        OnboardingRows {
+            OnboardingChoiceRow(title: Text("Je l'ai rangée hors ligne"), on: model.kitStoredOffline) {
+                model.kitStoredOffline.toggle()
+            }
+            .accessibilityIdentifier("onboarding.kitStored")
+        }
+    }
+}
+
 /// The Secret Key in columns of whole groups, so none is cut at a line end when it is written down.
 private struct SecretKeyGroups: View {
     let key: String
@@ -865,6 +901,7 @@ private struct SecretKeyGroups: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
+            grid(groups, columns: 5)
             grid(groups, columns: 4)
             grid(groups, columns: 3)
             grid(groups, columns: 2)

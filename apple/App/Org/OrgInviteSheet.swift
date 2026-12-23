@@ -36,6 +36,7 @@ struct OrgInviteSheet: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("common.cancel") { dismiss() }
                             .accessibilityIdentifier("org.invite.cancel")
+                            .tint(.primary)
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("org.invite.create", action: create)
@@ -68,9 +69,9 @@ struct OrgInviteSheet: View {
 
     @ViewBuilder private var form: some View {
         Section {
-            TextField("org.invite.label", text: $label)
+            TextField(ink: "org.invite.label", text: $label)
                 .accessibilityIdentifier("org.invite.label")
-            TextField("org.invite.domain", text: $domain)
+            TextField(ink: "org.invite.domain", text: $domain)
                 .autocorrectionDisabled()
                 #if os(iOS) || os(visionOS)
                 .textInputAutocapitalization(.never)
@@ -104,7 +105,7 @@ struct OrgInviteSheet: View {
             }
             .accessibilityIdentifier("org.invite.copy")
         } header: {
-            Text(trimmedLabel)
+            SettingsHeader(Text(trimmedLabel))
         }
         Section {
             Text("org.invite.footer")

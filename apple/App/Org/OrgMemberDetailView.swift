@@ -63,7 +63,7 @@ struct OrgMemberDetailView: View {
                     .disabled(retrying)
                     .accessibilityIdentifier("org.member.retryAccess")
             } footer: {
-                Text("org.access.notUpdated.footer")
+                SettingsFootnote("org.access.notUpdated.footer")
             }
         }
         Section {
@@ -72,7 +72,7 @@ struct OrgMemberDetailView: View {
         Section {
             ForEach(member.devices, id: \.fingerprint) { OrgDeviceRow(device: $0) }
         } header: {
-            Text("org.summary.devices")
+            SettingsHeader("org.summary.devices")
         }
         Section {
             Toggle(OrgText.role(.owner), isOn: .constant(isHeadOwner || member.roles.contains(.owner)))
@@ -90,9 +90,9 @@ struct OrgMemberDetailView: View {
                 .accessibilityIdentifier("org.member.saveRoles")
             }
         } header: {
-            Text("org.summary.roles")
+            SettingsHeader("org.summary.roles")
         } footer: {
-            if !OrgConsole.isConsoleDevice { Text("org.console.elsewhere") }
+            if !OrgConsole.isConsoleDevice { SettingsFootnote("org.console.elsewhere") }
         }
         if canEdit {
             actions(member)

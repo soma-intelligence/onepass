@@ -41,6 +41,7 @@ struct PassportScanFlow: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button("common.close", systemImage: "xmark") { app.finishScan(nil) }
                     .accessibilityIdentifier("scan.close")
+                    .tint(.primary)
             }
         }
         .navigationTitle(Text(title))
@@ -212,14 +213,14 @@ private struct ManualMRZEntry: View {
                 line($first, index: 0, id: "scan.manual.line1")
                 line($second, index: 1, id: "scan.manual.line2")
             } header: {
-                Text("scan.manual.title")
+                SettingsHeader("scan.manual.title")
             } footer: {
                 if complete, parsed == nil {
                     Text("scan.manual.invalid")
                         .foregroundStyle(.red)
                         .accessibilityIdentifier("scan.manual.invalid")
                 } else {
-                    Text("scan.manual.footer")
+                    SettingsFootnote("scan.manual.footer")
                 }
             }
             Section {
@@ -234,7 +235,7 @@ private struct ManualMRZEntry: View {
     }
 
     private func line(_ text: Binding<String>, index: Int, id: String) -> some View {
-        TextField(index == 0 ? "scan.manual.line1" : "scan.manual.line2", text: text, axis: .vertical)
+        TextField(ink: index == 0 ? "scan.manual.line1" : "scan.manual.line2", text: text, axis: .vertical)
             .font(.system(.footnote, design: .monospaced))
             .textInputAutocapitalization(.characters)
             .autocorrectionDisabled()

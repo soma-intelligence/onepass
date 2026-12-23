@@ -388,7 +388,7 @@ struct SecretRotationPolicySheet: View {
                     .accessibilityLabel(Text("rotation.provider"))
                     .accessibilityIdentifier("rotation.provider")
                 } footer: {
-                    Text(verbatim: SecretRotationText.providerHelp(provider))
+                    SettingsFootnote(Text(verbatim: SecretRotationText.providerHelp(provider)))
                 }
                 if needsAdmin {
                     Section {
@@ -402,13 +402,13 @@ struct SecretRotationPolicySheet: View {
                         .accessibilityLabel(Text("rotation.admin"))
                         .accessibilityIdentifier("rotation.admin")
                     } footer: {
-                        Text("rotation.admin.help")
+                        SettingsFootnote("rotation.admin.help")
                     }
                 }
                 if let required = info?.requiredParams, !required.isEmpty {
-                    Section("rotation.params") {
+                    Section {
                         ForEach(required, id: \.self) { name in
-                            TextField(text: binding(name), prompt: Text(verbatim: name)) {
+                            TextField(text: binding(name), prompt: Text(verbatim: name).inkPrompt) {
                                 Text(verbatim: SecretRotationText.param(name))
                             }
                             .accessibilityLabel(Text(verbatim: SecretRotationText.param(name)))
@@ -417,6 +417,8 @@ struct SecretRotationPolicySheet: View {
                             .textInputAutocapitalization(.never)
                             #endif
                         }
+                    } header: {
+                        SettingsHeader("rotation.params")
                     }
                 }
                 Section {
@@ -451,14 +453,14 @@ struct SecretRotationPolicySheet: View {
                     .accessibilityLabel(Text("rotation.grace"))
                     .accessibilityValue(grace == 0 ? Text("rotation.grace.none") : Text("rotation.days \(grace)"))
                 } footer: {
-                    Text("rotation.grace.help")
+                    SettingsFootnote("rotation.grace.help")
                 }
                 Section {
-                    TextField("rotation.keyID", text: $keyID, prompt: Text("rotation.keyID.prompt"))
+                    TextField("rotation.keyID", text: $keyID, prompt: Text("rotation.keyID.prompt").inkPrompt)
                         .accessibilityLabel(Text("rotation.keyID"))
                         .autocorrectionDisabled()
                 } footer: {
-                    Text("rotation.keyID.help")
+                    SettingsFootnote("rotation.keyID.help")
                 }
                 if current != nil {
                     Section {
@@ -576,7 +578,7 @@ struct SecretRotationValueSheet: View {
                     }
                 }
                 Section {
-                    SecureField("rotation.newValue", text: $value)
+                    SecureField(ink: "rotation.newValue", text: $value)
                         .focused($focused)
                         .autocorrectionDisabled()
                         #if os(iOS)
@@ -585,7 +587,7 @@ struct SecretRotationValueSheet: View {
                         .accessibilityLabel(Text("rotation.newValue"))
                         .accessibilityIdentifier("rotation.newValue")
                 } footer: {
-                    Text("rotation.newValue.help")
+                    SettingsFootnote("rotation.newValue.help")
                 }
             }
             .formStyle(.grouped)

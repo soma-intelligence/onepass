@@ -31,7 +31,7 @@ struct OrgJoinRequestSheet: View {
                 Section {
                     ForEach(request.devices, id: \.fingerprint) { OrgDeviceRow(device: $0) }
                 } header: {
-                    Text("org.summary.devices")
+                    SettingsHeader("org.summary.devices")
                 }
                 Section {
                     Button("org.action.accept", action: accept)
@@ -55,6 +55,7 @@ struct OrgJoinRequestSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("common.cancel") { dismiss() }
                         .accessibilityIdentifier("org.request.dismiss")
+                        .tint(.primary)
                 }
             }
         }
@@ -88,9 +89,9 @@ struct OrgJoinRequestSheet: View {
                     .accessibilityIdentifier("org.request.ssoMissing")
             }
         } header: {
-            Text("org.sso.title")
+            SettingsHeader("org.sso.title")
         } footer: {
-            if sso.settings.joinRequired { Text("org.request.ssoRequired") }
+            if sso.settings.joinRequired { SettingsFootnote("org.request.ssoRequired") }
         }
     }
 

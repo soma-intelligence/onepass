@@ -258,7 +258,7 @@ struct NearbyStatusView: View {
             ContentUnavailableView {
                 Label("app.locationNotAllowed", systemImage: "location.slash")
             } description: {
-                Text("browse.allowOnepassToUse")
+                Text("browse.allowOnepassToUse").foregroundStyle(.secondaryInk)
             } actions: {
                 Button("app.openSettings") { LocationAccess.openSettings() }
                     .buttonStyle(.glassProminent).tint(Theme.accent)
@@ -269,7 +269,7 @@ struct NearbyStatusView: View {
             ContentUnavailableView {
                 Label("app.locationNotFound", systemImage: "location.magnifyingglass")
             } description: {
-                Text("browse.cantTellWhereRight")
+                Text("browse.cantTellWhereRight").foregroundStyle(.secondaryInk)
             } actions: {
                 // The same place and shape as "Ouvrir les Réglages": one action per state.
                 Button("Réessayer", action: retry)

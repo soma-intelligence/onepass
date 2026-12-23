@@ -117,7 +117,7 @@ struct SyncSettings: View {
             .rxSettingsRows()
         }
         .rxSettingsSkin()
-        .settingsPage("Sync")
+        .settingsPage("settings.sync.title")
         .sheet(isPresented: $migrating) { MigrationSheet() }
         .sheet(item: Binding(get: { safeExitKind.map(RefusedKind.init) }, set: { safeExitKind = $0?.kind })) {
             SafeExitChooserSheet(kind: $0.kind)

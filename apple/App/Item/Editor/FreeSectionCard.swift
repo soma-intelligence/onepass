@@ -15,30 +15,27 @@ struct FreeSectionCard: View {
 
     var body: some View {
         if let section {
-            HStack(alignment: .top, spacing: Theme.Space.xs) {
-                handle.padding(.top, Theme.Space.xs)
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    header(section)
-                    EditorCard {
-                        let rows = editor.keys(sectionID: sectionID).map(FieldRowID.init)
-                        ReorderableStack(
-                            items: rows,
-                            accessibilityName: { row in Text(verbatim: label(of: row.key)) },
-                            onMove: { editor.moveField(sectionID: sectionID, from: $0, to: $1) }
-                        ) { row, rowHandle in
-                            VStack(spacing: 0) {
-                                if row.key != rows.first?.key { CardDivider() }
-                                EditorFieldRow(
-                                    editor: editor, sectionID: sectionID, key: row.key,
-                                    handle: rows.count > 1 ? rowHandle : nil)
-                            }
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                header(section)
+                EditorCard {
+                    let rows = editor.keys(sectionID: sectionID).map(FieldRowID.init)
+                    ReorderableStack(
+                        items: rows,
+                        accessibilityName: { row in Text(verbatim: label(of: row.key)) },
+                        onMove: { editor.moveField(sectionID: sectionID, from: $0, to: $1) }
+                    ) { row, rowHandle in
+                        VStack(spacing: 0) {
+                            if row.key != rows.first?.key { CardDivider() }
+                            EditorFieldRow(
+                                editor: editor, sectionID: sectionID, key: row.key,
+                                handle: rows.count > 1 ? rowHandle : nil)
                         }
-                        if !rows.isEmpty { CardDivider() }
-                        AddRowMenu(title: "editor.section.addField") {
-                            CustomFieldButtons { editor.addCustomField(kind: $0, sectionID: sectionID) }
-                        }
-                        .accessibilityIdentifier("editor.section.\(sectionID).addField")
                     }
+                    if !rows.isEmpty { CardDivider() }
+                    AddRowMenu(title: "editor.section.addField") {
+                        CustomFieldButtons { editor.addCustomField(kind: $0, sectionID: sectionID) }
+                    }
+                    .accessibilityIdentifier("editor.section.\(sectionID).addField")
                 }
             }
             .accessibilityElement(children: .contain)
@@ -54,7 +51,7 @@ struct FreeSectionCard: View {
         HStack(spacing: Theme.Space.m) {
             TextField(
                 "editor.section.name", text: Binding(get: { section.label }, set: { editor.renameSection(id: sectionID, label: $0) }),
-                prompt: Text(ItemDraft.defaultSectionLabel())
+                prompt: Text(ItemDraft.defaultSectionLabel()).inkPrompt
             )
             .textFieldStyle(.plain)
             .font(.subheadline.weight(.medium))
@@ -70,8 +67,11 @@ struct FreeSectionCard: View {
             }
             .accessibilityLabel(Text("editor.section.remove"))
             .accessibilityIdentifier("editor.section.\(sectionID).remove")
+            // At the right edge, as on the websites card: the card keeps the width of the others.
+            handle
         }
-        .padding(.horizontal, Theme.Space.l)
+        .padding(.leading, Theme.Space.l)
+        .padding(.trailing, Theme.Space.m)
     }
 
     private func label(of key: UUID) -> String {

@@ -31,7 +31,7 @@ struct VisibleVaultsView: View {
                     .accessibilityIdentifier("settings.visibleVaults.\(vault.id)")
                 }
             } footer: {
-                Text("vaults.uncheckedVaultsStayEncrypted")
+                SettingsFootnote("vaults.uncheckedVaultsStayEncrypted")
             }
         }
         .formStyle(.grouped)

@@ -30,7 +30,7 @@ struct PublicSessionMonitor: View {
                     .monospacedDigit()
                     .accessibilityIdentifier("approve.monitor.countdown")
             } header: {
-                Text("pairing.guestSessionInProgress")
+                SettingsHeader("pairing.guestSessionInProgress")
             }
             Section {
                 if journal.isEmpty {
@@ -52,9 +52,9 @@ struct PublicSessionMonitor: View {
                     }
                 }
             } header: {
-                Text("app.log")
+                SettingsHeader("app.log")
             } footer: {
-                Text("pairing.logDisappearsWhenSession")
+                SettingsFootnote("pairing.logDisappearsWhenSession")
             }
             Section {
                 Button("pairing.endSession", role: .destructive) {

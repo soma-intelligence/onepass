@@ -38,7 +38,7 @@ struct IntegrityFailureView: View {
                 Text("Données refusées")
                     .font(.largeTitle.bold())
                 if let integrityKind {
-                    IntegrityBanner(kind: integrityKind)
+                    IntegrityBanner(kind: integrityKind, showsTitle: false)
                     Text("root.onepassFoundChangeIn")
                         .foregroundStyle(.secondaryInk)
                 } else {
@@ -218,14 +218,14 @@ struct StartOverConfirmation: View {
                         .foregroundStyle(.secondaryInk)
                 }
                 Section {
-                    TextField("EFFACER", text: $typed)
+                    TextField(ink: "EFFACER", text: $typed)
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.characters)
                         #endif
                         .accessibilityIdentifier("startOver.field")
                 } header: {
-                    Text("root.typeEraseToConfirm")
+                    SettingsHeader("root.typeEraseToConfirm")
                 } footer: {
                     if let errorMessage { Text(errorMessage).foregroundStyle(Theme.RX.Palette.negative.color) }
                 }
@@ -238,6 +238,7 @@ struct StartOverConfirmation: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }.disabled(working)
+                        .tint(.primary)
                 }
                 ToolbarItem(placement: .destructiveAction) {
                     Button("app.erase", role: .destructive) {

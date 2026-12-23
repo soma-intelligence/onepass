@@ -25,7 +25,7 @@ struct EmergencySheetView: View {
                                 EmergencyFieldRow(field: field)
                             }
                         } header: {
-                            Text(verbatim: entry.title)
+                            SettingsHeader(Text(verbatim: entry.title))
                         }
                     }
                 }
@@ -36,13 +36,13 @@ struct EmergencySheetView: View {
                 ContentUnavailableView {
                     Label("emergency.failed.title", systemImage: "exclamationmark.triangle")
                 } description: {
-                    Text(verbatim: failure)
+                    Text(verbatim: failure).foregroundStyle(.secondaryInk)
                 }
             } else if entries != nil {
                 ContentUnavailableView {
                     Label("emergency.empty.title", systemImage: "cross.case")
                 } description: {
-                    Text("emergency.empty.body")
+                    Text("emergency.empty.body").foregroundStyle(.secondaryInk)
                 }
             } else {
                 ProgressView()

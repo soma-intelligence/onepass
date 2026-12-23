@@ -89,13 +89,13 @@ struct SafariExtensionSection: View {
             #endif
         } header: {
             #if os(macOS)
-            Text(verbatim: "Safari")
+            SettingsHeader(Text(verbatim: "Safari"))
             #else
             SettingsHeader(Text(verbatim: "Safari"), info: SafariSetupSteps.text, id: "safari.setup.info")
             #endif
         } footer: {
             #if os(macOS)
-            Text("safari.setup.mac.footer")
+            SettingsFootnote("safari.setup.mac.footer")
             #endif
         }
         .task { await model.refreshSafariExtensionState() }

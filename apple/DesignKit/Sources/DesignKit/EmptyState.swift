@@ -35,7 +35,8 @@ public struct EmptyState: View {
         ContentUnavailableView {
             Label(title, systemImage: systemImage)
         } description: {
-            Text(message)
+            // 5.1:1; the system's own description grey is 3.3:1.
+            Text(message).foregroundStyle(Theme.RX.Palette.textSecondary.color)
         } actions: {
             if let actionTitle, let action {
                 Button(action: action) {

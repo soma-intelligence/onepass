@@ -48,9 +48,9 @@ struct AgentsSection: View {
                 Text("agents.stopped \(Int(stopped))").font(.caption).foregroundStyle(.secondary)
             }
         } header: {
-            Text("agents.title")
+            SettingsHeader("agents.title")
         } footer: {
-            Text("agents.footer")
+            SettingsFootnote("agents.footer")
         }
         .accessibilityIdentifier("settings.developer.agents")
         .task(id: revision) { await agents.refresh() }

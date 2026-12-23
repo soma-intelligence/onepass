@@ -22,7 +22,7 @@ struct RecoverWithHelpView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() }.tint(.primary) }
             }
         }
     }
@@ -78,8 +78,8 @@ private struct RecoverContent: View {
             case .comparing(let sas):
                 Section { CodeToCompare(code: sas, prompt: "sharing.verify.compare") }
                 Section {
-                    SecureField("recovery.newPassword", text: $newPassword)
-                    if needsKit { TextField("recovery.kitSecretKey", text: $kitKey) }
+                    SecureField(ink: "recovery.newPassword", text: $newPassword)
+                    if needsKit { TextField(ink: "recovery.kitSecretKey", text: $kitKey) }
                 }
                 Section {
                     PairingAnswers(prefix: "recovery.compare", matchDisabled: newPassword.isEmpty) {
@@ -98,7 +98,7 @@ private struct RecoverContent: View {
                     Text("recovery.done")
                     Text(key).font(.system(.body, design: .monospaced)).textSelection(.enabled)
                 } footer: {
-                    Text("recovery.done.footer")
+                    SettingsFootnote("recovery.done.footer")
                 }
             case .failed(let failure):
                 Section { StateNote(Text(failure.message)) }

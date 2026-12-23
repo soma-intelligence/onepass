@@ -79,6 +79,7 @@ struct IconLibrarySheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
                         .accessibilityIdentifier("iconLibrary.cancel")
+                        .tint(.primary)
                 }
             }
         }
@@ -114,7 +115,7 @@ struct IconLibrarySheet: View {
             HStack(spacing: Theme.Space.s) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     .accessibilityHidden(true)
-                TextField("iconLibrary.search", text: $query)
+                TextField(ink: "iconLibrary.search", text: $query)
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
                     #if os(iOS)

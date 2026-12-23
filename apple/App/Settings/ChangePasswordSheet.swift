@@ -22,16 +22,16 @@ struct ChangePasswordSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    SecureField("settings.currentPassword", text: $current)
+                    SecureField(ink: "settings.currentPassword", text: $current)
                         .privacySensitive()
                         .accessibilityIdentifier("settings.changePassword.current")
                 }
                 Section {
-                    SecureField("settings.newPassword", text: $new)
+                    SecureField(ink: "settings.newPassword", text: $new)
                         .privacySensitive()
                         .accessibilityIdentifier("settings.changePassword.new")
                     StrengthMeter(bits: PasswordStrength.estimatedBits(new))
-                    SecureField("Confirme-le", text: $confirmation)
+                    SecureField(ink: "Confirme-le", text: $confirmation)
                         .privacySensitive()
                         .onSubmit(run)
                         .accessibilityIdentifier("settings.changePassword.confirm")
@@ -39,9 +39,9 @@ struct ChangePasswordSheet: View {
                     if mismatch {
                         Text("app.twoEntriesDontMatch").foregroundStyle(Theme.RX.Palette.negative.color)
                     } else if !new.isEmpty, !newAccepted {
-                        Text("settings.tooWeakForMaster")
+                        SettingsFootnote("settings.tooWeakForMaster")
                     } else {
-                        Text("settings.secretKeyDoesntChange")
+                        SettingsFootnote("settings.secretKeyDoesntChange")
                     }
                 }
                 if let errorMessage {
@@ -59,6 +59,7 @@ struct ChangePasswordSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
+                        .tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("settings.change", action: run)

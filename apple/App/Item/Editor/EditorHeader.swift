@@ -3,7 +3,7 @@ import SwiftUI
 import VaultKit
 
 /// Top of the editor: the item's icon with a chevron that opens the icon menu, and the big title
-/// field. The window title already says "Modification".
+/// field. The window title already says "Modifier".
 struct EditorHeader: View {
     @Environment(AppModel.self) private var model
     @Bindable var editor: ItemEditorModel
@@ -99,7 +99,7 @@ struct EditorHeader: View {
 
     private var titleField: some View {
         let focused = titleFocused.wrappedValue
-        return TextField("app.title", text: $editor.draft.item.title, prompt: Text(ItemCategory.of(item.itemType).singular))
+        return TextField("app.title", text: $editor.draft.item.title, prompt: Text(ItemCategory.of(item.itemType).singular).inkPrompt)
             .textFieldStyle(.plain)
             .font(.system(size: titleSize, weight: .bold))
             .accessibilityLabel(Text("app.title"))

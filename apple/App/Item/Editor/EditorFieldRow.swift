@@ -40,7 +40,7 @@ struct EditorFieldRow: View {
         let label = Self.label(field, item: item)
         if editor.draft.isFreeSection(sectionID) {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                TextField("item.label", text: labelBinding, prompt: Text(ItemDraft.defaultLabel(field.kind)))
+                TextField("item.label", text: labelBinding, prompt: Text(ItemDraft.defaultLabel(field.kind)).inkPrompt)
                     .font(.callout)
                     .foregroundStyle(Theme.RX.Palette.textSecondary.color)
                     .accessibilityLabel(Text("item.label"))

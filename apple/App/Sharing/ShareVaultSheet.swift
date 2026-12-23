@@ -55,9 +55,9 @@ struct ShareVaultSheet: View {
                     .accessibilityIdentifier("sharing.share.role")
                 } footer: {
                     VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                        if chosen?.level == .link { Text("sharing.share.linkReadOnly") }
+                        if chosen?.level == .link { SettingsFootnote("sharing.share.linkReadOnly") }
                         // The key-use log is sealed in each item, so every member reads it.
-                        Text("sharing.share.keyUsesVisible")
+                        SettingsFootnote("sharing.share.keyUsesVisible")
                     }
                 }
                 SharingErrorSection(message: errorMessage)
@@ -70,6 +70,7 @@ struct ShareVaultSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
+                        .tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("sharing.share.send") { share() }

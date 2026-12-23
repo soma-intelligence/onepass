@@ -66,7 +66,7 @@ struct ParsedTextField<V: Equatable>: View {
     }
 
     private var field: some View {
-        TextField(title, text: $text, prompt: Text(prompt))
+        TextField(title, text: $text, prompt: Text(prompt).inkPrompt)
             .fieldInput(kind)
             .editorChained($focused)
             .accessibilityLabel(Text(verbatim: namedByRow ? rowName ?? title : title))
@@ -133,7 +133,7 @@ struct MoneyEditor: View {
                     value = amount.map { .money(minorUnits: Money.minorUnits($0), currency: code) } ?? .empty
                 }, namedByRow: true)
                 .accessibilityIdentifier("editor.field.\(field.id)")
-            TextField("item.currency", text: currency)
+            TextField(ink: "item.currency", text: currency)
                 .frame(maxWidth: 64)
                 .multilineTextAlignment(.trailing)
                 .fieldInput(.text)

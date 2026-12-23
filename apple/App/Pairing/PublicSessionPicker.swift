@@ -30,7 +30,7 @@ struct PublicSessionPicker: View {
                 }
                 .accessibilityIdentifier("approve.public.duration")
             } footer: {
-                Text("pairing.sessionAlsoEndsIf")
+                SettingsFootnote("pairing.sessionAlsoEndsIf")
             }
             Section {
                 ForEach(items, id: \.id) { item in
@@ -59,20 +59,20 @@ struct PublicSessionPicker: View {
                     .accessibilityIdentifier("approve.public.item.\(item.id)")
                 }
             } header: {
-                Text("pairing.itemsToLend")
+                SettingsHeader("pairing.itemsToLend")
             } footer: {
-                Text("pairing.readOnlyWithoutPassword")
+                SettingsFootnote("pairing.readOnlyWithoutPassword")
             }
             if flow.approvalError != nil {
                 Section {
-                    SecureField("Mot de passe maître", text: $password)
+                    SecureField(ink: "Mot de passe maître", text: $password)
                         .privacySensitive()
                         .accessibilityIdentifier("approve.password")
                 } footer: {
                     if let error = flow.approvalError, error != .passwordRequired {
                         StateNote(Text(error.localizedMessage))
                     } else {
-                        Text("pairing.confirmWithMasterPassword")
+                        SettingsFootnote("pairing.confirmWithMasterPassword")
                     }
                 }
             }

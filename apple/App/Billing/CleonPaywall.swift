@@ -4,7 +4,7 @@ import SwiftUI
 import VaultKit
 
 /// The one paywall of Cléon Pro and Famille: the plan's name, the features it unlocks, the plans with
-/// their App Store prices (the billed amount is the large one), then a single ink button with the
+/// their App Store prices (the billed amount is the large one), then the main button with the
 /// renewal terms, restore, terms and privacy under it. It offers only products above what the person
 /// already owns (`CleonProduct.offered(above:)`); with nothing left to buy it says the plan is
 /// already included. It never blocks security: only the feature it was opened for waits behind it.
@@ -118,10 +118,13 @@ struct CleonPaywall: View {
                     .frame(maxWidth: .infinity)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                // The bars are opaque and in the color of the page: no plan shows through the buy
+                // button, and no seam between them and the page. The Mac keeps the system's hard edge.
+                #if os(iOS)
+                .scrollEdgeEffectHidden(true, for: .vertical)
+                #else
                 .scrollEdgeEffectStyle(.hard, for: .vertical)
-                // A bar, not an inset: the scroll edge effect only fades content under a safe area bar;
-                // under a plain inset the plans and benefits showed through the buy button. Hard, so
-                // the trial note and Fermer never sit on a line of text.
+                #endif
                 .safeAreaBar(edge: .bottom, spacing: 0) { if selling { buyBar } }
                 #if !os(macOS)
                 // Fermer in a bar of its own, not the navigation bar: in the page sheet the
@@ -131,12 +134,14 @@ struct CleonPaywall: View {
                     HStack {
                         closeButton
                             .neutralGlass()
+                            .tint(.primary)
                             .controlSize(.large)
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 12)
                     .padding(.bottom, 8)
+                    .modifier(PaywallPage())
                 }
                 #endif
                 .onChange(of: failureShown) { _, _ in
@@ -152,10 +157,11 @@ struct CleonPaywall: View {
             }
             #if os(macOS)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { closeButton }
+                ToolbarItem(placement: .cancellationAction) { closeButton.tint(.primary) }
             }
             #else
             .toolbar(.hidden, for: .navigationBar)
+            .modifier(PaywallPage())
             #endif
         }
         #if os(macOS)
@@ -244,7 +250,10 @@ struct CleonPaywall: View {
                     .transition(.opacity)
                     .id(Self.outcomeAnchor)
             }
+            // At the accessibility sizes the bar is the button alone: the rest took the whole screen.
+            if selling, typeSize.isAccessibilitySize { trialNote }
             if selling, !pinsLegal { legal }
+            if selling, typeSize.isAccessibilitySize { links }
         }
     }
 
@@ -282,9 +291,19 @@ struct CleonPaywall: View {
         return String(localized: "pro.paywall.context.feature \(feature.paywallName)")
     }
 
+    /// The benefit the context line already names.
+    private var namedBenefit: PaywallBenefit? {
+        switch request.feature {
+        case .travelMode: .travelMode
+        case .attachments: .attachments
+        default: nil
+        }
+    }
+
     private var benefits: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            ForEach(PaywallBenefit.list(for: shownTier), id: \.self) { benefit in
+            // The feature the paywall opened for is in the line above: not said twice.
+            ForEach(PaywallBenefit.list(for: shownTier).filter { $0 != namedBenefit }, id: \.self) { benefit in
                 Text(benefit.title)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("pro.paywall.benefit.\(benefit)")
@@ -344,9 +363,9 @@ struct CleonPaywall: View {
             kind = product.kind
         } label: {
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: Theme.Space.m) {
+                HStack(alignment: .center, spacing: Theme.Space.s) {
                     cardName(product)
-                    Spacer(minLength: Theme.Space.s)
+                    Spacer(minLength: 0)
                     cardPrice(product)
                 }
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -357,14 +376,23 @@ struct CleonPaywall: View {
             .padding(.horizontal, Theme.Space.l)
             .padding(.vertical, Theme.Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.fill.quaternary, in: shape)
-            .overlay(shape.strokeBorder(isSelected ? Color.primary : .clear, lineWidth: 2))
+            .background(Self.cardFill, in: shape)
+            .overlay(shape.strokeBorder(isSelected ? Theme.controlTint : .clear, lineWidth: 2))
             .contentShape(shape)
         }
         .buttonStyle(PaywallCardButtonStyle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("pro.paywall.card.\(Self.slug(product.kind))")
+    }
+
+    /// White on the grouped page of the iPhone, as every card of the app; the Mac window is white.
+    private static var cardFill: AnyShapeStyle {
+        #if os(iOS)
+        AnyShapeStyle(Theme.card)
+        #else
+        AnyShapeStyle(.fill.quaternary)
+        #endif
     }
 
     private func cardName(_ product: CleonProduct) -> some View {
@@ -411,15 +439,20 @@ struct CleonPaywall: View {
     /// Only the shape of a price for the placeholder: never read, never a real amount.
     private static let placeholderPrice = "0000,00"
 
+    /// When the free trial ends and what is billed then.
+    @ViewBuilder private var trialNote: some View {
+        if let selected, let trial = selectedTrial, let price = store.displayPrice(selected) {
+            Text("pro.paywall.trial.note \(trial.ends.formatted(.dateTime.day().month(.wide))) \(price)")
+                .font(.subheadline)
+                .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("pro.paywall.trial.note")
+        }
+    }
+
     private var buyBar: some View {
         VStack(spacing: Theme.Space.s) {
-            if let selected, let trial = selectedTrial, let price = store.displayPrice(selected) {
-                Text("pro.paywall.trial.note \(trial.ends.formatted(.dateTime.day().month(.wide))) \(price)")
-                    .font(.subheadline)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("pro.paywall.trial.note")
-            }
+            if !typeSize.isAccessibilitySize { trialNote }
             Button {
                 if let selected { Task { await run { await store.buy(selected) } } }
             } label: {
@@ -430,27 +463,29 @@ struct CleonPaywall: View {
                             .transition(.opacity)
                     } else {
                         HStack(spacing: 8) {
-                            if store.purchasing { ProgressView().controlSize(.small).tint(Color(white: 0.5)) }
+                            if store.purchasing { ProgressView().controlSize(.small).tint(Theme.RX.Palette.onAccent.color) }
                             Text(ctaTitle)
                         }
                         .transition(.opacity)
                     }
                 }
                 .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 54)
+                .frame(maxWidth: .infinity, minHeight: Theme.RX.Metrics.minTapTarget)
             }
-            .buttonStyle(PaywallPrimaryButtonStyle())
+            .mainActionStyle()
+            .buttonBorderShape(.capsule)
             .disabled(!canBuy && !unlocked)
             .allowsHitTesting(!unlocked)
             .accessibilityIdentifier("pro.paywall.buy")
             if pinsLegal { legal }
-            links
+            if !typeSize.isAccessibilitySize { links }
         }
         .frame(maxWidth: 420)
         .padding(.horizontal, 24)
         .padding(.top, 12)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity)
+        .modifier(PaywallPage())
     }
 
     /// Restore, terms and privacy, one quiet line of three columns; stacked at the accessibility sizes.
@@ -611,20 +646,14 @@ struct CleonPaywall: View {
     }
 }
 
-/// The ink button: primary-coloured capsule, background-coloured label, so it is black
-/// on light and white on dark. Pressing dims and settles it; disabled fades it.
-private struct PaywallPrimaryButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(.background)
-            .background(.primary, in: Capsule())
-            .opacity(isEnabled ? (configuration.isPressed ? 0.82 : 1) : 0.3)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
-            .contentShape(Capsule())
+/// The one background of the offer on iPhone and iPad: the page and its two bars.
+private struct PaywallPage: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.background(Theme.page.ignoresSafeArea())
+        #else
+        content
+        #endif
     }
 }
 

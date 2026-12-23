@@ -83,6 +83,7 @@ struct ItemPickerList: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
+                        .tint(.primary)
                 }
             }
         }
@@ -243,7 +244,7 @@ struct ProviderMark: View {
 }
 
 /// The username row of a login in the editor: the username field, and while no sign-in provider
-/// is set an "Avec…" menu at its end (Google, Apple, GitHub, Microsoft, then the others). A chosen
+/// is set an "Avec…" menu under it (Google, Apple, GitHub, Microsoft, then the others). A chosen
 /// provider gets its own row under the password (`SignInRow`); the username stays as typed.
 /// Picking a provider asks which account item it uses (`SignInAccountChooser`).
 struct LoginUsernameRow<Field: View>: View {
@@ -253,16 +254,10 @@ struct LoginUsernameRow<Field: View>: View {
     var message: String?
     @ViewBuilder var field: Field
     @State private var choosing: LoginProvider?
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        // Accessibility text sizes: the menu goes under the field, which keeps the full width (side
-        // by side, the fixed-size menu left the username no room at all). One layout value, so the
-        // field keeps its identity and its focus when the size changes.
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Space.m))
-        layout {
+        // The menu under the field, which keeps the full width: side by side, it cut the address.
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
             EditorRow(label: label, message: message) { field }
             if item.signInProvider == nil { providerMenu }
         }
@@ -382,7 +377,7 @@ struct SignInAccountChooser: View {
                         .accessibilityIdentifier("signIn.account.\(summary.title)")
                     }
                 } header: {
-                    Text("item.accounts \(provider.name)")
+                    SettingsHeader("item.accounts \(provider.name)")
                 }
                 Section {
                     Button("item.chooseAnotherItem") { pickingOther = true }
@@ -394,6 +389,7 @@ struct SignInAccountChooser: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
+                        .tint(.primary)
                 }
             }
         }

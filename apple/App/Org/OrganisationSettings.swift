@@ -205,7 +205,7 @@ private struct OrgPage: View {
                 }
                 .accessibilityIdentifier("org.join.send")
             } footer: {
-                Text("org.join.sendFooter")
+                SettingsFootnote("org.join.sendFooter")
             }
         } else if settings.orgJoinPosted {
             OrgSsoMemberSection(org: org, joining: true)
@@ -219,7 +219,7 @@ private struct OrgPage: View {
                     .foregroundStyle(.secondaryInk)
                     .accessibilityIdentifier("org.join.waiting")
             } footer: {
-                if let error = org.refreshError { Text(error.message) }
+                if let error = org.refreshError { SettingsFootnote(Text(error.message)) }
             }
         } else {
             // Not posted and nothing to post from yet (no pin read): pull to try again.
@@ -283,9 +283,9 @@ private struct OrgPage: View {
             .disabled(!org.isOwner)
             .accessibilityIdentifier("org.policy.secretKeyCopy")
         } header: {
-            Text("org.policy.title")
+            SettingsHeader("org.policy.title")
         } footer: {
-            Text(org.isOwner ? "org.policy.secretKeyCopy.footer" : "org.policy.secretKeyCopy.memberFooter")
+            SettingsFootnote(Text(org.isOwner ? "org.policy.secretKeyCopy.footer" : "org.policy.secretKeyCopy.memberFooter"))
         }
     }
 
@@ -317,7 +317,7 @@ private struct OrgPage: View {
             if let actionError {
                 StateNote(Text(actionError))
             } else if let error = org.refreshError {
-                Text(error.message)
+                SettingsFootnote(Text(error.message))
             }
         }
     }
@@ -340,9 +340,9 @@ private struct OrgPage: View {
                 }
             }
         } header: {
-            Text("org.members")
+            SettingsHeader("org.members")
         } footer: {
-            if !console { Text("org.console.elsewhere") }
+            if !console { SettingsFootnote("org.console.elsewhere") }
         }
     }
 
@@ -360,7 +360,7 @@ private struct OrgPage: View {
                 .accessibilityIdentifier("org.request.\(item.accountId)")
             }
         } header: {
-            Text("org.joinRequests")
+            SettingsHeader("org.joinRequests")
         }
     }
 
@@ -389,7 +389,7 @@ private struct OrgPage: View {
             }
             .accessibilityIdentifier("org.dns")
         } footer: {
-            Text("org.dns.footer")
+            SettingsFootnote("org.dns.footer")
         }
     }
     #endif

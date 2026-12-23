@@ -57,7 +57,7 @@ struct VaultsSettings: View {
                 Button {
                     editing = .new
                 } label: {
-                    Label("Nouveau coffre", systemImage: "plus")
+                    Label("Nouveau coffre", systemImage: "plus").rxSettingsActionLabel()
                 }
                 .accessibilityIdentifier("settings.vaults.new")
             }

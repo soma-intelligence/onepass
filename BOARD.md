@@ -68,8 +68,6 @@
   Reste : Commité (96b7bfa94, b85a82967, 9387c2483, 7d47c7381, a45c59d31) et fusionné dans le main local (b50e49b79), rien poussé. Ces commits contiennent la page du plan et les 42 corrections de l'audit. Rust 4 791, VaultKit 1 562, extension 3 035 : 3 échecs sur Mac chargé, tous passent à la relance isolée (OP-68). Reste : installation Mac (OP-60), revue de Quentin sur l'app installée, et ses 7 décisions (les plus urgentes : annoncer le verrouillage auto dans Nouveautés, remettre l'étape Emergency Kit sur iPhone). Tests jamais lancés : SafariAutofillUITests, OpenAndSignInUITests, AutoFillUITests, NoSaveSheetUITests, MacSettingsUITests, FillAnywhereUITests. Défauts iPhone : OP-67.
 - OP-63 P1 Dépendances Rust : avis de sécurité du 21 décembre (serde_json, url, curve25519-dalek) `since:2026-12-21`
   Reste : cargo deny échoue (avis publiés depuis le dernier passage, même résultat sans OP-58) : serde_json 1.0.154 vers >= 1.0.157 (pile saturée par un JSON hostile), url 2.5.8 vers >= 2.5.9, curve25519-dalek vers >= 5.1.0 (AVX-512 seulement, à relire car crypto), versions retirées ecdsa, pin-project-lite, serde ; chrono non maintenu : remplacer ou exception datée.
-- OP-67 P1 Audit iPhone, deuxième partie : 17 défauts à corriger après le commit d'OP-58 `since:2026-12-22`
-  Reste : 16 défauts sur 17 restent. Build Mac OK et captures des trois modes faites (session 2026-12-22), correction des défauts pas confirmée. Page du plan corrigée dans le commit 9387c2483 (OP-58, OP-52, OP-67). Liste et fichiers : build/op58/iphone2/report.md. Les autres attendent l'installation. Non couverts : iPad, paysage, VoiceOver, autres langues, widgets, Watch.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -121,6 +119,7 @@
 - OP-68 P3 Tests instables sur Mac chargé : concurrentTriesMigrateOnce, retryAfterHonoured, auto_request_without_a_voucher
 
 ## Done
+- OP-67 P1 Audit iPhone, deuxième partie : 17 défauts à corriger après le commit d'OP-58 `since:2026-12-22` `done:2026-12-22`
 - OP-65 P2 Test multi-ouverture du store : `DatabaseBusy` au lancement (échec création de compte) `since:2026-12-22` `done:2026-12-22`
   Corrigé dans 96b7bfa94 (OP-58, OP-65) : open_wal dans core/onepass-core/src/store/sqlite.rs, réessai pendant 5 s sur base neuve ; le test à 6 ouvertures simultanées passe. Suite Rust et noyau de livraison refaits le 22/12.
 - OP-55 P1 Clés SSH ML-DSA composites et passkeys ES384 (issue #50) `since:2026-12-18` `done:2026-12-21`

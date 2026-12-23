@@ -133,14 +133,19 @@ struct CategoryListView: View {
         let byDate = sortByDate && filter != .nearby
         let sections = RXListSection.make(items, byDate: byDate, nearby: filter == .nearby)
         let showVault = showsVaultName
+        // Nothing to search, count or sort in an empty scope: the empty state alone. À proximité keeps
+        // its field, its list fills once the place is known.
+        let bare = base.isEmpty && query.isEmpty && !chips.isActive && filter != .nearby
         return List {
-            Section {
-                rxHeader(base: base, shown: items.count)
-                    .listRowInsets(EdgeInsets(top: 0, leading: RX.Space.gutter, bottom: RX.Space.s, trailing: 0))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+            if !bare {
+                Section {
+                    rxHeader(base: base, shown: items.count)
+                        .listRowInsets(EdgeInsets(top: 0, leading: RX.Space.gutter, bottom: RX.Space.s, trailing: 0))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+                .listSectionSeparator(.hidden)
             }
-            .listSectionSeparator(.hidden)
             if filter == .category(.cryptoWallet), query.isEmpty, !items.isEmpty {
                 Section {
                     NavigationLink(value: PhoneRoute.crypto) {
@@ -192,7 +197,7 @@ struct CategoryListView: View {
         .onChange(of: session.summariesRevision) { chips = chips.kept(in: base) }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.large)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("common.search"))
+        .modifier(ListSearchField(query: $query, shown: !bare))
         .toolbar {
             if filter != .trash, filter != .nearby {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -615,6 +620,21 @@ extension View {
                     bottomTrailingRadius: last ? radius : 0, topTrailingRadius: first ? radius : 0, style: .continuous)
                     .fill(Theme.RX.Palette.cardBackground.color)
                     .padding(.horizontal, Theme.RX.Space.gutter))
+    }
+}
+
+/// The search field of a list, left out while the list has nothing to search.
+private struct ListSearchField: ViewModifier {
+    @Binding var query: String
+    let shown: Bool
+
+    func body(content: Content) -> some View {
+        if shown {
+            content.searchable(
+                text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("common.search"))
+        } else {
+            content
+        }
     }
 }
 #endif

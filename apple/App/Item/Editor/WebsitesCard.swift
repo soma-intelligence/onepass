@@ -9,25 +9,28 @@ struct WebsitesCard: View {
     let handle: ReorderHandle
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.xs) {
-            handle.padding(.top, Theme.Space.xs)
-            EditorCard {
-                let rows = editor.urlKeys.map(UrlRowID.init)
-                ReorderableStack(
-                    items: rows,
-                    accessibilityName: { row in Text(verbatim: url(row.key)?.url ?? "") },
-                    onMove: { editor.moveURL(from: $0, to: $1) }
-                ) { row, rowHandle in
-                    VStack(spacing: 0) {
-                        if row.key != rows.first?.key { CardDivider() }
-                        UrlRow(editor: editor, key: row.key, handle: rows.count > 1 ? rowHandle : nil)
-                    }
+        EditorCard {
+            let rows = editor.urlKeys.map(UrlRowID.init)
+            ReorderableStack(
+                items: rows,
+                accessibilityName: { row in Text(verbatim: url(row.key)?.url ?? "") },
+                onMove: { editor.moveURL(from: $0, to: $1) }
+            ) { row, rowHandle in
+                VStack(spacing: 0) {
+                    if row.key != rows.first?.key { CardDivider() }
+                    UrlRow(editor: editor, key: row.key, handle: rows.count > 1 ? rowHandle : nil)
                 }
-                if !editor.urlKeys.isEmpty { CardDivider() }
+            }
+            if !editor.urlKeys.isEmpty { CardDivider() }
+            // The handle of the whole card inside it, so the card is as wide as the others.
+            HStack(spacing: 0) {
                 AddRowButton(title: String(localized: "item.addWebsite")) { editor.addURL() }
                     .accessibilityIdentifier("editor.addURL")
+                handle.padding(.trailing, Theme.Space.m)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("editor.websites")
     }
 
     private func url(_ key: UUID) -> FfiUrl? {
@@ -73,7 +76,7 @@ private struct UrlRow: View {
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 EditorLabel(many && (url?.primary ?? false) ? String(localized: "item.primaryWebsite") : String(localized: "app.website"))
                     .accessibilityHidden(!many)
-                TextField("app.website", text: binding(\.url, default: ""), prompt: Text("https://"))
+                TextField("app.website", text: binding(\.url, default: ""), prompt: Text("https://").inkPrompt)
                     .labelsHidden()
                     .fieldInput(.url)
                     .accessibilityLabel(Text("app.website"))

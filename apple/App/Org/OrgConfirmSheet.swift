@@ -123,6 +123,7 @@ struct OrgConfirmSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("common.cancel") { dismiss() }
                         .accessibilityIdentifier("org.confirm.cancel")
+                        .tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("app.confirm", role: confirmation.destructive ? .destructive : nil, action: run)

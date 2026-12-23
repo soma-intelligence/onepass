@@ -993,7 +993,7 @@ struct ItemListEmptyState: View {
             ContentUnavailableView {
                 Label("browse.noPasskeys", systemImage: "person.badge.key")
             } description: {
-                Text("browse.pickOnepassWhenSite")
+                Text("browse.pickOnepassWhenSite").foregroundStyle(.secondaryInk)
             } actions: {
                 if let passkeySites {
                     // Not filled: the bar above holds the accent button.

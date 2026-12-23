@@ -76,7 +76,7 @@ struct PairingCompareForm: View {
             }
             if let error {
                 Section {
-                    SecureField("Mot de passe maître", text: $password)
+                    SecureField(ink: "Mot de passe maître", text: $password)
                         .privacySensitive()
                         .onSubmit {
                             // Return twice must not start a second approval (L1).
@@ -88,7 +88,7 @@ struct PairingCompareForm: View {
                     if error != .passwordRequired {
                         StateNote(Text(error.localizedMessage))
                     } else {
-                        Text("pairing.confirmWithMasterPassword")
+                        SettingsFootnote("pairing.confirmWithMasterPassword")
                     }
                 }
             }

@@ -88,7 +88,7 @@ struct DeveloperSettingsPage: View {
                 command("developer.orInTerminal", code: hosts.paths.exportLine)
             }
         } footer: {
-            Text("developer.appServesSshKeys")
+            SettingsFootnote("developer.appServesSshKeys")
         }
     }
 
@@ -133,7 +133,7 @@ struct DeveloperSettingsPage: View {
             }
             .accessibilityIdentifier("settings.developer.newKey")
         } header: {
-            Text("developer.offeredKeys")
+            SettingsHeader("developer.offeredKeys")
         }
     }
 
@@ -146,7 +146,7 @@ struct DeveloperSettingsPage: View {
                 command("developer.toAddOnepassTo", code: hosts.paths.mcpClientConfig)
             }
         } footer: {
-            Text("developer.pairedAiAgentSees")
+            SettingsFootnote("developer.pairedAiAgentSees")
         }
     }
 
@@ -168,9 +168,9 @@ struct DeveloperSettingsPage: View {
                     set: { allow in Task { await savePolicy(allowGenerate: allow) } }))
             }
         } header: {
-            Text("developer.exposedVaults")
+            SettingsHeader("developer.exposedVaults")
         } footer: {
-            Text("developer.nothingExposedUntilChoose")
+            SettingsFootnote("developer.nothingExposedUntilChoose")
         }
     }
 
@@ -186,9 +186,9 @@ struct DeveloperSettingsPage: View {
                         .accessibilityIdentifier("settings.developer.fill.\(vault.vaultId)")
                 }
             } header: {
-                Text("developer.agentWebFill")
+                SettingsHeader("developer.agentWebFill")
             } footer: {
-                Text("developer.agentWebFillFooter")
+                SettingsFootnote("developer.agentWebFillFooter")
             }
         }
     }
@@ -232,9 +232,9 @@ struct DeveloperSettingsPage: View {
                 Label("developer.pairProgram", systemImage: "plus")
             }
         } header: {
-            Text("developer.pairedClients")
+            SettingsHeader("developer.pairedClients")
         } footer: {
-            Text("developer.programNotSignedBy")
+            SettingsFootnote("developer.programNotSignedBy")
         }
     }
 
@@ -254,7 +254,7 @@ struct DeveloperSettingsPage: View {
             }
             Button("developer.revokeAll", role: .destructive) { Task { await revoke(nil) } }
         } header: {
-            Text("developer.activeGrants")
+            SettingsHeader("developer.activeGrants")
         }
     }
 
@@ -327,9 +327,9 @@ struct DeveloperSettingsPage: View {
             }
         } header: {
             // swiftlint:disable:next db_unlocalized_string - product name, the same in every language
-            Text(verbatim: "iPhone")
+            SettingsHeader(Text(verbatim: "iPhone"))
         } footer: {
-            Text("developer.eachRequestAlsoGoes")
+            SettingsFootnote("developer.eachRequestAlsoGoes")
         }
     }
 
@@ -378,11 +378,11 @@ struct DeveloperSettingsPage: View {
                 CodeBox(code: preview.output.isEmpty ? String(localized: "developer.noChanges") : preview.output, onCopy: copy)
             }
         } header: {
-            Text("developer.installInAgent")
+            SettingsHeader("developer.installInAgent")
         } footer: {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text("developer.commandAddsOnlyOnepass")
-                Text("developer.quitClientBeforeInstall")
+                SettingsFootnote("developer.commandAddsOnlyOnepass")
+                SettingsFootnote("developer.quitClientBeforeInstall")
             }
         }
     }
@@ -403,7 +403,7 @@ struct DeveloperSettingsPage: View {
             NavigationLink("developer.auditLog") { AuditLogView() }
                 .accessibilityIdentifier("settings.developer.audit")
         } footer: {
-            Text("developer.everySshSignatureAnd")
+            SettingsFootnote("developer.everySshSignatureAnd")
         }
     }
 

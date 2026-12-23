@@ -49,6 +49,7 @@ struct OrgJoinSheet: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("common.cancel") { dismiss() }
                             .accessibilityIdentifier("org.join.cancel")
+                            .tint(.primary)
                     }
                     ToolbarItem(placement: .confirmationAction) { confirmButton }
                 }
@@ -72,7 +73,7 @@ struct OrgJoinSheet: View {
         switch phase {
         case .paste:
             Section {
-                TextField("org.join.pasteLink", text: $link, axis: .vertical)
+                TextField(ink: "org.join.pasteLink", text: $link, axis: .vertical)
                     .lineLimit(1...4)
                     .autocorrectionDisabled()
                     #if os(iOS) || os(visionOS)
@@ -118,14 +119,14 @@ struct OrgJoinSheet: View {
                     .accessibilityIdentifier("org.tofu.markVerified")
                 }
             } header: {
-                Text("org.join.fingerprint")
+                SettingsHeader("org.join.fingerprint")
             }
             Section {
-                TextField("org.join.yourName", text: $name)
+                TextField(ink: "org.join.yourName", text: $name)
                     .textContentType(.name)
                     .accessibilityIdentifier("org.join.name")
             } header: {
-                Text("org.join.yourName")
+                SettingsHeader("org.join.yourName")
             } footer: {
                 if let actionError {
                     StateNote(Text(actionError))

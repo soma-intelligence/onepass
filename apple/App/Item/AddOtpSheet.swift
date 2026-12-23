@@ -46,6 +46,7 @@ struct AddOtpSheet: View {
                         added.isEmpty ? Text("Annuler") : Text("common.done")
                     }
                     .accessibilityIdentifier("addOtp.close")
+                        .tint(.primary)
                 }
             }
         }
@@ -84,8 +85,8 @@ struct AddOtpSheet: View {
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    if request.source == .link { Text("item.linkComesFromAnother") }
-                    Text("item.codesInExportEach \(request.accounts.count)")
+                    if request.source == .link { SettingsFootnote("item.linkComesFromAnother") }
+                    SettingsFootnote("item.codesInExportEach \(request.accounts.count)")
                 }
             }
         }
@@ -140,7 +141,7 @@ private struct OtpAccountTarget: View {
                     }
                 }
             } footer: {
-                if source == .link { Text("item.linkComesFromAnother") }
+                if source == .link { SettingsFootnote("item.linkComesFromAnother") }
             }
             Section {
                 Button {
@@ -151,11 +152,13 @@ private struct OtpAccountTarget: View {
                 .disabled(busy || model.vaultForNewItem == nil)
                 .accessibilityIdentifier("addOtp.newLogin")
             } footer: {
-                Text("item.titleInVault \(account.title) \(vaultName)")
+                SettingsFootnote("item.titleInVault \(account.title) \(vaultName)")
             }
             if !suggested.isEmpty {
-                Section("item.suggestions") {
+                Section {
                     ForEach(suggested, id: \.id) { row($0) }
+                } header: {
+                    SettingsHeader("item.suggestions")
                 }
             }
             Section {
@@ -166,7 +169,7 @@ private struct OtpAccountTarget: View {
                     ForEach(others, id: \.id) { row($0) }
                 }
             } header: {
-                Text("item.addToExistingItem")
+                SettingsHeader("item.addToExistingItem")
             }
         }
         .searchable(text: $query, prompt: Text("item.searchForLoginItem"))

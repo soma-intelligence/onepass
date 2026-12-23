@@ -36,6 +36,7 @@ struct ApproveDeviceSheet: View {
                     Button(finished ? "OK" : "Annuler") { close() }
                         .disabled(granting)
                         .accessibilityIdentifier("approve.close")
+                        .tint(.primary)
                 }
             }
         }

@@ -266,7 +266,7 @@ struct TextFieldEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            TextField(field.displayLabel, text: text, prompt: Text(placeholder))
+            TextField(field.displayLabel, text: text, prompt: Text(placeholder).inkPrompt)
                 // Innermost, so it wins over the kind's defaults (sentence case for text).
                 .accountInput(isAccount: isAccountField)
                 .fieldInput(field.kind)

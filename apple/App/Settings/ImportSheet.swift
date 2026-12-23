@@ -376,7 +376,7 @@ struct ImportSheet: View {
             Text("settings.orChooseSource").font(.headline)
             HStack(spacing: Theme.Space.s) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("settings.searchSources", text: $query)
+                TextField(ink: "settings.searchSources", text: $query)
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("import.search")

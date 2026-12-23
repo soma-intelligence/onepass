@@ -30,7 +30,7 @@ struct AllAccountsSearch: View {
                             .accessibilityIdentifier("accounts.search.result.\(result.summary.id)")
                         }
                     } header: {
-                        Text(verbatim: model.displayName(of: profile))
+                        SettingsHeader(Text(verbatim: model.displayName(of: profile)))
                     }
                 }
                 if !locked.isEmpty {
@@ -48,7 +48,7 @@ struct AllAccountsSearch: View {
                         }
                     } footer: {
                         // An empty result must not read as "nowhere".
-                        Text("accounts.search.locked.footer")
+                        SettingsFootnote("accounts.search.locked.footer")
                     }
                 }
             }

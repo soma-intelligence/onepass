@@ -22,10 +22,7 @@ struct CryptoSettingsView: View {
                 }
                 .accessibilityIdentifier("crypto.settings.enable")
             } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("crypto.settings.enable.footer")
-                    Text("crypto.privacy.notice")
-                }
+                SettingsFootnote("crypto.privacy.notice")
             }
             if watch.isEnabled {
                 Section {
@@ -38,30 +35,31 @@ struct CryptoSettingsView: View {
                     }
                     PriceSourceRow()
                 } header: {
-                    Text("crypto.settings.prices")
+                    SettingsHeader("crypto.settings.prices")
                 } footer: {
-                    Text("crypto.settings.prices.footer")
+                    SettingsFootnote("crypto.settings.prices.footer")
                 }
                 Section {
                     ForEach(CryptoChain.allCases, id: \.self) { chain in
                         EndpointRow(chain: chain)
                     }
                 } header: {
-                    Text("crypto.settings.providers")
-                } footer: {
-                    Text("crypto.settings.providers.footer")
+                    SettingsHeader("crypto.settings.providers")
                 }
                 Section {
                     HandoffRow()
-                } header: {
-                    Text("crypto.action.openIn")
-                } footer: {
-                    Text("crypto.settings.handoff.footer")
                 }
                 Section {
                     Button("crypto.settings.erase", role: .destructive) { confirmErase = true }
-                } footer: {
-                    Text("crypto.settings.erase.footer")
+                        // On the button, so the question points at it.
+                        .confirmationDialog("crypto.settings.erase.confirm", isPresented: $confirmErase, titleVisibility: .visible) {
+                            Button("crypto.settings.erase", role: .destructive) {
+                                watch.update { $0.choose(enabled: false) }
+                            }
+                            Button("common.cancel", role: .cancel) {}
+                        } message: {
+                            Text("crypto.settings.erase.footer")
+                        }
                 }
             }
         }
@@ -72,12 +70,6 @@ struct CryptoSettingsView: View {
                     Button("common.done") { dismiss() }
                 }
             }
-        }
-        .confirmationDialog("crypto.settings.erase.confirm", isPresented: $confirmErase, titleVisibility: .visible) {
-            Button("crypto.settings.erase", role: .destructive) {
-                watch.update { $0.choose(enabled: false) }
-            }
-            Button("common.cancel", role: .cancel) {}
         }
         .task { await model.prepareCryptoWatch() }
     }

@@ -39,7 +39,7 @@ struct RecoveryEnrollView: View {
                 }
                 if understood {
                     Section {
-                        SecureField("recovery.enroll.password", text: $password)
+                        SecureField(ink: "recovery.enroll.password", text: $password)
                             .accessibilityIdentifier("recovery.enroll.password")
                     }
                 }
@@ -51,7 +51,7 @@ struct RecoveryEnrollView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() }.tint(.primary) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("recovery.enroll.confirm") { enroll() }
                         .disabled(!understood || password.isEmpty || organizer == nil || busy)

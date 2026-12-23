@@ -58,6 +58,7 @@ struct BrowseRoot: View {
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Fermer") { model.travelSheet = nil }
+                                .tint(.primary)
                         }
                     }
                 }
