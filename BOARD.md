@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:71 -->
+<!-- board v1 prefix:OP next:72 -->
 
 ## Roadmap
 
@@ -15,7 +15,7 @@
 - OP-28 P1 Validation par iPhone des actions sensibles des agents hors coffre (push, déploiement, dépense) `since:2026-11-29`
   Reste : fusionné dans le main local le 2026-12-01 (889d6fed8), non poussé ; à vérifier sur appareils : push silencieux CloudKit vers le Mac, Face ID sur une action externe, hooks git pre-push et Claude Code en vrai, VoiceOver sur Mes agents
 - OP-32 P1 Missions et provenance pour le remplissage agent, cible navigateur intégré de Claude `since:2026-12-01`
-  Reste : revue finale, 6 points importants (mission revérifiée avant remplissage, ancre Apple du helper, iframe d'un autre site, panneau open_mission, demande citée et titre de page, scope de open_mission) : fix wave lancé, commit et suite Rust non confirmés. E2E manuel avec Quentin (panneaux Mac et iPhone, remplissage dans le navigateur intégré de Claude, Chrome avec mission) ; contrôles live AXDOMInputType, focus, CFHash, coût SecCode, libellés App/Cible, Fermer la mission, +N sites ; TravelModeTests:72 à confirmer sur la base
+  Reste : Les 6 points de la revue finale sont fusionnés dans main (f4910847a, 2026-12-22). E2E manuel avec Quentin (panneaux Mac et iPhone, remplissage dans le navigateur intégré de Claude, Chrome avec mission) ; contrôles live AXDOMInputType, focus, CFHash, coût SecCode, libellés App/Cible, Fermer la mission, +N sites ; TravelModeTests:72 à confirmer sur la base.
 - OP-33 P2 Écran de connexion Cleon façon Soma News (bienvenue iOS) `since:2026-12-03`
   Reste : PR #40 fusionnée dans main le 2026-12-11. Nouvel écran validé par Quentin (on le garde) ; branche feat/cleon-welcome (16d2ad7b1) à fusionner.
 - OP-34 P1 Cléon Pro, Famille et Business (offre payante) `since:2026-12-03`
@@ -45,7 +45,7 @@
 - OP-46 P1 Déverrouillage Mac par Apple Watch (LAPolicy biometrics or watch) `since:2026-12-11`
   Reste : Commits et PR #34 sous l'ancien ID OP-41 (ID réutilisé par l'onboarding v2). Fusionné dans main le 2026-12-11 (consolidation). Build pas confirmé sur appareil, écran « Apple Watch introuvable » à vérifier.
 - OP-47 P1 Watchtower chiffrement post-quantique des sites et agent Changer pour moi `since:2026-12-11`
-  Reste : Commits et PR #42 sous l'ancien ID OP-43 (ID réutilisé par la connexion sans QR). Partie A fusionnée dans main le 2026-12-11. Partie B (Changer pour moi) sur feat/change-for-me, PR #44 en brouillon.
+  Reste : Commits et PR #42 sous l'ancien ID OP-43 (ID réutilisé par la connexion sans QR). Partie A fusionnée dans main le 2026-12-11. Partie B (Changer pour moi) pas finie : gardée sous le tag archive/change-for-me, 4 contrôles de CI en échec sur l'ancienne PR #44. À reprendre depuis main, avec revue de sécurité, car elle écrit de nouveaux mots de passe dans le coffre.
 - OP-48 P2 Carte bancaire depuis une capture d'écran ou le presse-papiers (iOS) `since:2026-12-11`
   Reste : Commits sous l'ancien ID OP-32 (clone card-scan). Fusionné dans main le 2026-12-11. Tests Rust et VaultKit et build iOS à confirmer, essai sur iPhone, vérifier les 7 langues des chaînes contre docs/i18n.md.
 - OP-49 P2 Mac : look Verre liquide dark (direction A) `since:2026-12-11`
@@ -57,9 +57,7 @@
 - OP-54 P1 Issue #47 : retirer les usages classiques seuls (scellement privacy, packs signés, Guarded Kit) `since:2026-12-18`
   Reste : PR #49 fusionnée dans origin/main (a0d3afcd3). Reste seulement deux clés de production à créer par Quentin : PRIVACY_AGENT_SEAL_KEY (3200 octets, avant d'activer le mode B) et la clé hybride du pack de sites (pack_sign keygen, secret SITE_PACK_SIGNING_KEY, variable SITE_PACK_PUBLIC_KEY, SitePackStore.publicKey). Pas bloquant pour l'installation Mac (OP-60) : Watchtower garde les données du pack embarquées dans l'app ; mises à jour en ligne désactivées tant que la clé n'existe pas.
 - OP-56 P2 Banc UX Cleon : test utilisateur et design qui créent les issues (sim Cleon, Mac, extension) `since:2026-12-19`
-  Reste : Dry run Mac et extension fait (317cf2c2a). Relire les 62 brouillons de 2026-12-20-1 puis publier; 6 faux positifs sécurité (Crypto, pairing, Secrets on Disk) à trancher; PR feat/ux-bench
-- OP-57 P2 Mac verre liquide : pages dans le panneau de contenu `since:2026-12-19`
-  Reste : Revue et merge de fix/mac-glass-pages
+  Reste : Banc fusionné dans main le 2026-12-22. Relire les 62 brouillons de 2026-12-20-1 puis publier ; 6 faux positifs sécurité (Crypto, pairing, Secrets on Disk) à trancher.
 - OP-59 P2 Nouvelles directions d'icône Cléon (3 styles, modèles image Azure) `since:2026-12-19`
   Reste : direction choisie par Quentin (style verre indigo, voir OP-58). 44 icônes générées sur Azure et placées dans l'app (clair et sombre) ; commit b85a82967 (OP-59). Revue sur appareil à faire.
 - OP-60 P1 Installer le nouveau Cleon sur le Mac et réparer la mise à jour nocturne `since:2026-12-21`
@@ -114,11 +112,14 @@
   Reste : Trouvé en relecture le 2026-12-22, défaut antérieur à OP-58, pas reproduit. unlockOverBrowser() (apple/App/Root/AppModel.swift:1661) ouvre le coffre, mais developer.sessionUnlocked n'est appelé que par RootView (onChange) et par resume. Contournement : verrouiller puis déverrouiller avec la fenêtre ouverte. Aucun secret exposé.
 - OP-70 P1 Annoncer le verrouillage auto dans Nouveautés, remettre l'étape Emergency Kit sur iPhone
   Reste : Décidé par Quentin le 2026-12-22 (oui aux deux). À coder après la consolidation dans main (thread ffcc1b4f). 1) WhatsNew.swift : la page est liée à la version, or 0.3.0 est déjà marquée vue, donc elle ne s'ouvrirait pas : lui donner sa propre révision. Ligne verrouillage seulement si aucun délai n'a été choisi, avec un accès au réglage. 2) OnboardingFlow.steps : ne plus retirer .secretKey quand la clé est dans le trousseau iCloud (canSkip donne déjà Plus tard), retirer kitSkipped de leaveVaultReady et la ligne Emergency Kit de VaultReadyStep. Tests et 4 langues au moins.
+- OP-71 P2 Watchtower : assistant qui change pas à pas chaque mot de passe signalé
+  Reste : Fait une première fois sur l'ancienne branche feat/onboarding-v2, gardée sous le tag archive/onboarding-v2 (commit 8db0f8de0, WatchtowerTab.swift et RXWatchtower.swift). À refaire dans le design final : nouveau mot de passe copié, page de changement du site ouverte, enregistré après confirmation ; « Pas à moi » ignore l'alerte.
 
 ## Later
 - OP-68 P3 Tests instables sur Mac chargé : concurrentTriesMigrateOnce, retryAfterHonoured, auto_request_without_a_voucher
 
 ## Done
+- OP-57 P2 Mac verre liquide : pages dans le panneau de contenu `since:2026-12-19` `done:2026-12-22`
 - OP-67 P1 Audit iPhone, deuxième partie : 17 défauts à corriger après le commit d'OP-58 `since:2026-12-22` `done:2026-12-22`
 - OP-65 P2 Test multi-ouverture du store : `DatabaseBusy` au lancement (échec création de compte) `since:2026-12-22` `done:2026-12-22`
   Corrigé dans 96b7bfa94 (OP-58, OP-65) : open_wal dans core/onepass-core/src/store/sqlite.rs, réessai pendant 5 s sur base neuve ; le test à 6 ouvertures simultanées passe. Suite Rust et noyau de livraison refaits le 22/12.
