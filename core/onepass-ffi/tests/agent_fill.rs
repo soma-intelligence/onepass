@@ -643,7 +643,8 @@ fn cdp_target_fills_a_local_fake_page() {
         .expect("the sign-in button was clicked");
     assert!(last_insert < press, "{methods:?}");
 
-    // The user was asked once: the panel says CDP, then the page title.
+    // The user was asked once: the panel says CDP, then the page title,
+    // then the request the mission quoted.
     let asked = rig.ui.asked.lock().unwrap();
     assert_eq!(asked.len(), 1);
     assert_eq!(asked[0].action, "fill_login");
@@ -657,7 +658,8 @@ fn cdp_target_fills_a_local_fake_page() {
         vec![
             ("site", "atlas-cloud.test"),
             ("browser", "cdp"),
-            ("tab", "Atlas Cloud - Sign in")
+            ("tab", "Atlas Cloud - Sign in"),
+            ("request", "\"sign me in to Atlas Cloud\"")
         ]
     );
     drop(asked);

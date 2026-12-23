@@ -1364,6 +1364,21 @@ mod mcp {
     /// A paired agent on `client` with a mission on github.com, opened
     /// through the real tool (the scripted owner approves, Touch ID passes).
     fn agent_in_mission(fx: &Fixture, client: serde_json::Value) -> (Relay, String) {
+        // A mission only serves fills: it is refused without that scope, which
+        // both the app's policy and the agent itself need.
+        let scopes: Vec<String> = vec!["metadata".into(), "use".into(), "fill".into()];
+        let client_id = client["id"].as_str().expect("client id").to_owned();
+        fx.session
+            .clone()
+            .set_mcp_policy(
+                fx.data(),
+                vec![FfiClientScopes {
+                    vault_id: fx.vault_id.clone(),
+                    scopes: scopes.clone(),
+                }],
+                true,
+            )
+            .unwrap();
         let paired = || fx.session.clone().paired_clients(fx.data()).unwrap().len();
         let before = paired();
         let mut r = Relay::connect(&fx.mcp_socket(), client);
@@ -1375,6 +1390,10 @@ mod mcp {
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
+        fx.session
+            .clone()
+            .set_client_scopes(fx.data(), client_id, fx.vault_id.clone(), scopes)
+            .unwrap();
         let reply = r.call(
             7,
             "tools/call",
