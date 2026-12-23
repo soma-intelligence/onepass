@@ -348,6 +348,9 @@ public enum WifiProximity {
     public static let radius: Double = 200
     /// A fix vaguer than this cannot tell 150 m from 2 km: nothing counts as near.
     public static let maxAccuracy: Double = 200
+    /// The precision to wait for when a router's place comes from the device's position: a vague one
+    /// could sit outside `radius`, and the network would never install on its own.
+    public static let placeAccuracy: Double = 100
 
     public static func isNear(_ places: [GeoPoint], _ position: WifiPosition?) -> Bool {
         guard let position, position.accuracy >= 0, position.accuracy <= maxAccuracy else { return false }

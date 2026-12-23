@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:73 -->
+<!-- board v1 prefix:OP next:74 -->
 
 ## Roadmap
 
@@ -68,6 +68,8 @@
   Reste : cargo deny échoue (avis publiés depuis le dernier passage, même résultat sans OP-58) : serde_json 1.0.154 vers >= 1.0.157 (pile saturée par un JSON hostile), url 2.5.8 vers >= 2.5.9, curve25519-dalek vers >= 5.1.0 (AVX-512 seulement, à relire car crypto), versions retirées ecdsa, pin-project-lite, serde ; chrono non maintenu : remplacer ou exception datée.
 - OP-70 P1 Annoncer le verrouillage auto dans Nouveautés, remettre l'étape Emergency Kit sur iPhone `since:2026-12-22`
   Reste : Codé et testé le 2026-12-22 : 5 tests iPhone (clair), 2 en sombre et en très grand texte, VaultKit 1 563 sur 1 563, build Mac. Reste : build signé Mac (thread ffcc1b4f), installation Mac par Quentin (OP-60), puis réinstallation iPhone. Notice pas vue à l'écran sur Mac.
+- OP-73 P2 Fiche élément : menu ⋯ rangé, lieu du Wi-Fi visible, entrées techniques masquées `since:2026-12-23`
+  Reste : Codé et commité, builds iOS et Mac OK, 2 tests UI iPhone OK (ItemMenuUITests). Reste : installer sur l'iPhone de Quentin (apple/scripts/install-iphone.sh), voir à l'œil le réglage Mac « Copies techniques dans le menu des éléments ».
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France

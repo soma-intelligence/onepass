@@ -134215,43 +134215,43 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Wähle in einem Eintrag Notfallkarte und die Felder, die hier erscheinen sollen."
+            "value" : "Wähle im Menü eines Eintrags Mehr, dann Notfallkarte und die Felder, die hier erscheinen sollen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In an item, choose Emergency Sheet and the fields to show here."
+            "value" : "In an item's menu, choose More, then Emergency Sheet and the fields to show here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En un elemento, elige Ficha de emergencia y los campos que quieres mostrar aquí."
+            "value" : "En el menú de un elemento, elige Más, luego Ficha de emergencia y los campos que quieres mostrar aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dans un élément, choisis Fiche d'urgence et les champs à montrer ici."
+            "value" : "Dans le menu d'un élément, choisis Plus, puis Fiche d'urgence et les champs à montrer ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In un elemento, scegli Scheda di emergenza e i campi da mostrare qui."
+            "value" : "Nel menu di un elemento, scegli Altro, poi Scheda di emergenza e i campi da mostrare qui."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "항목에서 긴급 정보를 선택하고 여기에 표시할 필드를 고르세요."
+            "value" : "항목 메뉴에서 더 보기, 긴급 정보를 차례로 선택하고 여기에 표시할 필드를 고르세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在项目中选择“紧急资料”以及要在此显示的字段。"
+            "value" : "在项目菜单中选择“更多”，再选择“紧急资料”以及要在此显示的字段。"
           }
         }
       }
@@ -141814,6 +141814,54 @@
         }
       }
     },
+    "developer.technicalCopies" : {
+      "comment" : "Settings > Developer (Mac): switch that adds Copy Private Link, Copy Item ID and Copy as JSON to an item's menu.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Technische Kopien im Eintragsmenü"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Technical Copies in Item Menus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copias técnicas en el menú de elementos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copies techniques dans le menu des éléments"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copie tecniche nel menu degli elementi"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "항목 메뉴에 기술 복사 표시"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在项目菜单中显示技术拷贝"
+          }
+        }
+      }
+    },
     "passkeyMigration.transfer.note" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -142144,6 +142192,54 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "编辑"
+          }
+        }
+      }
+    },
+    "item.menu.more" : {
+      "comment" : "Item menu: submenu with the rarely used actions (duplicate, emergency sheet).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mehr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altro"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "더 보기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "更多"
           }
         }
       }

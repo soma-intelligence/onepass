@@ -337,6 +337,9 @@ struct PlaceBlock<Accessory: View>: View {
 /// Privacy: the typed text goes to Apple for the suggestions; "Utiliser ma position" keeps the
 /// coordinates on the device (no reverse geocoding).
 struct LocationSearchSheet: View {
+    /// The precision "Utiliser ma position" waits for, in meters. When the wait ends without it, a
+    /// fix up to twice as vague is kept, a vaguer one is refused. Nil: any fix does ("within 2 km").
+    var accuracy: CLLocationAccuracy?
     let onPick: (FfiLocation) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var completer = AddressCompleter(limit: 8)
@@ -461,7 +464,11 @@ struct LocationSearchSheet: View {
     private func useCurrentLocation() async {
         status = .locating
         do {
-            let here = try await LocationAccess.shared.currentLocation()
+            let here = try await LocationAccess.shared.currentLocation(accuracy: accuracy ?? LocationAccess.wantedAccuracy)
+            if let accuracy, here.horizontalAccuracy > 2 * accuracy {
+                status = .unavailable
+                return
+            }
             pick(FfiLocation(
                 label: String(localized: "item.myLocation"), address: nil,
                 lat: here.coordinate.latitude, lon: here.coordinate.longitude, radiusM: 100, suggestNearby: true))

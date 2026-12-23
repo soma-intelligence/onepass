@@ -62,8 +62,14 @@ struct ItemDetailView: View {
     @State private var keyUses: (itemID: String, uses: [FfiKeyUse]) = ("", [])
     /// The item's agent policy ("Agents IA"), loaded with the key-use log.
     @State private var agentPolicy: (itemID: String, policy: FfiAgentPolicy?) = ("", nil)
+    #if os(macOS)
     /// "Copier en JSON" asks first: the JSON holds every secret of the item.
     @State private var confirmCopyJSON = false
+    /// Réglages > Développeur: the technical copies (private link, identifier, JSON) in "Plus".
+    @AppStorage(TechnicalCopies.storageKey, store: AppModel.browseDefaults) private var technicalCopies = false
+    #endif
+    /// "Ajouter un lieu" on a Wi-Fi item, without opening the editor.
+    @State private var addingPlace = false
     /// "Fiche d'urgence" (OP-40): which fields of this item the emergency sheet shows.
     @State private var editingEmergency = false
     /// "Partager par lien" (OP-40), while `LinkShareFeature.isEnabled`.
@@ -324,6 +330,10 @@ struct ItemDetailView: View {
         .toolbar { toolbar(item) }
         .sheet(isPresented: $editingEmergency) { EmergencyMarksSheet(item: item) }
         .sheet(isPresented: $sharingByLink) { LinkShareSheet(item: item) }
+        .sheet(isPresented: $addingPlace) {
+            LocationSearchSheet(accuracy: WifiProximity.placeAccuracy) { addPlace($0, to: item) }
+        }
+        #if os(macOS)
         .confirmationDialog(
             "Copier « \(item.title) » en JSON ?", isPresented: $confirmCopyJSON, titleVisibility: .visible
         ) {
@@ -333,6 +343,7 @@ struct ItemDetailView: View {
         } message: {
             Text("item.jsonContainsAllOf")
         }
+        #endif
         .confirmationDialog(
             "Supprimer définitivement « \(item.title) » ?", isPresented: $confirmDelete, titleVisibility: .visible
         ) {
@@ -535,6 +546,18 @@ struct ItemDetailView: View {
                 WifiJoinButton(itemID: item.id).frame(maxWidth: .infinity)
             }
         }
+        // Where the router is, next to the join button: an iPhone installs the network on its own
+        // only near one of its places.
+        if item.itemType == .router {
+            placesCard(item)
+            if canAddPlace(item) {
+                Button("item.addPlace", systemImage: "mappin.and.ellipse") { addingPlace = true }
+                    .buttonStyle(.bordered)
+                    .tint(.primary)
+                    .accessibilityIdentifier("item.addPlace")
+                    .frame(maxWidth: .infinity)
+            }
+        }
         // Watch-only balances: what the Crypto screen watches of this wallet, and the derivation.
         if item.itemType == .cryptoWallet, !standalone {
             CryptoWalletWatchCard(item: item) { self.item = $0 }
@@ -555,7 +578,11 @@ struct ItemDetailView: View {
             }
         }
         detailsCard(item, websites: websitesLast)
-        // A place already shown by a location field of the item is not drawn a second time.
+        if item.itemType != .router { placesCard(item) }
+    }
+
+    /// The item's own places. One already shown by a location field is not drawn a second time.
+    @ViewBuilder private func placesCard(_ item: FfiItem) -> some View {
         let fieldPlaces = item.sections.flatMap(\.fields).compactMap { field -> FfiLocation? in
             if case .location(let place) = field.value { place } else { nil }
         }
@@ -565,6 +592,12 @@ struct ItemDetailView: View {
         if !places.isEmpty {
             ItemPlacesCard(locations: places)
         }
+    }
+
+    /// A router without any place yet; more places, or removing one, go through the editor.
+    private func canAddPlace(_ item: FfiItem) -> Bool {
+        !standalone && item.trashedAt == nil && !isReadOnly(item) && !locked(item)
+            && LocationIndex.points(of: item).isEmpty
     }
 
     /// "Modifié le ..." with a chevron; open, the item's timeline (newest first) and the link to the
@@ -975,31 +1008,7 @@ struct ItemDetailView: View {
             }
             .accessibilityIdentifier("item.favorite")
             MoveToVaultMenu(currentVaultID: item.vaultId, title: "Déplacer…") { vault in move(item, to: vault) }
-            Button("item.duplicate", systemImage: "plus.square.on.square") { duplicate(item) }
-                .accessibilityIdentifier("item.duplicate")
-            Button("emergency.menu", systemImage: item.emergency ? "cross.case.fill" : "cross.case") {
-                editingEmergency = true
-            }
-            .disabled(isReadOnly(item) || locked(item))
-            .accessibilityIdentifier("item.emergency")
-            if LinkShareFeature.isEnabled {
-                Button("linkShare.menu", systemImage: "link.badge.plus") { sharingByLink = true }
-                    .disabled(locked(item))
-                    .accessibilityIdentifier("item.shareByLink")
-            }
-            Divider()
-            Button("item.copyPrivateLink", systemImage: "link") {
-                copyPlain(OnePassLink.item(vaultID: item.vaultId, itemID: item.id).url.absoluteString,
-                          toast: String(localized: "item.privateLinkCopied"))
-            }
-            .accessibilityIdentifier("item.copyLink")
-            Button("item.copyItemId", systemImage: "number") {
-                copyPlain(item.id, toast: String(localized: "item.idCopied"))
-            }
-            .accessibilityIdentifier("item.copyID")
-            Button("item.copyAsJson", systemImage: "curlybraces") { confirmCopyJSON = true }
-                .disabled(locked(item))
-                .accessibilityIdentifier("item.copyJSON")
+            moreMenu(item)
             Divider()
             if item.archived {
                 Button("app.unarchive", systemImage: "archivebox") {
@@ -1028,6 +1037,43 @@ struct ItemDetailView: View {
         }
     }
 
+    /// "Plus": what an item rarely needs, one level down. The technical copies join it on the Mac
+    /// when Réglages > Développeur asks for them.
+    private func moreMenu(_ item: FfiItem) -> some View {
+        Menu("item.menu.more", systemImage: "ellipsis.circle") {
+            Button("item.duplicate", systemImage: "plus.square.on.square") { duplicate(item) }
+                .accessibilityIdentifier("item.duplicate")
+            Button("emergency.menu", systemImage: item.emergency ? "cross.case.fill" : "cross.case") {
+                editingEmergency = true
+            }
+            .disabled(isReadOnly(item) || locked(item))
+            .accessibilityIdentifier("item.emergency")
+            if LinkShareFeature.isEnabled {
+                Button("linkShare.menu", systemImage: "link.badge.plus") { sharingByLink = true }
+                    .disabled(locked(item))
+                    .accessibilityIdentifier("item.shareByLink")
+            }
+            #if os(macOS)
+            if technicalCopies {
+                Divider()
+                Button("item.copyPrivateLink", systemImage: "link") {
+                    copyPlain(OnePassLink.item(vaultID: item.vaultId, itemID: item.id).url.absoluteString,
+                              toast: String(localized: "item.privateLinkCopied"))
+                }
+                .accessibilityIdentifier("item.copyLink")
+                Button("item.copyItemId", systemImage: "number") {
+                    copyPlain(item.id, toast: String(localized: "item.idCopied"))
+                }
+                .accessibilityIdentifier("item.copyID")
+                Button("item.copyAsJson", systemImage: "curlybraces") { confirmCopyJSON = true }
+                    .disabled(locked(item))
+                    .accessibilityIdentifier("item.copyJSON")
+            }
+            #endif
+        }
+        .accessibilityIdentifier("item.menu.more")
+    }
+
     private func move(_ item: FfiItem, to vault: FfiVault) {
         run(movedTo: vault.id, success: String(localized: "app.movedTo \(vault.meta.name)")) {
             try await session.move(itemID: item.id, from: item.vaultId, to: vault.id)
@@ -1039,6 +1085,7 @@ struct ItemDetailView: View {
         model.showToast(toast, kind: .info)
     }
 
+    #if os(macOS)
     /// Every field, secrets included, through the concealed clipboard (local only, cleared after 90 s).
     private func copyJSON(_ item: FfiItem) {
         guard !locked(item), let json = ItemJSON.string(item) else { return }
@@ -1047,6 +1094,7 @@ struct ItemDetailView: View {
         model.noteItemKeyUse(ItemRef(vaultID: item.vaultId, itemID: item.id), action: .copied, field: "JSON")
         model.showToast(String(localized: "item.jsonCopiedClearedIn"))
     }
+    #endif
 
     /// A new item (new id from the new-item path) with the fields copied and " (copie)" after the
     /// title, saved, then shown. Passkeys and files are not copied: a passkey belongs to one item.
@@ -1089,6 +1137,21 @@ struct ItemDetailView: View {
         Task {
             do {
                 self.item = try await session.save(changed)
+            } catch {
+                model.showToast(VaultError(error).localizedMessage, kind: .error)
+            }
+        }
+    }
+
+    /// The place picked from the detail, saved like an edit; the Wi-Fi pass follows the save.
+    private func addPlace(_ place: FfiLocation, to item: FfiItem) {
+        var changed = item
+        changed.locations.append(place)
+        Task {
+            do {
+                let saved = try await session.save(changed)
+                // The split view may show another item by now.
+                if self.item?.id == saved.id { self.item = saved }
             } catch {
                 model.showToast(VaultError(error).localizedMessage, kind: .error)
             }

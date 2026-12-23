@@ -107,7 +107,7 @@ struct ItemEditorView: View {
             .groupedScreen()
             .environment(\.requestGenerator) { request in generatorRequest = request }
             .sheet(isPresented: $searchingPlace) {
-                LocationSearchSheet { place in
+                LocationSearchSheet(accuracy: item.itemType == .router ? WifiProximity.placeAccuracy : nil) { place in
                     withAnimation(FoldMotion.animation(reduceMotion: reduceMotion)) { editor.draft.item.locations.append(place) }
                 }
             }

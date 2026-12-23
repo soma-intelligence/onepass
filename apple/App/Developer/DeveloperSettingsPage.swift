@@ -5,6 +5,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 import VaultKit
 
+/// The technical copies of an item's menu (private link, identifier, JSON): off unless this Mac asks.
+enum TechnicalCopies {
+    static let storageKey = "item.menu.technicalCopies"
+}
+
 /// Réglages > Développeur (Mac): the SSH agent and the MCP server the app serves on its own vaults,
 /// with approval at every use, Touch ID, the paired clients, the live grants and the audit log
 /// (spec 2026-10-27-m7-app, sections 3 and 4); the iPhone that approves and unlocks for the agents,
@@ -24,6 +29,7 @@ struct DeveloperSettingsPage: View {
     @State private var guide: DeveloperGuide?
     /// The phone "Déverrouiller depuis mon iPhone" enrolls when several are listed.
     @State private var unlockTarget: String?
+    @AppStorage(TechnicalCopies.storageKey, store: AppModel.browseDefaults) private var technicalCopies = false
 
     private var hosts: DeveloperHosts { model.developer }
     private var phones: PhoneApprovals { model.phoneApprovals }
@@ -54,6 +60,10 @@ struct DeveloperSettingsPage: View {
             }
             phoneSection
             cliSection
+            Section {
+                NamedToggle("developer.technicalCopies", isOn: $technicalCopies)
+                    .accessibilityIdentifier("settings.developer.technicalCopies")
+            }
             auditSection
         }
         // Not `.formStyle(.grouped)` on its own: in the Réglages popup that drew the system's
