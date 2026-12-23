@@ -139056,6 +139056,102 @@
         }
       }
     },
+    "whatsNew.autoLock.mac.safety" : {
+      "comment" : "What's New sheet, Mac: under the Auto-Lock menu. The default delay changed from 15 minutes to Never",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cléon wird nach 15 Minuten ohne Aktivität nicht mehr gesperrt. Wähle eine Zeit, wenn du möchtest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon no longer locks after 15 minutes of inactivity. Choose a delay if you prefer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon ya no se bloquea después de 15 minutos sin actividad. Elige un tiempo si lo prefieres."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon ne se verrouille plus après 15 minutes sans activité. Choisis un délai si tu préfères."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon non si blocca più dopo 15 minuti di inattività. Scegli un intervallo se preferisci."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "15분 동안 활동이 없어도 Cléon이 더 이상 잠기지 않습니다. 원하면 시간을 선택하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "闲置 15 分钟后，Cléon 不再自动锁定。你可以选择一个时间。"
+          }
+        }
+      }
+    },
+    "whatsNew.autoLock.phone.safety" : {
+      "comment" : "What's New sheet, iPhone and iPad: under the Auto-Lock menu. The default delay changed from Immediately to Never",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cléon wird nicht mehr gesperrt, wenn du die App verlässt oder wenn das Gerät gesperrt wird. Wähle eine Zeit, wenn du möchtest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon no longer locks when you leave the app or when the device locks. Choose a delay if you prefer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon ya no se bloquea cuando sales de la app ni cuando se bloquea el dispositivo. Elige un tiempo si lo prefieres."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon ne se verrouille plus quand tu quittes l'app, ni quand l'appareil se verrouille. Choisis un délai si tu préfères."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cléon non si blocca più quando esci dall'app né quando si blocca il dispositivo. Scegli un intervallo se preferisci."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "앱을 나가거나 기기가 잠겨도 Cléon이 더 이상 잠기지 않습니다. 원하면 시간을 선택하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "离开 App 或设备锁定时，Cléon 不再自动锁定。你可以选择一个时间。"
+          }
+        }
+      }
+    },
     "whatsNew.title" : {
       "comment" : "Title of the sheet shown once after an update",
       "extractionState" : "manual",

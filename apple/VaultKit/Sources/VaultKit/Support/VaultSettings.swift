@@ -215,6 +215,11 @@ public final class VaultSettings: @unchecked Sendable {
         set { defaults.set(newValue.rawValue, forKey: Key.autoLock) }
     }
 
+    /// The person picked a delay on this device. False: the platform default applies.
+    public var autoLockDelayChosen: Bool {
+        defaults.string(forKey: Key.autoLock).flatMap(AutoLockDelay.init(rawValue:)) != nil
+    }
+
     /// Delay actually applied: the chosen one, capped by the device mode.
     public var effectiveAutoLockSeconds: TimeInterval? {
         let chosen = autoLockDelay.seconds

@@ -206,8 +206,6 @@ struct VaultReadyStep: View {
             }
             if model.kitBackedUpInICloud {
                 OnboardingFactRow(title: Text("Secret Key"), value: Text("onboarding.v2.vault.iCloudKeychain"))
-                // Its step is skipped (`leaveVaultReady`): without this line the kit is never named.
-                OnboardingFactRow(title: Text(verbatim: "Emergency Kit"), value: Text("onboarding.done.kitLater"))
             }
             if model.biometricsOffered {
                 OnboardingSwitchOnRow(

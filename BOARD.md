@@ -67,7 +67,7 @@
 - OP-63 P1 Dépendances Rust : avis de sécurité du 21 décembre (serde_json, url, curve25519-dalek) `since:2026-12-21`
   Reste : cargo deny échoue (avis publiés depuis le dernier passage, même résultat sans OP-58) : serde_json 1.0.154 vers >= 1.0.157 (pile saturée par un JSON hostile), url 2.5.8 vers >= 2.5.9, curve25519-dalek vers >= 5.1.0 (AVX-512 seulement, à relire car crypto), versions retirées ecdsa, pin-project-lite, serde ; chrono non maintenu : remplacer ou exception datée.
 - OP-70 P1 Annoncer le verrouillage auto dans Nouveautés, remettre l'étape Emergency Kit sur iPhone `since:2026-12-22`
-  Reste : Décidé par Quentin le 2026-12-22 (oui aux deux). À coder après la consolidation dans main (thread ffcc1b4f). 1) WhatsNew.swift : la page est liée à la version, or 0.3.0 est déjà marquée vue, donc elle ne s'ouvrirait pas : lui donner sa propre révision. Ligne verrouillage seulement si aucun délai n'a été choisi, avec un accès au réglage. 2) OnboardingFlow.steps : ne plus retirer .secretKey quand la clé est dans le trousseau iCloud (canSkip donne déjà Plus tard), retirer kitSkipped de leaveVaultReady et la ligne Emergency Kit de VaultReadyStep. Tests et 4 langues au moins.
+  Reste : Codé et testé le 2026-12-22 : 5 tests iPhone (clair), 2 en sombre et en très grand texte, VaultKit 1 563 sur 1 563, build Mac. Reste : build signé Mac (thread ffcc1b4f), installation Mac par Quentin (OP-60), puis réinstallation iPhone. Notice pas vue à l'écran sur Mac.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France

@@ -53,6 +53,22 @@ struct VaultSettingsTests {
         }
     }
 
+    /// "Nouveautés" says that the default is now never, only to someone who never picked a delay.
+    @Test func autoLockDelayChosenOnlyOncePicked() {
+        withSettings { s in
+            #expect(!s.autoLockDelayChosen)
+            // The default itself, picked on purpose, is a choice.
+            s.autoLockDelay = .never
+            #expect(s.autoLockDelayChosen)
+        }
+        withSettings { s in
+            s.deviceMode = .shared
+            // The 5 minutes of a shared device are forced, not chosen.
+            #expect(s.autoLockDelay == .fiveMinutes)
+            #expect(!s.autoLockDelayChosen)
+        }
+    }
+
     @Test func sharedModeForbidsBiometricsAndForcesFiveMinutes() {
         #expect(DeviceMode.personal.biometricsAllowed)
         #expect(DeviceMode.personal.forcedAutoLock == nil)

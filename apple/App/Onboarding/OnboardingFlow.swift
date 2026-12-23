@@ -365,8 +365,9 @@ final class OnboardingModel {
             var steps: [OnboardingStep] = [.welcome, .name]
             if !skipped { steps += [.askGoals, .askDevices, .askPeople] }
             steps += [.importItems, .password]
-            // The Emergency Kit waits when the key went to iCloud Keychain (Réglages offers it again).
-            if !kitBackedUpInICloud { steps.append(.secretKey) }
+            // Always, also when the key went to iCloud Keychain: without the kit, losing access to
+            // iCloud can lose the vault (owner decision 2026-12-22). "Plus tard" stays (`canSkip`).
+            steps.append(.secretKey)
             // "Étapes" and the letter answer the questions: none without them.
             if !skipped { steps += [.plan, .letter] }
             return steps
@@ -871,7 +872,6 @@ final class OnboardingModel {
     private func leaveVaultReady() {
         if biometricsOffered, !biometricsEnabled { model.markBiometricOfferAnswered() }
         credentials.dropEnrollmentPassword()
-        if kitBackedUpInICloud { kitSkipped = true }
         advance()
     }
 

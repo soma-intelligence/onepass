@@ -16,6 +16,8 @@ import UIKit
 ///
 /// - `-OnePassDemoOnboarding YES`: no account is made; the onboarding v2 runs on the empty demo
 ///   store, with a fictional export on its import step.
+/// - `-OnePassDemoICloudKey YES`: the Secret Key has a copy in an in-memory iCloud Keychain, as on a
+///   personal device (the Emergency Kit step then offers "Plus tard").
 /// - `-OnePassDemoItem <title>`: selects that item once the data is there.
 /// - `-OnePassDebugEdit YES`: also opens its editor.
 /// - `-OnePassDemoLocked YES`: locks once the data is there (lock screen captures).
@@ -108,7 +110,7 @@ enum DemoData {
         }
         let keychain = InMemoryKeychain()
         let clock = SystemClock()
-        return VaultEnvironment(
+        var environment = VaultEnvironment(
             databaseURL: folder.appendingPathComponent("vault.sqlite"),
             keychain: keychain,
             biometrics: BiometricUnlock(keyring: DemoEnclaveKeyring(), keychain: keychain, clock: clock),
@@ -120,6 +122,10 @@ enum DemoData {
             // Never the system identity store: the demo's fictional Logins stay out of QuickType.
             // Off at launch, so the AutoFill tip card shows; "Activer" turns it on in memory.
             identityStore: InMemoryIdentityStore(enabled: false))
+        if UserDefaults.standard.bool(forKey: "OnePassDemoICloudKey") {
+            environment.syncedSecretKeys = InMemorySyncedSecretKeys()
+        }
+        return environment
     }
 }
 

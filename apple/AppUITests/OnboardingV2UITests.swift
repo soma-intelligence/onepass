@@ -71,13 +71,13 @@ final class OnboardingV2UITests: XCTestCase {
         turnOnBiometrics(app)
         tap(primary)
 
-        // Secret Key and Emergency Kit, when the key is not in iCloud Keychain.
+        // Secret Key and Emergency Kit. No copy in iCloud Keychain here: it cannot wait.
         let kitStored = app.buttons["onboarding.kitStored"]
-        if kitStored.waitForExistence(timeout: 4) {
-            shot("secret-key")
-            tap(kitStored)
-            tap(primary)
-        }
+        XCTAssertTrue(kitStored.waitForExistence(timeout: Self.uiTimeout), "no Emergency Kit step")
+        XCTAssertFalse(app.buttons["onboarding.skip"].exists, "the only copy of the key can be skipped")
+        shot("secret-key")
+        tap(kitStored)
+        tap(primary)
 
         // Étapes: the real Watchtower on the import, then what to do.
         XCTAssertTrue(app.staticTexts["onboarding.v2.plan.title"].waitForExistence(timeout: Self.uiTimeout))
@@ -123,6 +123,65 @@ final class OnboardingV2UITests: XCTestCase {
         XCTAssertTrue(demo.waitForExistence(timeout: Self.uiTimeout), "the questions did not end")
         tap(app.buttons["onboarding.back"])
         XCTAssertTrue(option.waitForExistence(timeout: Self.uiTimeout), "back did not return to the question")
+    }
+
+    /// The key has a copy in iCloud Keychain: the Emergency Kit step still shows, and "Plus tard"
+    /// opens the app without the kit.
+    func testEmergencyKitStepCanWaitWithTheKeyInICloud() throws {
+        let app = XCUIApplication()
+        app.launchArguments += Self.launch + ["-OnePassDemoICloudKey", "YES"]
+        app.launch()
+        let primary = app.buttons["onboarding.primary"]
+        let skip = app.buttons["onboarding.skip"]
+        tap(app.buttons["onboarding.create"])
+        type("Camille", into: app.textFields["onboarding.v2.name"])
+        tap(primary)
+        XCTAssertTrue(app.buttons["onboarding.v2.option.remember"].waitForExistence(timeout: Self.uiTimeout))
+        tap(skip)
+        XCTAssertTrue(app.buttons["onboarding.v2.source.demo"].waitForExistence(timeout: Self.uiTimeout))
+        tap(skip)
+        type(Self.password + "\n", into: app.secureTextFields["onboarding.password"])
+        app.secureTextFields["onboarding.confirm"].typeText(Self.password)
+        tap(primary)
+        let created = app.descendants(matching: .any)["onboarding.v2.vault.created"]
+        XCTAssertTrue(created.waitForExistence(timeout: Self.kdfTimeout), "vault not created")
+        shot("icloud-vault-ready")
+        tap(primary)
+
+        XCTAssertTrue(app.buttons["onboarding.kitStored"].waitForExistence(timeout: Self.uiTimeout), "no Emergency Kit step")
+        XCTAssertFalse(primary.isEnabled, "the kit counts as stored before the person says so")
+        XCTAssertEqual(skip.label, "Plus tard")
+        shot("icloud-secret-key")
+        tap(skip)
+        XCTAssertTrue(skip.waitForNonExistence(timeout: Self.uiTimeout), "Plus tard did not leave the onboarding")
+        XCTAssertFalse(primary.exists, "still in the onboarding")
+        sleep(2)
+        shot("icloud-home")
+    }
+
+    /// "Nouveautés" says once that Cléon no longer locks by itself, with the setting right there, also
+    /// when the version number did not move.
+    func testAutoLockNoticeAfterAnUpdate() throws {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "-OnePassDemoData", "YES", "-OnePassDemoBiometrics", "NO", "-OnePassAutoLockNoticeSeen", "NO",
+            "-OnePassWhatsNewLastSeenVersion", "0.3.0", "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR",
+        ]
+        app.launch()
+        let delay = app.descendants(matching: .any)["whatsNew.autoLock"].firstMatch
+        XCTAssertTrue(delay.waitForExistence(timeout: Self.kdfTimeout), "no auto-lock notice")
+        sleep(1)
+        shot("auto-lock-notice")
+        delay.tap()
+        let hour = app.buttons["1 heure"].firstMatch
+        XCTAssertTrue(hour.waitForExistence(timeout: Self.uiTimeout), "the menu has no delays")
+        hour.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1 heure' OR value CONTAINS '1 heure'"))
+            .firstMatch.waitForExistence(timeout: Self.uiTimeout), "the delay did not change")
+        XCTAssertTrue(delay.exists, "the row left once a delay was picked")
+        shot("auto-lock-picked")
+        app.buttons["whatsNew.done"].tap()
+        XCTAssertTrue(delay.waitForNonExistence(timeout: Self.uiTimeout), "the sheet did not close")
     }
 
     /// One tap on an option and one on Continue, with nothing between them: each step advances.
