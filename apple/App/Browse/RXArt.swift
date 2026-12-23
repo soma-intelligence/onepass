@@ -50,6 +50,41 @@ struct AlpineBackdrop: View {
 }
 #endif
 
+#if os(iOS)
+/// A root page under the person's wallpaper (Accueil, Watchtower): `hero` over the photo, `sheet` on
+/// the page under it. The hero follows the photo's tone, light or dark, not the appearance.
+struct RXWallpaperPage<Hero: View, Sheet: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    /// The default art (light or dark with the appearance), a theme of Réglages > Général > Fond
+    /// d'écran, or an imported photo.
+    @AppStorage(RXWallpaper.storageKey, store: AppModel.browseDefaults) private var wallpaperID = RXWallpaper.automatic
+    @AppStorage(RXWallpaper.liveKey, store: AppModel.browseDefaults) private var liveWallpaper = true
+    let initialOffset: CGFloat?
+    let scrollToTop: Int
+    let hero: Hero
+    let sheet: Sheet
+
+    init(initialOffset: CGFloat?, scrollToTop: Int, @ViewBuilder hero: () -> Hero, @ViewBuilder sheet: () -> Sheet) {
+        self.initialOffset = initialOffset
+        self.scrollToTop = scrollToTop
+        self.hero = hero()
+        self.sheet = sheet()
+    }
+
+    var body: some View {
+        let wallpaper = RXWallpaper.resolve(wallpaperID, colorScheme: colorScheme)
+        RXHeroPage(
+            photo: wallpaper.image, lightPhoto: wallpaper.isLight, livePhoto: liveWallpaper,
+            flowPhoto: wallpaper.flows, initialOffset: initialOffset, scrollToTop: scrollToTop
+        ) {
+            hero.environment(\.colorScheme, wallpaper.isLight ? .light : .dark)
+        } sheet: {
+            sheet
+        }
+    }
+}
+#endif
+
 /// The one-accent look: indigo marks the main action and the active state, everything else is ink.
 enum RXInk {
     /// The disc behind a white glyph (a stat tile, a finding, initials): graphite, the same tone in

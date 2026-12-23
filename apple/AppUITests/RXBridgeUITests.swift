@@ -72,18 +72,16 @@ final class RXBridgeUITests: DBUITestCase {
 
     // MARK: Last row and duplicate actions
 
-    func testHomeSearchOpensVaultSearch() {
-        launch(ready: "rx.home.score")
-        let search = element("rx.home.search")
-        guard search.wait(for: \.isHittable, toEqual: true, timeout: Self.uiTimeout) else {
-            return XCTFail("Home search must be reachable without scrolling")
+    /// The large status opens Watchtower; the three actions are reachable without scrolling.
+    func testHomeStatusOpensWatchtower() {
+        let status = launch(ready: "rx.home.score")
+        for id in ["rx.home.newItem", "rx.home.generate", "rx.home.scan"] {
+            XCTAssertTrue(element(id).wait(for: \.isHittable, toEqual: true, timeout: Self.uiTimeout), "\(id) not reachable")
         }
-        search.tap()
-        let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: Self.uiTimeout))
-        field.tap()
-        field.typeText("Forge Atlas")
-        XCTAssertTrue(app.staticTexts["Forge Atlas"].firstMatch.waitForExistence(timeout: Self.uiTimeout))
+        status.tap()
+        XCTAssertTrue(element("rx.watchtower.stat.weak").waitForExistence(timeout: Self.uiTimeout))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(element("rx.home.scan").wait(for: \.isHittable, toEqual: true, timeout: Self.uiTimeout))
     }
 
     func testHome() throws {
@@ -146,7 +144,7 @@ final class RXBridgeUITests: DBUITestCase {
         element("tab.home").tap()
         XCTAssertTrue(element("rx.recents.page").waitForExistence(timeout: Self.uiTimeout), "the tab lost its place")
         element("tab.home").tap()
-        XCTAssertTrue(element("rx.home.search").waitForExistence(timeout: Self.uiTimeout))
+        XCTAssertTrue(element("rx.home.score").waitForExistence(timeout: Self.uiTimeout))
         XCTAssertFalse(element("rx.recents.page").exists, "still on the pushed page")
     }
 
@@ -230,6 +228,8 @@ final class RXBridgeUITests: DBUITestCase {
         [
             DBAuditAllowance(.dynamicType, label: "CD",
                              reason: "account initials inside a fixed avatar disc; the name next to it scales"),
+            DBAuditAllowance(.dynamicType, label: french ? "1 à risque" : "1 at Risk",
+                             reason: "the Home status starts at 56 pt and stops at 72, before it pushes the cards off screen"),
             DBAuditAllowance(.sufficientElementDescription, identifier: "item.url.open.0",
                              reason: "the website address is the content of the row"),
             DBAuditAllowance(.contrast, identifier: "item.notes",

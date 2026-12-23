@@ -69,23 +69,27 @@ public struct GlassButton: View {
 // MARK: Glyphs
 
 /// A glyph in `color`, centred in a square of `diameter` (the item lead, 44 pt, by default): the
-/// lead of an item row. No disc behind it (docs/design-rules.md 5.1).
+/// lead of an item row. No disc behind it (docs/design-rules.md 5.1), except on the iPhone Watchtower:
+/// there `filled` puts a white glyph on a disc of `color`, a `Theme.RX.Disc` tone (section 8).
 public struct ColorDisc: View {
     let systemImage: String
     let color: Color
     let diameter: CGFloat
+    let filled: Bool
 
-    public init(systemImage: String, color: Color, diameter: CGFloat = Theme.RX.Metrics.itemLead) {
+    public init(systemImage: String, color: Color, diameter: CGFloat = Theme.RX.Metrics.itemLead, filled: Bool = false) {
         self.systemImage = systemImage
         self.color = color
         self.diameter = diameter
+        self.filled = filled
     }
 
     public var body: some View {
         Image(systemName: systemImage)
             .font(RX.Glyph.font(Theme.RX.Metrics.discGlyph(diameter: diameter) * 0.85))
-            .foregroundStyle(color)
+            .foregroundStyle(filled ? Color.white : color)
             .frame(width: diameter, height: diameter)
+            .background { if filled { Circle().fill(color) } }
             .accessibilityHidden(true)
     }
 }
@@ -375,18 +379,22 @@ public struct RXSectionTitle: View {
     }
 }
 
-/// A small tile of the stat row (Watchtower): the count (Title) over its label (Footnote).
+/// A small tile of the stat row (Watchtower): the count (Title) over its label (Footnote), under a
+/// colour disc on the iPhone.
 public struct RXStatTile: View {
     let value: Int
     let label: Text
+    let disc: ColorDisc?
 
-    public init(value: Int, label: Text) {
+    public init(value: Int, label: Text, disc: ColorDisc? = nil) {
         self.value = value
         self.label = label
+        self.disc = disc
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: RX.Space.xs) {
+            if let disc { disc.padding(.bottom, RX.Space.xs) }
             Text(value, format: .number)
                 .rxFont(.title)
                 .monospacedDigit()
@@ -405,7 +413,7 @@ public struct RXStatTile: View {
 
 // MARK: Quick actions
 
-/// One quick action: a round 48 pt button over its label (Callout medium). On a page: the raised
+/// One quick action: a round 56 pt button over its label (Callout medium). On a page: the raised
 /// token; on a photo: glass and white.
 public struct QuickActionLabel: View {
     let systemImage: String

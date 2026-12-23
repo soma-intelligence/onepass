@@ -5,9 +5,9 @@ import VaultKit
 
 #if os(iOS)
 
-/// Watchtower in the RX look: one verdict, the score (a tap says how it is counted), the counts and
-/// the checks that flagged something, then what was not checked and the settings. A check with nothing
-/// to report stays silent. Every count opens the list it counts.
+/// Watchtower in the RX look: the score over the person's wallpaper (a tap says how it is counted),
+/// then one verdict, the counts and the checks that flagged something, what was not checked and the
+/// settings. A check with nothing to report stays silent. Every count opens the list it counts.
 struct RXWatchtowerContent<Scan: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -15,42 +15,46 @@ struct RXWatchtowerContent<Scan: View>: View {
     @Environment(\.watchtowerPushed) private var pushed
     @State private var duplicates = DuplicatesLoader()
     let score: Int?
+    /// Captures only: where the page starts scrolled to.
+    let initialOffset: CGFloat?
+    let scrollToTop: Int
     let scanCard: Scan
 
     private typealias RX = Theme.RX
     private var watchtower: WatchtowerModel { model.watchtower }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: RX.Space.l) {
-            header
-            if !model.session.summaries.isEmpty, let report = watchtower.report { verdict(report) }
-            // The gauge and the scan card: the only part that animates with the run.
-            VStack(spacing: RX.Space.l) {
-                if !model.session.summaries.isEmpty {
-                    WatchtowerScore(score: score).frame(maxWidth: .infinity)
-                }
+        RXWallpaperPage(initialOffset: initialOffset, scrollToTop: scrollToTop) {
+            VStack(spacing: RX.Space.xl) {
+                header
+                if !model.session.summaries.isEmpty { WatchtowerScore(score: score, onPhoto: true) }
+            }
+            .padding(.top, pushed ? 0 : RX.Space.xl)
+        } sheet: {
+            VStack(alignment: .leading, spacing: RX.Space.l) {
                 scanCard
-            }
-            .animation(Motion.fade, value: watchtower.isRunning)
-            // The report is the data of this page: loading (skeleton), empty vault, failure
-            // (retry; over an older report, an error toast with Retry) and content (UX-STATE-01).
-            DBLoadableView(Self.state(report: watchtower.report, phase: watchtower.phase, items: model.session.summaries.count),
-                           empty: emptyState, retry: retry) { report in
-                VStack(alignment: .leading, spacing: RX.Space.l) {
-                    CryptoPhraseAlertCard()
-                    statTiles(report)
-                    others(report)
-                    // Passkeys a 1PUX import left behind, until each one is recreated (hidden at zero).
-                    PasskeyMigrationEntry(boxed: true)
-                    SkippedChecksCard(report: report, saysBreaches: alertCards(report).isEmpty)
+                if !model.session.summaries.isEmpty, let report = watchtower.report { verdict(report) }
+                // The report is the data of this page: loading (skeleton), empty vault, failure
+                // (retry; over an older report, an error toast with Retry) and content (UX-STATE-01).
+                DBLoadableView(Self.state(report: watchtower.report, phase: watchtower.phase, items: model.session.summaries.count),
+                               empty: emptyState, retry: retry) { report in
+                    VStack(alignment: .leading, spacing: RX.Space.l) {
+                        CryptoPhraseAlertCard()
+                        statTiles(report)
+                        improve(report)
+                        // Passkeys a 1PUX import left behind, until each one is recreated (hidden at zero).
+                        PasskeyMigrationEntry(boxed: true)
+                        SkippedChecksCard(report: report, saysBreaches: alertCards(report).isEmpty)
+                    }
+                } placeholder: {
+                    placeholder
                 }
-            } placeholder: {
-                placeholder
+                PrivacyEntryCard()
+                BreachSettingCard()
             }
-            PrivacyEntryCard()
-            BreachSettingCard()
+            .environment(\.rxCards, true)
+            .environment(\.rxAlertWash, true)
         }
-        .environment(\.rxCards, true)
         .task(id: model.session.summariesRevision) { await duplicates.load(model.session) }
     }
 
@@ -77,7 +81,7 @@ struct RXWatchtowerContent<Scan: View>: View {
     private var placeholder: some View {
         RXWatchtowerStat.layout(dynamicTypeSize).callAsFunction {
             ForEach(RXWatchtowerStat.all, id: \.id) { stat in
-                RXStatTile(value: 0, label: Text(stat.label))
+                RXStatTile(value: 0, label: Text(stat.label), disc: stat.disc)
             }
         }
     }
@@ -191,7 +195,7 @@ struct RXWatchtowerContent<Scan: View>: View {
             ForEach(RXWatchtowerStat.all, id: \.id) { stat in
                 if let card = WatchtowerCard.all.first(where: { $0.id == stat.id }) {
                     let ids = card.itemIDs(in: report)
-                    let tile = RXStatTile(value: ids.count, label: Text(stat.label))
+                    let tile = RXStatTile(value: ids.count, label: Text(stat.label), disc: stat.disc)
                     Group {
                         // Nothing to open at zero: a plain tile, not a faded button, so it still reads.
                         if ids.isEmpty {
@@ -210,14 +214,15 @@ struct RXWatchtowerContent<Scan: View>: View {
         }
     }
 
-    /// The other flagged checks, the alerts after the first one on top, the duplicates (the same
+    /// "Améliorer": the other flagged checks, the alerts after the first one on top, the duplicates (the same
     /// groups as their review) and the items a former member saw.
-    @ViewBuilder private func others(_ report: FfiWatchtowerReport) -> some View {
+    @ViewBuilder private func improve(_ report: FfiWatchtowerReport) -> some View {
         let shown = Set(RXWatchtowerStat.all.map(\.id) + alertCards(report).prefix(1).map(\.id) + ["duplicate"])
         let cards = WatchtowerCard.all.filter { !shown.contains($0.id) && $0.isFlagged(in: report) }
         let seen = model.seenByFormerMemberIDs
         if !cards.isEmpty || !seen.isEmpty || !duplicates.groups.isEmpty {
             RXCard {
+                RXCardHeader(Text("rx.watchtower.improve"))
                 ForEach(cards.filter(\.isAlert) + cards.filter { !$0.isAlert }) { card in
                     row(card, ids: card.itemIDs(in: report))
                 }
@@ -225,7 +230,8 @@ struct RXWatchtowerContent<Scan: View>: View {
                     row(.seenByFormerMember, ids: seen)
                 }
                 if !duplicates.groups.isEmpty {
-                    row(String(localized: "browse.duplicates"), count: duplicates.groups.count, route: .duplicates, id: "duplicate")
+                    row(String(localized: "browse.duplicates"), count: duplicates.groups.count, route: .duplicates,
+                        id: "duplicate", symbol: "square.on.square")
                 }
             }
         }
@@ -233,12 +239,13 @@ struct RXWatchtowerContent<Scan: View>: View {
 
     private func row(_ card: WatchtowerCard, ids: Set<String>) -> some View {
         row(card.title, count: ids.count,
-            route: .watchtower(title: card.title, itemIDs: ids, check: card.siteCheck), id: card.id)
+            route: .watchtower(title: card.title, itemIDs: ids, check: card.siteCheck), id: card.id, symbol: card.symbol)
     }
 
-    private func row(_ title: String, count: Int, route: PhoneRoute, id: String) -> some View {
+    private func row(_ title: String, count: Int, route: PhoneRoute, id: String, symbol: String) -> some View {
         NavigationLink(value: route) {
             HStack(spacing: RX.Space.m) {
+                ColorDisc(systemImage: symbol, color: Self.discColor(id), diameter: RX.Metrics.statDisc, filled: true)
                 Text(title)
                     .rxFont(.bodyMedium)
                     .foregroundStyle(RX.Palette.textPrimary.color)
@@ -260,6 +267,20 @@ struct RXWatchtowerContent<Scan: View>: View {
         .rxPress()
         .routeZoomSource(route)
         .accessibilityIdentifier("watchtower.show.\(id)")
+    }
+
+    /// One hue per kind of finding: red for a leak, orange for what fails or runs out, blue for a
+    /// connection in clear, indigo for a passkey to add, slate for what can wait.
+    private static func discColor(_ id: String) -> Color {
+        let tone = switch id {
+        case "compromised", "breached_site", "rotation_failed": RX.Disc.red
+        case "provider_exposed", "seen_by_former_member": RX.Disc.pink
+        case "expiring", "wifi", "ssh", "wallet", "rotation_due": RX.Disc.orange
+        case "http", "transport": RX.Disc.blue
+        case "passkey": RX.Disc.indigo
+        default: RX.Disc.slate
+        }
+        return tone.color
     }
 }
 
@@ -408,10 +429,17 @@ struct ScoreFormulaSheet: View {
     }
 }
 
-/// The checks the stat tiles show.
+/// The checks the stat tiles show. The iPhone draws the disc, the Mac does not.
 struct RXWatchtowerStat {
     let id: String
     let label: LocalizedStringKey
+    let disc: ColorDisc
+
+    @MainActor init(id: String, label: LocalizedStringKey, symbol: String, tone: Theme.RX.Tone) {
+        self.id = id
+        self.label = label
+        disc = ColorDisc(systemImage: symbol, color: tone.color, diameter: Theme.RX.Metrics.statDisc, filled: true)
+    }
 
     /// The three tiles side by side, stacked at accessibility text sizes so they never truncate.
     static func layout(_ size: DynamicTypeSize) -> AnyLayout {
@@ -421,14 +449,20 @@ struct RXWatchtowerStat {
     }
 
     @MainActor static let all: [RXWatchtowerStat] = [
-        .init(id: "weak", label: "rx.watchtower.stat.weak"),
-        .init(id: "reused", label: "rx.watchtower.stat.reused"),
-        .init(id: "2fa", label: "rx.watchtower.stat.twoFactor"),
+        .init(id: "weak", label: "rx.watchtower.stat.weak", symbol: "lock.fill", tone: Theme.RX.Disc.orange),
+        .init(id: "reused", label: "rx.watchtower.stat.reused", symbol: "square.on.square.fill", tone: Theme.RX.Disc.violet),
+        .init(id: "2fa", label: "rx.watchtower.stat.twoFactor", symbol: "checkmark.shield.fill", tone: Theme.RX.Disc.teal),
     ]
 }
 
+extension EnvironmentValues {
+    /// The verdict cards of the iPhone Watchtower: white words on red, or on green when all is clear
+    /// (docs/design-rules.md 8). Off, they sit on the card surface.
+    @Entry var rxAlertWash = false
+}
+
 /// The verdict of Watchtower: the title (Headline), the fact or the advice under it (Callout), one
-/// action. The symbol marks what needs a look; all clear is words alone.
+/// action. The symbol marks what needs a look; on the card surface, all clear is words alone.
 struct RXAlertCard: View {
     /// Something to act on, all clear, or neutral (a check that did not run: no verdict either way).
     enum Tone { case alert, positive, neutral }
@@ -456,9 +490,49 @@ struct RXAlertCard: View {
         self.init(title: title, message: message, systemImage: systemImage, tone: positive ? .positive : .alert, chevron: chevron)
     }
 
+    @Environment(\.rxAlertWash) private var washes
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The fill, top and bottom, when the page washes its verdicts.
+    private var wash: [RX.Tone]? {
+        guard washes else { return nil }
+        return switch tone {
+        case .alert: RX.Wash.alertTones
+        case .positive: RX.Wash.positiveTones
+        case .neutral: nil
+        }
+    }
+
     var body: some View {
-        HStack(spacing: RX.Space.m) {
-            if let systemImage, tone != .positive {
+        let shape = RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous)
+        if let wash {
+            content(glyph: wash[1].color)
+                .washBackground(
+                    LinearGradient(colors: wash.map(\.color), startPoint: .top, endPoint: .bottom),
+                    flat: wash[1].color, in: shape)
+                .accessibilityElement(children: .combine)
+        } else {
+            content(glyph: nil)
+                .background(RX.Palette.cardBackground.color, in: shape)
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// `glyph`: the colour of the symbol on its white disc, on a wash. Nil on the card surface.
+    private func content(glyph: Color?) -> some View {
+        // Accessibility text sizes: the disc above the words, which then have the whole width.
+        let layout = glyph != nil && typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: RX.Space.m))
+            : AnyLayout(HStackLayout(spacing: RX.Space.m))
+        return layout {
+            if let glyph {
+                Image(systemName: tone == .positive ? "checkmark" : "exclamationmark")
+                    .font(RX.Glyph.font(RX.Glyph.action, weight: .bold))
+                    .foregroundStyle(glyph)
+                    .frame(width: RX.Metrics.glassButton, height: RX.Metrics.glassButton)
+                    .background(.white, in: Circle())
+                    .accessibilityHidden(true)
+            } else if let systemImage, tone != .positive {
                 Image(systemName: systemImage)
                     .font(.title2)
                     .foregroundStyle(tone == .alert ? RX.Palette.textPrimary.color : RX.Palette.textSecondary.color)
@@ -467,18 +541,18 @@ struct RXAlertCard: View {
             VStack(alignment: .leading, spacing: RX.Space.xxs) {
                 title
                     .rxFont(.headline)
-                    .foregroundStyle(RX.Palette.textPrimary.color)
+                    .foregroundStyle(glyph == nil ? RX.Palette.textPrimary.color : .white)
                     .dbText()
                 if let message {
                     message
                         .rxFont(.callout)
-                        .foregroundStyle(RX.Palette.textSecondary.color)
+                        .foregroundStyle(glyph == nil ? RX.Palette.textSecondary.color : .white)
                         .dbText()
                 }
                 if let action {
                     action
                         .rxFont(.calloutMedium)
-                        .foregroundStyle(RX.Palette.accentText.color)
+                        .foregroundStyle(glyph == nil ? RX.Palette.accentText.color : .white)
                         .dbText()
                         .padding(.top, RX.Space.s)
                 }
@@ -487,11 +561,17 @@ struct RXAlertCard: View {
             // The words take the whole width left (a Spacer beside them shared it, and the title
             // broke after two words with room to spare).
             .frame(maxWidth: .infinity, alignment: .leading)
-            if chevron { RXChevron() }
+            // A card that names its action has no chevron, except on a wash, where the words are white.
+            if glyph != nil, chevron || action != nil, !typeSize.isAccessibilitySize {
+                Image(systemName: "chevron.right")
+                    .font(RX.Glyph.font(RX.Glyph.chevron, weight: .bold))
+                    .foregroundStyle(.white)
+                    .accessibilityHidden(true)
+            } else if glyph == nil, chevron {
+                RXChevron()
+            }
         }
         .padding(RX.Space.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RX.Palette.cardBackground.color, in: RoundedRectangle(cornerRadius: RX.Radius.card, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 }

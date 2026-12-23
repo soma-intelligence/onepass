@@ -33,23 +33,18 @@ struct WatchtowerTab: View {
     var body: some View {
         // No item, no score: a perfect figure on an empty vault says nothing true.
         let score = model.session.summaries.isEmpty ? nil : watchtower.report.map { Int($0.score) }
-        ScrollView {
+        Group {
             if rxDesign {
-                // The run animates inside (gauge, scan card), not the whole page. On a
-                // regular width (iPad, unfolded) the column keeps a readable measure.
-                RXWatchtowerContent(score: score, scanCard: scanCard)
-                    .frame(maxWidth: Self.readableWidth)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, Theme.Space.gutter(regularWidth: sizeClass == .regular))
-                    .padding(.bottom, Theme.Space.xl)
+                RXWatchtowerContent(
+                    score: score, initialOffset: Self.demoBottom ? 10_000 : nil, scrollToTop: scrollToTop, scanCard: scanCard)
             } else {
-                classicContent(score: score)
+                ScrollView { classicContent(score: score) }
+                    .defaultScrollAnchor(Self.demoBottom ? .bottom : .top)
+                    .scrollPosition($position)
+                    .onChange(of: scrollToTop) {
+                        withDBAnimation(.smooth, reduceMotion: reduceMotion) { position.scrollTo(edge: .top) }
+                    }
             }
-        }
-        .defaultScrollAnchor(Self.demoBottom ? .bottom : .top)
-        .scrollPosition($position)
-        .onChange(of: scrollToTop) {
-            withDBAnimation(.smooth, reduceMotion: reduceMotion) { position.scrollTo(edge: .top) }
         }
         .background {
             if !rxDesign { PhoneBackground() }
@@ -129,10 +124,6 @@ struct WatchtowerTab: View {
         .animation(Motion.fade, value: watchtower.isRunning)
     }
 
-    /// The widest the RX column grows on a regular width (iPad, unfolded): a readable measure.
-    /// No RX token holds it yet.
-    private static let readableWidth: CGFloat = 640
-
     /// While the breaches are checked: how far the requests went. The analysis itself is local and
     /// keeps the last report on screen.
     @ViewBuilder private var scanCard: some View {
@@ -143,7 +134,7 @@ struct WatchtowerTab: View {
                 .padding(Theme.Space.l)
                 .phoneCard()
                 // Leaves at once: fading out, it showed under the tiles that move up into its place.
-                .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                .transition(.asymmetric(insertion: .opacity.animation(Motion.fade), removal: .identity))
                 .accessibilityIdentifier("watchtower.scan")
         }
     }
@@ -154,12 +145,14 @@ struct WatchtowerScore: View {
     @Environment(AppModel.self) private var model
     @State private var showsFormula = false
     let score: Int?
+    /// Over the wallpaper: the empty part of the dial is stronger there.
+    var onPhoto = false
 
     var body: some View {
         if score == nil {
-            PhoneScoreGauge(score: nil)
+            PhoneScoreGauge(score: nil, onPhoto: onPhoto)
         } else {
-            Button { showsFormula = true } label: { PhoneScoreGauge(score: score) }
+            Button { showsFormula = true } label: { PhoneScoreGauge(score: score, onPhoto: onPhoto) }
                 .buttonStyle(PressableButtonStyle())
                 .accessibilityHint(Text("watchtower.formula.hint.a11y"))
                 .accessibilityIdentifier("watchtower.formula")
@@ -170,38 +163,56 @@ struct WatchtowerScore: View {
     }
 }
 
-/// The score on a three-quarter dial: a track, the filled arc, the figure in the middle. It grows with
-/// the figure up to `maxSide`, then the figure shrinks to fit.
+/// The score on a three-quarter dial: a track, the filled arc and its ticks in the colour of the score,
+/// the figure in the middle. It grows with the figure up to `maxSide`, then the figure shrinks to fit.
 private struct PhoneScoreGauge: View {
     let score: Int?
+    let onPhoto: Bool
     nonisolated private static let sweep = 270.0
-    private static let side: CGFloat = 210
+    private static let ticks = 40
+    private static let side: CGFloat = 220
     private static let maxSide: CGFloat = 320
     private static let stroke = StrokeStyle(lineWidth: 14, lineCap: .round)
+    private static let tickStroke = StrokeStyle(lineWidth: 2, lineCap: .round)
 
     @ScaledMetric(relativeTo: .largeTitle) private var digits = Theme.RX.Typography.display.spec.size
 
     var body: some View {
         let side = min(Self.side * digits / Theme.RX.Typography.display.spec.size, Self.maxSide)
+        let fraction = Double(score ?? 0) / 100
+        let color = Theme.Wash.scaleColor(at: fraction)
+        let track = Color.primary.opacity(onPhoto ? 0.22 : 0.10)
+        // Ticks 0 through `lit` take the colour of the score, the rest stay faint.
+        let lit = Theme.Wash.scaleShowsFill(score: score) ? Int((fraction * Double(Self.ticks)).rounded(.down)) + 1 : 0
         ZStack {
-            Dial(fraction: 1)
-                .stroke(Color.primary.opacity(0.10), style: Self.stroke)
-            if let score {
-                Dial(fraction: Double(score) / 100)
-                    .stroke(Theme.RX.Palette.accentText.color, style: Self.stroke)
-            }
-            Text(verbatim: score.map { "\($0)/100" } ?? "–")
+            Dial(fraction: 1).stroke(track, style: Self.stroke)
+            if lit > 0 { Dial(fraction: fraction).stroke(color, style: Self.stroke) }
+            Ticks(count: Self.ticks, shown: 0..<lit).stroke(color, style: Self.tickStroke)
+            Ticks(count: Self.ticks, shown: lit..<(Self.ticks + 1)).stroke(track, style: Self.tickStroke)
+            VStack(spacing: 0) {
+                Group {
+                    if let score { Text(score, format: .number) } else { Text(verbatim: "–") }
+                }
                 .font(Theme.RX.Typography.display.font(size: digits))
-                .foregroundStyle(Theme.RX.Palette.textPrimary.color)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                // Inside the arc, so the figure never touches it.
-                .frame(maxWidth: side * 0.66)
+                if score != nil {
+                    Text("rx.watchtower.gauge.outOf")
+                        .rxFont(.calloutMedium)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                }
+            }
+            .foregroundStyle(Theme.RX.Palette.textPrimary.color)
+            // Inside the ticks, so the figure never touches them.
+            .frame(maxWidth: side * 0.6)
         }
         // A square no wider than the screen allows.
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: side, maxHeight: side)
+        // The dial is open at the bottom: what follows moves up into the opening.
+        .padding(.bottom, -side * 0.1)
         .contentShape(Circle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("browse.securityScore"))
@@ -218,6 +229,24 @@ private struct PhoneScoreGauge: View {
             path.addArc(
                 center: CGPoint(x: rect.midX, y: rect.midY), radius: radius, startAngle: .degrees(135),
                 endAngle: .degrees(135 + PhoneScoreGauge.sweep * min(max(fraction, 0), 1)), clockwise: false)
+            return path
+        }
+    }
+
+    /// Short marks inside the arc: `count + 1` positions from end to end, those in `shown` drawn.
+    private struct Ticks: Shape {
+        let count: Int
+        let shown: Range<Int>
+
+        func path(in rect: CGRect) -> Path {
+            let outer = min(rect.width, rect.height) / 2 - 20
+            let inner = outer - 7
+            var path = Path()
+            for index in shown {
+                let angle = Angle.degrees(135 + PhoneScoreGauge.sweep * Double(index) / Double(count)).radians
+                path.move(to: CGPoint(x: rect.midX + inner * cos(angle), y: rect.midY + inner * sin(angle)))
+                path.addLine(to: CGPoint(x: rect.midX + outer * cos(angle), y: rect.midY + outer * sin(angle)))
+            }
             return path
         }
     }

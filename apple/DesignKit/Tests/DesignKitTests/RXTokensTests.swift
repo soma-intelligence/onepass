@@ -145,7 +145,7 @@ struct RXTokensTests {
         #expect(RX.Radius.tile == Theme.Radius.nested(outer: RX.Radius.sheet, padding: RX.Space.m))
         #expect([RX.Radius.pageSheet, RX.Radius.perk, RX.Radius.macRow] == [28, 20, 12])
         #expect(RX.Metrics.glassButton == 44)
-        #expect(RX.Metrics.actionDisc == 48)
+        #expect(RX.Metrics.actionDisc == 56)
         #expect(RX.Metrics.itemPitch == 64)
         #expect(RX.Metrics.menuPitch == 56)
         #expect(RX.Metrics.discGlyph(diameter: 40) == 20)

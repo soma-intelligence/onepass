@@ -139,8 +139,9 @@ A new exception is written here, with its reason, before it reaches a view.
 |---|---|
 | Category and settings icons in indigo glass | The signature object, chosen by the owner on 2026-12-21. Never on another surface, never recolored |
 | Frosted frame continuous with the sidebar (Mac) | Chosen by the owner. It is the window, content sits on opaque panels |
-| Home wallpaper | The person's own setting. Text on it keeps 4.5:1 |
-| « Rechercher » on the iPhone Home | It opens the same tab as the button of the tab bar. Part of the hero the owner chose: the first thing to do in a full vault, where the eye starts |
+| Wallpaper of the iPhone Home and Watchtower | The person's own setting. Text on it keeps 4.5:1 |
+| iPhone Home: greeting, large status, « Tout voir » and three glass buttons over the wallpaper (1.4, 1.6, 2.6) | Chosen by the owner on 2026-12-23, after the pass of 2026-12-22 had removed them. A later pass keeps them. The status tells the truth: « 9 à risque » while an alert is open, « Tout va bien » only when nothing is exposed, the breaches were checked and the score is 80 or more |
+| iPhone Watchtower: wallpaper behind the score, dial in the colour of the score, red or green verdict card, colour discs, « Améliorer » (1.4, 3.3, 5.1) | Chosen by the owner on 2026-12-23. Discs take a `Theme.RX.Disc` tone, the card a `Theme.RX.Wash` pair, both with a contrast test. The Mac and the iPad keep the plain page |
 | Blurred screen behind Réglages (iPhone) | Chosen by the owner on 2026-11-17. The same on every page of Réglages, thick enough to show a tone and no shapes, rows on cards. Plain page under Reduce Transparency or Increase Contrast |
 | Payment card, passport and ID faces, coin logos | They picture a real object the person owns |
 | Vault door | The one illustration of the product: unlocking, the first screen and the pull to refresh of the iPhone. It shows a real state |

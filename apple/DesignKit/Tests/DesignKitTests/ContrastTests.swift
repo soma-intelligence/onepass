@@ -121,6 +121,14 @@ struct ContrastTests {
         }
     }
 
+    /// The white glyph on each disc of the iPhone Watchtower.
+    @Test func discGlyphs() {
+        for tone in RX.Disc.all {
+            let value = ratio(RX.Tone(red: 1, green: 1, blue: 1), tone)
+            #expect(value >= 3, "\(tone): \(value)")
+        }
+    }
+
     /// The initial of a vault, white or dark, on each of the vault colors.
     @Test func vaultInitials() {
         for name in VaultBadge.colorNames {

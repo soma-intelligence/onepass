@@ -201,6 +201,21 @@ extension Theme {
             public static let slate = Tone(css: "#64748B")!.color
         }
 
+        /// The discs behind a white glyph on the iPhone Watchtower, the same in light and dark: one
+        /// hue per kind of finding, each deep enough for 3:1 under the glyph (`ContrastTests`).
+        public enum Disc {
+            public static let red = Tone(css: "#E5484D")!
+            public static let orange = Tone(css: "#E8590C")!
+            public static let violet = Tone(css: "#9A4FE8")!
+            public static let blue = Tone(css: "#2F7FE6")!
+            public static let teal = Tone(css: "#0D9488")!
+            public static let indigo = Tone(css: "#5856D6")!
+            public static let pink = Tone(css: "#DB2777")!
+            public static let slate = Tone(css: "#64748B")!
+
+            static let all = [red, orange, violet, blue, teal, indigo, pink, slate]
+        }
+
         // MARK: Spacing and radius
 
         /// The spacing tokens (space.xs to space.2xl), plus the two steps of docs/design-rules.md 4.2
@@ -252,7 +267,9 @@ extension Theme {
             public static let minTapTarget: CGFloat = 44
             #endif
             /// The round button of a quick action.
-            public static let actionDisc: CGFloat = 48
+            public static let actionDisc: CGFloat = 56
+            /// The colour disc of a Watchtower tile or row (iPhone).
+            public static let statDisc: CGFloat = 34
             /// The lead (site tile, glyph) of an item row: 44, larger logos (device
             /// feedback 2026-11-16).
             public static let itemLead: CGFloat = 44
@@ -333,8 +350,8 @@ extension Theme {
             }
         }
 
-        /// Two alert and two positive fills that keep 4.5:1 under white Footnote text. No view draws
-        /// them: `Theme.Wash` holds the fills in use.
+        /// Two alert and two positive fills, top and bottom, that keep 4.5:1 under white Footnote
+        /// text: the verdict card of the iPhone Watchtower. `Theme.Wash` holds the flat fills.
         public enum Wash {
             public static let alertTones = [Tone(css: "#D33B39")!, Tone(css: "#B42A2D")!]
             public static let positiveTones = [Tone(css: "#1D8450")!, Tone(css: "#0F6E41")!]

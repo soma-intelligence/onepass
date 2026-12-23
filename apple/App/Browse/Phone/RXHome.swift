@@ -5,11 +5,10 @@ import VaultKit
 
 #if os(iOS)
 
-/// Accueil: the search, the favorites and the items used last, then what needs the person. The
-/// title and the search scroll with the wallpaper.
+/// Accueil: where the vault stands and the three quick actions over the wallpaper, then the items
+/// used last and the favorites on the sheet.
 struct RXHomePage<Notices: View, Extras: View>: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openPhoneTab) private var openTab
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.phoneTabScrollToTop) private var scrollToTop
     let itemCount: Int
@@ -33,39 +32,30 @@ struct RXHomePage<Notices: View, Extras: View>: View {
     }
 
     var body: some View {
-        let wallpaper = RXWallpaper.resolve(wallpaperID, colorScheme: colorScheme)
-        RXHeroPage(photo: wallpaper.image, lightPhoto: wallpaper.isLight, livePhoto: liveWallpaper,
-            flowPhoto: wallpaper.flows,
-            initialOffset: Self.demoScroll, scrollToTop: scrollToTop) {
-            VStack(spacing: RX.Space.l) {
+        RXWallpaperPage(initialOffset: Self.demoScroll, scrollToTop: scrollToTop) {
+            VStack(spacing: 0) {
                 RXHomeTitleRow()
-                GlassEffectContainer(spacing: RX.Space.xs) { controls }
+                VStack(spacing: RX.Space.xxl) {
+                    RXHomeStatus(isEmptyVault: itemCount == 0)
+                    RXHomeActions()
+                }
+                .padding(.top, RX.Space.xxxl)
             }
             .padding(.top, RX.Space.xl)
-            .environment(\.colorScheme, wallpaper.isLight ? .light : .dark)
         } sheet: {
             VStack(spacing: RX.Space.l) {
                 notices
                 if itemCount == 0 {
                     firstItemCard
                 } else {
-                    if !favorites.isEmpty || recents.isEmpty { favoritesCard }
                     if !recents.isEmpty { recentCard }
-                    // Under the items: it arrives after the check, and must not move them.
-                    RXHomeScore()
+                    if !favorites.isEmpty || recents.isEmpty { favoritesCard }
                 }
                 extras
             }
         }
-        // Here, not on the alert: an empty view never runs its task.
         .task(id: model.session.summariesRevision) { model.watchtower.refreshIfNeeded(model.session) }
     }
-
-    @Environment(\.colorScheme) private var colorScheme
-    /// The art behind the hero: the default (light or dark with the appearance), a theme of
-    /// Réglages > Général > Fond d'écran, or an imported photo.
-    @AppStorage(RXWallpaper.storageKey, store: AppModel.browseDefaults) private var wallpaperID = RXWallpaper.automatic
-    @AppStorage(RXWallpaper.liveKey, store: AppModel.browseDefaults) private var liveWallpaper = true
 
     /// Captures: `-OnePassDemoScroll <points>` starts Accueil scrolled. Debug builds only.
     private static var demoScroll: CGFloat? {
@@ -75,49 +65,6 @@ struct RXHomePage<Notices: View, Extras: View>: View {
         #else
         return nil
         #endif
-    }
-
-    private var controls: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: RX.Space.m))
-            : AnyLayout(HStackLayout(spacing: RX.Space.s))
-        return layout {
-            Button { openTab(.search) } label: {
-                Label("common.search", systemImage: "magnifyingglass")
-                    .rxFont(.calloutMedium)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, RX.Space.l)
-                    .frame(minHeight: RX.Metrics.minTapTarget)
-                    .contentShape(Capsule())
-                    .rxGlass(in: Capsule())
-            }
-            .buttonStyle(.plain)
-            // The tab bar has a button of the same name.
-            .accessibilityLabel(Text("browse.searchItems"))
-            .accessibilityIdentifier("rx.home.search")
-            HStack(spacing: RX.Space.s) {
-                Button { model.showGenerator = true } label: {
-                    Text("Générer")
-                        .rxFont(.calloutMedium)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .padding(.horizontal, RX.Space.l)
-                        .frame(minHeight: RX.Metrics.minTapTarget)
-                        .contentShape(Capsule())
-                        .rxGlass(in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("rx.home.generate")
-                Button { model.showNewItemPicker = true } label: { RXGlassGlyph(systemImage: "plus") }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Nouvel élément"))
-                    .accessibilityIdentifier("rx.home.newItem")
-            }
-            .layoutPriority(1)
-        }
-        .foregroundStyle(RX.Palette.textPrimary.color)
     }
 
     /// An empty vault: the one button that starts it.
@@ -144,7 +91,7 @@ struct RXHomePage<Notices: View, Extras: View>: View {
     private var recentCard: some View {
         RXCard {
             RXHomeHeader(title: "Récents", route: .recents, id: "rx.home.seeAll")
-            RXHomeRows(items: Array(recents.prefix(HomeTab.cardRows)))
+            RXHomeRows(items: Array(recents.prefix(HomeTab.cardRows)), showsDate: true)
         }
         // The card keeps its identifier without lending it to the buttons inside.
         .accessibilityElement(children: .contain)
@@ -190,7 +137,7 @@ struct RXHomePage<Notices: View, Extras: View>: View {
             RXCarousel(nil, items: favorites.map(RXFavorite.init), spacing: 0) { favorite in
                 favoriteLink(favorite) {
                     VStack(spacing: RX.Space.s) {
-                        RXSummaryIcon(summary: favorite.summary, size: 48)
+                        RXSummaryIcon(summary: favorite.summary, size: 52)
                             .frame(width: 52, height: 52)
                             .accessibilityHidden(true)
                         Text(favorite.summary.title)
@@ -226,23 +173,32 @@ struct RXHomePage<Notices: View, Extras: View>: View {
     }
 }
 
-/// The title of a Home card, which opens the whole section.
+/// The title of a Home card and "Tout voir": the whole line opens the section.
 private struct RXHomeHeader: View {
     let title: LocalizedStringKey
     let route: PhoneRoute
     let id: String
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private typealias RX = Theme.RX
 
     var body: some View {
+        // Accessibility text sizes: one under the other, so neither word is cut.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: RX.Space.xs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: RX.Space.s))
         NavigationLink(value: route) {
-            HStack(spacing: RX.Space.xs) {
+            layout {
                 Text(title)
                     .rxFont(.headline)
                     .foregroundStyle(RX.Palette.textPrimary.color)
                     .dbText(maxLines: 2)
-                RXChevron()
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("rx.home.seeAll")
+                    .rxFont(.calloutMedium)
+                    .foregroundStyle(RX.Palette.accentText.color)
+                    .dbText(maxLines: 1)
             }
             .padding(.horizontal, RX.Space.l)
             .frame(minHeight: RX.Metrics.minTapTarget)
@@ -250,6 +206,7 @@ private struct RXHomeHeader: View {
         }
         .rxPress()
         .routeZoomSource(route)
+        .accessibilityLabel(Text(title))
         .accessibilityAddTraits(.isHeader)
         .accessibilityHint(Text("rx.home.seeAll"))
         .accessibilityIdentifier(id)
@@ -259,11 +216,12 @@ private struct RXHomeHeader: View {
 /// Item rows of a Home card.
 private struct RXHomeRows: View {
     let items: [FfiItemSummary]
+    var showsDate = false
 
     var body: some View {
         ForEach(items, id: \.id) { summary in
             PhoneItemLink(ref: ItemRef(vaultID: summary.vaultId, itemID: summary.id)) {
-                RXSummaryRow(summary: summary)
+                RXSummaryRow(summary: summary, showsDate: showsDate)
             }
             .rxPress()
             .itemCopyMenu(summary)
@@ -343,7 +301,7 @@ private struct RXFavorite: Identifiable {
 #endif
 
 /// An item of the iPhone Home: its icon (loaded like the list rows), the title, what tells it from
-/// another one, and on the Récents page when it was last used.
+/// another one, and in Récents when it was last used.
 struct RXSummaryRow: View {
     let summary: FfiItemSummary
     var showsDate = false
@@ -456,45 +414,168 @@ enum RXScoreStatus: Equatable {
 }
 
 #if os(iOS)
-/// An exposed or expiring item, from the last Watchtower report: one row that opens the page.
-/// Nothing when no alert is up.
-struct RXHomeScore: View {
+extension RXScoreStatus {
+    /// The large words over the wallpaper. What is exposed comes before the score, so a good figure
+    /// never says "Tout va bien" over an open alert.
+    var heroHeadline: LocalizedStringKey {
+        switch self {
+        case .alert(_, let alert) where alert.check == "expiring": "rx.home.status.expiring \(alert.count)"
+        case .alert(_, let alert): "rx.home.status.atRisk \(alert.count)"
+        case .improve(80...), .score(80...): "rx.home.status.good"
+        case .improve, .score: "rx.home.status.improve"
+        case .checking, .failed, .incomplete, .stale: headline
+        }
+    }
+
+    /// What VoiceOver reads for them: an alert in full ("9 comptes exposés").
+    var spokenHeadline: LocalizedStringKey {
+        if case .alert = self { headline } else { heroHeadline }
+    }
+
+    /// The shield of the score chip.
+    var chip: (symbol: String, color: Color) {
+        switch self {
+        case .alert(_, let alert) where alert.check == "expiring":
+            ("exclamationmark.shield.fill", Theme.RX.Palette.warning.color)
+        case .alert:
+            ("exclamationmark.shield.fill", Theme.RX.Palette.negative.color)
+        default:
+            ((score ?? 0) >= 80 && !isIncomplete ? "checkmark.shield.fill" : "shield.fill",
+             Theme.Wash.scaleColor(at: Double(score ?? 0) / 100))
+        }
+    }
+
+    private var isIncomplete: Bool { if case .incomplete = self { true } else { false } }
+}
+
+/// The greeting, where the vault stands and the score, over the wallpaper: one button that opens
+/// Watchtower. An empty vault has nothing to score: the greeting alone.
+private struct RXHomeStatus: View {
     @Environment(AppModel.self) private var model
     @Environment(\.pushPhoneRoute) private var push
+    @Environment(\.colorScheme) private var colorScheme
+    let isEmptyVault: Bool
 
     private typealias RX = Theme.RX
 
+    /// The headline follows Large Title under Dynamic Type up to this size, then stops before it
+    /// pushes every card off the screen.
+    private static let headlineMax: CGFloat = 72
+    @ScaledMetric(relativeTo: .largeTitle) private var scaledHeadline: CGFloat = Theme.RX.Typography.display.spec.size
+
+    /// "Bonjour Camille" (the first word of the display name), or "Bonjour" without one.
+    private var greeting: Text {
+        let first = model.settings.displayName.split(separator: " ").first.map(String.init) ?? ""
+        return first.isEmpty ? Text("rx.home.hello") : Text("rx.home.hi \(first)")
+    }
+
     var body: some View {
-        if let report = model.watchtower.report, let alert = WatchtowerAlerts.priority(in: report) {
-            // The words of the Watchtower page, where the row leads, when the alert is about one item.
-            let named = WatchtowerCard.namedAlert(in: report, of: model.session.summaries)
+        if isEmptyVault {
+            headline(greeting).accessibilityAddTraits(.isHeader)
+        } else {
+            status(RXScoreStatus.of(model.watchtower))
+        }
+    }
+
+    private func status(_ status: RXScoreStatus) -> some View {
+        VStack(spacing: RX.Space.m) {
             // Pushed on Accueil's stack rather than a tab switch, so the page zooms out of this
-            // row and back into it, as items zoom out of their rows (owner request 2026-11-25).
+            // block and back into it (owner request 2026-11-25).
             Button { push(.watchtowerPage) } label: {
-                HStack(spacing: RX.Space.m) {
-                    Image(systemName: "exclamationmark.shield.fill")
-                        .font(.title3)
-                        .foregroundStyle(RX.Palette.textPrimary.color)
-                        .accessibilityHidden(true)
-                    (named ?? Text(RXWatchtowerText.alertKey(alert.check, count: alert.count)))
-                        .rxFont(.bodyMedium)
-                        .foregroundStyle(RX.Palette.textPrimary.color)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    RXChevron()
+                VStack(spacing: RX.Space.m) {
+                    VStack(spacing: RX.Space.xs) {
+                        greeting
+                            .rxFont(.bodyMedium)
+                            .dbText(maxLines: 2)
+                        // While the first report runs the words keep their place, so nothing jumps.
+                        headline(Text(status == .checking ? "rx.home.status.good" : status.heroHeadline))
+                            .redacted(reason: status == .checking ? .placeholder : [])
+                    }
+                    if !status.canRetry {
+                        scoreChip(status).opacity(status.score == nil ? 0 : 1)
+                    }
                 }
-                .padding(RX.Space.l)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity)
                 .contentShape(.rect)
-                .accessibilityElement(children: .combine)
+                // On the words, not on the button: around it, VoiceOver found the button twice.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label(status))
             }
             .rxPress()
-            .background(RX.Palette.cardBackground.color, in: .rect(cornerRadius: RX.Radius.card, style: .continuous))
             .routeZoomSource(.watchtowerPage)
-            .transition(.opacity.animation(Motion.fade))
             .accessibilityHint(Text("rx.home.score.hint"))
             .accessibilityIdentifier("rx.home.score")
+            if status.canRetry {
+                Button { model.watchtower.refresh(model.session) } label: {
+                    Label(DBStrings.tryAgain, systemImage: "arrow.clockwise")
+                        .rxFont(.calloutMedium)
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, RX.Space.l)
+                        .frame(minHeight: RX.Metrics.minTapTarget)
+                        .rxGlass(in: Capsule(), onPhoto: colorScheme == .dark)
+                }
+                .rxPress()
+                .accessibilityIdentifier("rx.home.score.retry")
+            }
         }
+    }
+
+    private func headline(_ text: Text) -> some View {
+        text
+            .font(RX.Typography.display.font(size: min(scaledHeadline, Self.headlineMax)))
+            .foregroundStyle(.primary)
+            .multilineTextAlignment(.center)
+            .dbText(maxLines: 2, minimumScale: 0.6)
+            .frame(maxWidth: .infinity)
+    }
+
+    private func label(_ status: RXScoreStatus) -> Text {
+        guard let score = status.score else { return Text(status.spokenHeadline) }
+        return Text(status.spokenHeadline) + Text(verbatim: ", ") + Text("rx.home.score.a11y \(score)")
+    }
+
+    /// A state, not a control: a veil over the photo, no glass.
+    private func scoreChip(_ status: RXScoreStatus) -> some View {
+        let chip = status.chip
+        return HStack(spacing: RX.Space.s) {
+            Image(systemName: chip.symbol)
+                .foregroundStyle(chip.color)
+                .accessibilityHidden(true)
+            Text("rx.home.score")
+            Text(status.score ?? 0, format: .number)
+                .monospacedDigit()
+        }
+        .rxFont(.calloutMedium)
+        .padding(.horizontal, RX.Space.m)
+        .padding(.vertical, RX.Space.s)
+        .background(colorScheme == .dark ? Color.black.opacity(0.32) : Color.white.opacity(0.55), in: Capsule())
+    }
+}
+
+/// New item, Générer, Scanner: round buttons over the wallpaper.
+private struct RXHomeActions: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let onPhoto = colorScheme == .dark
+        QuickActionRow {
+            Button { model.showNewItemPicker = true } label: {
+                QuickActionLabel(Text("Nouvel élément"), systemImage: "plus", onPhoto: onPhoto)
+            }
+            .accessibilityIdentifier("rx.home.newItem")
+            Button { model.showGenerator = true } label: {
+                QuickActionLabel(Text("Générer"), systemImage: "key.horizontal", onPhoto: onPhoto)
+            }
+            .accessibilityIdentifier("rx.home.generate")
+            Button { model.showOtpScanner = true } label: {
+                QuickActionLabel(Text("rx.home.action.scan"), systemImage: "qrcode.viewfinder", onPhoto: onPhoto)
+            }
+            .accessibilityLabel(Text("account.panel.scanCode"))
+            .accessibilityIdentifier("rx.home.scan")
+        }
+        .rxPress()
     }
 }
 #endif
