@@ -39,7 +39,7 @@ struct MembersView: View {
                         .accessibilityIdentifier("sharing.members.add")
                     }
                 } footer: {
-                    if !notConfirmed.isEmpty { Text("sharing.member.notConfirmed \(notConfirmed.count)") }
+                    if !notConfirmed.isEmpty { SettingsFootnote("sharing.member.notConfirmed \(notConfirmed.count)") }
                 }
                 refusals(vault)
                 Section {

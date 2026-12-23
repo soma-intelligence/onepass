@@ -1,5 +1,5 @@
 # Board
-<!-- board v1 prefix:OP next:70 -->
+<!-- board v1 prefix:OP next:71 -->
 
 ## Roadmap
 
@@ -63,9 +63,9 @@
 - OP-59 P2 Nouvelles directions d'icône Cléon (3 styles, modèles image Azure) `since:2026-12-19`
   Reste : direction choisie par Quentin (style verre indigo, voir OP-58). 44 icônes générées sur Azure et placées dans l'app (clair et sombre) ; commit b85a82967 (OP-59). Revue sur appareil à faire.
 - OP-60 P1 Installer le nouveau Cleon sur le Mac et réparer la mise à jour nocturne `since:2026-12-21`
-  Reste : Design fusionné dans le main local (b50e49b79), rien poussé. Build signé prêt (Release-CloudKit, noyau livré, mêmes droits que l'app en place plus le calendrier). Relecture des commits avant installation : aucun défaut bloquant. Quentin lance build/op58/install-mac.sh (copie du coffre, échange de l'app, retour à l'ancienne si la nouvelle ne démarre pas). Ensuite vérifier : verrouillage auto, « Quand l'écran se verrouille », Touch ID, extension. Mise à jour de 04 h : la tâche démarre chaque nuit mais macOS lui refuse l'accès à ~/Desktop (« Operation not permitted » dans onepass-update.launchd.log) ; choix de Quentin : accès complet au disque pour /bin/bash, ou lancement à la main. Feu vert envoyé au thread install (ffcc1b4f, 22/12 à 14 h 20) ; « fini » pas encore reçu. Le build installé ne contiendra la page du plan que s'il est refait après le commit d'OP-58.
+  Reste : Design fusionné dans le main local (b50e49b79), rien poussé. Build signé prêt, page du plan comprise, signature vérifiée le 22/12 à 17 h 55. Pas installé : /Applications a encore la version du 9 décembre (34ff2f257). Quentin lance build/op58/install-mac.sh (copie du coffre, échange de l'app, retour à l'ancienne si la nouvelle ne démarre pas). Ensuite vérifier : verrouillage auto, « Quand l'écran se verrouille », Touch ID, extension. Mise à jour de 04 h : macOS refuse à la tâche l'accès à ~/Desktop (« Operation not permitted » dans onepass-update.launchd.log) ; choix de Quentin : accès complet au disque pour /bin/bash, ou lancement à la main.
 - OP-58 P1 Passe finale : détection du compte partout, reprise de page, icônes verre indigo, finition UI Mac/iPhone/extension `since:2026-12-21`
-  Reste : Commité (96b7bfa94, b85a82967, 9387c2483, 7d47c7381, a45c59d31) et fusionné dans le main local (b50e49b79), rien poussé. Session 2026-12-22 : page Réglages > Plan refaite (plus d'image fuchsia ni de bande noire, nom du plan en titre, lignes comme les autres pages, croix en haut à droite, « Gérer l'abonnement » en carte propre) et audit UI/UX complet du périmètre prévu (43 problèmes relevés par un agent de revue, 42 corrigés, bouton recherche de l'accueil gardé par exception écrite). Ces corrections et la page du plan ne sont pas commitées : à commiter avec une liste de fichiers explicite (vérifier le diff de apple/App/Browse/Mac/Sidebar.swift). Builds Mac, iPhone et extension verts avec la page du plan ; test passeport 3/3 vert. Tranches Rust 1 à 4 sur 6 vertes (3 217 tests, 0 échec) ; tranches 5 et 6 et VaultKit à confirmer avant commit. Reste : installation Mac (OP-60), puis revue de Quentin sur l'app installée. Tests jamais lancés : SafariAutofillUITests, OpenAndSignInUITests, AutoFillUITests, NoSaveSheetUITests, MacSettingsUITests, FillAnywhereUITests. 16 défauts iPhone : OP-67.
+  Reste : Commité (96b7bfa94, b85a82967, 9387c2483, 7d47c7381, a45c59d31) et fusionné dans le main local (b50e49b79), rien poussé. Ces commits contiennent la page du plan et les 42 corrections de l'audit. Rust 4 791, VaultKit 1 562, extension 3 035 : 3 échecs sur Mac chargé, tous passent à la relance isolée (OP-68). Reste : installation Mac (OP-60), revue de Quentin sur l'app installée, et ses 7 décisions (les plus urgentes : annoncer le verrouillage auto dans Nouveautés, remettre l'étape Emergency Kit sur iPhone). Tests jamais lancés : SafariAutofillUITests, OpenAndSignInUITests, AutoFillUITests, NoSaveSheetUITests, MacSettingsUITests, FillAnywhereUITests. Défauts iPhone : OP-67.
 - OP-63 P1 Dépendances Rust : avis de sécurité du 21 décembre (serde_json, url, curve25519-dalek) `since:2026-12-21`
   Reste : cargo deny échoue (avis publiés depuis le dernier passage, même résultat sans OP-58) : serde_json 1.0.154 vers >= 1.0.157 (pile saturée par un JSON hostile), url 2.5.8 vers >= 2.5.9, curve25519-dalek vers >= 5.1.0 (AVX-512 seulement, à relire car crypto), versions retirées ecdsa, pin-project-lite, serde ; chrono non maintenu : remplacer ou exception datée.
 
@@ -110,15 +110,16 @@
 - OP-64 P2 Passe design iPhone : 6 tests en échec (textes anglais, contraste des placeholders) `since:2026-12-22`
   Passe de tests design sur le simulateur Cleon : 14 lancés, 6 en échec, aucun défaut d'app. 4 tests cherchent des textes anglais dans une app en français : utiliser les chaînes françaises ou les clés sémantiques. 2 tests échouent sur l'audit de contraste, qui mesure des lignes de placeholder : les exclure de l'audit ou corriger la mesure.
   Reste : Réglé dans le working tree d'OP-58 : passe du 22/12 à 07:40, 12 sur 12 en clair et en sombre. Les commits OP-58 (a45c59d31 à 96b7bfa94) ne citent pas OP-64 : vérifier qu'ils contiennent ce correctif avant de fermer.
-- OP-67 P1 Audit iPhone, deuxième partie : 17 défauts à corriger après le commit d'OP-58
-  Reste : 16 défauts sur 17 restent. Page du plan corrigée dans le commit 9387c2483 (OP-58, OP-52, OP-67). Liste et fichiers : build/op58/iphone2/report.md. Les autres attendent l'installation. Non couverts : iPad, paysage, VoiceOver, autres langues, widgets, Watch.
 - OP-69 P2 Agent SSH et MCP restent arrêtés après un déverrouillage Touch ID depuis le navigateur, fenêtre principale fermée
   Reste : Trouvé en relecture le 2026-12-22, défaut antérieur à OP-58, pas reproduit. unlockOverBrowser() (apple/App/Root/AppModel.swift:1661) ouvre le coffre, mais developer.sessionUnlocked n'est appelé que par RootView (onChange) et par resume. Contournement : verrouiller puis déverrouiller avec la fenêtre ouverte. Aucun secret exposé.
+- OP-70 P1 Annoncer le verrouillage auto dans Nouveautés, remettre l'étape Emergency Kit sur iPhone
+  Reste : Décidé par Quentin le 2026-12-22 (oui aux deux). À coder après la consolidation dans main (thread ffcc1b4f). 1) WhatsNew.swift : la page est liée à la version, or 0.3.0 est déjà marquée vue, donc elle ne s'ouvrirait pas : lui donner sa propre révision. Ligne verrouillage seulement si aucun délai n'a été choisi, avec un accès au réglage. 2) OnboardingFlow.steps : ne plus retirer .secretKey quand la clé est dans le trousseau iCloud (canSkip donne déjà Plus tard), retirer kitSkipped de leaveVaultReady et la ligne Emergency Kit de VaultReadyStep. Tests et 4 langues au moins.
 
 ## Later
 - OP-68 P3 Tests instables sur Mac chargé : concurrentTriesMigrateOnce, retryAfterHonoured, auto_request_without_a_voucher
 
 ## Done
+- OP-67 P1 Audit iPhone, deuxième partie : 17 défauts à corriger après le commit d'OP-58 `since:2026-12-22` `done:2026-12-22`
 - OP-65 P2 Test multi-ouverture du store : `DatabaseBusy` au lancement (échec création de compte) `since:2026-12-22` `done:2026-12-22`
   Corrigé dans 96b7bfa94 (OP-58, OP-65) : open_wal dans core/onepass-core/src/store/sqlite.rs, réessai pendant 5 s sur base neuve ; le test à 6 ouvertures simultanées passe. Suite Rust et noyau de livraison refaits le 22/12.
 - OP-55 P1 Clés SSH ML-DSA composites et passkeys ES384 (issue #50) `since:2026-12-18` `done:2026-12-21`

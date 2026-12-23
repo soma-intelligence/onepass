@@ -27,7 +27,7 @@ struct BarcodeEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            TextField(field.displayLabel, text: text, prompt: Text("item.codeValue"))
+            TextField(field.displayLabel, text: text, prompt: Text("item.codeValue").inkPrompt)
                 .font(.body.monospaced())
                 .fieldInput(.text)
                 .editorFieldName(field.displayLabel)

@@ -447,11 +447,17 @@ private struct DuplicateGroupHeader: View {
     let group: FfiDuplicateGroup
     var iconSize: CGFloat = 40
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var primary: FfiDuplicateCopy? { group.copies.first }
 
     var body: some View {
         if let primary {
-            HStack(spacing: Theme.Space.m) {
+            // At the accessibility sizes the icon goes above: beside it an address had no room.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.s))
+                : AnyLayout(HStackLayout(spacing: Theme.Space.m))
+            layout {
                 ItemIconSource(primary.summary) { icon in
                     ItemIcon(
                         type: primary.summary.itemType, title: primary.summary.title, siteIcon: icon,
@@ -465,7 +471,7 @@ private struct DuplicateGroupHeader: View {
                         .font(.callout)
                         .foregroundStyle(.secondaryInk)
                 }
-                .lineLimit(2)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
@@ -482,6 +488,7 @@ private struct SureGroupRow: View {
     @Binding var included: Bool
     let actions: DuplicateGroupActions
     @State private var compares = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
@@ -512,10 +519,13 @@ private struct SureGroupRow: View {
     }
 
     private var choices: some View {
-        HStack(spacing: Theme.Space.l) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.m))
+            : AnyLayout(HStackLayout(spacing: Theme.Space.l))
+        return layout {
             Button(compares ? "duplicates.sure.compare.hide" : "duplicates.sure.compare") { compares.toggle() }
                 .accessibilityIdentifier("duplicates.sure.compare")
-            Button("duplicates.sure.keepSeparate", action: actions.dismiss)
+            Button(action: actions.dismiss) { Text("duplicates.sure.keepSeparate").multilineTextAlignment(.leading) }
                 .accessibilityIdentifier("duplicates.sure.keepSeparate")
         }
         .buttonStyle(.borderless)

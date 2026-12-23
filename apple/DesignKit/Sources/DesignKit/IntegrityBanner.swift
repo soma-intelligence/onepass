@@ -3,8 +3,13 @@ import SwiftUI
 /// Red banner shown when the core refused tampered storage data.
 public struct IntegrityBanner: View {
     private let kind: String
+    private let showsTitle: Bool
 
-    public init(kind: String) { self.kind = kind }
+    /// `showsTitle` false: the page is already titled "Données refusées", the banner says what happened.
+    public init(kind: String, showsTitle: Bool = true) {
+        self.kind = kind
+        self.showsTitle = showsTitle
+    }
 
     nonisolated static var fallback: String {
         String(localized: "integrityBanner.storageReturnedTamperedData", bundle: DesignKitStrings.bundle)
@@ -37,9 +42,11 @@ public struct IntegrityBanner: View {
                 // Said first, then the title and the message: a label on the whole banner hid them.
                 .accessibilityLabel(Text("integrityBanner.integrityAlert", bundle: DesignKitStrings.bundle))
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text("integrityBanner.dataRefused", bundle: DesignKitStrings.bundle).font(.headline)
-                Text(Self.message(for: kind)).font(.subheadline)
-                    .foregroundStyle(Theme.RX.Palette.textSecondary.color)
+                if showsTitle {
+                    Text("integrityBanner.dataRefused", bundle: DesignKitStrings.bundle).font(.headline)
+                }
+                Text(Self.message(for: kind)).font(showsTitle ? .subheadline : .headline)
+                    .foregroundStyle((showsTitle ? Theme.RX.Palette.textSecondary : Theme.RX.Palette.textPrimary).color)
             }
             Spacer(minLength: 0)
         }

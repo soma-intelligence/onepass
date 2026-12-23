@@ -180,7 +180,7 @@ struct AgentPolicyEditor: View {
                     NamedToggle("agentPolicy.blocked", isOn: $draft.blocked)
                         .accessibilityIdentifier("agentPolicy.blocked")
                 } footer: {
-                    Text("agentPolicy.blocked.footer")
+                    SettingsFootnote("agentPolicy.blocked.footer")
                 }
                 if !draft.blocked {
                     Section {
@@ -207,18 +207,18 @@ struct AgentPolicyEditor: View {
                             .accessibilityLabel(Text("agentPolicy.ratePerHour"))
                         }
                     } header: {
-                        Text("agentPolicy.grant")
+                        SettingsHeader("agentPolicy.grant")
                     } footer: {
-                        Text(draft.everyUse ? "agentPolicy.everyUse.footer" : "agentPolicy.grant.footer")
+                        SettingsFootnote(Text(draft.everyUse ? "agentPolicy.everyUse.footer" : "agentPolicy.grant.footer"))
                     }
                     Section {
                         ForEach(Self.tools, id: \.self) { tool in
                             NamedToggle(Self.toolLabel(tool), isOn: toolBinding(tool))
                         }
                     } header: {
-                        Text("agentPolicy.tools")
+                        SettingsHeader("agentPolicy.tools")
                     } footer: {
-                        Text("agentPolicy.tools.footer")
+                        SettingsFootnote("agentPolicy.tools.footer")
                     }
                     listSection(
                         "agentPolicy.clients", footer: "agentPolicy.clients.footer",
@@ -293,7 +293,7 @@ struct AgentPolicyEditor: View {
                 .buttonStyle(.borderless)
             }
             HStack {
-                TextField(text: entry, prompt: Text(verbatim: prompt)) { Text(title) }
+                TextField(text: entry, prompt: Text(verbatim: prompt).inkPrompt) { Text(title) }
                     .labelsHidden()
                     .accessibilityLabel(Text(title))
                     .autocorrectionDisabled()
@@ -306,9 +306,9 @@ struct AgentPolicyEditor: View {
                     .disabled(entry.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         } header: {
-            Text(title)
+            SettingsHeader(Text(title))
         } footer: {
-            Text(footer)
+            SettingsFootnote(Text(footer))
         }
     }
 

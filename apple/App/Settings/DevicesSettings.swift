@@ -72,7 +72,7 @@ struct DevicesSettings: View {
                     errorMessage = nil
                     approving = true
                 } label: {
-                    Label("Ajouter un appareil", systemImage: "plus.viewfinder")
+                    Label("Ajouter un appareil", systemImage: "plus.viewfinder").rxSettingsActionLabel()
                 }
                 .accessibilityIdentifier("settings.devices.add")
                 #elseif os(macOS)
@@ -81,7 +81,7 @@ struct DevicesSettings: View {
                     errorMessage = nil
                     approving = true
                 } label: {
-                    Label("Configurer un appareil", systemImage: "qrcode")
+                    Label("Configurer un appareil", systemImage: "qrcode").rxSettingsActionLabel()
                 }
                 .accessibilityIdentifier("settings.devices.invite")
                 #else
@@ -382,9 +382,9 @@ private struct BrowserExtensionsSection: View {
                 .accessibilityIdentifier("settings.devices.browsers.blocked")
             }
         } header: {
-            Text("settings.browserExtensions")
+            SettingsHeader("settings.browserExtensions")
         } footer: {
-            Text("settings.devices.browsers.footer")
+            SettingsFootnote("settings.devices.browsers.footer")
         }
         .confirmationDialog(
             Text("settings.forget2 \(forgetting?.browser ?? "")"),

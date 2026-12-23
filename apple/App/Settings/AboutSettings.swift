@@ -36,6 +36,7 @@ struct AboutSettings: View {
                 .accessibilityIdentifier("settings.about.version")
                 Link(destination: Self.sourceURL) {
                     Label("settings.sourceCode", systemImage: "chevron.left.forwardslash.chevron.right")
+                        .rxSettingsActionLabel()
                 }
                 .accessibilityIdentifier("settings.about.source")
             }
@@ -55,7 +56,7 @@ struct AboutSettings: View {
                 // CC BY 4.0, section 3(a)(2): the full attribution (creator, licence link, changes)
                 // is in NOTICE, one tap away (OP-9 ruling, docs/site-pack.md).
                 Link(destination: Self.noticeURL) {
-                    Label("settings.about.licenseNotices", systemImage: "doc.text")
+                    Label("settings.about.licenseNotices", systemImage: "doc.text").rxSettingsActionLabel()
                 }
                 .accessibilityIdentifier("settings.about.licenseNotices")
             }
@@ -87,9 +88,9 @@ private struct UpdatesSection: View {
                 }
             }
         } header: {
-            Text("settings.about.updates.section")
+            SettingsHeader("settings.about.updates.section")
         } footer: {
-            Text("settings.about.updates.footer")
+            SettingsFootnote("settings.about.updates.footer")
         }
     }
 }

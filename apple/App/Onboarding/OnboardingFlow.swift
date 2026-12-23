@@ -1660,8 +1660,18 @@ private struct PhoneOnboardingLayout: View {
                 // On iPad (regular width) a short step sits in the middle of the screen, not glued to
                 // the top over an empty two thirds; a long one scrolls as before.
                 GeometryReader { proxy in
+                    ScrollViewReader { scroll in
                     ScrollView {
                         OnboardingStepContent(model: model)
+                            .environment(\.onboardingReveal) { field in
+                                Task {
+                                    // Once the keyboard is up and the new row is laid out.
+                                    try? await Task.sleep(for: .milliseconds(350))
+                                    withAnimation(Motion.layout(reduceMotion: reduceMotion)) {
+                                        scroll.scrollTo(field, anchor: .bottom)
+                                    }
+                                }
+                            }
                             .frame(maxWidth: 520, alignment: .leading)
                             .padding(.horizontal, Theme.Space.xl)
                             .padding(.top, Theme.Space.lx)
@@ -1673,6 +1683,7 @@ private struct PhoneOnboardingLayout: View {
                 .scrollDismissesKeyboard(.interactively)
                 #endif
                     .scrollBounceBehavior(.basedOnSize)
+                    }
                 }
                 .id(model.step)
                 .transition(stepTransition)
@@ -1733,7 +1744,9 @@ private struct PhoneOnboardingLayout: View {
                 OnboardingErrorCard(message: error, model: model)
                     .transition(.opacity)
             }
-            if let hint = model.primaryHint {
+            if model.step == .secretKey {
+                KitStoredRow(model: model)
+            } else if let hint = model.primaryHint {
                 Text(hint)
                     .font(.footnote)
                     .foregroundStyle(.secondaryInk)

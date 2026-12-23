@@ -138,7 +138,7 @@ struct ItemEditorView: View {
         .environment(\.editorFieldFocused) { id in chainFocus = id }
         .onChange(of: titleFocused) { _, now in if now { chainFocus = EditorKeyboardChain.titleID } }
         #endif
-        .navigationTitle(editor.isNew ? Text("Nouvel élément") : Text("Modification"))
+        .navigationTitle(editor.isNew ? Text("Nouvel élément") : Text("item.edit.title"))
         #if os(iOS) || os(visionOS)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)

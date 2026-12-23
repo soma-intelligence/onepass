@@ -367,6 +367,7 @@ struct RXWallpaperPicker: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .close) { dismiss() }
                         .accessibilityIdentifier("rx.wallpaper.close")
+                        .tint(.primary)
                 }
             }
             .paywallHost()

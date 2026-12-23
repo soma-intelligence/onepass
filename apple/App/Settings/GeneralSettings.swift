@@ -352,7 +352,7 @@ struct ProfileSection: View {
                     TextField("settings.name", text: Binding(
                         get: { model.settings.displayName },
                         set: { name in model.setProfile(name: name, photo: model.settings.profilePhoto) }
-                    ), prompt: Text("settings.name2"))
+                    ), prompt: Text("settings.name2").inkPrompt)
                     .labelsHidden()
                     .textFieldStyle(.plain)
                     .font(rx ? Theme.RX.Typography.headline.font(size: 15) : .title3.weight(.semibold))
@@ -489,6 +489,9 @@ extension View {
         modifier(RXSettingsSkin())
     }
 
+    /// The label of a row that acts ("Nouveau coffre"): its symbol in the accent of its words.
+    func rxSettingsActionLabel() -> some View { modifier(RXSettingsActionLabel()) }
+
     /// The rows of every section in it: card background, no separators, RX label glyphs.
     func rxSettingsRows() -> some View {
         modifier(RXSettingsRows())
@@ -547,16 +550,29 @@ private struct RXSettingsRows: ViewModifier {
     }
 }
 
+private struct RXSettingsActionLabel: ViewModifier {
+    @Environment(\.rxSettings) private var rx
+
+    func body(content: Content) -> some View {
+        if rx {
+            content.labelStyle(RXSettingsLabelStyle(glyph: Theme.RX.Palette.accentText.color))
+        } else {
+            content
+        }
+    }
+}
+
 /// A row's label in the RX look: the 24 pt glyph of `RXMenuRow`, then the title, which wraps.
 private struct RXSettingsLabelStyle: LabelStyle {
     private typealias RX = Theme.RX
+    var glyph = Theme.RX.Palette.textPrimary.color
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: RX.Space.l) {
             // Monochrome, as the rows of the frosted Réglages.
             configuration.icon
                 .font(RX.Glyph.font(RX.Glyph.menu, weight: .medium))
-                .foregroundStyle(RX.Palette.textPrimary.color)
+                .foregroundStyle(glyph)
                 .frame(width: RX.Metrics.menuGlyph, height: RX.Metrics.menuGlyph)
                 .accessibilityHidden(true)
             // Wraps at full size: no tightening or scaling, which the clipped text audit reports.
@@ -567,7 +583,7 @@ private struct RXSettingsLabelStyle: LabelStyle {
 }
 
 /// A card title with the long explanation behind an info button (in place of a paragraph under
-/// the card). Classic look: the same, as a section header.
+/// the card). Outside the RX pages: the system section header, in the primary ink.
 struct SettingsHeader: View {
     let title: Text
     var info: Text?
@@ -596,7 +612,7 @@ struct SettingsHeader: View {
                     .dbText(maxLines: 2)
                     .accessibilityAddTraits(.isHeader)
             } else {
-                title
+                title.foregroundStyle(RX.Palette.textPrimary.color)
             }
             Spacer(minLength: 0)
             if let info {
@@ -649,8 +665,8 @@ struct SettingsInfoButton: View {
     }
 }
 
-/// A short footnote under a card: RX Footnote in the tertiary text token; the system footer in the
-/// classic look.
+/// A short footnote under a card, in the secondary ink everywhere (5.1:1; the system footer is
+/// 3.3:1). In the RX look it takes the RX Footnote face.
 struct SettingsFootnote: View {
     let text: Text
     @Environment(\.rxSettings) private var rx
@@ -668,7 +684,7 @@ struct SettingsFootnote: View {
                 .textCase(nil)
                 .dbText()
         } else {
-            text
+            text.foregroundStyle(RX.Palette.textSecondary.color)
         }
     }
 }

@@ -52,7 +52,7 @@ struct RemoveMemberSheet: View {
             #endif
             .toolbar {
                 if prompt == nil {
-                    ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() }.tint(.primary) }
                 }
             }
         }

@@ -79,7 +79,7 @@ struct AgentAppsSection: View {
                     .accessibilityIdentifier("fillAnywhere.agentApps.message")
             }
         } header: {
-            Text("fillAnywhere.agentApps.header")
+            SettingsHeader("fillAnywhere.agentApps.header")
         } footer: {
             SettingsFootnote("fillAnywhere.agentApps.footer")
         }

@@ -26640,46 +26640,6 @@
         }
       }
     },
-    "Modification" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Bearbeitung"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Editing"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edición"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifica"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "편집"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "编辑"
-          }
-        }
-      }
-    },
     "Mot de passe maître" : {
       "localizations" : {
         "de" : {
@@ -31479,53 +31439,6 @@
         }
       }
     },
-    "crypto.settings.enable.footer" : {
-      "comment" : "Crypto settings: main switch footer",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Standardmäßig aktiviert. Guthaben werden beim Öffnen der Krypto-Ansicht oder beim Ziehen zum Aktualisieren abgefragt, nie im Hintergrund."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On by default. Balances are requested when you open the Crypto screen or pull to refresh, never in the background."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activado por defecto. Los saldos se piden al abrir la pantalla Cripto o al deslizar para actualizar, nunca en segundo plano."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activé par défaut. Les soldes sont demandés à l'ouverture de l'écran Crypto ou quand tu tires pour actualiser, jamais en arrière-plan."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attivato per impostazione predefinita. I saldi vengono richiesti quando apri la schermata Cripto o trascini per aggiornare, mai in background."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "기본으로 켜져 있어요. 암호화폐 화면을 열거나 아래로 당겨 새로 고칠 때만 잔액을 요청해요. 백그라운드에서는 요청하지 않아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "默认开启。仅在你打开“加密货币”屏幕或下拉刷新时查询余额，不会在后台查询。"
-          }
-        }
-      }
-    },
     "crypto.settings.erase" : {
       "comment" : "Crypto settings: turn off and erase cached balances",
       "localizations" : {
@@ -31711,54 +31624,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "钱包 App"
-          }
-        }
-      }
-    },
-    "crypto.settings.handoff.footer" : {
-      "comment" : "Crypto settings: hand-off footer",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "„Öffnen in …“ übergibt die Adresse an die gewählte App. Senden und Tauschen erfolgen dort, nie in Cléon."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open In… passes the address to the chosen app. Sending and swapping happen there, never in Cléon."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir en… pasa la dirección a la app elegida. Los envíos y los intercambios se hacen allí, nunca en Cléon."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir dans… passe l'adresse à l'app choisie. Les envois et les échanges se font là-bas, jamais dans Cléon."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri in… passa l'indirizzo all'app scelta. Invii e scambi avvengono lì, mai in Cléon."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "‘다음에서 열기…’는 선택한 앱에 주소를 전달해요. 전송과 교환은 해당 앱에서만 이루어지며, Cléon에서는 이루어지지 않아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "“打开方式…”会将地址传给所选 App。发送和兑换操作都在该 App 中进行，不会在 Cléon 中进行。"
           }
         }
       }
@@ -32135,53 +32000,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "余额服务"
-          }
-        }
-      }
-    },
-    "crypto.settings.providers.footer" : {
-      "comment" : "Crypto settings: providers footer",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Jedes Netzwerk fragt den gewählten Dienst ab. Mit deinem eigenen Knoten bleiben deine Adressen bei dir."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Each network asks the chosen service. Your own node keeps your addresses at home."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada red consulta el servicio elegido. Tu propio nodo mantiene tus direcciones en casa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chaque réseau interroge le service choisi. Ton propre nœud garde tes adresses chez toi."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ogni rete interroga il servizio scelto. Il tuo nodo tiene i tuoi indirizzi a casa."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "각 네트워크는 선택한 서비스에 잔액을 요청해요. 자체 노드를 사용하면 주소가 외부로 전송되지 않아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "各网络会查询所选服务。使用你自己的节点，可让你的地址留在本地。"
           }
         }
       }
@@ -54377,7 +54195,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "P.S. Si un écran t'a paru compliqué, dis-le-moi."
+            "value" : "P.S. Si un écran t'a paru compliqué, dis‑le‑moi."
           }
         },
         "it" : {
@@ -66550,46 +66368,6 @@
       }
     },
     "Remplissage" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Automatisch ausfüllen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AutoFill"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autorrelleno"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Riempimento automatico"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "자동 완성"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "自动填充"
-          }
-        }
-      }
-    },
-    "Remplissage automatique" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -100201,46 +99979,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "符号"
-          }
-        }
-      }
-    },
-    "Sync" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Synchronisierung"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sync"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sincronización"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sincronizzazione"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "동기화"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "同步"
           }
         }
       }
@@ -141830,6 +141568,102 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "设置扩展"
+          }
+        }
+      }
+    },
+    "settings.sync.title" : {
+      "comment" : "Settings page and row: how the vault syncs between devices",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Synchronisierung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisation"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizzazione"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "동기화"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同步"
+          }
+        }
+      }
+    },
+    "item.edit.title" : {
+      "comment" : "Title of the item editor. Short: at the largest text sizes it sits between Cancel and Save",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "편집"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "编辑"
           }
         }
       }

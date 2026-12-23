@@ -125,6 +125,7 @@ struct SecretKeyScannerSheet: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Annuler") { dismiss() }
+                            .tint(.primary)
                     }
                 }
         }

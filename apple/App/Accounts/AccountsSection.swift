@@ -203,7 +203,7 @@ struct AccountsMenuItems: View {
                     .accessibilityIdentifier("accounts.lockAll")
             }
         } header: {
-            Text("accounts.title")
+            SettingsHeader("accounts.title")
         }
     }
 }

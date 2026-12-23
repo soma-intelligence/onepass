@@ -27,7 +27,7 @@ struct NameStep: View {
 
     var body: some View {
         StepTitle(title: "onboarding.v2.name.title", subtitle: nil)
-        TextField(text: Bindable(model.personal).answers.name, prompt: Text("Camille")) {
+        TextField(text: Bindable(model.personal).answers.name, prompt: Text("Camille").inkPrompt) {
             Text("onboarding.v2.name.title")
         }
         .textContentType(.givenName)

@@ -28,12 +28,12 @@ struct RecoveryHelperView: View {
                 Section { Text("recovery.helper.cancelled") }
             default:
                 Section {
-                    SecureField("recovery.enroll.password", text: $password)
+                    SecureField(ink: "recovery.enroll.password", text: $password)
                     Button("recovery.helper.request") { request() }
                         .disabled(password.isEmpty)
                         .accessibilityIdentifier("recovery.helper.request")
                 } footer: {
-                    Text("recovery.helper.requestFooter")
+                    SettingsFootnote("recovery.helper.requestFooter")
                 }
             }
             SharingErrorSection(message: errorMessage)
@@ -53,7 +53,7 @@ struct RecoveryHelperView: View {
                 #endif
             }
         } footer: {
-            if holder.flow == nil { Text("recovery.helper.releaseFooter") }
+            if holder.flow == nil { SettingsFootnote("recovery.helper.releaseFooter") }
         }
         #if os(iOS)
         .sheet(isPresented: $holder.scanning) {

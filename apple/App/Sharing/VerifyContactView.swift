@@ -30,6 +30,7 @@ struct VerifyContactView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
                         .accessibilityIdentifier("sharing.verify.cancel")
+                        .tint(.primary)
                 }
             }
         }
@@ -148,7 +149,7 @@ private struct InviteByLinkContent: View {
                     }
                     .accessibilityIdentifier("sharing.invite.create")
                 } footer: {
-                    Text("sharing.invite.footer")
+                    SettingsFootnote("sharing.invite.footer")
                 }
             }
         }

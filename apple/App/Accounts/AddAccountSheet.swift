@@ -47,10 +47,10 @@ struct AddAccountSheet: View {
                         kindRow(option)
                     }
                 } footer: {
-                    Text("accounts.add.kind.footer")
+                    SettingsFootnote("accounts.add.kind.footer")
                 }
                 Section {
-                    TextField("accounts.detail.name", text: $label)
+                    TextField(ink: "accounts.detail.name", text: $label)
                         .accessibilityIdentifier("accounts.add.name")
                     AccountColorPicker(color: $color)
                 }
@@ -97,6 +97,7 @@ struct AddAccountSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("common.cancel") { dismiss() }
                         .accessibilityIdentifier("accounts.add.dismiss")
+                        .tint(.primary)
                 }
             }
         }

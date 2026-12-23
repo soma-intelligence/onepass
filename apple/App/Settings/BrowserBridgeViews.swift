@@ -109,9 +109,9 @@ struct BrowserBridgeSection: View {
                 }
             }
         } header: {
-            Text("Navigateurs")
+            SettingsHeader("Navigateurs")
         } footer: {
-            Text("settings.browsers.footer")
+            SettingsFootnote("settings.browsers.footer")
         }
     }
 }

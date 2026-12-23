@@ -135,7 +135,7 @@ struct IgnoredDeletionsView: View {
                     .accessibilityElement(children: .combine)
                 }
             } footer: {
-                Text("root.icloudAskedToDelete")
+                SettingsFootnote("root.icloudAskedToDelete")
             }
             if !entries.isEmpty {
                 Section {

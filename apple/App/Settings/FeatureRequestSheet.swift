@@ -76,6 +76,7 @@ struct FeatureRequestSheet: View {
                         Button(role: .close) { dismiss() }
                             .disabled(phase == .sending)
                             .accessibilityIdentifier("settings.featureRequest.cancel")
+                            .tint(.primary)
                     }
                 }
             }
@@ -151,7 +152,7 @@ struct FeatureRequestSheet: View {
     /// The text on its own card, the counter in its corner once the end is near.
     private var messageCard: some View {
         VStack(alignment: .trailing, spacing: RX.Space.s) {
-            TextField(text: $message, prompt: Text("featureRequest.message.prompt", tableName: Self.table),
+            TextField(text: $message, prompt: Text("featureRequest.message.prompt", tableName: Self.table).inkPrompt,
                       axis: .vertical) {
                 Text("featureRequest.message.label", tableName: Self.table)
             }
@@ -181,7 +182,7 @@ struct FeatureRequestSheet: View {
     }
 
     private var emailField: some View {
-        TextField(text: $email, prompt: Text("featureRequest.email.prompt", tableName: Self.table)) {
+        TextField(text: $email, prompt: Text("featureRequest.email.prompt", tableName: Self.table).inkPrompt) {
             Text("featureRequest.email.label", tableName: Self.table)
         }
         .rxFont(.body)

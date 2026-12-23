@@ -96,6 +96,7 @@ struct LockView: View {
     /// Dynamic Type: the title, the password field (its text, height and glyphs) grow with the
     /// rest of the screen instead of staying at their design size.
     @ScaledMetric(relativeTo: .title) private var titleSize: CGFloat = Platform.isMac ? 22 : 26
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var fieldFontSize: CGFloat = Platform.isMac ? 15 : 17
     @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = LockView.baseFieldHeight
     @ScaledMetric(relativeTo: .body) private var revealGlyph: CGFloat = Platform.isMac ? 14 : 17
@@ -179,12 +180,12 @@ struct LockView: View {
                 column
                     .frame(maxWidth: Self.columnWidth)
                     .padding(.horizontal, 28)
-                    .padding(.vertical, 40)
+                    .padding(.vertical, compactColumn ? Theme.Space.l : 40)
                     #if os(visionOS)
                     .glassBackgroundEffect()
                     #endif
                     // A little above the middle, where the eye lands first.
-                    .padding(.bottom, geometry.size.height > 560 ? 48 : 0)
+                    .padding(.bottom, geometry.size.height > 560 && !compactColumn ? 48 : 0)
                     .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -192,18 +193,25 @@ struct LockView: View {
         }
     }
 
+    /// The accessibility sizes with the password asked: a smaller dial leaves the words under the field
+    /// above the keyboard.
+    private var compactColumn: Bool { !Platform.isMac && typeSize.isAccessibilitySize && showsPasswordColumn }
+
     private var column: some View {
         VStack(spacing: 0) {
             #if os(iOS)
             // The vault's dial: it turns, and the screen opens at its center (`RootView`).
-            VaultDial(size: Self.dialSize, refusals: dialRefusals, working: biometricCheck)
+            VaultDial(size: compactColumn ? Self.dialSize / 2 : Self.dialSize, refusals: dialRefusals, working: biometricCheck)
             #else
             AppGlyph(size: Self.glyphSize)
             #endif
             Text("lock.unlockOnepass")
                 .font(.system(size: titleSize, weight: .semibold))
                 .multilineTextAlignment(.center)
-                .padding(.top, 20)
+                // One line there too: the words under the field stay above the keyboard.
+                .lineLimit(compactColumn ? 1 : nil)
+                .minimumScaleFactor(compactColumn ? 0.6 : 1)
+                .padding(.top, compactColumn ? Theme.Space.s : 20)
                 .accessibilityAddTraits(.isHeader)
             if model.accounts.hasSeveralAccounts {
                 account

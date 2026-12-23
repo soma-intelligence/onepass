@@ -31,6 +31,7 @@ struct MigrationSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fermer") { dismiss() }.disabled(running)
+                        .tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("common.continue") { Task { await migrate() } }

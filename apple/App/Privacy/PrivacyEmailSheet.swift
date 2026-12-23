@@ -31,7 +31,7 @@ struct PrivacyEmailSheet: View {
                     }
                 case .code:
                     Section {
-                        TextField(text: $code) { Text("privacy.verify.code") }
+                        TextField(ink: "privacy.verify.code", text: $code)
                             .textContentType(.oneTimeCode)
                             #if os(iOS)
                             .keyboardType(.numberPad)
@@ -42,7 +42,7 @@ struct PrivacyEmailSheet: View {
                         }
                         .disabled(code.trimmingCharacters(in: .whitespaces).count != 6)
                     } footer: {
-                        Text("privacy.verify.codeFooter")
+                        SettingsFootnote("privacy.verify.codeFooter")
                     }
                 case .done:
                     if let result = privacy.results[email] {
@@ -59,7 +59,7 @@ struct PrivacyEmailSheet: View {
                             }
                         }
                     } footer: {
-                        Text("privacy.verify.forgetFooter")
+                        SettingsFootnote("privacy.verify.forgetFooter")
                     }
                 }
                 if busy { ProgressView() }

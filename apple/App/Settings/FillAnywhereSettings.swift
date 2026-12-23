@@ -452,7 +452,7 @@ private struct FillAnywhereForm: View {
             Button("fillAnywhere.excluded.add", systemImage: "plus") { chooseApp() }
                 .accessibilityIdentifier("fillAnywhere.excluded.add")
         } header: {
-            Text("fillAnywhere.excluded.header")
+            SettingsHeader("fillAnywhere.excluded.header")
         }
     }
 
@@ -480,7 +480,7 @@ private struct FillAnywhereForm: View {
                 }
             }
         } header: {
-            Text("fillAnywhere.webApps.header")
+            SettingsHeader("fillAnywhere.webApps.header")
         } footer: {
             SettingsFootnote("fillAnywhere.webApps.footer")
         }

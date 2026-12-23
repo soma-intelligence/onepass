@@ -28,7 +28,7 @@ struct IdentityChangeView: View {
                 .accessibilityIdentifier("sharing.identity.message")
             switch offer {
             case .code:
-                TextField("sharing.identity.code", text: Binding(
+                TextField(ink: "sharing.identity.code", text: Binding(
                     get: { codes[change.child] ?? "" }, set: { codes[change.child] = $0 }))
                     #if os(iOS)
                     .keyboardType(.numberPad)

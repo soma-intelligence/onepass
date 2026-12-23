@@ -198,7 +198,7 @@ struct SecuritySettings: View {
             } header: {
                 // The long rule (90 seconds, same site, passkeys excluded) behind the info button.
                 SettingsHeader(
-                    "Remplissage automatique", info: Text("settings.security.autofillReuse.footer \(biometry)"),
+                    "term.autofill", info: Text("settings.security.autofillReuse.footer \(biometry)"),
                     id: "settings.autofillReuse.info")
             }
         }
@@ -471,7 +471,7 @@ struct PasswordPromptSheet: View {
                         onSubmit: run, identifier: "settings.prompt.password")
                         .privacySensitive()
                 } footer: {
-                    Text(footer)
+                    SettingsFootnote(Text(footer))
                 }
                 if let errorMessage {
                     Section { StateNote(Text(errorMessage)) }
@@ -485,6 +485,7 @@ struct PasswordPromptSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
+                        .tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("app.confirm", action: run)
@@ -656,7 +657,7 @@ struct GuardEnableSheet: View {
                     Section {
                         Label("settings.guard.enabled", systemImage: "checkmark.shield")
                     } footer: {
-                        Text("settings.guard.newKit.footer")
+                        SettingsFootnote("settings.guard.newKit.footer")
                     }
                     Section {
                         Button("settings.guard.printKit", systemImage: "printer", action: printKit)
@@ -669,7 +670,7 @@ struct GuardEnableSheet: View {
                     Section {
                         Text("settings.guard.loss")
                     } header: {
-                        Text("settings.guard.loss.header")
+                        SettingsHeader("settings.guard.loss.header")
                     }
                     Section {
                         SecretInputField(
@@ -677,7 +678,7 @@ struct GuardEnableSheet: View {
                             onSubmit: run, identifier: "settings.guard.password")
                             .privacySensitive()
                     } footer: {
-                        Text("settings.guard.enable.footer")
+                        SettingsFootnote("settings.guard.enable.footer")
                     }
                 }
                 if let errorMessage {
@@ -701,6 +702,7 @@ struct GuardEnableSheet: View {
                 } else {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Annuler") { dismiss() }
+                            .tint(.primary)
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("settings.guard.enable.confirm", action: run)

@@ -86,6 +86,7 @@ struct ProfileView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fermer") { closeProfileSheet {} }
                         .accessibilityIdentifier("profile.close")
+                        .tint(.primary)
                 }
             }
         }
@@ -605,6 +606,7 @@ private struct ProfilePicker: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fermer") { dismiss() }
+                        .tint(.primary)
                 }
             }
         }

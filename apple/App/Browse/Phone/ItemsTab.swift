@@ -132,7 +132,7 @@ struct ItemsTab: View {
                         Text(counts.trash, format: .number)
                     }
                 } footer: {
-                    Text("items.trash.footer")
+                    SettingsFootnote("items.trash.footer")
                 }
             }
         }

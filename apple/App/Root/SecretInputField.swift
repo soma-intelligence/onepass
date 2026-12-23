@@ -209,3 +209,33 @@ private final class ConcealingTextField: UITextField {
     }
 }
 #endif
+
+// MARK: - Placeholders
+
+extension Text {
+    /// A placeholder in the secondary ink, 5.1:1 on a card. The system's own grey is 1.7:1.
+    var inkPrompt: Text { foregroundStyle(Color.secondaryInk) }
+}
+
+extension TextField where Label == Text {
+    /// A field named by its placeholder, in the secondary ink. On the Mac a form writes the name
+    /// beside the field, so there is no placeholder to repeat it.
+    init(ink title: LocalizedStringKey, text: Binding<String>, axis: Axis = .horizontal) {
+        #if os(macOS)
+        self.init(title, text: text, axis: axis)
+        #else
+        self.init(text: text, prompt: Text(title).inkPrompt, axis: axis) { Text(title) }
+        #endif
+    }
+}
+
+extension SecureField where Label == Text {
+    /// As `TextField(ink:text:)`.
+    init(ink title: LocalizedStringKey, text: Binding<String>) {
+        #if os(macOS)
+        self.init(title, text: text)
+        #else
+        self.init(text: text, prompt: Text(title).inkPrompt) { Text(title) }
+        #endif
+    }
+}

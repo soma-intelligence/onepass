@@ -45,7 +45,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: "Général"
         case .security: "Sécurité"
         case .autofill: "term.autofill"
-        case .sync: "Sync"
+        case .sync: "settings.sync.title"
         case .accounts: "accounts.title"
         case .vaults: "Coffres"
         case .contacts: "settings.contacts.title"

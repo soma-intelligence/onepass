@@ -102,10 +102,10 @@ struct PrivacyPage: View {
                 }
             }
         } header: {
-            Text("privacy.breach.header")
+            SettingsHeader("privacy.breach.header")
         } footer: {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Text("privacy.breach.footer")
+                SettingsFootnote("privacy.breach.footer")
                 Link(destination: Self.hibpURL) { Text("privacy.breach.attribution") }
                     .accessibilityIdentifier("privacy.breach.attribution")
             }
@@ -155,7 +155,7 @@ struct PrivacyPage: View {
                 }
                 .accessibilityIdentifier("privacy.drop.open")
             }
-            TextField(text: $brokerSearch) { Text("privacy.brokers.search") }
+            TextField(ink: "privacy.brokers.search", text: $brokerSearch)
             let shown = filteredBrokers(privacy)
             ForEach(showsAllBrokers ? shown : Array(shown.prefix(25)), id: \.id) { broker in
                 Button {
@@ -170,9 +170,9 @@ struct PrivacyPage: View {
                 Button("privacy.brokers.showAll \(shown.count)") { showsAllBrokers = true }
             }
         } header: {
-            Text("privacy.brokers.header")
+            SettingsHeader("privacy.brokers.header")
         } footer: {
-            Text("privacy.brokers.footer")
+            SettingsFootnote("privacy.brokers.footer")
         }
     }
 
@@ -232,7 +232,7 @@ struct PrivacyPage: View {
                 .swipeActions { Button("privacy.requests.delete", role: .destructive) { Task { await privacy.delete(request) } } }
             }
         } header: {
-            Text("privacy.requests.header")
+            SettingsHeader("privacy.requests.header")
         }
     }
 
@@ -289,7 +289,7 @@ struct PrivacyPage: View {
                 }
             }
         } footer: {
-            Text("privacy.managed.footer")
+            SettingsFootnote("privacy.managed.footer")
         }
     }
 
@@ -325,9 +325,9 @@ struct PrivacyPage: View {
                 }
             }
         } header: {
-            Text("privacy.oversharing.header")
+            SettingsHeader("privacy.oversharing.header")
         } footer: {
-            Text("privacy.oversharing.footer")
+            SettingsFootnote("privacy.oversharing.footer")
         }
     }
 }

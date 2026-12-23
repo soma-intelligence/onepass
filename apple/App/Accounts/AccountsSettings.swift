@@ -37,7 +37,7 @@ struct AccountsSettings: View {
                 }
                 .accessibilityIdentifier("settings.accounts.add")
             } footer: {
-                Text("accounts.settings.footer")
+                SettingsFootnote("accounts.settings.footer")
             }
             if model.accounts.hasSeveralAccounts {
                 Section {
@@ -53,7 +53,7 @@ struct AccountsSettings: View {
                     ))
                     .accessibilityIdentifier("settings.accounts.unifiedSearch")
                 } footer: {
-                    Text("accounts.settings.unifiedSearch.footer")
+                    SettingsFootnote("accounts.settings.unifiedSearch.footer")
                 }
             }
         }
@@ -81,7 +81,7 @@ struct AccountDetailSettings: View {
         Form {
             if let profile = model.accounts.profile(slot) {
                 Section {
-                    TextField("accounts.detail.name", text: $label, prompt: Text(verbatim: model.displayName(of: profile)))
+                    TextField("accounts.detail.name", text: $label, prompt: Text(verbatim: model.displayName(of: profile)).inkPrompt)
                         .onSubmit { save() }
                         .accessibilityIdentifier("settings.accounts.detail.name")
                     LabeledContent("accounts.detail.kind") {
@@ -100,7 +100,7 @@ struct AccountDetailSettings: View {
                             save()
                         }
                         HStack {
-                            TextField("accounts.detail.domains.placeholder", text: $newDomain)
+                            TextField(ink: "accounts.detail.domains.placeholder", text: $newDomain)
                                 #if os(iOS) || os(visionOS)
                                 .textInputAutocapitalization(.never)
                                 .keyboardType(.URL)
@@ -112,9 +112,9 @@ struct AccountDetailSettings: View {
                                 .disabled(newDomain.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                     } header: {
-                        Text("accounts.detail.domains")
+                        SettingsHeader("accounts.detail.domains")
                     } footer: {
-                        Text("accounts.detail.domains.footer")
+                        SettingsFootnote("accounts.detail.domains.footer")
                     }
                     #if os(macOS)
                     // Every paired browser reads the accounts it is given: an added account only
@@ -126,7 +126,7 @@ struct AccountDetailSettings: View {
                         ))
                         .accessibilityIdentifier("settings.accounts.detail.browsers")
                     } footer: {
-                        Text("accounts.detail.browsers.footer")
+                        SettingsFootnote("accounts.detail.browsers.footer")
                     }
                     #endif
                     Section {
@@ -134,7 +134,7 @@ struct AccountDetailSettings: View {
                             .destructiveInk()
                             .accessibilityIdentifier("settings.accounts.detail.remove")
                     } footer: {
-                        Text("accounts.detail.remove.footer")
+                        SettingsFootnote("accounts.detail.remove.footer")
                     }
                 }
             }

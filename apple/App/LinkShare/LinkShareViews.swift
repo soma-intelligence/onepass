@@ -68,7 +68,7 @@ struct LinkShareSheet: View {
                             )) { Text(verbatim: field.label) }
                         }
                     } header: {
-                        Text("linkShare.fields")
+                        SettingsHeader("linkShare.fields")
                     }
                     Section {
                         Picker("linkShare.expiry", selection: $expiry) {
@@ -99,6 +99,7 @@ struct LinkShareSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(link == nil ? "common.cancel" : "common.done") { dismiss() }
+                        .tint(.primary)
                 }
                 if link == nil {
                     ToolbarItem(placement: .confirmationAction) {

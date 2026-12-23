@@ -96,7 +96,7 @@ struct CryptoReceiveSheet: View {
                         ContentUnavailableView {
                             Label("crypto.receive.none", systemImage: "qrcode")
                         } description: {
-                            Text("crypto.receive.none.body")
+                            Text("crypto.receive.none.body").foregroundStyle(.secondaryInk)
                         }
                     }
                 }

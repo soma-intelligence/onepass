@@ -38,36 +38,36 @@ struct PrivacyMandateSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(text: $fullName) { Text("privacy.letter.fullName") }
+                    TextField(ink: "privacy.letter.fullName", text: $fullName)
                     Picker(selection: $email) {
                         ForEach(privacy.emails, id: \.address) { Text(verbatim: $0.address).tag($0.address) }
                     } label: {
                         Text("privacy.mandate.verifiedEmail")
                     }
-                    TextField(text: $identifiers) { Text("privacy.letter.identifiers") }
-                    TextField(text: $city) { Text("privacy.mandate.city") }
-                    TextField(text: $region) { Text("privacy.mandate.region") }
-                    TextField(text: $country) { Text("privacy.mandate.country") }
+                    TextField(ink: "privacy.letter.identifiers", text: $identifiers)
+                    TextField(ink: "privacy.mandate.city", text: $city)
+                    TextField(ink: "privacy.mandate.region", text: $region)
+                    TextField(ink: "privacy.mandate.country", text: $country)
                 } header: {
-                    Text("privacy.mandate.dataHeader")
+                    SettingsHeader("privacy.mandate.dataHeader")
                 } footer: {
-                    Text("privacy.mandate.dataFooter")
+                    SettingsFootnote("privacy.mandate.dataFooter")
                 }
                 Section {
                     Text("privacy.mandate.covered \(covered.count) \(privacy.brokers.count - covered.count)")
                     Text(verbatim: text).font(.footnote).textSelection(.enabled)
                 } header: {
-                    Text("privacy.mandate.textHeader")
+                    SettingsHeader("privacy.mandate.textHeader")
                 }
                 Section {
-                    TextField(text: $signedName) { Text("privacy.mandate.typeName") }
+                    TextField(ink: "privacy.mandate.typeName", text: $signedName)
                     Button("privacy.mandate.sign") { sign() }
                         .disabled(!canSign)
                         .accessibilityIdentifier("privacy.mandate.sign")
                     if busy { ProgressView() }
                     if let message { StateNote(Text(message)) }
                 } footer: {
-                    Text("privacy.mandate.signFooter")
+                    SettingsFootnote("privacy.mandate.signFooter")
                 }
             }
             .formStyle(.grouped)
@@ -75,6 +75,7 @@ struct PrivacyMandateSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("privacy.cancel") { dismiss() }
+                        .tint(.primary)
                 }
             }
             .onAppear { email = privacy.emails.first?.address ?? "" }

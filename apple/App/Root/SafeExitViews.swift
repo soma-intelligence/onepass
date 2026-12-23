@@ -66,7 +66,7 @@ struct SafeExitChooserSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
-                    IntegrityBanner(kind: kind)
+                    IntegrityBanner(kind: kind, showsTitle: false)
                     SafeExitActions()
                 }
                 .padding(Theme.Space.xl)
@@ -78,6 +78,7 @@ struct SafeExitChooserSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fermer") { dismiss() }
+                        .tint(.primary)
                 }
             }
         }
@@ -125,14 +126,14 @@ struct SafeExitConfirmSheet: View {
                     explanation
                     if exit == .takeServer { lossSection }
                     Section {
-                        SecureField("Mot de passe maître", text: $password)
+                        SecureField(ink: "Mot de passe maître", text: $password)
                             .focused($focused)
                             .onSubmit(run)
                             // No `.password` content type: iOS must never offer to save the master password.
                             .privacySensitive()
                             .accessibilityIdentifier("safeExit.password")
                     } footer: {
-                        Text("root.masterPasswordRequiredTo")
+                        SettingsFootnote("root.masterPasswordRequiredTo")
                     }
                     if let errorMessage {
                         Section {
@@ -154,6 +155,7 @@ struct SafeExitConfirmSheet: View {
                 } else {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Annuler") { dismiss() }.disabled(busy)
+                            .tint(.primary)
                     }
                     ToolbarItem(placement: exit == .takeServer ? .destructiveAction : .confirmationAction) {
                         Button(confirmTitle, role: exit == .takeServer ? .destructive : nil, action: run)
@@ -284,6 +286,7 @@ struct ExportBackupSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(archive == nil ? LocalizedStringKey("Annuler") : "Fermer") { dismiss() }.disabled(busy)
+                        .tint(.primary)
                 }
                 if archive == nil {
                     ToolbarItem(placement: .confirmationAction) {
@@ -328,15 +331,15 @@ struct ExportBackupSheet: View {
             Text("root.encryptedOnepassArchiveOf")
         }
         Section {
-            SecureField("Mot de passe maître", text: $password)
+            SecureField(ink: "Mot de passe maître", text: $password)
                 .privacySensitive()
                 .accessibilityIdentifier("safeExit.export.password")
         }
         Section {
-            SecureField("app.backupPassphrase", text: $passphrase)
+            SecureField(ink: "app.backupPassphrase", text: $passphrase)
                 .privacySensitive()
                 .accessibilityIdentifier("safeExit.export.passphrase")
-            SecureField("root.confirmPassphrase", text: $confirmation)
+            SecureField(ink: "root.confirmPassphrase", text: $confirmation)
                 .privacySensitive()
                 .onSubmit(export)
                 .accessibilityIdentifier("safeExit.export.confirmation")
@@ -344,7 +347,7 @@ struct ExportBackupSheet: View {
             if !confirmation.isEmpty, passphrase != confirmation {
                 Text("root.twoPassphrasesDontMatch").foregroundStyle(Theme.RX.Palette.negative.color)
             } else {
-                Text("root.chooseLongPassphraseDont")
+                SettingsFootnote("root.chooseLongPassphraseDont")
             }
         }
     }
@@ -361,7 +364,7 @@ struct ExportBackupSheet: View {
             Button("app.saveFile") { saveWarning = true }
                 .accessibilityIdentifier("safeExit.export.save")
         } footer: {
-            Text("root.keepPassphraseTooWithout")
+            SettingsFootnote("root.keepPassphraseTooWithout")
         }
     }
 

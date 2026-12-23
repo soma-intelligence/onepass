@@ -39,7 +39,7 @@ struct LocationEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            TextField("item.label2", text: Binding(get: { location.label }, set: { t in update { $0.label = t } }))
+            TextField(ink: "item.label2", text: Binding(get: { location.label }, set: { t in update { $0.label = t } }))
                 .accessibilityLabel(Text("item.label2"))
                 .accessibilityIdentifier("editor.field.\(field.id)")
             addressField
@@ -91,7 +91,7 @@ struct LocationEditor: View {
     private var addressField: some View {
         HStack(spacing: Theme.Space.s) {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.RX.Palette.textSecondary.color).accessibilityHidden(true)
-            TextField("item.address", text: $addressText, prompt: Text("item.searchForAddressOr"))
+            TextField("item.address", text: $addressText, prompt: Text("item.searchForAddressOr").inkPrompt)
                 .accessibilityLabel(Text("item.address"))
                 .focused($addressFocused)
                 .onSubmit { Task { await geocodeTyped() } }
@@ -355,7 +355,7 @@ struct LocationSearchSheet: View {
             }
             HStack(spacing: Theme.Space.s) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.RX.Palette.textSecondary.color).accessibilityHidden(true)
-                TextField("common.search", text: $query, prompt: Text("item.searchForPlaceOr"))
+                TextField("common.search", text: $query, prompt: Text("item.searchForPlaceOr").inkPrompt)
                     .textFieldStyle(.plain)
                     .focused($focused)
                     .accessibilityLabel(Text("common.search"))

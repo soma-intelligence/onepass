@@ -17,7 +17,9 @@ struct MenuFieldEditor: View {
     var body: some View {
         let options = options
         if options.isEmpty {
-            TextField(field.displayLabel(itemType: itemType), text: selection)
+            TextField(
+                field.displayLabel(itemType: itemType), text: selection,
+                prompt: Text(verbatim: field.displayLabel(itemType: itemType)).inkPrompt)
                 .editorFieldName(field.displayLabel(itemType: itemType))
                 .accessibilityIdentifier("editor.field.\(field.id)")
         } else {

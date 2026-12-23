@@ -36,7 +36,7 @@ struct SSHKeySheet: View {
                 }
                 .pickerStyle(.segmented)
                 Section {
-                    TextField("app.title", text: $title, prompt: Text("Github"))
+                    TextField("app.title", text: $title, prompt: Text("Github").inkPrompt)
                         .accessibilityIdentifier("sshKey.title")
                     Picker("term.vault", selection: $vaultID) {
                         ForEach(model.session.vaults, id: \.id) { Text($0.meta.name).tag($0.id) }
@@ -61,16 +61,16 @@ struct SSHKeySheet: View {
                             }
                         }
                         if needsPassphrase {
-                            SecureField("developer.keyPassphrase", text: $passphrase)
+                            SecureField(ink: "developer.keyPassphrase", text: $passphrase)
                         }
                     }
                 }
                 Section {
-                    TextField("developer.hosts", text: $hosts, prompt: Text("github.com, *.exemple.fr"))
+                    TextField("developer.hosts", text: $hosts, prompt: Text("github.com, *.exemple.fr").inkPrompt)
                     NamedToggle("developer.useInSshAgent", isOn: $useInAgent)
                     NamedToggle("developer.askAtEveryUse", isOn: $confirmEachUse)
                 } footer: {
-                    Text("developer.keyBoundToHosts")
+                    SettingsFootnote("developer.keyBoundToHosts")
                 }
                 if let errorMessage {
                     Section { StateNote(Text(errorMessage)) }
@@ -81,6 +81,7 @@ struct SSHKeySheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annuler") { dismiss() }
+                        .tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(source == .generate ? "Générer" : "Importer") { save() }

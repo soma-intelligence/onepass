@@ -22,27 +22,27 @@ struct OrgCreateSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("org.create.name", text: $name)
+                    TextField(ink: "org.create.name", text: $name)
                         .accessibilityIdentifier("org.create.name")
                 } footer: {
-                    Text("org.create.footer")
+                    SettingsFootnote("org.create.footer")
                 }
                 Section {
-                    TextField("org.create.server", text: $server)
+                    TextField(ink: "org.create.server", text: $server)
                         .autocorrectionDisabled()
                         #if os(iOS) || os(visionOS)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
                         #endif
                         .accessibilityIdentifier("org.create.server")
-                    TextField("org.create.serverInvite", text: $serverInvite)
+                    TextField(ink: "org.create.serverInvite", text: $serverInvite)
                         .autocorrectionDisabled()
                         #if os(iOS) || os(visionOS)
                         .textInputAutocapitalization(.never)
                         #endif
                         .accessibilityIdentifier("org.create.serverInvite")
                 } header: {
-                    Text("org.create.server")
+                    SettingsHeader("org.create.server")
                 } footer: {
                     if let errorMessage { StateNote(Text(errorMessage)) }
                 }
@@ -56,6 +56,7 @@ struct OrgCreateSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("common.cancel") { dismiss() }
                         .accessibilityIdentifier("org.create.cancel")
+                        .tint(.primary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("common.continue", action: create)

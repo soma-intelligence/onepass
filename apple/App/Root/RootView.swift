@@ -37,6 +37,12 @@ struct RootView: View {
             set: { model.presentedDocument = $0 })
     }
 
+    /// The one offer of Face ID, once the vault is open and nothing covers it.
+    private var offersBiometrics: Bool {
+        model.biometricOffer != nil && model.session.state == .unlocked
+            && !model.session.canUseBiometrics && !doorHoldsPresentations
+    }
+
     var body: some View {
         content
             // Sharing notices. iPhone: on the lock screen only, the home shows them in its blocks
@@ -163,14 +169,15 @@ struct RootView: View {
             }
             // After the first password unlock where biometrics could be on (`AppModel.biometricOffer`).
             // Only the buttons answer: the setter must not race "Activer" with a refusal.
+            #if os(iOS)
+            // A sheet, not an alert: the system wrote "Activer" in black on the indigo (3.7:1).
+            .sheet(isPresented: Binding(get: { offersBiometrics }, set: { _ in })) {
+                BiometricOfferSheet { model.answerBiometricOffer(accept: $0) }
+            }
+            #else
             .alert(
                 Text("root.useToUnlock \(OnboardingModel.biometryName)"),
-                isPresented: Binding(
-                    get: {
-                        model.biometricOffer != nil && model.session.state == .unlocked
-                            && !model.session.canUseBiometrics && !doorHoldsPresentations
-                    },
-                    set: { _ in }),
+                isPresented: Binding(get: { offersBiometrics }, set: { _ in }),
                 presenting: model.biometricOffer
             ) { _ in
                 Button("app.turnOn") { model.answerBiometricOffer(accept: true) }
@@ -181,6 +188,7 @@ struct RootView: View {
             } message: { _ in
                 Text("root.nextTimeAllIt \(OnboardingModel.biometryName)")
             }
+            #endif
             // Multi-account (spec 7): adding an account, from the account panel, the lock screen or
             // Réglages > Comptes; the search over every unlocked account when the user chose it.
             .sheet(isPresented: Binding(
@@ -561,3 +569,49 @@ private struct CredentialExchangeRequest: Identifiable {
     let token: UUID
     var id: UUID { token }
 }
+
+#if os(iOS)
+/// "Utiliser Face ID pour déverrouiller ?", once, after a password unlock. Its two buttons are the
+/// only way out, so the answer is always the person's.
+private struct BiometricOfferSheet: View {
+    let answer: (Bool) -> Void
+    @State private var height: CGFloat = 300
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                Text("root.useToUnlock \(OnboardingModel.biometryName)")
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Text("root.nextTimeAllIt \(OnboardingModel.biometryName)")
+                    .foregroundStyle(.secondaryInk)
+                VStack(spacing: Theme.Space.s) {
+                    Button { answer(true) } label: { label("app.turnOn") }
+                        .mainActionStyle()
+                        .keyboardShortcut(.defaultAction)
+                        .accessibilityIdentifier("biometricOffer.enable")
+                    Button { answer(false) } label: { label("app.later") }
+                        .neutralGlass()
+                        .tint(.primary)
+                        .accessibilityIdentifier("biometricOffer.later")
+                }
+                .buttonBorderShape(.capsule)
+                .padding(.top, Theme.Space.s)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(Theme.Space.xl)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+        .presentationBackground(Theme.page)
+        .interactiveDismissDisabled()
+    }
+
+    private func label(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: Theme.RX.Metrics.minTapTarget - Theme.Space.s)
+    }
+}
+#endif

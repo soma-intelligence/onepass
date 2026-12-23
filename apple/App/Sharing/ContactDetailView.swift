@@ -25,7 +25,7 @@ struct ContactDetailView: View {
                         }
                     }
                 } footer: {
-                    if contact.level == .link { Text("sharing.contact.linkFooter") }
+                    if contact.level == .link { SettingsFootnote("sharing.contact.linkFooter") }
                 }
                 if contact.level == .link {
                     Section {

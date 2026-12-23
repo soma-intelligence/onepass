@@ -152,6 +152,7 @@ struct NewItemSheet: View {
                     .font(.body.weight(.medium))
             }
             .buttonStyle(.borderless)
+            .padding(.horizontal, Self.sideInset)
             .padding(.vertical, Theme.Space.l)
             .accessibilityIdentifier("newItem.import")
         }
@@ -306,7 +307,8 @@ struct NewItemSheet: View {
                 .foregroundStyle(.secondaryInk)
                 .accessibilityHidden(true)
             TextField("browse.searchForSiteOr", text: $query,
-                      prompt: Text("browse.searchForSiteOr").font(Self.searchFont).foregroundStyle(Color.secondaryInk))
+                      // The long prompt shrank to fit at the accessibility sizes.
+                      prompt: Text(dynamicTypeSize.isAccessibilitySize ? "common.search" : "browse.searchForSiteOr").font(Self.searchFont).foregroundStyle(Color.secondaryInk))
                 .textFieldStyle(.plain)
                 .font(Self.searchFont)
                 .focused($searchFocused)

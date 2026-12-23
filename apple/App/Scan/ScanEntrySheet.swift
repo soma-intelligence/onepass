@@ -63,6 +63,7 @@ struct ScanEntrySheet: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button("common.close", systemImage: "xmark") { app.finishScan(nil) }
                     .accessibilityIdentifier("scan.close")
+                    .tint(.primary)
             }
         }
         .navigationDestination(isPresented: $scanning) {

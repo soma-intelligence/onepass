@@ -386,7 +386,7 @@ struct ScoreFormulaSheet: View {
                     .foregroundStyle(.primary)
                     .textCase(nil)
                 } footer: {
-                    Text("watchtower.formula.footer")
+                    SettingsFootnote("watchtower.formula.footer")
                 }
             }
             .navigationTitle(Text("watchtower.formula.title"))

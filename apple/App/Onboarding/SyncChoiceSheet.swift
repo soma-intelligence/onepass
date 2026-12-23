@@ -29,7 +29,7 @@ struct SyncChoiceSheet: View {
                 }
                 if option == .selfHost {
                     Section {
-                        TextField("onboarding.syncChoice.selfHost.url", text: $urlText)
+                        TextField(ink: "onboarding.syncChoice.selfHost.url", text: $urlText)
                             .textContentType(.URL)
                             .autocorrectionDisabled()
                             #if os(iOS)
@@ -37,7 +37,7 @@ struct SyncChoiceSheet: View {
                             .keyboardType(.URL)
                             #endif
                             .accessibilityIdentifier("onboarding.syncChoice.url")
-                        TextField("onboarding.syncChoice.selfHost.ca", text: $caPEM, axis: .vertical)
+                        TextField(ink: "onboarding.syncChoice.selfHost.ca", text: $caPEM, axis: .vertical)
                             .font(.system(.footnote, design: .monospaced))
                             .lineLimit(3...6)
                             .autocorrectionDisabled()
@@ -49,7 +49,7 @@ struct SyncChoiceSheet: View {
                             if let testResult { Text(testResult).font(.footnote).foregroundStyle(.secondaryInk) }
                         }
                     } footer: {
-                        if !urlText.isEmpty, url == nil { Text("onboarding.syncChoice.invalidURL") }
+                        if !urlText.isEmpty, url == nil { SettingsFootnote("onboarding.syncChoice.invalidURL") }
                     }
                 }
             }
