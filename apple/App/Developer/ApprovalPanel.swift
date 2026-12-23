@@ -172,10 +172,19 @@ struct ApprovalView: View {
                 }
             }
         }
-        let details = isFill ? r.details.filter { $0.label != "site" } : r.details
+        let isMission = r.action == "open_mission"
+        let merged = AgentRequestText.merged(r.details)
+        let details = isFill ? merged.filter { $0.label != "site" } : merged
         if !details.isEmpty {
-            let lines = AgentDetails(details: details, appTarget: AgentRequestText.isAppTarget(r.details))
-            // A long command scrolls inside the panel, so the answers stay on screen.
+            let lines = Group {
+                if isMission {
+                    // The sites in large type, the quoted request and the duration (spec 3.1).
+                    AgentMissionSummary(details: details)
+                } else {
+                    AgentDetails(details: details, appTarget: AgentRequestText.isAppTarget(r.details))
+                }
+            }
+            // A long command or request scrolls inside the panel, so the answers stay on screen.
             ViewThatFits(in: .vertical) {
                 lines
                 ScrollView { lines }

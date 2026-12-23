@@ -15,9 +15,10 @@ use onepass_guard::{
     ClientRecord, ClientRegistry, ClientRegistryLoader, Clock, GrantStore, GuardError, Limits,
     LocalSigner, StrongAuth, Surface, Throttle,
 };
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The verified identity of the client that launched the server.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,6 +41,12 @@ pub type RegistryFn = Box<dyn FnMut() -> Result<ClientRegistry, GuardError>>;
 /// be told about revocations (it must stop serving).
 pub type LivenessFn = Arc<dyn Fn() -> bool + Send + Sync>;
 
+/// After a refused mission, the moment (monotonic) until which each client
+/// may not ask for a new one, by client id. Shared by every server of a
+/// process so that a reconnect does not skip the pause (spec 2026-12-01
+/// section 3.1: per agent).
+pub type MissionPauses = Arc<Mutex<HashMap<String, Instant>>>;
+
 /// How long a request waits for an identical pending prompt by default
 /// (the terminal approver's answer timeout).
 pub const DEFAULT_PROMPT_WAIT: Duration = Duration::from_secs(60);
@@ -57,6 +64,9 @@ pub struct McpGuards {
     /// The missions file (`missions.json`, next to the grants), signed
     /// with the same key.
     pub missions: Arc<Mutex<MissionStore>>,
+    /// The pauses after a refused mission, by client id. Fresh by default;
+    /// a host serving several connections shares one map between them.
+    pub mission_pauses: MissionPauses,
     /// Rate limits and the approval fatigue guard.
     pub throttle: Throttle,
     /// Strong authentication for `reveal_secret` and `totp_code`.
@@ -88,6 +98,7 @@ impl McpGuards {
             grants,
             grants_signer,
             missions,
+            mission_pauses: MissionPauses::default(),
             throttle: Throttle::new(Limits::mcp()),
             strong,
             clock,

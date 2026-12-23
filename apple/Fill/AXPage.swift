@@ -28,13 +28,21 @@ struct AXPage: Sendable {
 
     /// The frontmost app (never the helper), its signing identity, and the web area holding its
     /// focused element. The area is nil when the focus is not inside one: the probe then answers
-    /// `no_page_url` (spec 5.1, step 5). The URL goes raw to `agentProbe`, which decides.
-    func snapshot(requestedURL: String) -> (AgentProbeInput, AXUIElement?) {
+    /// `no_page_url` (spec 5.1, step 5). The URL goes raw to `agentProbe`, which decides. An app
+    /// that `allow` does not let drive a fill is never touched: no `AXManualAccessibility`, no
+    /// tree read.
+    func snapshot(requestedURL: String, allow: AgentAllowList) -> (AgentProbeInput, AXUIElement?) {
         guard let pid = Self.frontmostPID() else {
             return (AgentProbeInput(frontBundleID: "", frontTeamID: nil, webArea: nil, requestedURL: requestedURL), nil)
         }
-        let signer = Self.signer(pid: pid)
+        let signer = Self.signer(pid: pid, allow: allow)
         let bundleID = signer.identifier ?? NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? ""
+        guard allow.allows(bundleID: bundleID, teamID: signer.team), !KnownBrowsers.contains(bundleID) else {
+            return (
+                AgentProbeInput(frontBundleID: bundleID, frontTeamID: signer.team, webArea: nil, requestedURL: requestedURL),
+                nil
+            )
+        }
         let app = AXUIElementCreateApplication(pid)
         AX.limitTimeout(app)
         // Electron builds its web tree for assistive apps only once asked.
@@ -122,13 +130,39 @@ struct AXPage: Sendable {
     /// which no allowed app matches. The chain has to end at Apple: a certificate anyone makes can
     /// name any team.
     static func signer(pid: pid_t) -> CodeSigner {
+        guard let code = runningCode(pid: pid) else { return CodeSigner() }
+        return signer(of: code)
+    }
+
+    /// The same for an agent's fill: the identifier read from the signature picks the entry of
+    /// `allow` it claims to be, and the running code is then checked against that entry's
+    /// requirement (`codeRequirement`: Apple's anchor, the identifier, the entry's team in the leaf
+    /// certificate). Without that match no team is given, which no allowed app matches.
+    static func signer(pid: pid_t, allow: AgentAllowList) -> CodeSigner {
+        guard let code = runningCode(pid: pid) else { return CodeSigner() }
+        let found = signer(of: code)
+        guard let identifier = found.identifier, let entry = allow.entry(forIdentifier: identifier),
+            let requirement = codeRequirement(identifier: identifier, teamID: entry.teamID), meets(code, requirement)
+        else { return CodeSigner(identifier: found.identifier, isApple: found.isApple) }
+        return CodeSigner(identifier: identifier, team: entry.teamID, isApple: found.isApple)
+    }
+
+    private static func runningCode(pid: pid_t) -> SecCode? {
         var code: SecCode?
-        var fromApple: SecRequirement?
         let attributes = [kSecGuestAttributePid: NSNumber(value: pid)] as CFDictionary
-        guard SecRequirementCreateWithString("anchor apple generic" as CFString, [], &fromApple) == errSecSuccess,
-            let fromApple, SecCodeCopyGuestWithAttributes(nil, attributes, [], &code) == errSecSuccess, let code,
-            SecCodeCheckValidity(code, [], fromApple) == errSecSuccess
-        else { return CodeSigner() }
+        return SecCodeCopyGuestWithAttributes(nil, attributes, [], &code) == errSecSuccess ? code : nil
+    }
+
+    /// Whether the signature of the running `code` is valid and satisfies `requirement`.
+    private static func meets(_ code: SecCode, _ requirement: String) -> Bool {
+        var parsed: SecRequirement?
+        guard SecRequirementCreateWithString(requirement as CFString, [], &parsed) == errSecSuccess, let parsed
+        else { return false }
+        return SecCodeCheckValidity(code, [], parsed) == errSecSuccess
+    }
+
+    private static func signer(of code: SecCode) -> CodeSigner {
+        guard meets(code, "anchor apple generic") else { return CodeSigner() }
         var staticCode: SecStaticCode?
         guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return CodeSigner() }
         var info: CFDictionary?
@@ -137,12 +171,9 @@ struct AXPage: Sendable {
                 == errSecSuccess,
             let dict = info as? [String: Any]
         else { return CodeSigner() }
-        var byApple: SecRequirement?
-        let isApple = SecRequirementCreateWithString("anchor apple" as CFString, [], &byApple) == errSecSuccess
-            && byApple.map { SecCodeCheckValidity(code, [], $0) == errSecSuccess } == true
         return CodeSigner(
             identifier: dict[kSecCodeInfoIdentifier as String] as? String,
-            team: dict[kSecCodeInfoTeamIdentifier as String] as? String, isApple: isApple)
+            team: dict[kSecCodeInfoTeamIdentifier as String] as? String, isApple: meets(code, "anchor apple"))
     }
 
     // MARK: Fields
@@ -156,7 +187,7 @@ struct AXPage: Sendable {
         guard let pid = Self.pid(of: area) else { return [] }
         let bundleID = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? ""
         let window = Self.window(of: area)
-        let shown = Self.walk(area) { AX.isTextInput($0) }.compactMap { element -> (AXUIElement, FieldSnapshot)? in
+        let shown = Self.walk(area, where: { AX.isTextInput($0) }).compactMap { element -> (AXUIElement, FieldSnapshot)? in
             let s = AX.snapshot(element, pid: pid, bundleID: bundleID, window: window, windowTitle: nil)
             return s.frame.width > 0 && s.frame.height > 0 ? (element, s) : nil
         }
@@ -261,13 +292,22 @@ struct AXPage: Sendable {
     // MARK: Walking
 
     /// The elements under `root` (itself included) that pass `keep`, in document order (depth
-    /// first), within `maxNodes` and `maxDepth`. A kept element's children are not visited.
+    /// first), within `maxNodes` and `maxDepth`. A kept element's children are not visited. A web
+    /// area nested under `root` (an iframe) is entered only when it is on the HTTPS origin of
+    /// `root` (`nestedWebAreaMayBeFilled`): a third-party, `data:` or `about:blank` frame is
+    /// skipped whole, its fields and buttons never seen.
     static func walk(_ root: AXUIElement, where keep: (AXUIElement) -> Bool) -> [AXUIElement] {
+        let pageURL = rawURL(root)
         var found: [AXUIElement] = []
         var stack: [(AXUIElement, Int)] = [(root, 0)]
         var visited = 0
         while let (node, depth) = stack.popLast(), visited < maxNodes {
             visited += 1
+            if depth > 0, AX.string(node, kAXRoleAttribute) == "AXWebArea",
+                !nestedWebAreaMayBeFilled(pageURL: pageURL, frameURL: rawURL(node))
+            {
+                continue
+            }
             if keep(node) {
                 found.append(node)
                 continue

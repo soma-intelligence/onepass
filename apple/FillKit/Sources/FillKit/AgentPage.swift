@@ -47,6 +47,26 @@ public struct AgentAllowList: Sendable {
             $0.bundleID.caseInsensitiveCompare(bundleID) == .orderedSame && $0.teamID == teamID
         }
     }
+
+    /// The entry a front app signed as `identifier` would have to match (bundle id compared
+    /// ignoring case), nil when none names it. The caller then checks the running code against
+    /// `codeRequirement(identifier:teamID:)` of that entry before trusting its team.
+    public func entry(forIdentifier identifier: String) -> AllowedApp? {
+        entries.first { $0.bundleID.caseInsensitiveCompare(identifier) == .orderedSame }
+    }
+}
+
+/// The code requirement a front app must satisfy for its signing team to be trusted: signed
+/// through Apple's chain (Developer ID or App Store), with this identifier and this team in its
+/// leaf certificate. Nil when either value could break out of the requirement's quotes, or is
+/// empty: no requirement, no trust.
+public func codeRequirement(identifier: String, teamID: String) -> String? {
+    let safe = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: ".-_"))
+    guard !identifier.isEmpty, !teamID.isEmpty,
+        identifier.unicodeScalars.allSatisfy({ $0.isASCII && safe.contains($0) }),
+        teamID.unicodeScalars.allSatisfy({ $0.isASCII && CharacterSet.alphanumerics.contains($0) })
+    else { return nil }
+    return "anchor apple generic and identifier \"\(identifier)\" and certificate leaf[subject.OU] = \"\(teamID)\""
 }
 
 public struct AgentProbeInput: Sendable {
@@ -94,6 +114,15 @@ public func agentProbe(
         return .fail("tab_mismatch")
     }
     return .ok(origin: origin, title: area.title)
+}
+
+/// Whether the fields of a web area nested in the probed page (an iframe, which Chromium exposes
+/// as its own `AXWebArea`) may be read for a fill: only when it is on the very HTTPS origin of the
+/// page. A third-party frame, a `data:` or `about:blank` frame, or one without a URL is skipped,
+/// as the extension refuses a cross-site frame.
+public func nestedWebAreaMayBeFilled(pageURL: String?, frameURL: String?) -> Bool {
+    guard let page = httpsOrigin(pageURL), let frame = httpsOrigin(frameURL) else { return false }
+    return page == frame
 }
 
 /// Whether the page is still on the origin the fill started on (same HTTPS origin).

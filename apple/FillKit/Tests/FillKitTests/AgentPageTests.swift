@@ -88,6 +88,47 @@ import Testing
     }
 }
 
+@Suite struct AgentFrameAndSignerTests {
+    @Test func sameOriginFrameMayBeFilled() {
+        #expect(nestedWebAreaMayBeFilled(pageURL: "https://github.com/login", frameURL: "https://github.com/frame"))
+        #expect(nestedWebAreaMayBeFilled(pageURL: "https://GitHub.com:443/login", frameURL: "https://github.com/x"))
+    }
+
+    @Test func crossSiteOrOtherOriginFrameIsSkipped() {
+        #expect(!nestedWebAreaMayBeFilled(pageURL: "https://github.com/login", frameURL: "https://ads.example/x"))
+        #expect(!nestedWebAreaMayBeFilled(pageURL: "https://github.com/login", frameURL: "https://gist.github.com/x"))
+        #expect(!nestedWebAreaMayBeFilled(pageURL: "https://github.com/login", frameURL: "https://github.com:8443/x"))
+        #expect(!nestedWebAreaMayBeFilled(pageURL: "https://github.com/login", frameURL: "http://github.com/x"))
+    }
+
+    @Test func blankDataOrMissingFrameIsSkipped() {
+        for frame in ["about:blank", "data:text/html,<input type=password>", "", "javascript:void(0)"] {
+            #expect(!nestedWebAreaMayBeFilled(pageURL: "https://github.com/login", frameURL: frame), "\(frame)")
+        }
+        #expect(!nestedWebAreaMayBeFilled(pageURL: "https://github.com/login", frameURL: nil))
+        #expect(!nestedWebAreaMayBeFilled(pageURL: nil, frameURL: "https://github.com/x"))
+    }
+
+    @Test func requirementPinsAppleAnchorIdentifierAndTeam() {
+        #expect(codeRequirement(identifier: "com.anthropic.claudefordesktop", teamID: "Q6L2SF6YDW")
+            == "anchor apple generic and identifier \"com.anthropic.claudefordesktop\" and certificate leaf[subject.OU] = \"Q6L2SF6YDW\"")
+    }
+
+    @Test func requirementRefusesValuesThatEscapeQuotes() {
+        #expect(codeRequirement(identifier: "a\" or anchor trusted", teamID: "Q6L2SF6YDW") == nil)
+        #expect(codeRequirement(identifier: "com.x", teamID: "Q6\"") == nil)
+        #expect(codeRequirement(identifier: "", teamID: "Q6L2SF6YDW") == nil)
+        #expect(codeRequirement(identifier: "com.x", teamID: "") == nil)
+    }
+
+    @Test func entryIsFoundByIdentifierIgnoringCase() {
+        let allow = AgentAllowList(extra: [AllowedApp(bundleID: "com.example.Agent", teamID: "ABCDE12345")])
+        #expect(allow.entry(forIdentifier: "COM.EXAMPLE.AGENT")?.teamID == "ABCDE12345")
+        #expect(allow.entry(forIdentifier: AgentAllowList.claudeBundleID)?.teamID == AgentAllowList.claudeTeamID)
+        #expect(allow.entry(forIdentifier: "com.other") == nil)
+    }
+}
+
 @Suite struct AllowedAppListTests {
     @Test func allowListModelKeepsClaudeAndNeedsSignature() throws {
         var list = AllowedAppList()

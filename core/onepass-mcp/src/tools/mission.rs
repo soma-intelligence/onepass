@@ -4,8 +4,10 @@
 //! `fill_in_browser` will have to present.
 //!
 //! Order of checks: the schema and the lease (before any tool), the sites
-//! (`bad_site`, no prompt), the pause after a refusal, the rate limits and
-//! the prompt, then the strong gesture. The audit line never holds the
+//! (`bad_site`, no prompt), the `fill` scope on at least one vault
+//! (`scope_denied`, no prompt), the pause after a refusal (per client, kept
+//! across connections), the rate limits and the prompt, then the strong
+//! gesture. The audit line never holds the
 //! request text: only its SHA-256, as `field`.
 
 use std::time::Duration;
@@ -16,6 +18,7 @@ use serde_json::{Map, Value, json};
 
 use super::secrets::{push_detail, str_arg};
 use super::{Call, CallResult, McpTools, Refusal};
+use crate::policy::Scope;
 use crate::port::VaultPort;
 use crate::protocol::ClientInfo;
 
@@ -83,10 +86,30 @@ impl<P: VaultPort> McpTools<P> {
             .and_then(Value::as_u64)
             .unwrap_or(DEFAULT_DURATION_MIN);
 
-        // After a refusal this agent waits, without any panel.
+        // A mission only serves fills: an agent that may fill nowhere
+        // raises no panel.
+        let vaults = self.visible_vaults().map_err(Refusal::from)?;
+        if !vaults.iter().any(|v| self.scopes(v).contains(&Scope::Fill)) {
+            return Err(named(
+                "scope_denied",
+                "scope 'fill' not granted on any vault for this agent",
+            )
+            .into());
+        }
+
+        // After a refusal this agent waits, without any panel, whichever
+        // connection it asks from.
+        let client_id = self.client.client_id.clone();
         let now = self.clock.monotonic();
-        if self.mission_paused_until.is_some_and(|until| now < until) {
-            return Err(Refusal::RateLimited.into());
+        {
+            let mut pauses = self
+                .mission_pauses
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            pauses.retain(|_, until| now < *until);
+            if pauses.contains_key(&client_id) {
+                return Err(Refusal::RateLimited.into());
+            }
         }
 
         let mut details = Vec::new();
@@ -112,7 +135,10 @@ impl<P: VaultPort> McpTools<P> {
             });
         if let Err(r) = answered {
             if matches!(r, Refusal::Denied | Refusal::StrongAuthFailed) {
-                self.mission_paused_until = Some(self.clock.monotonic() + DENIAL_PAUSE);
+                self.mission_pauses
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(client_id, self.clock.monotonic() + DENIAL_PAUSE);
                 call.action = Some(MISSION_DENIED);
             }
             return Err(r.into());
