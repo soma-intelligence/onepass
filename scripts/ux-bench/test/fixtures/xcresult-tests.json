@@ -1,0 +1,100 @@
+{
+ "devices": [
+  {
+   "architecture": "arm64",
+   "deviceId": "00000000-0000-0000-0000-000000000000",
+   "deviceName": "Cleon",
+   "modelName": "iPhone 17 Pro",
+   "osBuildNumber": "24B8117",
+   "osVersion": "27.2",
+   "platform": "iOS Simulator"
+  }
+ ],
+ "testNodes": [
+  {
+   "children": [
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "children": [
+          {
+           "name": "XCTAssertTrue failed",
+           "nodeType": "Failure Message",
+           "sourceLocation": {
+            "filePath": "/repo/apple/AppUITests/RXBridgeUITests.swift",
+            "lineNumber": 53
+           }
+          }
+         ],
+         "duration": "32s",
+         "durationInSeconds": 32.55951905250549,
+         "name": "testCopyShowsToast()",
+         "nodeIdentifier": "RXBridgeUITests/testCopyShowsToast()",
+         "nodeIdentifierURL": "test://com.apple.xcode/OnePass/OnePassUITests/RXBridgeUITests/testCopyShowsToast",
+         "nodeType": "Test Case",
+         "result": "Failed"
+        },
+        {
+         "duration": "36s",
+         "durationInSeconds": 36.74739396572113,
+         "name": "testHome()",
+         "nodeIdentifier": "RXBridgeUITests/testHome()",
+         "nodeIdentifierURL": "test://com.apple.xcode/OnePass/OnePassUITests/RXBridgeUITests/testHome",
+         "nodeType": "Test Case",
+         "result": "Passed"
+        },
+        {
+         "children": [
+          {
+           "name": "failed - Accessibility audit found 4 issue(s):\nContrast failed [no element]\nContrast failed [no element]\nContrast failed [no element]\nPotentially inaccessible text [no element]",
+           "nodeType": "Failure Message",
+           "sourceLocation": {
+            "filePath": "/repo/apple/AppUITests/RXBridgeUITests.swift",
+            "lineNumber": 109
+           }
+          }
+         ],
+         "duration": "13s",
+         "durationInSeconds": 13.618734002113342,
+         "name": "testHomeAccessibilityAudit()",
+         "nodeIdentifier": "RXBridgeUITests/testHomeAccessibilityAudit()",
+         "nodeIdentifierURL": "test://com.apple.xcode/OnePass/OnePassUITests/RXBridgeUITests/testHomeAccessibilityAudit",
+         "nodeType": "Test Case",
+         "result": "Failed"
+        },
+        {
+         "duration": "32s",
+         "durationInSeconds": 32.8512259721756,
+         "name": "testItemAccessibilityAudit()",
+         "nodeIdentifier": "RXBridgeUITests/testItemAccessibilityAudit()",
+         "nodeIdentifierURL": "test://com.apple.xcode/OnePass/OnePassUITests/RXBridgeUITests/testItemAccessibilityAudit",
+         "nodeType": "Test Case",
+         "result": "Passed"
+        }
+       ],
+       "name": "RXBridgeUITests",
+       "nodeIdentifierURL": "test://com.apple.xcode/OnePass/OnePassUITests/RXBridgeUITests",
+       "nodeType": "Test Suite",
+       "result": "Failed"
+      }
+     ],
+     "name": "OnePassUITests",
+     "nodeIdentifierURL": "test://com.apple.xcode/OnePass/OnePassUITests",
+     "nodeType": "UI test bundle",
+     "result": "Failed"
+    }
+   ],
+   "name": "OnePass",
+   "nodeType": "Test Plan",
+   "result": "Failed"
+  }
+ ],
+ "testPlanConfigurations": [
+  {
+   "configurationId": "1",
+   "configurationName": "Test Scheme Action"
+  }
+ ]
+}
