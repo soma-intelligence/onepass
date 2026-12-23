@@ -68,9 +68,6 @@
   Reste : cargo deny échoue (avis publiés depuis le dernier passage, même résultat sans OP-58) : serde_json 1.0.154 vers >= 1.0.157 (pile saturée par un JSON hostile), url 2.5.8 vers >= 2.5.9, curve25519-dalek vers >= 5.1.0 (AVX-512 seulement, à relire car crypto), versions retirées ecdsa, pin-project-lite, serde ; chrono non maintenu : remplacer ou exception datée.
 - OP-70 P1 Annoncer le verrouillage auto dans Nouveautés, remettre l'étape Emergency Kit sur iPhone `since:2026-12-22`
   Reste : Codé et testé le 2026-12-22 : 5 tests iPhone (clair), 2 en sombre et en très grand texte, VaultKit 1 563 sur 1 563, build Mac. Reste : build signé Mac (thread ffcc1b4f), installation Mac par Quentin (OP-60), puis réinstallation iPhone. Notice pas vue à l'écran sur Mac.
-- OP-72 P1 iPhone : Accueil et Watchtower, retour à l'ancien look en mieux (photo, couleur, statut honnête, Scanner) `since:2026-12-23`
-  Question : Quentin nomme le second écran à refaire (absent du log).
-  Reste : Commit 714379b6c fait (feat(apple), OP-72) : Accueil et Watchtower iPhone, chaînes en 7 langues, exceptions dans docs/design-rules.md section 8. Quentin a dit oui au commit et à l'installation (thread 277622c5). Vérifié au simulateur (clair, sombre, grand texte, français, anglais), builds iPhone et Mac bons. Non vus : coffre vide, score indisponible, bouton Réessayer. Audit d'accessibilité de l'Accueil : « Text clipped » sans élément une fois, puis 6 passages bons sur 6 ; à relancer pour voir si c'est intermittent. Reste : build signé et installation sur l'iPhone de Quentin (iPhones injoignables en fin de session), avis de Quentin sur l'app installée.
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -95,6 +92,9 @@
 - OP-66 P2 Terme unique du mot de passe maître (extension « Mot de passe principal », apps « Mot de passe maître ») `since:2026-12-22`
   Bloqué : quel terme garder partout, « Mot de passe maître » ou « Mot de passe principal » ? Choix à faire avant de changer l'extension, les apps et les chaînes FR, EN, ES, IT dans le même commit.
   Reste : Commit 7d47c7381 (OP-58, OP-66) : l'extension dit « Mot de passe maître » comme les apps (extension/src/shared/l10n/fr.json). À fermer quand Quentin tranche le terme et que les chaînes FR, EN, ES, IT sont alignées.
+- OP-72 P1 iPhone : Accueil et Watchtower, retour à l'ancien look en mieux (photo, couleur, statut honnête, Scanner) `since:2026-12-23`
+  Reste : Commit 714379b6c fait, sans push. Build signé prêt et vérifié (23 déc., 10 h 56), RXBridgeUITests 12 sur 12. Reste : installer sur l'iPhone de Quentin avec apple/scripts/install-iphone.sh --device <iPhone> (jamais désinstaller l'app), vérifier la version installée, faire une capture réelle, avis de Quentin. Non vus : coffre vide, score indisponible, bouton Réessayer.
+  Bloqué : Quentin branche et déverrouille son iPhone 18 Pro Max (vu par le Mac pour la dernière fois le 23 déc. à 0 h 02 ; le 17 Pro Max, le 24 nov.).
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
