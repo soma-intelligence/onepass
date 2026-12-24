@@ -69,7 +69,7 @@
 - OP-70 P1 Annoncer le verrouillage auto dans Nouveautés, remettre l'étape Emergency Kit sur iPhone `since:2026-12-22`
   Reste : Codé et testé le 2026-12-22 : 5 tests iPhone (clair), 2 en sombre et en très grand texte, VaultKit 1 563 sur 1 563, build Mac. Reste : build signé Mac (thread ffcc1b4f), installation Mac par Quentin (OP-60), puis réinstallation iPhone. Notice pas vue à l'écran sur Mac.
 - OP-73 P2 Fiche élément : menu ⋯ rangé, lieu du Wi-Fi visible, entrées techniques masquées `since:2026-12-23`
-  Reste : Codé et commité, builds iOS et Mac OK, 2 tests UI iPhone OK (ItemMenuUITests). Reste : installer sur l'iPhone de Quentin (apple/scripts/install-iphone.sh), voir à l'œil le réglage Mac « Copies techniques dans le menu des éléments ».
+  Reste : Commit aa413a4bb, sans push. Installé sur l'iPhone 18 Pro Max de Quentin le 23 déc. à 17 h 11 (0.3.0, build 1). 2 tests UI iPhone OK (ItemMenuUITests). Reste : essai de Quentin (Ajouter un lieu sur son Wi-Fi), voir à l'œil le réglage Mac « Copies techniques dans le menu des éléments ».
 
 ## Blocked
 - OP-6 P1 Déclaration ANSSI et disponibilité en France
@@ -95,8 +95,8 @@
   Bloqué : quel terme garder partout, « Mot de passe maître » ou « Mot de passe principal » ? Choix à faire avant de changer l'extension, les apps et les chaînes FR, EN, ES, IT dans le même commit.
   Reste : Commit 7d47c7381 (OP-58, OP-66) : l'extension dit « Mot de passe maître » comme les apps (extension/src/shared/l10n/fr.json). À fermer quand Quentin tranche le terme et que les chaînes FR, EN, ES, IT sont alignées.
 - OP-72 P1 iPhone : Accueil et Watchtower, retour à l'ancien look en mieux (photo, couleur, statut honnête, Scanner) `since:2026-12-23`
-  Reste : Commit 714379b6c fait, sans push. Build signé prêt et vérifié (23 déc., 10 h 56), RXBridgeUITests 12 sur 12. Reste : installer sur l'iPhone de Quentin avec apple/scripts/install-iphone.sh --device <iPhone> (jamais désinstaller l'app), vérifier la version installée, faire une capture réelle, avis de Quentin. Non vus : coffre vide, score indisponible, bouton Réessayer.
   Bloqué : Quentin branche et déverrouille son iPhone 18 Pro Max (vu par le Mac pour la dernière fois le 23 déc. à 0 h 02 ; le 17 Pro Max, le 24 nov.).
+  Reste : Commit 714379b6c fait, sans push. Installé sur l'iPhone 18 Pro Max de Quentin le 23 déc. à 17 h 11, avec OP-73 (aa413a4bb). RXBridgeUITests 12 sur 12. Reste : faire une capture réelle, avis de Quentin. Non vus : coffre vide, score indisponible, bouton Réessayer.
 
 ## Todo
 - OP-13 P1 Publier 1.0.5 visionOS après la 1.0.3
